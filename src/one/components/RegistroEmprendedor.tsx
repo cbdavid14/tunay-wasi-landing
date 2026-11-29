@@ -282,6 +282,8 @@ const RegistroEmprendedor: React.FC<{ isDemo: boolean }> = ({ isDemo }) => {
   if (paso === 'wa_otp') {
     const sessionId = obtenerSessionId()
     const waLink = `https://wa.me/51905933391?text=${encodeURIComponent(`${codigoWa} ${sessionId}`)}`
+    // QR usa el mismo link — Android/iOS muestra selector de apps; el aviso de número guía al usuario
+    const waLinkMobile = waLink
     return (
       <div style={{ minHeight: '100vh', background: 'var(--tw-bg)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '24px 16px', fontFamily: 'Montserrat, sans-serif' }}>
         <div style={{ maxWidth: 480, width: '100%' }}>
@@ -334,16 +336,20 @@ const RegistroEmprendedor: React.FC<{ isDemo: boolean }> = ({ isDemo }) => {
               </p>
               <div style={{ background: '#fff', padding: 6, borderRadius: 6 }}>
                 <Suspense fallback={<div style={{ width: 90, height: 90, background: '#eee', borderRadius: 4 }} />}>
-                  <QRCodeSVG value={waLink} size={90} />
+                  <QRCodeSVG value={waLinkMobile} size={90} />
                 </Suspense>
               </div>
             </div>
           </div>
 
           {telefono && (
-            <p style={{ textAlign: 'center', fontSize: 11, color: 'var(--tw-text-muted)', margin: '0 0 6px' }}>
-              Envía desde el número que registraste: <strong style={{ color: 'var(--tw-text)' }}>{telefono}</strong>
-            </p>
+            <div style={{ width: '100%', padding: '10px 14px', borderRadius: 8, background: 'rgba(255,200,0,0.08)', border: '1px solid rgba(255,200,0,0.25)', marginBottom: 10, textAlign: 'center' }}>
+              <p style={{ margin: 0, fontSize: 11, color: 'var(--tw-text-muted)', lineHeight: 1.6 }}>
+                ⚠️ Abre la app de WhatsApp que tiene el número<br />
+                <strong style={{ color: 'var(--tw-text)', fontSize: 13 }}>{telefono}</strong><br />
+                <span style={{ fontSize: 10 }}>Si tienes WhatsApp y WhatsApp Business, elige la app correcta.</span>
+              </p>
+            </div>
           )}
           <p style={{ textAlign: 'center', fontSize: 11, color: 'var(--tw-text-muted)', margin: '0 0 14px' }}>
             Esperando verificación… El código caduca en 3 minutos.

@@ -1115,6 +1115,7 @@ const AuthScreen: React.FC<Props> = ({ mensajePrevia, pasoInicial = 'inicio', co
         {/* ── WhatsApp OTP — verificación celular (B2C registro / login) ── */}
         {paso === 'wa_otp' && (() => {
           const waLink = `https://wa.me/51905933391?text=${encodeURIComponent(`${codigoWa || 'CAFE-00000000'} ${obtenerSessionIdAuth()}`)}`
+          const waLinkMobile = waLink
           return (
             <div style={{ width: '100%', maxWidth: 440, display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
               <div style={{ fontSize: 48, marginBottom: 12 }}>💬</div>
@@ -1148,16 +1149,20 @@ const AuthScreen: React.FC<Props> = ({ mensajePrevia, pasoInicial = 'inicio', co
                   <p style={{ margin: 0, fontSize: 10, color: 'var(--tw-text-muted)', textAlign: 'center', lineHeight: 1.5 }}>Escanea con la cámara — código prellenado</p>
                   <div style={{ background: '#fff', padding: 5, borderRadius: 6 }}>
                     <React.Suspense fallback={<div style={{ width: 80, height: 80, background: '#eee', borderRadius: 4 }} />}>
-                      <QRCodeSVGAuth value={waLink} size={80} />
+                      <QRCodeSVGAuth value={waLinkMobile} size={80} />
                     </React.Suspense>
                   </div>
                 </div>
               </div>
 
               {telefono && (
-                <p style={{ fontSize: 11, color: 'var(--tw-text-muted)', textAlign: 'center', marginBottom: 4 }}>
-                  Envía desde: <strong style={{ color: 'var(--tw-text)' }}>{telefono}</strong>
-                </p>
+                <div style={{ width: '100%', padding: '10px 14px', borderRadius: 8, background: 'rgba(255,200,0,0.08)', border: '1px solid rgba(255,200,0,0.25)', marginBottom: 10, textAlign: 'center' }}>
+                  <p style={{ margin: 0, fontSize: 11, color: 'var(--tw-text-muted)', lineHeight: 1.6 }}>
+                    ⚠️ Abre la app de WhatsApp que tiene el número<br />
+                    <strong style={{ color: 'var(--tw-text)', fontSize: 13 }}>{telefono}</strong><br />
+                    <span style={{ fontSize: 10 }}>Si tienes WhatsApp y WhatsApp Business, elige la app correcta.</span>
+                  </p>
+                </div>
               )}
               <p style={{ fontSize: 10, color: 'var(--tw-text-muted)', lineHeight: 1.5, textAlign: 'center', marginBottom: 12 }}>
                 Esperando confirmación… El código caduca en 3 minutos.
