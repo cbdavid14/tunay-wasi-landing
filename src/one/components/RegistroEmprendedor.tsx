@@ -284,7 +284,6 @@ const RegistroEmprendedor: React.FC<{ isDemo: boolean }> = ({ isDemo }) => {
     const texto = encodeURIComponent(`${codigoWa} ${sessionId}`)
     const waPersonal  = `whatsapp://send?phone=51905933391&text=${texto}`
     const waBusiness  = `whatsapp-business://send?phone=51905933391&text=${texto}`
-    const waWeb       = `https://wa.me/51905933391?text=${texto}`        // desktop / QR
     return (
       <div style={{ minHeight: '100vh', background: 'var(--tw-bg)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '24px 16px', fontFamily: 'Montserrat, sans-serif' }}>
         <div style={{ maxWidth: 480, width: '100%' }}>
@@ -318,13 +317,24 @@ const RegistroEmprendedor: React.FC<{ isDemo: boolean }> = ({ isDemo }) => {
             {/* QR para desktop */}
             <details style={{ marginTop: 4 }}>
               <summary style={{ fontSize: 11, color: 'var(--tw-text-muted)', cursor: 'pointer', textAlign: 'center', listStyle: 'none', padding: '6px 0' }}>
-                📷 Escanear con el celular (QR)
+                📷 Escanear desde desktop (QR)
               </summary>
-              <div style={{ display: 'flex', justifyContent: 'center', marginTop: 10 }}>
-                <div style={{ background: '#fff', padding: 8, borderRadius: 8 }}>
-                  <Suspense fallback={<div style={{ width: 120, height: 120, background: '#eee', borderRadius: 4 }} />}>
-                    <QRCodeSVG value={waWeb} size={120} />
-                  </Suspense>
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12, marginTop: 10 }}>
+                <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6 }}>
+                  <div style={{ background: '#fff', padding: 8, borderRadius: 8 }}>
+                    <Suspense fallback={<div style={{ width: 110, height: 110, background: '#eee', borderRadius: 4 }} />}>
+                      <QRCodeSVG value={waPersonal} size={110} />
+                    </Suspense>
+                  </div>
+                  <span style={{ fontSize: 10, color: 'var(--tw-text-muted)' }}>WhatsApp</span>
+                </div>
+                <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6 }}>
+                  <div style={{ background: '#fff', padding: 8, borderRadius: 8 }}>
+                    <Suspense fallback={<div style={{ width: 110, height: 110, background: '#eee', borderRadius: 4 }} />}>
+                      <QRCodeSVG value={waBusiness} size={110} />
+                    </Suspense>
+                  </div>
+                  <span style={{ fontSize: 10, color: 'var(--tw-text-muted)' }}>WhatsApp Business</span>
                 </div>
               </div>
             </details>

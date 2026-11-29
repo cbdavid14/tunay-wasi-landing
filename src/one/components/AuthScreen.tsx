@@ -1117,7 +1117,6 @@ const AuthScreen: React.FC<Props> = ({ mensajePrevia, pasoInicial = 'inicio', co
           const texto = encodeURIComponent(`${codigoWa || 'CAFE-00000000'} ${obtenerSessionIdAuth()}`)
           const waPersonal  = `whatsapp://send?phone=51905933391&text=${texto}`
           const waBusiness  = `whatsapp-business://send?phone=51905933391&text=${texto}`
-          const waWeb       = `https://wa.me/51905933391?text=${texto}`
           return (
             <div style={{ width: '100%', maxWidth: 380, display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
               <div style={{ fontSize: 48, marginBottom: 12 }}>💬</div>
@@ -1142,13 +1141,24 @@ const AuthScreen: React.FC<Props> = ({ mensajePrevia, pasoInicial = 'inicio', co
                 </a>
                 <details style={{ marginTop: 2 }}>
                   <summary style={{ fontSize: 11, color: 'var(--tw-text-muted)', cursor: 'pointer', textAlign: 'center', listStyle: 'none', padding: '4px 0' }}>
-                    📷 Escanear con el celular (QR)
+                    📷 Escanear desde desktop (QR)
                   </summary>
-                  <div style={{ display: 'flex', justifyContent: 'center', marginTop: 10 }}>
-                    <div style={{ background: '#fff', padding: 8, borderRadius: 8 }}>
-                      <React.Suspense fallback={<div style={{ width: 120, height: 120, background: '#eee', borderRadius: 4 }} />}>
-                        <QRCodeSVGAuth value={waWeb} size={120} />
-                      </React.Suspense>
+                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, marginTop: 10 }}>
+                    <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 5 }}>
+                      <div style={{ background: '#fff', padding: 7, borderRadius: 8 }}>
+                        <React.Suspense fallback={<div style={{ width: 100, height: 100, background: '#eee', borderRadius: 4 }} />}>
+                          <QRCodeSVGAuth value={waPersonal} size={100} />
+                        </React.Suspense>
+                      </div>
+                      <span style={{ fontSize: 10, color: 'var(--tw-text-muted)' }}>WhatsApp</span>
+                    </div>
+                    <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 5 }}>
+                      <div style={{ background: '#fff', padding: 7, borderRadius: 8 }}>
+                        <React.Suspense fallback={<div style={{ width: 100, height: 100, background: '#eee', borderRadius: 4 }} />}>
+                          <QRCodeSVGAuth value={waBusiness} size={100} />
+                        </React.Suspense>
+                      </div>
+                      <span style={{ fontSize: 10, color: 'var(--tw-text-muted)' }}>WhatsApp Business</span>
                     </div>
                   </div>
                 </details>
