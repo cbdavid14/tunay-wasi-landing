@@ -1139,7 +1139,8 @@ const AuthScreen: React.FC<Props> = ({ mensajePrevia, pasoInicial = 'inicio', co
                 <a href={waBusiness} style={{ display: 'block', padding: '13px', borderRadius: 10, textAlign: 'center', background: 'transparent', color: '#25D366', textDecoration: 'none', fontSize: 13, fontWeight: 700, border: '1.5px solid #25D366', boxSizing: 'border-box' }}>
                   Abrir WhatsApp Business →
                 </a>
-                <details style={{ marginTop: 2 }}>
+                <style>{`.wa-qr-bloque{display:none}@media(min-width:768px){.wa-qr-bloque{display:block}}`}</style>
+                <details className="wa-qr-bloque" style={{ marginTop: 2 }}>
                   <summary style={{ fontSize: 11, color: 'var(--tw-text-muted)', cursor: 'pointer', textAlign: 'center', listStyle: 'none', padding: '4px 0' }}>
                     📷 Escanear desde desktop (QR)
                   </summary>

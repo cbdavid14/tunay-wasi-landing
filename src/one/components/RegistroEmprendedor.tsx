@@ -315,7 +315,8 @@ const RegistroEmprendedor: React.FC<{ isDemo: boolean }> = ({ isDemo }) => {
             </a>
 
             {/* QR para desktop */}
-            <details style={{ marginTop: 4 }}>
+            <style>{`.wa-qr-bloque{display:none}@media(min-width:768px){.wa-qr-bloque{display:block}}`}</style>
+            <details className="wa-qr-bloque" style={{ marginTop: 4 }}>
               <summary style={{ fontSize: 11, color: 'var(--tw-text-muted)', cursor: 'pointer', textAlign: 'center', listStyle: 'none', padding: '6px 0' }}>
                 📷 Escanear desde desktop (QR)
               </summary>
