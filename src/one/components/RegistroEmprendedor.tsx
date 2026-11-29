@@ -281,67 +281,35 @@ const RegistroEmprendedor: React.FC<{ isDemo: boolean }> = ({ isDemo }) => {
   // ─── Pantalla WhatsApp OTP ────────────────────────────────────────────────────
   if (paso === 'wa_otp') {
     const sessionId = obtenerSessionId()
-    const texto = encodeURIComponent(`${codigoWa} ${sessionId}`)
-    const waPersonal  = `whatsapp://send?phone=51905933391&text=${texto}`
-    const waBusiness  = `whatsapp-business://send?phone=51905933391&text=${texto}`
+    const waLink = `https://wa.me/51905933391?text=${encodeURIComponent(`${codigoWa} ${sessionId}`)}`
     return (
       <div style={{ minHeight: '100vh', background: 'var(--tw-bg)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '24px 16px', fontFamily: 'Montserrat, sans-serif' }}>
-        <div style={{ maxWidth: 480, width: '100%' }}>
+        <div style={{ maxWidth: 400, width: '100%', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 20 }}>
 
-          {/* Encabezado */}
-          <div style={{ textAlign: 'center', marginBottom: 24 }}>
-            <div style={{ fontSize: 48, marginBottom: 12 }}>💬</div>
-            <h2 style={{ margin: '0 0 8px', fontSize: 22, color: 'var(--tw-text)', fontFamily: 'Cormorant Garamond, serif', fontWeight: 700 }}>
+          <div style={{ textAlign: 'center' }}>
+            <div style={{ fontSize: 44, marginBottom: 10 }}>💬</div>
+            <h2 style={{ margin: '0 0 6px', fontSize: 22, color: 'var(--tw-text)', fontFamily: 'Cormorant Garamond, serif', fontWeight: 700 }}>
               Verifica tu celular
             </h2>
             <p style={{ margin: 0, fontSize: 12, color: 'var(--tw-text-muted)' }}>
-              Elige la app desde la que registraste tu número.
+              Escanea el código QR con tu celular para enviar el mensaje de verificación.
             </p>
           </div>
 
           {/* Código */}
-          <div style={{ background: 'var(--tw-card)', border: '1px solid var(--tw-border)', borderRadius: 12, padding: '16px 24px', marginBottom: 20, textAlign: 'center' }}>
+          <div style={{ width: '100%', background: 'var(--tw-card)', border: '1px solid var(--tw-border)', borderRadius: 12, padding: '14px 24px', textAlign: 'center' }}>
             <p style={{ margin: '0 0 4px', fontSize: 10, fontWeight: 700, color: 'var(--tw-text-muted)', textTransform: 'uppercase', letterSpacing: '0.08em' }}>Tu código</p>
             <p style={{ margin: 0, fontSize: 28, fontWeight: 700, color: 'var(--tw-terra)', letterSpacing: '0.12em', fontFamily: 'monospace' }}>{codigoWa}</p>
           </div>
 
-          {/* Tres botones: Personal · Business · Web/QR */}
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 10, marginBottom: 16 }}>
-            <a href={waPersonal} style={{ display: 'block', padding: '13px', borderRadius: 10, textAlign: 'center', background: '#25d366', color: '#fff', textDecoration: 'none', fontSize: 13, fontWeight: 700, boxSizing: 'border-box' }}>
-              Abrir WhatsApp →
-            </a>
-            <a href={waBusiness} style={{ display: 'block', padding: '13px', borderRadius: 10, textAlign: 'center', background: 'transparent', color: '#25d366', textDecoration: 'none', fontSize: 13, fontWeight: 700, border: '1.5px solid #25d366', boxSizing: 'border-box' }}>
-              Abrir WhatsApp Business →
-            </a>
-
-            {/* QR para desktop */}
-            <style>{`.wa-qr-bloque{display:none}@media(min-width:768px){.wa-qr-bloque{display:block}}`}</style>
-            <details className="wa-qr-bloque" style={{ marginTop: 4 }}>
-              <summary style={{ fontSize: 11, color: 'var(--tw-text-muted)', cursor: 'pointer', textAlign: 'center', listStyle: 'none', padding: '6px 0' }}>
-                📷 Escanear desde desktop (QR)
-              </summary>
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12, marginTop: 10 }}>
-                <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6 }}>
-                  <div style={{ background: '#fff', padding: 8, borderRadius: 8 }}>
-                    <Suspense fallback={<div style={{ width: 110, height: 110, background: '#eee', borderRadius: 4 }} />}>
-                      <QRCodeSVG value={waPersonal} size={110} />
-                    </Suspense>
-                  </div>
-                  <span style={{ fontSize: 10, color: 'var(--tw-text-muted)' }}>WhatsApp</span>
-                </div>
-                <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6 }}>
-                  <div style={{ background: '#fff', padding: 8, borderRadius: 8 }}>
-                    <Suspense fallback={<div style={{ width: 110, height: 110, background: '#eee', borderRadius: 4 }} />}>
-                      <QRCodeSVG value={waBusiness} size={110} />
-                    </Suspense>
-                  </div>
-                  <span style={{ fontSize: 10, color: 'var(--tw-text-muted)' }}>WhatsApp Business</span>
-                </div>
-              </div>
-            </details>
+          {/* QR */}
+          <div style={{ background: '#fff', padding: 14, borderRadius: 12, boxShadow: '0 2px 12px rgba(0,0,0,0.08)' }}>
+            <Suspense fallback={<div style={{ width: 180, height: 180, background: '#eee', borderRadius: 4 }} />}>
+              <QRCodeSVG value={waLink} size={180} />
+            </Suspense>
           </div>
 
-          <p style={{ textAlign: 'center', fontSize: 11, color: 'var(--tw-text-muted)', margin: '0 0 14px' }}>
+          <p style={{ textAlign: 'center', fontSize: 11, color: 'var(--tw-text-muted)', margin: 0 }}>
             Esperando verificación… El código caduca en 3 minutos.
           </p>
 
