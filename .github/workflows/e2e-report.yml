@@ -18,12 +18,12 @@ on:
         required: false
         default: ''
       environment:
-        description: 'Ambiente a testear'
+        description: 'Ambiente a testear (local = build en CI, no consume hosting de QA)'
         required: true
-        default: 'qa'
+        default: 'local'
         type: choice
         options:
-          - qa
+          - local
           - prod
       bail:
         description: 'Detener al primer fallo'
@@ -48,7 +48,7 @@ on:
 
 env:
   NODE_VERSION: '20'
-  QA_URL: 'https://alpaso-mvp.web.app'
+  LOCAL_URL: 'http://localhost:4173'
   PROD_URL: 'https://tunay-wasi-mvp.web.app'
 
 jobs:
@@ -75,13 +75,28 @@ jobs:
       - name: Instalar Playwright browsers
         run: npx playwright install --with-deps chromium
 
+      - name: Build app ONE (solo para ambiente local)
+        if: github.event.inputs.environment != 'prod'
+        run: npm run build:mvp
+        env:
+          VITE_FIREBASE_API_KEY: ${{ secrets.VITE_FIREBASE_API_KEY }}
+          VITE_FIREBASE_AUTH_DOMAIN: ${{ secrets.VITE_FIREBASE_AUTH_DOMAIN }}
+          VITE_FIREBASE_PROJECT_ID: ${{ secrets.VITE_FIREBASE_PROJECT_ID }}
+          VITE_FIREBASE_STORAGE_BUCKET: ${{ secrets.VITE_FIREBASE_STORAGE_BUCKET }}
+          VITE_FIREBASE_MESSAGING_SENDER_ID: ${{ secrets.VITE_FIREBASE_MESSAGING_SENDER_ID }}
+          VITE_FIREBASE_APP_ID: ${{ secrets.VITE_FIREBASE_APP_ID }}
+
+      - name: Levantar servidor local (solo para ambiente local)
+        if: github.event.inputs.environment != 'prod'
+        run: npx vite preview --outDir dist/mvp --port 4173 &
+
       - name: Resolver URL del ambiente
         id: env_url
         run: |
           if [ "${{ github.event.inputs.environment }}" = "prod" ]; then
             echo "url=${{ env.PROD_URL }}" >> $GITHUB_OUTPUT
           else
-            echo "url=${{ env.QA_URL }}" >> $GITHUB_OUTPUT
+            echo "url=${{ env.LOCAL_URL }}" >> $GITHUB_OUTPUT
           fi
 
       - name: Resolver specs a correr
