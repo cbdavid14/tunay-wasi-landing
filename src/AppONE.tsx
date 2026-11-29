@@ -206,12 +206,14 @@ function GlobalHeader({
   onPortalTabChange,
   searchValue,
   onSearchChange,
+  mostrarCarrito = true,
 }: {
   carritoCount: number
   onIrAlCheckout: () => void
   usuarioONE: UsuarioONE | null
   hash: string
   avatarBadge?: number
+  mostrarCarrito?: boolean
   portalTab?: string
   onPortalTabChange?: (t: string) => void
   searchValue?: string
@@ -299,15 +301,17 @@ function GlobalHeader({
               ))}
             </div>
 
-            {/* Carrito */}
-            <div style={{ position: 'relative', cursor: 'pointer', flexShrink: 0 }} onClick={onIrAlCheckout}>
-              <span style={{ fontSize: 20 }}>🛒</span>
-              {carritoCount > 0 && (
-                <span style={{ position: 'absolute', top: -4, right: -4, background: 'var(--tw-terra)', color: '#fff', fontSize: 8, fontWeight: 700, borderRadius: 8, padding: '1px 5px', minWidth: 14, textAlign: 'center' }}>
-                  {carritoCount}
-                </span>
-              )}
-            </div>
+            {/* Carrito — oculto para sellers (TIPO-02) */}
+            {mostrarCarrito && (
+              <div style={{ position: 'relative', cursor: 'pointer', flexShrink: 0 }} onClick={onIrAlCheckout}>
+                <span style={{ fontSize: 20 }}>🛒</span>
+                {carritoCount > 0 && (
+                  <span style={{ position: 'absolute', top: -4, right: -4, background: 'var(--tw-terra)', color: '#fff', fontSize: 8, fontWeight: 700, borderRadius: 8, padding: '1px 5px', minWidth: 14, textAlign: 'center' }}>
+                    {carritoCount}
+                  </span>
+                )}
+              </div>
+            )}
 
             {/* Avatar */}
             {inicial ? (
@@ -724,6 +728,7 @@ const AppONE: React.FC = () => {
   useTheme()
   const isDemo = !import.meta.env.PROD && new URLSearchParams(window.location.search).get('demo') === '1'
   const { user, usuarioONE, loading, isAdmin } = useAuthONE(isDemo)
+  const esCaficultor = usuarioONE?.rol === 'seller'
 
   // Splash visible al menos SPLASH_MIN_MS desde que se abrió la página (cuenta el tiempo de carga del bundle)
   const [splashMinDone, setSplashMinDone] = useState(() => performance.now() >= SPLASH_MIN_MS)
@@ -748,6 +753,7 @@ const AppONE: React.FC = () => {
   const [cotizForm, setCotizForm] = useState({ kg: '', precioCents: '', plazo: '', mensaje: '' })
   const [cotizEnviando, setCotizEnviando] = useState(false)
   const [cotizToast, setCotizToast] = useState<{ msg: string; tipo: 'ok' | 'error' } | null>(null)
+  const [carritoBlockToast, setCarritoBlockToast] = useState(false)
 
   function showCotizToast(msg: string, tipo: 'ok' | 'error' = 'ok') {
     setCotizToast({ msg, tipo })
@@ -871,6 +877,7 @@ const AppONE: React.FC = () => {
   }, [path, usuarioONE?.uid])
 
   function irAlCarritoPortal() {
+    if (esCaficultor) return  // TIPO-02: seller no tiene carrito
     setPortalTabNeg('carrito')
     navigate('/portal')
   }
@@ -884,6 +891,12 @@ const AppONE: React.FC = () => {
   }, [carritoItems])
 
   function agregarAlCarrito(producto: ProductoONE, formato: FormatoONE = '1kg') {
+    if (esCaficultor) {
+      // TIPO-02: seller no puede comprar con su cuenta de caficultor
+      setCarritoBlockToast(true)
+      setTimeout(() => setCarritoBlockToast(false), 3500)
+      return
+    }
     setCarritoItems(prev => {
       const existente = prev.find(i => i.producto.id === producto.id && i.formato === formato)
       const siguiente = existente
@@ -967,7 +980,13 @@ const AppONE: React.FC = () => {
           onPortalTabChange={ruta === '/portal' ? setPortalTabNeg : ruta === '/caficultor-portal' ? setPortalTabCaf : undefined}
           searchValue={catalogoSearch}
           onSearchChange={setCatalogoSearch}
+          mostrarCarrito={!esCaficultor}
         />
+        {carritoBlockToast && (
+          <div style={{ position: 'fixed', bottom: 20, right: 20, background: 'rgba(239,68,68,.95)', color: '#fff', borderRadius: 10, padding: '10px 16px', fontSize: 12, fontWeight: 700, zIndex: 1000, fontFamily: 'Montserrat, sans-serif', boxShadow: '0 4px 20px rgba(0,0,0,.3)' }}>
+            Para comprar necesitas una cuenta de comprador
+          </div>
+        )}
         <style>{`
           :root { --header-h: 52px; }
           .header-search-catalog { display: block; }
