@@ -5,7 +5,6 @@
  * hasta completar los 3 documentos requeridos.
  */
 import React, { useState } from 'react'
-import { navigate } from '@/router'
 
 type DocEstado = 'pendiente' | 'subido' | 'aprobado' | 'rechazado'
 
