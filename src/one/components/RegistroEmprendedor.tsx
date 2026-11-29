@@ -340,8 +340,13 @@ const RegistroEmprendedor: React.FC<{ isDemo: boolean }> = ({ isDemo }) => {
             </div>
           </div>
 
+          {telefono && (
+            <p style={{ textAlign: 'center', fontSize: 11, color: 'var(--tw-text-muted)', margin: '0 0 6px' }}>
+              Envía desde el número que registraste: <strong style={{ color: 'var(--tw-text)' }}>{telefono}</strong>
+            </p>
+          )}
           <p style={{ textAlign: 'center', fontSize: 11, color: 'var(--tw-text-muted)', margin: '0 0 14px' }}>
-            Esperando verificación de WhatsApp… El código caduca en 3 minutos.
+            Esperando verificación… El código caduca en 3 minutos.
           </p>
 
           {isDemo && (

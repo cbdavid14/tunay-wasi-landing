@@ -1154,6 +1154,11 @@ const AuthScreen: React.FC<Props> = ({ mensajePrevia, pasoInicial = 'inicio', co
                 </div>
               </div>
 
+              {telefono && (
+                <p style={{ fontSize: 11, color: 'var(--tw-text-muted)', textAlign: 'center', marginBottom: 4 }}>
+                  Envía desde: <strong style={{ color: 'var(--tw-text)' }}>{telefono}</strong>
+                </p>
+              )}
               <p style={{ fontSize: 10, color: 'var(--tw-text-muted)', lineHeight: 1.5, textAlign: 'center', marginBottom: 12 }}>
                 Esperando confirmación… El código caduca en 3 minutos.
               </p>
