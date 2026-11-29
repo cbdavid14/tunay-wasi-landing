@@ -1076,7 +1076,7 @@ const PortalCaficultor: React.FC<Props> = ({ usuarioId: _usuarioId, caficultorId
   useEffect(() => {
     async function cargar() {
       try {
-        const [cafic, peds, prods] = await Promise.all([
+        const [cafic, peds, prods, usuario, cals] = await Promise.all([
           isDemo ? demoFetchCaficultor(caficultorId) : fetchCaficultor(caficultorId).catch(() => null),
           // Si los pedidos fallan (p.ej. índice compuesto ausente) no deben arrastrar a los productos:
           // antes Promise.all rechazaba entero y el caficultor veía "0 productos".
@@ -1086,22 +1086,22 @@ const PortalCaficultor: React.FC<Props> = ({ usuarioId: _usuarioId, caficultorId
             return [] as Awaited<ReturnType<typeof fetchPedidosByCaficultor>>
           }),
           isDemo ? demoFetchProductosByCaficultorLive(caficultorId) : fetchProductos().then(all => all.filter(p => p.caficultorId === caficultorId)),
+          // estadoKyc debe resolverse antes de setLoading(false) para evitar flash del portal
+          isDemo ? Promise.resolve(null) : fetchUsuario(caficultorId).catch(() => null),
+          isDemo ? Promise.resolve([]) : fetchCalificacionesByCaficultor(caficultorId).catch(() => []),
         ])
         setCaficultor(cafic)
         setPedidos(peds)
         setProductos(prods)
-        if (!isDemo) {
-          fetchUsuario(caficultorId).then(u => {
-            setEstadoKyc(u.estadoKyc ?? null)
-            setPerfilFiscal({
-              dni: u.caficultor?.dni,
-              tipoRegistroCaficultor: u.caficultor?.tipoRegistroCaficultor,
-              ruc: u.caficultor?.ruc,
-              rucCooperativa: u.caficultor?.rucCooperativa,
-            })
-          }).catch(() => {})
-          const cals = await fetchCalificacionesByCaficultor(caficultorId).catch(() => [])
-          setCalificaciones(cals)
+        setCalificaciones(cals as Awaited<ReturnType<typeof fetchCalificacionesByCaficultor>>)
+        if (!isDemo && usuario) {
+          setEstadoKyc(usuario.estadoKyc ?? null)
+          setPerfilFiscal({
+            dni: usuario.caficultor?.dni,
+            tipoRegistroCaficultor: usuario.caficultor?.tipoRegistroCaficultor,
+            ruc: usuario.caficultor?.ruc,
+            rucCooperativa: usuario.caficultor?.rucCooperativa,
+          })
         }
       } catch (e) {
         toast('Error al cargar datos', 'error')
