@@ -1349,7 +1349,7 @@ const PortalCaficultor: React.FC<Props> = ({ usuarioId: _usuarioId, caficultorId
     )
   }
 
-  if (estadoKyc === 'PENDING_REVIEW') {
+  if (estadoKyc === 'PENDING_REVIEW' || (!isDemo && estadoKyc !== 'ACTIVO' && estadoKyc !== 'RECHAZADO')) {
     return (
       <div style={{ minHeight: '100vh', background: 'var(--tw-bg)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 24, fontFamily: 'Montserrat, sans-serif' }}>
         <div style={{ maxWidth: 420, textAlign: 'center' }}>

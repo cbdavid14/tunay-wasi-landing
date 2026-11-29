@@ -155,8 +155,8 @@ export async function registrarCaficultor(
       foto: datos.fotoUrl ?? '',
       activo: false,
     },
+    estadoKyc: 'PENDING_REVIEW' as const,
     ...(datos.fotoDniUrl ? {
-      estadoKyc: 'PENDING_REVIEW' as const,
       fotoDniUrl: datos.fotoDniUrl,
       fotoSelfieUrl: datos.fotoSelfieUrl ?? '',
     } : {}),
