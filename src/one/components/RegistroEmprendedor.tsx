@@ -3,7 +3,8 @@
  * Flujo (iter.16): 1 paso (nombre + celular + RUC) → WhatsApp OTP → Cuenta activa
  * US-01: validación RUC SUNAT, razón social autofill, rol buyer_b2b, estadoActivacion PENDING_DOCS
  */
-import React, { useState, useRef } from 'react'
+import React, { useState, useRef, Suspense, lazy } from 'react'
+const QRCodeSVG = lazy(() => import('qrcode.react').then(m => ({ default: m.QRCodeSVG })))
 import { navigate } from '@/router'
 import { irALogin } from '../retorno'
 import { auth } from '@/shared/firebase'
@@ -279,36 +280,68 @@ const RegistroEmprendedor: React.FC<{ isDemo: boolean }> = ({ isDemo }) => {
 
   // ─── Pantalla WhatsApp OTP ────────────────────────────────────────────────────
   if (paso === 'wa_otp') {
-    // Regla 2: sessionId incluido en el mensaje → el webhook valida que coincide con codigoWaSessionId en Firestore
     const sessionId = obtenerSessionId()
     const waLink = `https://wa.me/51000000000?text=${encodeURIComponent(`${codigoWa} ${sessionId}`)}`
     return (
       <div style={{ minHeight: '100vh', background: 'var(--tw-bg)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '24px 16px', fontFamily: 'Montserrat, sans-serif' }}>
-        <div style={{ maxWidth: 420, width: '100%' }}>
+        <div style={{ maxWidth: 480, width: '100%' }}>
+
+          {/* Encabezado */}
           <div style={{ textAlign: 'center', marginBottom: 24 }}>
             <div style={{ fontSize: 48, marginBottom: 12 }}>💬</div>
             <h2 style={{ margin: '0 0 8px', fontSize: 22, color: 'var(--tw-text)', fontFamily: 'Cormorant Garamond, serif', fontWeight: 700 }}>
               Verifica tu celular
             </h2>
             <p style={{ margin: 0, fontSize: 12, color: 'var(--tw-text-muted)' }}>
-              Envía este código por WhatsApp para activar tu cuenta.
+              Envía tu código por WhatsApp — elige la opción que te sea más cómoda.
             </p>
           </div>
 
-          <div style={{ background: 'var(--tw-card)', border: '1px solid var(--tw-border)', borderRadius: 12, padding: '20px 24px', marginBottom: 20, textAlign: 'center' }}>
-            <p style={{ margin: '0 0 6px', fontSize: 10, fontWeight: 700, color: 'var(--tw-text-muted)', textTransform: 'uppercase', letterSpacing: '0.08em' }}>Tu código</p>
+          {/* Código */}
+          <div style={{ background: 'var(--tw-card)', border: '1px solid var(--tw-border)', borderRadius: 12, padding: '16px 24px', marginBottom: 20, textAlign: 'center' }}>
+            <p style={{ margin: '0 0 4px', fontSize: 10, fontWeight: 700, color: 'var(--tw-text-muted)', textTransform: 'uppercase', letterSpacing: '0.08em' }}>Tu código</p>
             <p style={{ margin: 0, fontSize: 28, fontWeight: 700, color: 'var(--tw-terra)', letterSpacing: '0.12em', fontFamily: 'monospace' }}>{codigoWa}</p>
           </div>
 
-          <a href={waLink} target="_blank" rel="noopener noreferrer" style={{
-            display: 'block', padding: 14, borderRadius: 10, textAlign: 'center',
-            background: '#25d366', color: '#fff', textDecoration: 'none', fontSize: 14, fontWeight: 700, marginBottom: 12,
-          }}>
-            Abrir WhatsApp y enviar código →
-          </a>
+          {/* Dos opciones lado a lado */}
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12, marginBottom: 16 }}>
 
-          <p style={{ textAlign: 'center', fontSize: 11, color: 'var(--tw-text-faint)', margin: '0 0 16px' }}>
-            Esperando verificación…
+            {/* Opción 1: botón directo (WhatsApp Web / Desktop) */}
+            <div style={{ background: 'var(--tw-card)', border: '1px solid var(--tw-border)', borderRadius: 12, padding: '16px 14px', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 10 }}>
+              <div style={{ fontSize: 10, fontWeight: 700, color: 'var(--tw-text-muted)', textTransform: 'uppercase', letterSpacing: '0.07em', textAlign: 'center' }}>
+                Desde esta pantalla
+              </div>
+              <div style={{ fontSize: 24 }}>💻</div>
+              <p style={{ margin: 0, fontSize: 11, color: 'var(--tw-text-muted)', textAlign: 'center', lineHeight: 1.5 }}>
+                Si tienes WhatsApp Web o la app de escritorio abierta
+              </p>
+              <a href={waLink} target="_blank" rel="noopener noreferrer" style={{
+                display: 'block', width: '100%', padding: '10px 0', borderRadius: 8, textAlign: 'center',
+                background: '#25d366', color: '#fff', textDecoration: 'none', fontSize: 12, fontWeight: 700, boxSizing: 'border-box',
+              }}>
+                Abrir WhatsApp →
+              </a>
+            </div>
+
+            {/* Opción 2: QR (escanear con el celular) */}
+            <div style={{ background: 'var(--tw-card)', border: '1px solid var(--tw-border)', borderRadius: 12, padding: '16px 14px', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 10 }}>
+              <div style={{ fontSize: 10, fontWeight: 700, color: 'var(--tw-text-muted)', textTransform: 'uppercase', letterSpacing: '0.07em', textAlign: 'center' }}>
+                Desde tu celular
+              </div>
+              <div style={{ fontSize: 24 }}>📱</div>
+              <p style={{ margin: 0, fontSize: 11, color: 'var(--tw-text-muted)', textAlign: 'center', lineHeight: 1.5 }}>
+                Escanea con la cámara — se abre WhatsApp con el código listo
+              </p>
+              <div style={{ background: '#fff', padding: 6, borderRadius: 6 }}>
+                <Suspense fallback={<div style={{ width: 90, height: 90, background: '#eee', borderRadius: 4 }} />}>
+                  <QRCodeSVG value={waLink} size={90} />
+                </Suspense>
+              </div>
+            </div>
+          </div>
+
+          <p style={{ textAlign: 'center', fontSize: 11, color: 'var(--tw-text-muted)', margin: '0 0 14px' }}>
+            Esperando verificación de WhatsApp… El código caduca en 3 minutos.
           </p>
 
           {isDemo && (

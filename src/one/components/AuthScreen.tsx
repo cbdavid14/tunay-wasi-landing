@@ -2,7 +2,8 @@
  * AuthScreen.tsx — Login para TunayWasi ONE
  * Opciones: Google Sign-In + Email/Password
  */
-import React, { useState, useEffect, useRef } from 'react'
+import React, { useState, useEffect, useRef, lazy } from 'react'
+const QRCodeSVGAuth = lazy(() => import('qrcode.react').then(m => ({ default: m.QRCodeSVG })))
 import { navigate } from '@/router'
 import { loginConGoogle, login, registrar, resetPassword } from '../authService'
 import { fetchUsuario } from '../service'
@@ -1112,39 +1113,63 @@ const AuthScreen: React.FC<Props> = ({ mensajePrevia, pasoInicial = 'inicio', co
         )}
 
         {/* ── WhatsApp OTP — verificación celular (B2C registro / login) ── */}
-        {paso === 'wa_otp' && (
-          <div style={{ width: '100%', maxWidth: 340, display: 'flex', flexDirection: 'column', alignItems: 'center', textAlign: 'center' }}>
-            <div style={{ fontSize: 48, marginBottom: 12 }}>💬</div>
-            <h2 style={{ margin: '0 0 8px', fontSize: 24, fontFamily: 'Cormorant Garamond, serif', color: 'var(--tw-text)', fontWeight: 700 }}>Verifica tu celular</h2>
-            <p style={{ fontSize: 12, color: 'var(--tw-text-muted)', marginBottom: 24, lineHeight: 1.6 }}>
-              Envía este código por WhatsApp al número de TunayWasi para confirmar tu cuenta.
-            </p>
-            <div style={{ width: '100%', padding: '16px 20px', borderRadius: 12, background: 'rgba(var(--tw-terra-rgb, 139, 90, 60), 0.08)', border: '1px solid var(--tw-terra)', marginBottom: 20 }}>
-              <div style={{ fontSize: 10, color: 'var(--tw-text-muted)', textTransform: 'uppercase', letterSpacing: '0.08em', marginBottom: 6 }}>Tu código de verificación</div>
-              <div style={{ fontSize: 28, fontWeight: 800, letterSpacing: '0.12em', color: 'var(--tw-terra)', fontFamily: 'Montserrat, sans-serif' }}>{codigoWa || 'CAFE-0000'}</div>
+        {paso === 'wa_otp' && (() => {
+          const waLink = `https://wa.me/51000000000?text=${encodeURIComponent(`${codigoWa || 'CAFE-00000000'} ${obtenerSessionIdAuth()}`)}`
+          return (
+            <div style={{ width: '100%', maxWidth: 440, display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
+              <div style={{ fontSize: 48, marginBottom: 12 }}>💬</div>
+              <h2 style={{ margin: '0 0 8px', fontSize: 24, fontFamily: 'Cormorant Garamond, serif', color: 'var(--tw-text)', fontWeight: 700, textAlign: 'center' }}>Verifica tu celular</h2>
+              <p style={{ fontSize: 12, color: 'var(--tw-text-muted)', marginBottom: 20, lineHeight: 1.6, textAlign: 'center' }}>
+                Elige la opción más cómoda para enviar tu código.
+              </p>
+
+              {/* Código */}
+              <div style={{ width: '100%', padding: '14px 20px', borderRadius: 12, background: 'rgba(139,90,60,0.08)', border: '1px solid var(--tw-terra)', marginBottom: 16, textAlign: 'center' }}>
+                <div style={{ fontSize: 10, color: 'var(--tw-text-muted)', textTransform: 'uppercase', letterSpacing: '0.08em', marginBottom: 6 }}>Tu código</div>
+                <div style={{ fontSize: 28, fontWeight: 800, letterSpacing: '0.12em', color: 'var(--tw-terra)', fontFamily: 'Montserrat, sans-serif' }}>{codigoWa || 'CAFE-00000000'}</div>
+              </div>
+
+              {/* Dos opciones */}
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, width: '100%', marginBottom: 14 }}>
+                {/* Opción 1: WhatsApp Web / Desktop */}
+                <div style={{ border: '1px solid var(--tw-border)', borderRadius: 12, padding: '14px 12px', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 8 }}>
+                  <div style={{ fontSize: 10, fontWeight: 700, color: 'var(--tw-text-muted)', textTransform: 'uppercase', letterSpacing: '0.07em', textAlign: 'center' }}>Desde esta pantalla</div>
+                  <div style={{ fontSize: 22 }}>💻</div>
+                  <p style={{ margin: 0, fontSize: 10, color: 'var(--tw-text-muted)', textAlign: 'center', lineHeight: 1.5 }}>WhatsApp Web o app de escritorio abierta</p>
+                  <a href={waLink} target="_blank" rel="noopener noreferrer"
+                    style={{ display: 'block', width: '100%', padding: '9px 0', borderRadius: 8, textAlign: 'center', background: '#25D366', color: '#fff', textDecoration: 'none', fontSize: 11, fontWeight: 700, boxSizing: 'border-box' }}>
+                    Abrir WhatsApp →
+                  </a>
+                </div>
+                {/* Opción 2: QR para escanear con el celular */}
+                <div style={{ border: '1px solid var(--tw-border)', borderRadius: 12, padding: '14px 12px', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 8 }}>
+                  <div style={{ fontSize: 10, fontWeight: 700, color: 'var(--tw-text-muted)', textTransform: 'uppercase', letterSpacing: '0.07em', textAlign: 'center' }}>Desde tu celular</div>
+                  <div style={{ fontSize: 22 }}>📱</div>
+                  <p style={{ margin: 0, fontSize: 10, color: 'var(--tw-text-muted)', textAlign: 'center', lineHeight: 1.5 }}>Escanea con la cámara — código prellenado</p>
+                  <div style={{ background: '#fff', padding: 5, borderRadius: 6 }}>
+                    <React.Suspense fallback={<div style={{ width: 80, height: 80, background: '#eee', borderRadius: 4 }} />}>
+                      <QRCodeSVGAuth value={waLink} size={80} />
+                    </React.Suspense>
+                  </div>
+                </div>
+              </div>
+
+              <p style={{ fontSize: 10, color: 'var(--tw-text-muted)', lineHeight: 1.5, textAlign: 'center', marginBottom: 12 }}>
+                Esperando confirmación… El código caduca en 3 minutos.
+              </p>
+              {isDemo && (
+                <button
+                  onClick={() => {
+                    completarOnboarding('demo', rolRegistro || 'buyer_b2c', flujoOnb !== 'desconocido' ? flujoOnb : 'b2c', 'whatsapp')
+                    setPaso('verifica_correo')
+                  }}
+                  style={{ width: '100%', padding: '11px', borderRadius: 10, border: '1px dashed var(--tw-border)', background: 'transparent', color: 'var(--tw-text-muted)', fontSize: 11, fontWeight: 600, fontFamily: 'Montserrat, sans-serif', cursor: 'pointer', marginBottom: 10 }}
+                >Simular verificación (demo)</button>
+              )}
+              <button onClick={() => { setError(null); setPaso('cuenta_email') }} style={{ background: 'none', border: 'none', color: 'var(--tw-text-muted)', cursor: 'pointer', fontSize: 11, padding: 0 }}>← Cambiar número</button>
             </div>
-            <a
-              href={`https://wa.me/51000000000?text=${encodeURIComponent(`${codigoWa || 'CAFE-00000000'} ${obtenerSessionIdAuth()}`)}`}
-              target="_blank" rel="noopener noreferrer"
-              style={{ display: 'block', width: '100%', padding: '14px', borderRadius: 10, border: 'none', background: '#25D366', color: '#fff', fontSize: 13, fontWeight: 700, fontFamily: 'Montserrat, sans-serif', cursor: 'pointer', textDecoration: 'none', marginBottom: 12, boxSizing: 'border-box' }}
-            >
-              Abrir WhatsApp y enviar código →
-            </a>
-            {isDemo && (
-              <button
-                onClick={() => {
-                  completarOnboarding('demo', rolRegistro || 'buyer_b2c', flujoOnb !== 'desconocido' ? flujoOnb : 'b2c', 'whatsapp')
-                  setPaso('verifica_correo')
-                }}
-                style={{ width: '100%', padding: '12px', borderRadius: 10, border: '1px dashed var(--tw-border)', background: 'transparent', color: 'var(--tw-text-muted)', fontSize: 11, fontWeight: 600, fontFamily: 'Montserrat, sans-serif', cursor: 'pointer', marginBottom: 12 }}
-              >Simular verificación (demo)</button>
-            )}
-            <p style={{ fontSize: 10, color: 'var(--tw-text-muted)', lineHeight: 1.5 }}>
-              Esperando confirmación de WhatsApp… El código caduca en 10 minutos.
-            </p>
-            <button onClick={() => { setError(null); setPaso('cuenta_email') }} style={{ background: 'none', border: 'none', color: 'var(--tw-text-muted)', cursor: 'pointer', fontSize: 11, marginTop: 16, padding: 0 }}>← Cambiar número</button>
-          </div>
-        )}
+          )
+        })()}
 
         {/* ── Email login / registro / reset ── */}
         {(paso === 'email_login' || paso === 'email_registro' || paso === 'reset') && (
