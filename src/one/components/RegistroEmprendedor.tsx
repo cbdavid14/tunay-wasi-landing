@@ -3,13 +3,13 @@
  * Flujo (iter.16): 1 paso (nombre + celular + RUC) → WhatsApp OTP → Cuenta activa
  * US-01: validación RUC SUNAT, razón social autofill, rol buyer_b2b, estadoActivacion PENDING_DOCS
  */
-import React, { useState, useRef, Suspense, lazy } from 'react'
+import React, { useState, useRef, useEffect, Suspense, lazy } from 'react'
 const QRCodeSVG = lazy(() => import('qrcode.react').then(m => ({ default: m.QRCodeSVG })))
 import { navigate } from '@/router'
 import { irALogin } from '../retorno'
 import { auth } from '@/shared/firebase'
 import { db } from '@/shared/firebase'
-import { doc, setDoc, serverTimestamp } from 'firebase/firestore'
+import { doc, setDoc, serverTimestamp, onSnapshot } from 'firebase/firestore'
 import { claveRuc, errorFormatoRuc } from '../documentos'
 import { completarOnboarding, useOnboardingTracking } from '../onboarding'
 import { signInAnonymously } from 'firebase/auth'
@@ -144,6 +144,8 @@ const RegistroEmprendedor: React.FC<{ isDemo: boolean }> = ({ isDemo }) => {
   const [razonSocial, setRazonSocial] = useState('')
   const [rucEstado, setRucEstado] = useState<RucEstado>('idle')
   const [codigoWa, setCodigoWa] = useState('')
+  const [uidRegistrado, setUidRegistrado] = useState<string | null>(null)
+  const [errorNumero, setErrorNumero] = useState<string | null>(null)
 
   // Estado general
   // GAP-F01-16: quien ya eligió "Negocio" (?tipo=negocio) no vuelve a ver Persona/Negocio
@@ -157,6 +159,22 @@ const RegistroEmprendedor: React.FC<{ isDemo: boolean }> = ({ isDemo }) => {
     paso === 0 ? 'desconocido' : 'b2b', 'whatsapp', error)
 
   const rucTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+
+  // Listener Firestore: detecta telefonoVerificado:true o codigoWaError del Lambda
+  useEffect(() => {
+    if (paso !== 'wa_otp' || !uidRegistrado || isDemo) return
+    const ref = doc(db, 'one_usuarios', uidRegistrado)
+    const unsub = onSnapshot(ref, snap => {
+      const data = snap.data()
+      if (!data) return
+      if (data.telefonoVerificado === true) {
+        setPaso('confirmacion')
+      } else if (data.codigoWaError === 'numero_incorrecto') {
+        setErrorNumero(data.codigoWaErrorRemitente ?? 'otro número')
+      }
+    })
+    return unsub
+  }, [paso, uidRegistrado, isDemo])
 
   // ─── Selección de tipo ───────────────────────────────────────────────────────
   function handleConfirmTipo() {
@@ -238,6 +256,7 @@ const RegistroEmprendedor: React.FC<{ isDemo: boolean }> = ({ isDemo }) => {
         // Crear cuenta anónima en Firebase Auth; el webhook WhatsApp la vincula con teléfono
         const cred = await signInAnonymously(auth)
         const uid = cred.user.uid
+        setUidRegistrado(uid)
         // Regla 3: codigoWaExpira = ahora + 3 min; Lambda rechaza si Timestamp.now() > expira
         // Regla 2: sessionId = UUID del navegador; Lambda verifica que el mensaje incluya este valor
         // Regla 1: webhook valida X-Hub-Signature-256 (responsabilidad del Lambda /wa/callback)
@@ -333,9 +352,18 @@ const RegistroEmprendedor: React.FC<{ isDemo: boolean }> = ({ isDemo }) => {
             </p>
           </div>
 
-          <p style={{ textAlign: 'center', fontSize: 11, color: 'var(--tw-text-muted)', margin: 0 }}>
-            Esperando verificación… El código caduca en 3 minutos.
-          </p>
+          {errorNumero ? (
+            <div style={{ width: '100%', padding: '10px 14px', borderRadius: 8, background: 'rgba(239,68,68,0.08)', border: '1px solid rgba(239,68,68,0.3)', textAlign: 'center' }}>
+              <p style={{ margin: 0, fontSize: 12, color: '#ef4444', lineHeight: 1.6 }}>
+                ⚠️ Detectamos el mensaje desde <strong>{errorNumero}</strong>.<br />
+                Envía el código desde <strong>{telefono}</strong>.
+              </p>
+            </div>
+          ) : (
+            <p style={{ textAlign: 'center', fontSize: 11, color: 'var(--tw-text-muted)', margin: 0 }}>
+              Esperando verificación… El código caduca en 3 minutos.
+            </p>
+          )}
 
           {isDemo && (
             <button onClick={handleSimularOtp} style={{
