@@ -20,7 +20,7 @@ export type PuertaOnboarding = 'P1' | 'P2' | 'P3' | 'directo'
 export type PasoOnboarding =
   | 'bienvenida' | 'email_login' | 'quien_eres' | 'selector_tipo'
   | 'cuenta' | 'identidad' | 'empresa' | 'finca' | 'revision' | 'confirmacion'
-export type MetodoOnboarding = 'email' | 'google'
+export type MetodoOnboarding = 'email' | 'google' | 'whatsapp'
 export type CodigoErrorOnboarding =
   | 'dni_duplicado' | 'ruc_duplicado' | 'email_en_uso' | 'credenciales' | 'google_cancelado' | 'red' | 'validacion' | 'otro'
 

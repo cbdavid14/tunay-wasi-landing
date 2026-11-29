@@ -1,0 +1,66 @@
+name: Activación B2B — Job nocturno
+
+on:
+  schedule:
+    # 03:00 Lima (UTC-5) = 08:00 UTC
+    - cron: '0 8 * * *'
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Dry run (no escribe a Firestore)'
+        required: false
+        default: 'false'
+        type: choice
+        options: ['false', 'true']
+      uid:
+        description: 'UID específico (opcional — solo procesa esa cuenta)'
+        required: false
+        default: ''
+
+jobs:
+  activacion-b2b:
+    name: Revisar documentos B2B
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          ref: qa_one
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+        working-directory: scripts/activacion-b2b
+
+      - name: Self-test
+        run: npm test -- --reporter=dot
+        working-directory: scripts/activacion-b2b
+        env:
+          NODE_ENV: test
+
+      - name: Run activacion-b2b
+        run: |
+          ARGS=""
+          if [ "${{ github.event.inputs.dry_run }}" = "true" ]; then ARGS="$ARGS --dry-run"; fi
+          if [ -n "${{ github.event.inputs.uid }}" ]; then ARGS="$ARGS --uid ${{ github.event.inputs.uid }}"; fi
+          node index.js $ARGS
+        working-directory: scripts/activacion-b2b
+        env:
+          FIREBASE_PROJECT_ID: ${{ secrets.FIREBASE_PROJECT_ID }}
+          FIREBASE_CLIENT_EMAIL: ${{ secrets.FIREBASE_CLIENT_EMAIL }}
+          FIREBASE_PRIVATE_KEY: ${{ secrets.FIREBASE_PRIVATE_KEY }}
+          CLOUDINARY_CLOUD_NAME: ${{ secrets.CLOUDINARY_CLOUD_NAME }}
+          CLOUDINARY_API_KEY: ${{ secrets.CLOUDINARY_API_KEY }}
+          CLOUDINARY_API_SECRET: ${{ secrets.CLOUDINARY_API_SECRET }}
+          AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          AWS_REGION: us-east-1
+          WHATSAPP_NOTIFY_TOKEN: ${{ secrets.WHATSAPP_NOTIFY_TOKEN }}
+          SUNAT_PADRON_URL: https://www.sunat.gob.pe/descargaPRR/mrc137_padron_reducido.html

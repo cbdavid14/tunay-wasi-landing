@@ -1,22 +1,22 @@
 /**
  * RegistroEmprendedor.tsx — Registro B2B comprador (buyer_b2b)
- * Flujo: Paso 1 (cuenta) → Paso 2 (empresa/RUC) → Paso 3 (resumen) → Confirmación
- * US-01: validación RUC SUNAT, razón social autofill, rol buyer_b2b
+ * Flujo (iter.16): 1 paso (nombre + celular + RUC) → WhatsApp OTP → Cuenta activa
+ * US-01: validación RUC SUNAT, razón social autofill, rol buyer_b2b, estadoActivacion PENDING_DOCS
  */
 import React, { useState, useRef } from 'react'
 import { navigate } from '@/router'
 import { irALogin } from '../retorno'
-import { registrar } from '../authService'
 import { auth } from '@/shared/firebase'
 import { db } from '@/shared/firebase'
 import { doc, setDoc, serverTimestamp } from 'firebase/firestore'
-import { claveRuc, errorFormatoRuc, esDocumentoDuplicado, DocumentoDuplicadoError } from '../documentos'
+import { claveRuc, errorFormatoRuc } from '../documentos'
 import { completarOnboarding, useOnboardingTracking } from '../onboarding'
+import { signInAnonymously } from 'firebase/auth'
 
 // REG-04: comprador B2B con RUC 10 (persona natural con negocio) o 20 (persona jurídica)
 const PREFIJOS_RUC_B2B = ['10', '20'] as const
 
-type Paso = 0 | 1 | 2 | 3 | 'confirmacion'
+type Paso = 0 | 1 | 'wa_otp' | 'confirmacion'
 type RucEstado = 'idle' | 'checking' | 'ok' | 'err'
 
 const inputStyle: React.CSSProperties = {
@@ -52,17 +52,10 @@ const labelStyle: React.CSSProperties = {
 
 // ─── Barra de progreso ────────────────────────────────────────────────────────
 const ProgressBar: React.FC<{ paso: Paso }> = ({ paso }) => {
-  const actual = paso === 'confirmacion' ? 4 : (paso as number)
   if (paso === 0) return null
   return (
     <div style={{ display: 'flex', gap: 6, marginBottom: 28 }}>
-      {[1, 2, 3].map(p => (
-        <div key={p} style={{
-          flex: 1, height: 3, borderRadius: 2,
-          background: p <= actual ? 'var(--tw-terra)' : 'var(--tw-border)',
-          transition: 'background 0.3s',
-        }} />
-      ))}
+      <div style={{ flex: 1, height: 3, borderRadius: 2, background: 'var(--tw-terra)' }} />
     </div>
   )
 }
@@ -143,20 +136,13 @@ function consultarSunat(ruc: string): Promise<{ ok: boolean; razonSocial: string
 
 // ─── Componente principal ─────────────────────────────────────────────────────
 const RegistroEmprendedor: React.FC<{ isDemo: boolean }> = ({ isDemo }) => {
-  // Paso 1 — Cuenta
+  // Paso 1 — Datos (nombre del representante + celular + RUC)
   const [nombre, setNombre] = useState('')
-  const [email, setEmail] = useState('')
   const [telefono, setTelefono] = useState('')
-  const [password, setPassword] = useState('')
-  const [passwordConfirm, setPasswordConfirm] = useState('')
-
-  // Paso 2 — Empresa
   const [ruc, setRuc] = useState('')
   const [razonSocial, setRazonSocial] = useState('')
-  const [dirFiscal, setDirFiscal] = useState('')
-  const [mismaDirFiscal, setMismaDirFiscal] = useState(true)
-  const [dirEnvio, setDirEnvio] = useState('')
   const [rucEstado, setRucEstado] = useState<RucEstado>('idle')
+  const [codigoWa, setCodigoWa] = useState('')
 
   // Estado general
   // GAP-F01-16: quien ya eligió "Negocio" (?tipo=negocio) no vuelve a ver Persona/Negocio
@@ -166,8 +152,8 @@ const RegistroEmprendedor: React.FC<{ isDemo: boolean }> = ({ isDemo }) => {
   const [error, setError] = useState<string | null>(null)
   // Embudo de onboarding (iter.16) — antes de cualquier return
   useOnboardingTracking(
-    paso === 0 ? 'selector_tipo' : paso === 1 ? 'cuenta' : paso === 2 ? 'empresa' : paso === 3 ? 'revision' : 'confirmacion',
-    paso === 0 ? 'desconocido' : 'b2b', 'email', error)
+    paso === 0 ? 'selector_tipo' : paso === 1 ? 'cuenta' : paso === 'wa_otp' ? 'cuenta' : 'confirmacion',
+    paso === 0 ? 'desconocido' : 'b2b', 'whatsapp', error)
 
   const rucTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
 
@@ -208,91 +194,51 @@ const RegistroEmprendedor: React.FC<{ isDemo: boolean }> = ({ isDemo }) => {
 
   // ─── Validaciones ────────────────────────────────────────────────────────────
   function validarPaso1(): string | null {
-    if (!nombre.trim()) return 'Ingresa tu nombre de contacto.'
-    if (!email.includes('@')) return 'Ingresa un email válido.'
-    if (!telefono.trim()) return 'Ingresa tu teléfono.'
-    if (password.length < 8) return 'La contraseña debe tener al menos 8 caracteres.'
-    if (!/\d/.test(password)) return 'La contraseña debe incluir al menos 1 número.'
-    if (password !== passwordConfirm) return 'Las contraseñas no coinciden.'
-    return null
-  }
-
-  function validarPaso2(): string | null {
+    if (!nombre.trim()) return 'Ingresa el nombre del representante.'
+    if (!telefono.trim()) return 'Ingresa tu número de celular (WhatsApp).'
     const errFormato = errorFormatoRuc(ruc, PREFIJOS_RUC_B2B)
     if (errFormato) return errFormato
     if (rucEstado === 'checking') return 'Esperando verificación SUNAT...'
     if (rucEstado === 'err') return 'RUC no encontrado en SUNAT — revisa el número.'
     if (rucEstado !== 'ok') return 'Verifica el RUC antes de continuar.'
-    if (!dirFiscal.trim()) return 'Ingresa la dirección fiscal.'
-    if (!mismaDirFiscal && !dirEnvio.trim()) return 'Ingresa la dirección de envío.'
     return null
   }
 
-  function handlePaso1() {
-    const err = validarPaso1()
-    if (err) { setError(err); return }
-    setError(null); setPaso(2)
-  }
-
-  function handlePaso2() {
-    const err = validarPaso2()
-    if (err) { setError(err); return }
-    setError(null); setPaso(3)
+  function generarCodigoWa(): string {
+    const n = Math.floor(1000 + Math.random() * 9000)
+    return `CAFE-${n}`
   }
 
   async function handleRegistrar() {
+    const err = validarPaso1()
+    if (err) { setError(err); return }
     setEnviando(true); setError(null)
     try {
+      const codigo = generarCodigoWa()
+      setCodigoWa(codigo)
       if (!isDemo) {
-        let uid: string | undefined
-        try {
-          // REG-02: el RUC se reserva como RUC_<ruc>; si ya existe se aborta el alta
-          await registrar(email, password, nombre, 'buyer_b2b', [claveRuc(ruc)])
-          uid = auth.currentUser?.uid
-        } catch (e: unknown) {
-          const msg = String((e as { message?: string })?.message ?? e)
-          if (esDocumentoDuplicado(e)) {
-            setError((e as DocumentoDuplicadoError).message)
-            setEnviando(false); return
-          }
-          if (msg.includes('email-already-in-use')) {
-            setError('Ya existe una cuenta con ese email. ¿Quieres iniciar sesión?')
-            setEnviando(false); return
-          }
-          throw e
-        }
-        // Esperar a que Firebase propague el currentUser si no llega inmediato
-        if (!uid) {
-          await new Promise(r => setTimeout(r, 800))
-          uid = auth.currentUser?.uid
-        }
-        if (!uid) {
-          setError('No se pudo obtener el usuario. Intenta de nuevo.')
-          setEnviando(false); return
-        }
+        // Crear cuenta anónima en Firebase Auth; el webhook WhatsApp la vincula con teléfono
+        const cred = await signInAnonymously(auth)
+        const uid = cred.user.uid
         await setDoc(doc(db, 'one_usuarios', uid), {
           nombre,
           telefono,
           rol: 'buyer_b2b',
-          negocio: {
-            distritoLocal: '',
-            etapa: 'planificando',
-            pedidoIds: [],
-          },
+          telefonoVerificado: false,
+          codigoWa: codigo,
           empresa: {
             ruc,
             razonSocial,
-            dirFiscal,
-            dirEnvio: mismaDirFiscal ? dirFiscal : dirEnvio,
-            estadoAprobacion: 'PENDING_APPROVAL',
-            // GAP-12: usar serverTimestamp() en lugar de new Date().toISOString()
+            estadoActivacion: 'PENDING_DOCS',
             solicitudAt: serverTimestamp(),
           },
+          negocio: { distritoLocal: '', etapa: 'planificando', pedidoIds: [] },
+          documentos: [claveRuc(ruc)],
           updatedAt: serverTimestamp(),
         }, { merge: true })
-        completarOnboarding(uid, 'buyer_b2b', 'b2b', 'email')
+        completarOnboarding(uid, 'buyer_b2b', 'b2b', 'whatsapp')
       }
-      setPaso('confirmacion')
+      setPaso('wa_otp')
     } catch (e: unknown) {
       const msg = String((e as { message?: string })?.message ?? e)
       setError(`Error al registrar: ${msg}`)
@@ -301,8 +247,65 @@ const RegistroEmprendedor: React.FC<{ isDemo: boolean }> = ({ isDemo }) => {
     }
   }
 
-  // ─── Pantalla confirmación (PENDING_APPROVAL) ────────────────────────────────
+  async function handleSimularOtp() {
+    if (!isDemo) return
+    // Demo: simula que el webhook validó el OTP → cuenta activa
+    await new Promise(r => setTimeout(r, 600))
+    setPaso('confirmacion')
+  }
+
+  // ─── Pantalla WhatsApp OTP ────────────────────────────────────────────────────
+  if (paso === 'wa_otp') {
+    const waLink = `https://wa.me/51000000000?text=${encodeURIComponent(codigoWa)}`
+    return (
+      <div style={{ minHeight: '100vh', background: 'var(--tw-bg)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '24px 16px', fontFamily: 'Montserrat, sans-serif' }}>
+        <div style={{ maxWidth: 420, width: '100%' }}>
+          <div style={{ textAlign: 'center', marginBottom: 24 }}>
+            <div style={{ fontSize: 48, marginBottom: 12 }}>💬</div>
+            <h2 style={{ margin: '0 0 8px', fontSize: 22, color: 'var(--tw-text)', fontFamily: 'Cormorant Garamond, serif', fontWeight: 700 }}>
+              Verifica tu celular
+            </h2>
+            <p style={{ margin: 0, fontSize: 12, color: 'var(--tw-text-muted)' }}>
+              Envía este código por WhatsApp para activar tu cuenta.
+            </p>
+          </div>
+
+          <div style={{ background: 'var(--tw-card)', border: '1px solid var(--tw-border)', borderRadius: 12, padding: '20px 24px', marginBottom: 20, textAlign: 'center' }}>
+            <p style={{ margin: '0 0 6px', fontSize: 10, fontWeight: 700, color: 'var(--tw-text-muted)', textTransform: 'uppercase', letterSpacing: '0.08em' }}>Tu código</p>
+            <p style={{ margin: 0, fontSize: 28, fontWeight: 700, color: 'var(--tw-terra)', letterSpacing: '0.12em', fontFamily: 'monospace' }}>{codigoWa}</p>
+          </div>
+
+          <a href={waLink} target="_blank" rel="noopener noreferrer" style={{
+            display: 'block', padding: 14, borderRadius: 10, textAlign: 'center',
+            background: '#25d366', color: '#fff', textDecoration: 'none', fontSize: 14, fontWeight: 700, marginBottom: 12,
+          }}>
+            Abrir WhatsApp y enviar código →
+          </a>
+
+          <p style={{ textAlign: 'center', fontSize: 11, color: 'var(--tw-text-faint)', margin: '0 0 16px' }}>
+            Esperando verificación…
+          </p>
+
+          {isDemo && (
+            <button onClick={handleSimularOtp} style={{
+              width: '100%', padding: 11, borderRadius: 10, border: '1px dashed var(--tw-terra)',
+              background: 'transparent', color: 'var(--tw-terra)', fontSize: 12, fontWeight: 700, cursor: 'pointer',
+            }}>
+              Simular verificación (demo)
+            </button>
+          )}
+        </div>
+      </div>
+    )
+  }
+
+  // ─── Pantalla confirmación (cuenta activa + PENDING_DOCS) ─────────────────────
   if (paso === 'confirmacion') {
+    const pasos = [
+      { n: 1, titulo: 'Datos de empresa', desc: 'RUC → auto-completa razón social, valida en SUNAT' },
+      { n: 2, titulo: 'Identidad del representante', desc: 'DNI + nombre del encargado + foto/documento del DNI' },
+      { n: 3, titulo: 'Ficha RUC', desc: 'PDF o foto — confirma que la empresa existe' },
+    ]
     return (
       <div style={{ minHeight: '100vh', background: 'var(--tw-bg)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '24px 16px', fontFamily: 'Montserrat, sans-serif' }}>
         <div style={{ maxWidth: 480, width: '100%' }}>
@@ -313,42 +316,36 @@ const RegistroEmprendedor: React.FC<{ isDemo: boolean }> = ({ isDemo }) => {
               display: 'flex', alignItems: 'center', justifyContent: 'center',
               margin: '0 auto 18px', fontSize: 32, color: 'var(--tw-sage)',
             }}>✓</div>
-            {/* GAP-13: badge PENDING_APPROVAL en vez de "buyer_b2b · RUC verificado" */}
-            <div style={{ display: 'inline-flex', alignItems: 'center', gap: 5, padding: '3px 10px', borderRadius: 20, background: 'rgba(212,168,0,.12)', border: '1px solid rgba(212,168,0,.4)', fontSize: 10, fontWeight: 700, color: '#d4a800', marginBottom: 16 }}>
-              En revisión · PENDING_APPROVAL
+            <div style={{ display: 'inline-flex', alignItems: 'center', gap: 5, padding: '3px 10px', borderRadius: 20, background: 'rgba(143,175,138,.12)', border: '1px solid rgba(143,175,138,.4)', fontSize: 10, fontWeight: 700, color: 'var(--tw-sage)', marginBottom: 16 }}>
+              Negocio · Cuenta activa
             </div>
             <h2 style={{ margin: '0 0 6px', fontSize: 22, color: 'var(--tw-text)', fontFamily: 'Cormorant Garamond, serif', fontWeight: 700 }}>
-              ¡Solicitud enviada!
+              ¡Bienvenido/a!
             </h2>
-            <p style={{ margin: '0 0 4px', fontSize: 13, color: 'var(--tw-text-muted)' }}>{razonSocial || nombre}</p>
-            <p style={{ margin: '0 0 20px', fontSize: 11, color: 'var(--tw-text-faint)' }}>RUC {ruc} · Verificado SUNAT</p>
+            <p style={{ margin: '0 0 4px', fontSize: 13, color: 'var(--tw-text-muted)' }}>Tu cuenta está activa.</p>
+            <p style={{ margin: '0 0 20px', fontSize: 11, color: 'var(--tw-text-faint)' }}>Puedes explorar el portal desde ya.</p>
           </div>
 
-          {/* Banner estado pendiente */}
-          <div style={{ background: 'rgba(212,168,0,.08)', border: '1px solid rgba(212,168,0,.3)', borderRadius: 12, padding: '16px 18px', marginBottom: 20, textAlign: 'left' }}>
-            <p style={{ margin: '0 0 6px', fontSize: 12, fontWeight: 700, color: '#d4a800' }}>¿Qué pasa ahora?</p>
-            <ul style={{ margin: 0, paddingLeft: 18, fontSize: 11, color: 'var(--tw-text-muted)', lineHeight: 1.7 }}>
-              <li>Nuestro equipo revisará tus datos en <strong>1-2 días hábiles</strong></li>
-              <li>Recibirás un email de aprobación en <strong>{email || 'tu correo'}</strong></li>
-              <li>Una vez aprobado tendrás acceso a lotes TYPE_A y precios por volumen</li>
-            </ul>
+          {/* Banner activación ventas mayoristas */}
+          <div style={{ background: 'rgba(201,110,75,.06)', border: '1px solid rgba(201,110,75,.25)', borderRadius: 12, padding: '16px 18px', marginBottom: 20 }}>
+            <p style={{ margin: '0 0 12px', fontSize: 12, fontWeight: 700, color: 'var(--tw-terra)' }}>📋 Para activar ventas mayoristas</p>
+            {pasos.map(p => (
+              <div key={p.n} style={{ display: 'flex', gap: 10, alignItems: 'flex-start', marginBottom: p.n < 3 ? 10 : 0 }}>
+                <div style={{ width: 22, height: 22, borderRadius: '50%', background: 'var(--tw-terra)', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 11, fontWeight: 700, flexShrink: 0 }}>{p.n}</div>
+                <div>
+                  <p style={{ margin: '0 0 1px', fontSize: 11, fontWeight: 700, color: 'var(--tw-text)' }}>{p.titulo}</p>
+                  <p style={{ margin: 0, fontSize: 10, color: 'var(--tw-text-muted)', lineHeight: 1.4 }}>{p.desc}</p>
+                </div>
+              </div>
+            ))}
           </div>
 
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-            <a href="/portal" onClick={(e) => { e.preventDefault(); navigate('/portal') }} style={{
-              display: 'block', padding: 14, borderRadius: 10, textAlign: 'center',
-              background: 'var(--tw-terra)', color: '#fff', textDecoration: 'none', fontSize: 14, fontWeight: 700,
-            }}>
-              Ver mi estado →
-            </a>
-            <a href="/" onClick={(e) => { e.preventDefault(); navigate('/') }} style={{
-              display: 'block', padding: 12, borderRadius: 10, textAlign: 'center',
-              background: 'none', border: '1px solid var(--tw-border)', color: 'var(--tw-text-muted)',
-              textDecoration: 'none', fontSize: 13, fontWeight: 600,
-            }}>
-              Explorar catálogo (solo lectura)
-            </a>
-          </div>
+          <a href="/portal" onClick={(e) => { e.preventDefault(); navigate('/portal') }} style={{
+            display: 'block', padding: 14, borderRadius: 10, textAlign: 'center',
+            background: 'var(--tw-terra)', color: '#fff', textDecoration: 'none', fontSize: 14, fontWeight: 700,
+          }}>
+            Ir al portal →
+          </a>
         </div>
       </div>
     )
@@ -362,7 +359,7 @@ const RegistroEmprendedor: React.FC<{ isDemo: boolean }> = ({ isDemo }) => {
           <a href="/" onClick={(e) => { e.preventDefault(); navigate('/') }} style={{ fontSize: 12, color: 'var(--tw-text-muted)', textDecoration: 'none' }}>← Volver al catálogo</a>
         ) : (
           <button
-            onClick={() => { setError(null); setPaso(p => (p === 3 ? 2 : p === 2 ? 1 : 0)) }}
+            onClick={() => { setError(null); setPaso(p => (p === 'wa_otp' ? 1 : p === 1 ? 0 : 0)) }}
             style={{ background: 'none', border: 'none', color: 'var(--tw-text-muted)', fontSize: 12, cursor: 'pointer', padding: 0 }}
           >
             ← Volver
@@ -429,7 +426,7 @@ const RegistroEmprendedor: React.FC<{ isDemo: boolean }> = ({ isDemo }) => {
 
               {tipo && (
                 <p style={{ margin: '0 0 14px', fontSize: 11, color: 'var(--tw-sage)', textAlign: 'center' }}>
-                  {tipo === 'b2b' ? '→ Flujo B2B: cuenta + RUC + resumen' : '→ Flujo B2C: cuenta + DNI + dirección opcional'}
+                  {tipo === 'b2b' ? '→ Flujo B2B: nombre + celular + RUC → WhatsApp OTP' : '→ Flujo B2C: nombre + celular → WhatsApp OTP'}
                 </p>
               )}
 
@@ -451,59 +448,22 @@ const RegistroEmprendedor: React.FC<{ isDemo: boolean }> = ({ isDemo }) => {
             </div>
           )}
 
-          {/* ── PASO 1: Cuenta ── */}
+          {/* ── PASO 1: Datos (nombre + celular + RUC) ── */}
           {paso === 1 && (
             <div>
-              <p style={{ margin: '0 0 6px', fontSize: 10, fontWeight: 700, color: 'var(--tw-sage)', textTransform: 'uppercase', letterSpacing: '0.1em' }}>Paso 1 de 3</p>
+              <p style={{ margin: '0 0 6px', fontSize: 10, fontWeight: 700, color: 'var(--tw-sage)', textTransform: 'uppercase', letterSpacing: '0.1em' }}>Negocio · Paso 1 de 1</p>
               <h1 style={{ margin: '0 0 4px', fontSize: 24, color: 'var(--tw-text)', fontFamily: 'Cormorant Garamond, serif', fontWeight: 700 }}>Crea tu cuenta</h1>
               <p style={{ margin: '0 0 24px', fontSize: 12, color: 'var(--tw-text-muted)' }}>Acceso al catálogo de lotes TYPE_A y precios por volumen.</p>
 
               <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
                 <div>
-                  <label style={labelStyle}>Nombre de contacto <span style={{ color: 'var(--tw-terra)' }}>*</span></label>
+                  <label style={labelStyle}>Nombre del representante <span style={{ color: 'var(--tw-terra)' }}>*</span></label>
                   <input type="text" placeholder="María García López" value={nombre} onChange={e => setNombre(e.target.value)} style={inputStyle} />
                 </div>
                 <div>
-                  <label style={labelStyle}>Email corporativo <span style={{ color: 'var(--tw-terra)' }}>*</span></label>
-                  <input type="email" placeholder="compras@empresa.com" value={email} onChange={e => setEmail(e.target.value)} style={inputStyle} />
+                  <label style={labelStyle}>Número de celular (WhatsApp) <span style={{ color: 'var(--tw-terra)' }}>*</span></label>
+                  <input type="tel" placeholder="+51 999 000 000" value={telefono} onChange={e => setTelefono(e.target.value)} style={inputStyle} />
                 </div>
-                <div>
-                  <label style={labelStyle}>Teléfono <span style={{ color: 'var(--tw-terra)' }}>*</span></label>
-                  <input type="tel" placeholder="+51 1 480 0000" value={telefono} onChange={e => setTelefono(e.target.value)} style={inputStyle} />
-                </div>
-                <div className="reg-b2b-pass-row" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
-                  <div>
-                    <label style={labelStyle}>Contraseña <span style={{ color: 'var(--tw-terra)' }}>*</span></label>
-                    <input type="password" placeholder="Mín. 8 chars + 1 número" value={password} onChange={e => setPassword(e.target.value)} style={inputStyle} />
-                  </div>
-                  <div>
-                    <label style={labelStyle}>Confirmar <span style={{ color: 'var(--tw-terra)' }}>*</span></label>
-                    <input type="password" placeholder="Repite" value={passwordConfirm} onChange={e => setPasswordConfirm(e.target.value)} style={inputStyle} />
-                  </div>
-                </div>
-              </div>
-
-              {error && <p style={{ margin: '12px 0 0', padding: '10px 14px', borderRadius: 8, background: 'rgba(239,68,68,.1)', border: '1px solid rgba(239,68,68,.3)', fontSize: 12, color: '#ef4444' }}>{error}</p>}
-
-              <button onClick={handlePaso1} style={{ marginTop: 22, width: '100%', padding: 14, borderRadius: 10, background: 'var(--tw-terra)', color: '#fff', border: 'none', fontSize: 14, fontWeight: 700, cursor: 'pointer' }}>
-                Siguiente →
-              </button>
-              <p style={{ margin: '12px 0 0', fontSize: 11, color: 'var(--tw-text-faint)', textAlign: 'center' }}>
-                ¿Ya tienes cuenta?{' '}
-                <a href="/login" onClick={(e) => { e.preventDefault(); irALogin() }} style={{ color: 'var(--tw-terra)', textDecoration: 'none', fontWeight: 700 }}>Inicia sesión</a>
-              </p>
-            </div>
-          )}
-
-          {/* ── PASO 2: Empresa ── */}
-          {paso === 2 && (
-            <div>
-              <p style={{ margin: '0 0 6px', fontSize: 10, fontWeight: 700, color: 'var(--tw-sage)', textTransform: 'uppercase', letterSpacing: '0.1em' }}>Paso 2 de 3</p>
-              <h1 style={{ margin: '0 0 4px', fontSize: 24, color: 'var(--tw-text)', fontFamily: 'Cormorant Garamond, serif', fontWeight: 700 }}>Datos de empresa</h1>
-              <p style={{ margin: '0 0 24px', fontSize: 12, color: 'var(--tw-text-muted)' }}>Tu RUC activo en SUNAT para facturación electrónica.</p>
-
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-                {/* RUC */}
                 <div>
                   <label style={labelStyle}>RUC <span style={{ color: 'var(--tw-terra)' }}>*</span></label>
                   <input
@@ -526,10 +486,8 @@ const RegistroEmprendedor: React.FC<{ isDemo: boolean }> = ({ isDemo }) => {
                   {rucEstado === 'ok' && <p style={{ margin: '5px 0 0', fontSize: 11, fontWeight: 600, color: 'var(--tw-sage)' }}>✓ RUC verificado en SUNAT</p>}
                   {rucEstado === 'err' && <p style={{ margin: '5px 0 0', fontSize: 11, fontWeight: 600, color: '#ef4444' }}>✗ {errorFormatoRuc(ruc, PREFIJOS_RUC_B2B) ?? 'RUC no encontrado en SUNAT — revisa el número'}</p>}
                 </div>
-
-                {/* Razón social autofill */}
                 <div>
-                  <label style={labelStyle}>Razón social <span style={{ color: 'var(--tw-terra)' }}>*</span></label>
+                  <label style={labelStyle}>Razón social</label>
                   <input
                     type="text"
                     placeholder="Se completa automáticamente desde SUNAT"
@@ -539,75 +497,17 @@ const RegistroEmprendedor: React.FC<{ isDemo: boolean }> = ({ isDemo }) => {
                   />
                   <p style={{ margin: '4px 0 0', fontSize: 9, color: 'var(--tw-text-faint)' }}>Auto-completado al verificar el RUC. No editable.</p>
                 </div>
-
-                {/* Dirección fiscal */}
-                <div>
-                  <label style={labelStyle}>Dirección fiscal <span style={{ color: 'var(--tw-terra)' }}>*</span></label>
-                  <input type="text" placeholder="Av. República de Panamá 3030, San Isidro" value={dirFiscal} onChange={e => setDirFiscal(e.target.value)} style={inputStyle} />
-                  <p style={{ margin: '4px 0 0', fontSize: 9, color: 'var(--tw-text-faint)' }}>Debe coincidir con la registrada en SUNAT.</p>
-                </div>
-
-                {/* Dirección de envío */}
-                <div>
-                  <label style={{ ...labelStyle, marginBottom: 8 }}>Dirección de envío <span style={{ color: 'var(--tw-terra)' }}>*</span></label>
-                  <label style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer', marginBottom: 10 }}>
-                    <input
-                      type="checkbox"
-                      checked={mismaDirFiscal}
-                      onChange={e => setMismaDirFiscal(e.target.checked)}
-                      style={{ accentColor: 'var(--tw-terra)', width: 14, height: 14 }}
-                    />
-                    <span style={{ fontSize: 11, color: 'var(--tw-text-muted)' }}>Igual a la dirección fiscal</span>
-                  </label>
-                  {!mismaDirFiscal && (
-                    <input type="text" placeholder="Dirección de entrega de mercadería" value={dirEnvio} onChange={e => setDirEnvio(e.target.value)} style={inputStyle} />
-                  )}
-                  <p style={{ margin: '4px 0 0', fontSize: 9, color: 'var(--tw-text-faint)' }}>Puedes agregar hasta 3 direcciones de entrega desde tu perfil.</p>
-                </div>
               </div>
 
               {error && <p style={{ margin: '12px 0 0', padding: '10px 14px', borderRadius: 8, background: 'rgba(239,68,68,.1)', border: '1px solid rgba(239,68,68,.3)', fontSize: 12, color: '#ef4444' }}>{error}</p>}
 
-              <button onClick={handlePaso2} style={{ marginTop: 22, width: '100%', padding: 14, borderRadius: 10, background: 'var(--tw-terra)', color: '#fff', border: 'none', fontSize: 14, fontWeight: 700, cursor: 'pointer' }}>
-                Siguiente →
+              <button onClick={handleRegistrar} disabled={enviando} style={{ marginTop: 22, width: '100%', padding: 14, borderRadius: 10, background: enviando ? 'var(--tw-text-faint)' : 'var(--tw-terra)', color: '#fff', border: 'none', fontSize: 14, fontWeight: 700, cursor: enviando ? 'not-allowed' : 'pointer' }}>
+                {enviando ? 'Registrando...' : 'Registrarme →'}
               </button>
-            </div>
-          )}
-
-          {/* ── PASO 3: Resumen ── */}
-          {paso === 3 && (
-            <div>
-              <p style={{ margin: '0 0 6px', fontSize: 10, fontWeight: 700, color: 'var(--tw-sage)', textTransform: 'uppercase', letterSpacing: '0.1em' }}>Paso 3 de 3</p>
-              <h1 style={{ margin: '0 0 4px', fontSize: 24, color: 'var(--tw-text)', fontFamily: 'Cormorant Garamond, serif', fontWeight: 700 }}>Revisa y confirma</h1>
-              <p style={{ margin: '0 0 24px', fontSize: 12, color: 'var(--tw-text-muted)' }}>Verifica los datos antes de crear tu cuenta.</p>
-
-              {/* Tabla resumen */}
-              <div style={{ background: 'var(--tw-bg)', border: '1px solid var(--tw-border)', borderRadius: 12, padding: 16, marginBottom: 18 }}>
-                {[
-                  { k: 'Rol', v: 'buyer_b2b', vStyle: { color: 'var(--tw-terra)' } },
-                  { k: 'RUC', v: ruc },
-                  { k: 'Razón social', v: razonSocial },
-                  { k: 'Dir. fiscal', v: dirFiscal },
-                  { k: 'Dir. envío', v: mismaDirFiscal ? 'Igual a fiscal' : dirEnvio },
-                  { k: 'Contacto', v: `${nombre} · ${telefono}` },
-                ].map((row, i, arr) => (
-                  <div key={row.k} style={{ display: 'flex', justifyContent: 'space-between', padding: '5px 0', borderBottom: i < arr.length - 1 ? '1px solid var(--tw-border)' : 'none', fontSize: 11 }}>
-                    <span style={{ color: 'var(--tw-text-muted)' }}>{row.k}</span>
-                    <span style={{ color: 'var(--tw-text)', fontWeight: 700, textAlign: 'right', maxWidth: '60%', ...row.vStyle }}>{row.v}</span>
-                  </div>
-                ))}
-              </div>
-
-              {/* Banner beneficios */}
-              <div style={{ background: 'var(--tw-sage-muted)', border: '1px solid rgba(143,175,138,.2)', borderRadius: 9, padding: 12, marginBottom: 18, fontSize: 11, color: 'var(--tw-sage)', lineHeight: 1.6 }}>
-                ✓ Como <strong>buyer_b2b</strong> tendrás acceso a lotes TYPE_A, precios por volumen y factura electrónica automática.
-              </div>
-
-              {error && <p style={{ margin: '12px 0 0', padding: '10px 14px', borderRadius: 8, background: 'rgba(239,68,68,.1)', border: '1px solid rgba(239,68,68,.3)', fontSize: 12, color: '#ef4444' }}>{error}</p>}
-
-              <button onClick={handleRegistrar} disabled={enviando} style={{ marginTop: 4, width: '100%', padding: 14, borderRadius: 10, background: enviando ? 'var(--tw-text-faint)' : 'var(--tw-terra)', color: '#fff', border: 'none', fontSize: 14, fontWeight: 700, cursor: enviando ? 'not-allowed' : 'pointer' }}>
-                {enviando ? 'Creando cuenta...' : 'Crear cuenta →'}
-              </button>
+              <p style={{ margin: '12px 0 0', fontSize: 11, color: 'var(--tw-text-faint)', textAlign: 'center' }}>
+                ¿Ya tienes cuenta?{' '}
+                <a href="/login" onClick={(e) => { e.preventDefault(); irALogin() }} style={{ color: 'var(--tw-terra)', textDecoration: 'none', fontWeight: 700 }}>Inicia sesión</a>
+              </p>
             </div>
           )}
         </div>
