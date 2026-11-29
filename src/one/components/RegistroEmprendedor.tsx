@@ -281,9 +281,10 @@ const RegistroEmprendedor: React.FC<{ isDemo: boolean }> = ({ isDemo }) => {
   // ─── Pantalla WhatsApp OTP ────────────────────────────────────────────────────
   if (paso === 'wa_otp') {
     const sessionId = obtenerSessionId()
-    const waLink = `https://wa.me/51905933391?text=${encodeURIComponent(`${codigoWa} ${sessionId}`)}`
-    // QR usa el mismo link — Android/iOS muestra selector de apps; el aviso de número guía al usuario
-    const waLinkMobile = waLink
+    const texto = encodeURIComponent(`${codigoWa} ${sessionId}`)
+    const waPersonal  = `whatsapp://send?phone=51905933391&text=${texto}`
+    const waBusiness  = `whatsapp-business://send?phone=51905933391&text=${texto}`
+    const waWeb       = `https://wa.me/51905933391?text=${texto}`        // desktop / QR
     return (
       <div style={{ minHeight: '100vh', background: 'var(--tw-bg)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '24px 16px', fontFamily: 'Montserrat, sans-serif' }}>
         <div style={{ maxWidth: 480, width: '100%' }}>
@@ -295,7 +296,7 @@ const RegistroEmprendedor: React.FC<{ isDemo: boolean }> = ({ isDemo }) => {
               Verifica tu celular
             </h2>
             <p style={{ margin: 0, fontSize: 12, color: 'var(--tw-text-muted)' }}>
-              Envía tu código por WhatsApp — elige la opción que te sea más cómoda.
+              Elige la app desde la que registraste tu número.
             </p>
           </div>
 
@@ -305,52 +306,30 @@ const RegistroEmprendedor: React.FC<{ isDemo: boolean }> = ({ isDemo }) => {
             <p style={{ margin: 0, fontSize: 28, fontWeight: 700, color: 'var(--tw-terra)', letterSpacing: '0.12em', fontFamily: 'monospace' }}>{codigoWa}</p>
           </div>
 
-          {/* Dos opciones lado a lado */}
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12, marginBottom: 16 }}>
+          {/* Tres botones: Personal · Business · Web/QR */}
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 10, marginBottom: 16 }}>
+            <a href={waPersonal} style={{ display: 'block', padding: '13px', borderRadius: 10, textAlign: 'center', background: '#25d366', color: '#fff', textDecoration: 'none', fontSize: 13, fontWeight: 700, boxSizing: 'border-box' }}>
+              Abrir WhatsApp →
+            </a>
+            <a href={waBusiness} style={{ display: 'block', padding: '13px', borderRadius: 10, textAlign: 'center', background: 'transparent', color: '#25d366', textDecoration: 'none', fontSize: 13, fontWeight: 700, border: '1.5px solid #25d366', boxSizing: 'border-box' }}>
+              Abrir WhatsApp Business →
+            </a>
 
-            {/* Opción 1: botón directo (WhatsApp Web / Desktop) */}
-            <div style={{ background: 'var(--tw-card)', border: '1px solid var(--tw-border)', borderRadius: 12, padding: '16px 14px', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 10 }}>
-              <div style={{ fontSize: 10, fontWeight: 700, color: 'var(--tw-text-muted)', textTransform: 'uppercase', letterSpacing: '0.07em', textAlign: 'center' }}>
-                Desde esta pantalla
+            {/* QR para desktop */}
+            <details style={{ marginTop: 4 }}>
+              <summary style={{ fontSize: 11, color: 'var(--tw-text-muted)', cursor: 'pointer', textAlign: 'center', listStyle: 'none', padding: '6px 0' }}>
+                📷 Escanear con el celular (QR)
+              </summary>
+              <div style={{ display: 'flex', justifyContent: 'center', marginTop: 10 }}>
+                <div style={{ background: '#fff', padding: 8, borderRadius: 8 }}>
+                  <Suspense fallback={<div style={{ width: 120, height: 120, background: '#eee', borderRadius: 4 }} />}>
+                    <QRCodeSVG value={waWeb} size={120} />
+                  </Suspense>
+                </div>
               </div>
-              <div style={{ fontSize: 24 }}>💻</div>
-              <p style={{ margin: 0, fontSize: 11, color: 'var(--tw-text-muted)', textAlign: 'center', lineHeight: 1.5 }}>
-                Si tienes WhatsApp Web o la app de escritorio abierta
-              </p>
-              <a href={waLink} target="_blank" rel="noopener noreferrer" style={{
-                display: 'block', width: '100%', padding: '10px 0', borderRadius: 8, textAlign: 'center',
-                background: '#25d366', color: '#fff', textDecoration: 'none', fontSize: 12, fontWeight: 700, boxSizing: 'border-box',
-              }}>
-                Abrir WhatsApp →
-              </a>
-            </div>
-
-            {/* Opción 2: QR (escanear con el celular) */}
-            <div style={{ background: 'var(--tw-card)', border: '1px solid var(--tw-border)', borderRadius: 12, padding: '16px 14px', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 10 }}>
-              <div style={{ fontSize: 10, fontWeight: 700, color: 'var(--tw-text-muted)', textTransform: 'uppercase', letterSpacing: '0.07em', textAlign: 'center' }}>
-                Desde tu celular
-              </div>
-              <div style={{ fontSize: 24 }}>📱</div>
-              <p style={{ margin: 0, fontSize: 11, color: 'var(--tw-text-muted)', textAlign: 'center', lineHeight: 1.5 }}>
-                Escanea con la cámara — se abre WhatsApp con el código listo
-              </p>
-              <div style={{ background: '#fff', padding: 6, borderRadius: 6 }}>
-                <Suspense fallback={<div style={{ width: 90, height: 90, background: '#eee', borderRadius: 4 }} />}>
-                  <QRCodeSVG value={waLinkMobile} size={90} />
-                </Suspense>
-              </div>
-            </div>
+            </details>
           </div>
 
-          {telefono && (
-            <div style={{ width: '100%', padding: '10px 14px', borderRadius: 8, background: 'rgba(255,200,0,0.08)', border: '1px solid rgba(255,200,0,0.25)', marginBottom: 10, textAlign: 'center' }}>
-              <p style={{ margin: 0, fontSize: 11, color: 'var(--tw-text-muted)', lineHeight: 1.6 }}>
-                ⚠️ Abre la app de WhatsApp que tiene el número<br />
-                <strong style={{ color: 'var(--tw-text)', fontSize: 13 }}>{telefono}</strong><br />
-                <span style={{ fontSize: 10 }}>Si tienes WhatsApp y WhatsApp Business, elige la app correcta.</span>
-              </p>
-            </div>
-          )}
           <p style={{ textAlign: 'center', fontSize: 11, color: 'var(--tw-text-muted)', margin: '0 0 14px' }}>
             Esperando verificación… El código caduca en 3 minutos.
           </p>
