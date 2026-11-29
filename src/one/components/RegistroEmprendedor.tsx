@@ -281,10 +281,11 @@ const RegistroEmprendedor: React.FC<{ isDemo: boolean }> = ({ isDemo }) => {
   // ─── Pantalla WhatsApp OTP ────────────────────────────────────────────────────
   if (paso === 'wa_otp') {
     const sessionId = obtenerSessionId()
-    const waLink = `https://wa.me/51905933391?text=${encodeURIComponent(`${codigoWa} ${sessionId}`)}`
+    const mensajeWa = `${codigoWa} ${sessionId}`
+    const waLink = `https://wa.me/51905933391?text=${encodeURIComponent(mensajeWa)}`
     return (
       <div style={{ minHeight: '100vh', background: 'var(--tw-bg)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '24px 16px', fontFamily: 'Montserrat, sans-serif' }}>
-        <div style={{ maxWidth: 400, width: '100%', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 20 }}>
+        <div style={{ maxWidth: 400, width: '100%', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 18 }}>
 
           <div style={{ textAlign: 'center' }}>
             <div style={{ fontSize: 44, marginBottom: 10 }}>💬</div>
@@ -292,14 +293,22 @@ const RegistroEmprendedor: React.FC<{ isDemo: boolean }> = ({ isDemo }) => {
               Verifica tu celular
             </h2>
             <p style={{ margin: 0, fontSize: 12, color: 'var(--tw-text-muted)' }}>
-              Escanea el código QR con tu celular para enviar el mensaje de verificación.
+              Escanea el QR o copia el código y envíalo manualmente.
             </p>
           </div>
 
-          {/* Código */}
-          <div style={{ width: '100%', background: 'var(--tw-card)', border: '1px solid var(--tw-border)', borderRadius: 12, padding: '14px 24px', textAlign: 'center' }}>
-            <p style={{ margin: '0 0 4px', fontSize: 10, fontWeight: 700, color: 'var(--tw-text-muted)', textTransform: 'uppercase', letterSpacing: '0.08em' }}>Tu código</p>
-            <p style={{ margin: 0, fontSize: 28, fontWeight: 700, color: 'var(--tw-terra)', letterSpacing: '0.12em', fontFamily: 'monospace' }}>{codigoWa}</p>
+          {/* Código + botón copiar */}
+          <div style={{ width: '100%', background: 'var(--tw-card)', border: '1px solid var(--tw-border)', borderRadius: 12, padding: '14px 20px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
+            <div>
+              <p style={{ margin: '0 0 2px', fontSize: 10, fontWeight: 700, color: 'var(--tw-text-muted)', textTransform: 'uppercase', letterSpacing: '0.08em' }}>Tu código</p>
+              <p style={{ margin: 0, fontSize: 24, fontWeight: 700, color: 'var(--tw-terra)', letterSpacing: '0.1em', fontFamily: 'monospace' }}>{codigoWa}</p>
+            </div>
+            <button
+              onClick={() => navigator.clipboard.writeText(mensajeWa).catch(() => {})}
+              style={{ padding: '8px 14px', borderRadius: 8, border: '1px solid var(--tw-border)', background: 'transparent', color: 'var(--tw-text-muted)', fontSize: 11, fontWeight: 600, cursor: 'pointer', flexShrink: 0, fontFamily: 'Montserrat, sans-serif' }}
+            >
+              Copiar código
+            </button>
           </div>
 
           {/* QR */}
@@ -307,6 +316,21 @@ const RegistroEmprendedor: React.FC<{ isDemo: boolean }> = ({ isDemo }) => {
             <Suspense fallback={<div style={{ width: 180, height: 180, background: '#eee', borderRadius: 4 }} />}>
               <QRCodeSVG value={waLink} size={180} />
             </Suspense>
+          </div>
+
+          {/* Nota número + opción manual */}
+          <div style={{ width: '100%', textAlign: 'center' }}>
+            {telefono && (
+              <p style={{ margin: '0 0 6px', fontSize: 11, color: 'var(--tw-text-muted)' }}>
+                💡 Si tienes dos WhatsApp, envía desde <strong style={{ color: 'var(--tw-text)' }}>{telefono}</strong>
+              </p>
+            )}
+            <p style={{ margin: 0, fontSize: 10, color: 'var(--tw-text-faint)' }}>
+              ¿No funciona el QR? Copia el código y envíalo a{' '}
+              <a href={`https://wa.me/51905933391`} target="_blank" rel="noopener noreferrer" style={{ color: 'var(--tw-terra)', textDecoration: 'none', fontWeight: 600 }}>
+                905 933 391
+              </a>
+            </p>
           </div>
 
           <p style={{ textAlign: 'center', fontSize: 11, color: 'var(--tw-text-muted)', margin: 0 }}>

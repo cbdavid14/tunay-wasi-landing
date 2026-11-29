@@ -1114,21 +1114,31 @@ const AuthScreen: React.FC<Props> = ({ mensajePrevia, pasoInicial = 'inicio', co
 
         {/* ── WhatsApp OTP — verificación celular (B2C registro / login) ── */}
         {paso === 'wa_otp' && (() => {
-          const waLink = `https://wa.me/51905933391?text=${encodeURIComponent(`${codigoWa || 'CAFE-00000000'} ${obtenerSessionIdAuth()}`)}`
+          const codigo = codigoWa || 'CAFE-00000000'
+          const mensajeWa = `${codigo} ${obtenerSessionIdAuth()}`
+          const waLink = `https://wa.me/51905933391?text=${encodeURIComponent(mensajeWa)}`
           return (
             <div style={{ width: '100%', maxWidth: 360, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 18 }}>
               <div style={{ textAlign: 'center' }}>
                 <div style={{ fontSize: 44, marginBottom: 10 }}>💬</div>
                 <h2 style={{ margin: '0 0 6px', fontSize: 24, fontFamily: 'Cormorant Garamond, serif', color: 'var(--tw-text)', fontWeight: 700, textAlign: 'center' }}>Verifica tu celular</h2>
                 <p style={{ margin: 0, fontSize: 12, color: 'var(--tw-text-muted)', lineHeight: 1.6 }}>
-                  Escanea el código QR con tu celular para enviar el mensaje de verificación.
+                  Escanea el QR o copia el código y envíalo manualmente.
                 </p>
               </div>
 
-              {/* Código */}
-              <div style={{ width: '100%', padding: '14px 20px', borderRadius: 12, background: 'rgba(139,90,60,0.08)', border: '1px solid var(--tw-terra)', textAlign: 'center' }}>
-                <div style={{ fontSize: 10, color: 'var(--tw-text-muted)', textTransform: 'uppercase', letterSpacing: '0.08em', marginBottom: 6 }}>Tu código</div>
-                <div style={{ fontSize: 28, fontWeight: 800, letterSpacing: '0.12em', color: 'var(--tw-terra)', fontFamily: 'Montserrat, sans-serif' }}>{codigoWa || 'CAFE-00000000'}</div>
+              {/* Código + botón copiar */}
+              <div style={{ width: '100%', padding: '12px 18px', borderRadius: 12, background: 'rgba(139,90,60,0.08)', border: '1px solid var(--tw-terra)', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
+                <div>
+                  <div style={{ fontSize: 10, color: 'var(--tw-text-muted)', textTransform: 'uppercase', letterSpacing: '0.08em', marginBottom: 4 }}>Tu código</div>
+                  <div style={{ fontSize: 24, fontWeight: 800, letterSpacing: '0.1em', color: 'var(--tw-terra)', fontFamily: 'Montserrat, sans-serif' }}>{codigo}</div>
+                </div>
+                <button
+                  onClick={() => navigator.clipboard.writeText(mensajeWa).catch(() => {})}
+                  style={{ padding: '7px 12px', borderRadius: 8, border: '1px solid var(--tw-border)', background: 'transparent', color: 'var(--tw-text-muted)', fontSize: 11, fontWeight: 600, cursor: 'pointer', flexShrink: 0, fontFamily: 'Montserrat, sans-serif' }}
+                >
+                  Copiar código
+                </button>
               </div>
 
               {/* QR */}
@@ -1136,6 +1146,21 @@ const AuthScreen: React.FC<Props> = ({ mensajePrevia, pasoInicial = 'inicio', co
                 <React.Suspense fallback={<div style={{ width: 180, height: 180, background: '#eee', borderRadius: 4 }} />}>
                   <QRCodeSVGAuth value={waLink} size={180} />
                 </React.Suspense>
+              </div>
+
+              {/* Nota número + opción manual */}
+              <div style={{ width: '100%', textAlign: 'center' }}>
+                {telefono && (
+                  <p style={{ margin: '0 0 6px', fontSize: 11, color: 'var(--tw-text-muted)' }}>
+                    💡 Si tienes dos WhatsApp, envía desde <strong style={{ color: 'var(--tw-text)' }}>{telefono}</strong>
+                  </p>
+                )}
+                <p style={{ margin: 0, fontSize: 10, color: 'var(--tw-text-faint)' }}>
+                  ¿No funciona el QR? Copia el código y envíalo a{' '}
+                  <a href="https://wa.me/51905933391" target="_blank" rel="noopener noreferrer" style={{ color: 'var(--tw-terra)', textDecoration: 'none', fontWeight: 600 }}>
+                    905 933 391
+                  </a>
+                </p>
               </div>
 
               <p style={{ fontSize: 10, color: 'var(--tw-text-muted)', lineHeight: 1.5, textAlign: 'center', margin: 0 }}>
