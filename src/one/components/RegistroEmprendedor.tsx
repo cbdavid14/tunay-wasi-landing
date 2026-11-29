@@ -281,7 +281,7 @@ const RegistroEmprendedor: React.FC<{ isDemo: boolean }> = ({ isDemo }) => {
   // ─── Pantalla WhatsApp OTP ────────────────────────────────────────────────────
   if (paso === 'wa_otp') {
     const sessionId = obtenerSessionId()
-    const waLink = `https://wa.me/51000000000?text=${encodeURIComponent(`${codigoWa} ${sessionId}`)}`
+    const waLink = `https://wa.me/51905933391?text=${encodeURIComponent(`${codigoWa} ${sessionId}`)}`
     return (
       <div style={{ minHeight: '100vh', background: 'var(--tw-bg)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '24px 16px', fontFamily: 'Montserrat, sans-serif' }}>
         <div style={{ maxWidth: 480, width: '100%' }}>

@@ -1114,7 +1114,7 @@ const AuthScreen: React.FC<Props> = ({ mensajePrevia, pasoInicial = 'inicio', co
 
         {/* ── WhatsApp OTP — verificación celular (B2C registro / login) ── */}
         {paso === 'wa_otp' && (() => {
-          const waLink = `https://wa.me/51000000000?text=${encodeURIComponent(`${codigoWa || 'CAFE-00000000'} ${obtenerSessionIdAuth()}`)}`
+          const waLink = `https://wa.me/51905933391?text=${encodeURIComponent(`${codigoWa || 'CAFE-00000000'} ${obtenerSessionIdAuth()}`)}`
           return (
             <div style={{ width: '100%', maxWidth: 440, display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
               <div style={{ fontSize: 48, marginBottom: 12 }}>💬</div>
