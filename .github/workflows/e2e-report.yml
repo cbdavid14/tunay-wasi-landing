@@ -111,6 +111,7 @@ jobs:
               F-11) echo "e2e/24-portal-caficultor.spec.ts e2e/34-portal-caficultor-crear-lote.spec.ts e2e/35-evidencias-n2-n3.spec.ts" ;;
               F-12) echo "e2e/24-portal-caficultor.spec.ts" ;;
               F-13) echo "e2e/21-acceso-por-rol.spec.ts" ;;
+              F-14) echo "e2e/41-tipo02-kyc-portal.spec.ts" ;;
               *)    echo "$1" ;;  # número de spec directo ej: "27"
             esac
           }
