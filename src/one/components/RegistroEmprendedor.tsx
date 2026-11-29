@@ -205,8 +205,24 @@ const RegistroEmprendedor: React.FC<{ isDemo: boolean }> = ({ isDemo }) => {
   }
 
   function generarCodigoWa(): string {
-    const n = Math.floor(1000 + Math.random() * 9000)
-    return `CAFE-${n}`
+    // Regla 3: 8 hex chars → 4 294 967 296 combinaciones; single-use + expira 3 min (validado en Lambda)
+    const bytes = new Uint8Array(4)
+    crypto.getRandomValues(bytes)
+    const hex = Array.from(bytes).map(b => b.toString(16).padStart(2, '0')).join('').toUpperCase()
+    return `CAFE-${hex}`
+  }
+
+  function obtenerSessionId(): string {
+    // Regla 2: anti-CSRF — un UUID por sesión de navegador, incluido en el mensaje wa.me
+    const KEY = 'one_wa_session_id'
+    let sid = sessionStorage.getItem(KEY)
+    if (!sid) {
+      const bytes = new Uint8Array(16)
+      crypto.getRandomValues(bytes)
+      sid = Array.from(bytes).map(b => b.toString(16).padStart(2, '0')).join('')
+      sessionStorage.setItem(KEY, sid)
+    }
+    return sid
   }
 
   async function handleRegistrar() {
@@ -215,17 +231,24 @@ const RegistroEmprendedor: React.FC<{ isDemo: boolean }> = ({ isDemo }) => {
     setEnviando(true); setError(null)
     try {
       const codigo = generarCodigoWa()
+      const sessionId = obtenerSessionId()
       setCodigoWa(codigo)
       if (!isDemo) {
         // Crear cuenta anónima en Firebase Auth; el webhook WhatsApp la vincula con teléfono
         const cred = await signInAnonymously(auth)
         const uid = cred.user.uid
+        // Regla 3: codigoWaExpira = ahora + 3 min; Lambda rechaza si Timestamp.now() > expira
+        // Regla 2: sessionId = UUID del navegador; Lambda verifica que el mensaje incluya este valor
+        // Regla 1: webhook valida X-Hub-Signature-256 (responsabilidad del Lambda /wa/callback)
+        const expira = new Date(Date.now() + 3 * 60 * 1000)
         await setDoc(doc(db, 'one_usuarios', uid), {
           nombre,
           telefono,
           rol: 'buyer_b2b',
           telefonoVerificado: false,
           codigoWa: codigo,
+          codigoWaExpira: expira,
+          codigoWaSessionId: sessionId,
           empresa: {
             ruc,
             razonSocial,
@@ -256,7 +279,9 @@ const RegistroEmprendedor: React.FC<{ isDemo: boolean }> = ({ isDemo }) => {
 
   // ─── Pantalla WhatsApp OTP ────────────────────────────────────────────────────
   if (paso === 'wa_otp') {
-    const waLink = `https://wa.me/51000000000?text=${encodeURIComponent(codigoWa)}`
+    // Regla 2: sessionId incluido en el mensaje → el webhook valida que coincide con codigoWaSessionId en Firestore
+    const sessionId = obtenerSessionId()
+    const waLink = `https://wa.me/51000000000?text=${encodeURIComponent(`${codigoWa} ${sessionId}`)}`
     return (
       <div style={{ minHeight: '100vh', background: 'var(--tw-bg)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '24px 16px', fontFamily: 'Montserrat, sans-serif' }}>
         <div style={{ maxWidth: 420, width: '100%' }}>

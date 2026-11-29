@@ -132,7 +132,23 @@ const AuthScreen: React.FC<Props> = ({ mensajePrevia, pasoInicial = 'inicio', co
   // WhatsApp OTP (B2C/B2B — iter.20)
   const [codigoWa, setCodigoWa] = useState('')
   function generarCodigoWa() {
-    return `CAFE-${Math.floor(1000 + Math.random() * 9000)}`
+    // Regla 3: 8 hex chars → 4 294 967 296 combinaciones; single-use + expira 3 min (validado en Lambda)
+    const bytes = new Uint8Array(4)
+    crypto.getRandomValues(bytes)
+    const hex = Array.from(bytes).map(b => b.toString(16).padStart(2, '0')).join('').toUpperCase()
+    return `CAFE-${hex}`
+  }
+  function obtenerSessionIdAuth() {
+    // Regla 2: UUID por sesión de navegador para anti-CSRF
+    const KEY = 'one_wa_session_id'
+    let sid = sessionStorage.getItem(KEY)
+    if (!sid) {
+      const bytes = new Uint8Array(16)
+      crypto.getRandomValues(bytes)
+      sid = Array.from(bytes).map(b => b.toString(16).padStart(2, '0')).join('')
+      sessionStorage.setItem(KEY, sid)
+    }
+    return sid
   }
 
   // Datos adicionales post-registro
@@ -1108,7 +1124,7 @@ const AuthScreen: React.FC<Props> = ({ mensajePrevia, pasoInicial = 'inicio', co
               <div style={{ fontSize: 28, fontWeight: 800, letterSpacing: '0.12em', color: 'var(--tw-terra)', fontFamily: 'Montserrat, sans-serif' }}>{codigoWa || 'CAFE-0000'}</div>
             </div>
             <a
-              href={`https://wa.me/51${(telefono || '').replace(/\D/g, '')}?text=${encodeURIComponent(`Hola TunayWasi, mi código es: ${codigoWa || 'CAFE-0000'}`)}`}
+              href={`https://wa.me/51000000000?text=${encodeURIComponent(`${codigoWa || 'CAFE-00000000'} ${obtenerSessionIdAuth()}`)}`}
               target="_blank" rel="noopener noreferrer"
               style={{ display: 'block', width: '100%', padding: '14px', borderRadius: 10, border: 'none', background: '#25D366', color: '#fff', fontSize: 13, fontWeight: 700, fontFamily: 'Montserrat, sans-serif', cursor: 'pointer', textDecoration: 'none', marginBottom: 12, boxSizing: 'border-box' }}
             >
