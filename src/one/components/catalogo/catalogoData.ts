@@ -42,6 +42,7 @@ export type VisualQuality = 'Bueno' | 'Muy bueno' | 'Excepcional'
 
 export interface MockCafe {
   id: number
+  firestoreId?: string   // ID original de Firestore — usar como key en listas para evitar colisiones
   nombre: string
   caf: string
   region: string

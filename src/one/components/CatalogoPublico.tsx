@@ -122,6 +122,7 @@ export const CatalogoPublico: React.FC<CatalogoProps> = ({
     const procesoMap: Record<string, string> = { lavado: 'Lavado', natural: 'Natural', honey: 'Honey', anaerobico: 'Anaeróbico' }
     return {
       id: parseInt(p.id.replace(/\D/g, '').slice(-6) || '0', 10) || (Math.random() * 9999 | 0),
+      firestoreId: p.id,
       nombre: p.nombre,
       variedad: p.variedad,
       proceso: procesoMap[p.proceso] ?? p.proceso,
@@ -991,7 +992,7 @@ export const CatalogoPublico: React.FC<CatalogoProps> = ({
                   </div>
                   <div ref={lavadoRef} style={{ display: 'grid', gridAutoFlow: 'column', gridAutoColumns: '160px', gap: 8, overflowX: 'auto', paddingBottom: 6, scrollbarWidth: 'none', minWidth: 0 }}>
                     {cafesLavado.map(c => (
-                      <div key={c.id} className="sc-product-card" onClick={() => handleCardClick(c)}>
+                      <div key={c.firestoreId ?? c.id} className="sc-product-card" onClick={() => handleCardClick(c)}>
                         <div className="sc-photo">
                           <span>{c.emoji}</span>
                           <span className={`tipo-chip tipo-${c.productType === 'TYPE_A' ? 'verde' : c.productType === 'TYPE_B' ? 'tostado' : 'molido'}`}>{TIPO_LABEL[c.productType]}</span>
@@ -1033,7 +1034,7 @@ export const CatalogoPublico: React.FC<CatalogoProps> = ({
                   </div>
                   <div ref={naturalRef} style={{ display: 'grid', gridAutoFlow: 'column', gridAutoColumns: '160px', gap: 8, overflowX: 'auto', paddingBottom: 6, scrollbarWidth: 'none', minWidth: 0 }}>
                     {cafesNatural.map(c => (
-                      <div key={c.id} className="sc-product-card" onClick={() => handleCardClick(c)}>
+                      <div key={c.firestoreId ?? c.id} className="sc-product-card" onClick={() => handleCardClick(c)}>
                         <div className="sc-photo">
                           <span>{c.emoji}</span>
                           <span className={`tipo-chip tipo-${c.productType === 'TYPE_A' ? 'verde' : c.productType === 'TYPE_B' ? 'tostado' : 'molido'}`}>{TIPO_LABEL[c.productType]}</span>
@@ -1075,7 +1076,7 @@ export const CatalogoPublico: React.FC<CatalogoProps> = ({
                   </div>
                   <div ref={honeyRef} style={{ display: 'grid', gridAutoFlow: 'column', gridAutoColumns: '160px', gap: 8, overflowX: 'auto', paddingBottom: 6, scrollbarWidth: 'none', minWidth: 0 }}>
                     {cafesHoney.map(c => (
-                      <div key={c.id} className="sc-product-card" onClick={() => handleCardClick(c)}>
+                      <div key={c.firestoreId ?? c.id} className="sc-product-card" onClick={() => handleCardClick(c)}>
                         <div className="sc-photo">
                           <span>{c.emoji}</span>
                           <span className={`tipo-chip tipo-${c.productType === 'TYPE_A' ? 'verde' : c.productType === 'TYPE_B' ? 'tostado' : 'molido'}`}>{TIPO_LABEL[c.productType]}</span>
