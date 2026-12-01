@@ -2,8 +2,7 @@
  * AuthScreen.tsx — Login para TunayWasi ONE
  * Opciones: Google Sign-In + Email/Password
  */
-import React, { useState, useEffect, useRef, lazy } from 'react'
-const QRCodeSVGAuth = lazy(() => import('qrcode.react').then(m => ({ default: m.QRCodeSVG })))
+import React, { useState, useEffect, useRef } from 'react'
 import { navigate } from '@/router'
 import { loginConGoogle, login, registrar, resetPassword } from '../authService'
 import { fetchUsuario } from '../service'
@@ -13,7 +12,7 @@ import { completarOnboarding, EVENTO_PERFIL_ACTUALIZADO, useOnboardingTracking, 
 import { irTrasAcceso, limpiarConfirmacion, marcarConfirmacionPendiente, textoBotonTrasRegistro } from '../retorno'
 import { claveDniB2C, claveDniSeller, claveRuc, errorFormatoRuc, esDniValido, esDocumentoDuplicado, reservarDocumentos, esCciValido, normalizarCci } from '../documentos'
 
-type Paso = 'inicio' | 'email_login' | 'email_registro' | 'reset' | 'wa_login' | 'wa_otp' | 'seleccion_rol' | 'seleccion_rol_registro' | 'cuenta_email' | 'seleccion_tipo_cliente' | 'datos_persona' | 'datos_negocio' | 'registro_caficultor' | 'registro_caficultor_finca' | 'registro_caficultor_identidad' | 'verifica_correo' | 'cargando' | 'cargando_cuenta' | 'abriendo_google' | 'google_loading'
+type Paso = 'inicio' | 'email_login' | 'email_registro' | 'reset' | 'wa_login' | 'wa_otp' | 'wa_verificado' | 'seleccion_rol' | 'seleccion_rol_registro' | 'cuenta_email' | 'seleccion_tipo_cliente' | 'datos_persona' | 'datos_negocio' | 'registro_caficultor' | 'registro_caficultor_finca' | 'registro_caficultor_identidad' | 'verifica_correo' | 'cargando' | 'cargando_cuenta' | 'abriendo_google' | 'google_loading'
 
 interface Props {
   onSuccess?: () => void
@@ -45,12 +44,35 @@ function limpiarGooglePending() {
   try { sessionStorage.removeItem(GOOGLE_PENDING_KEY) } catch { /* ok */ }
 }
 
+const WA_OTP_KEY = 'one_wa_otp_pending'
+
+function leerWaOtpPending(): { uid: string; rol: RolONE; codigo?: string } | null {
+  try {
+    const raw = sessionStorage.getItem(WA_OTP_KEY)
+    if (!raw) return null
+    const p = JSON.parse(raw)
+    if (!p?.uid) return null
+    return { uid: p.uid, rol: p.rol ?? 'buyer_b2c', codigo: p.codigo }
+  } catch { return null }
+}
+
+function guardarWaOtpPending(uid: string, rol: RolONE, codigo?: string) {
+  try { sessionStorage.setItem(WA_OTP_KEY, JSON.stringify({ uid, rol, codigo })) } catch { /* ok */ }
+}
+
+function limpiarWaOtpPending() {
+  try { sessionStorage.removeItem(WA_OTP_KEY) } catch { /* ok */ }
+}
+
 const AuthScreen: React.FC<Props> = ({ mensajePrevia, pasoInicial = 'inicio', completarSeller = false }) => {
   // Si hay datos de Google pending en sessionStorage (sobreviven el remount de onAuthStateChanged),
   // restauramos automáticamente el paso de selección de rol
   const googlePendingGuardado = leerGooglePending()
+  const waOtpPendingGuardado = leerWaOtpPending()
   const pasoRestaurado: Paso = completarSeller ? 'registro_caficultor_finca'
-    : googlePendingGuardado ? 'seleccion_rol_registro' : (pasoInicial ?? 'inicio')
+    : googlePendingGuardado ? 'seleccion_rol_registro'
+    : waOtpPendingGuardado ? 'wa_otp'
+    : (pasoInicial ?? 'inicio')
 
   const [paso, setPaso] = useState<Paso>(pasoRestaurado)
   // GAP-F01-17: P3 (/registro) entra directo al formulario Persona; "Volver" regresa a la página de origen.
@@ -67,11 +89,11 @@ const AuthScreen: React.FC<Props> = ({ mensajePrevia, pasoInicial = 'inicio', co
   const [pendingNombre, setPendingNombre] = useState(googlePendingGuardado?.nombre ?? '')
   const [pendingEmail, setPendingEmail] = useState(googlePendingGuardado?.email ?? '')
 
-  const [rolRegistro, setRolRegistro] = useState<RolONE>('buyer_b2c')
+  const [rolRegistro, setRolRegistro] = useState<RolONE>(waOtpPendingGuardado?.rol ?? 'buyer_b2c')
+  const [uidRegistrado, setUidRegistrado] = useState<string | null>(waOtpPendingGuardado?.uid ?? null)
   // Para Google: si el usuario escoge "Cliente" primero, guardamos el uid y pasamos a seleccion_tipo_cliente
   const [googlePendingTipo, setGooglePendingTipo] = useState(!!googlePendingGuardado)
   // El email solo se bloquea si viene verificado por Google en ESTE alta (uid + email reales).
-  const emailBloqueadoGoogle = googlePendingTipo && !!pendingUid && pendingEmail.includes('@')
 
   // Pending de Google rancio (sesión cerrada u otra cuenta): se descarta y se vuelve al alta por email.
   useEffect(() => {
@@ -128,10 +150,10 @@ const AuthScreen: React.FC<Props> = ({ mensajePrevia, pasoInicial = 'inicio', co
   const [nombre, setNombre] = useState('')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
-  const [passwordConfirm, setPasswordConfirm] = useState('')   // BUG-REG-05
+
   const [cargando, setCargando] = useState(false)
   // WhatsApp OTP (B2C/B2B — iter.20)
-  const [codigoWa, setCodigoWa] = useState('')
+  const [codigoWa, setCodigoWa] = useState(waOtpPendingGuardado?.codigo ?? '')
   function generarCodigoWa() {
     // Regla 3: 8 hex chars → 4 294 967 296 combinaciones; single-use + expira 3 min (validado en Lambda)
     const bytes = new Uint8Array(4)
@@ -139,17 +161,55 @@ const AuthScreen: React.FC<Props> = ({ mensajePrevia, pasoInicial = 'inicio', co
     const hex = Array.from(bytes).map(b => b.toString(16).padStart(2, '0')).join('').toUpperCase()
     return `CAFE-${hex}`
   }
-  function obtenerSessionIdAuth() {
-    // Regla 2: UUID por sesión de navegador para anti-CSRF
-    const KEY = 'one_wa_session_id'
-    let sid = sessionStorage.getItem(KEY)
-    if (!sid) {
-      const bytes = new Uint8Array(16)
-      crypto.getRandomValues(bytes)
-      sid = Array.from(bytes).map(b => b.toString(16).padStart(2, '0')).join('')
-      sessionStorage.setItem(KEY, sid)
+
+  async function triggerWaOtp(nombreRegistro: string, telefonoRegistro: string, rolOtp: RolONE, extraData?: Record<string, unknown>) {
+    const codigo = generarCodigoWa()
+    setCodigoWa(codigo)
+    marcarConfirmacionPendiente()
+    setCargando(true)
+    try {
+      const { auth, db } = await import('@/shared/firebase')
+      const { signOut, signInAnonymously } = await import('firebase/auth')
+      const { doc, setDoc, serverTimestamp } = await import('firebase/firestore')
+      await signOut(auth).catch(() => {})
+      const cred = await signInAnonymously(auth)
+      const uid = cred.user.uid
+      const idToken = await cred.user.getIdToken()
+      const checkRes = await fetch(
+        `https://62gazgtcg7.execute-api.us-east-1.amazonaws.com/wa/check-phone?telefono=${encodeURIComponent(telefonoRegistro.trim())}`,
+        { headers: { Authorization: `Bearer ${idToken}` } }
+      ).catch(() => null)
+      if (checkRes?.ok) {
+        const { disponible } = await checkRes.json() as { disponible: boolean }
+        if (!disponible) {
+          await signOut(auth).catch(() => {})
+          limpiarConfirmacion()
+          setError('Este número de WhatsApp ya tiene una cuenta. Inicia sesión en lugar de registrarte.')
+          return
+        }
+      }
+      guardarWaOtpPending(uid, rolOtp, codigo)
+      setUidRegistrado(uid)
+      await setDoc(doc(db, 'one_usuarios', uid), {
+        uid,
+        nombre: nombreRegistro.trim(),
+        telefono: telefonoRegistro.trim(),
+        rol: rolOtp,
+        telefonoVerificado: false,
+        codigoWa: codigo,
+        codigoWaExpira: new Date(Date.now() + 3 * 60 * 1000),
+        ...extraData,
+        updatedAt: serverTimestamp(),
+      }, { merge: true })
+      setPaso('wa_otp')
+    } catch (e) {
+      console.error('[AuthScreen] error WA OTP init:', e)
+      limpiarWaOtpPending()
+      limpiarConfirmacion()
+      setError('No se pudo iniciar la verificación. Intenta de nuevo.')
+    } finally {
+      setCargando(false)
     }
-    return sid
   }
 
   // Datos adicionales post-registro
@@ -170,7 +230,7 @@ const AuthScreen: React.FC<Props> = ({ mensajePrevia, pasoInicial = 'inicio', co
   const [fincaProceso, setFincaProceso] = useState('')
   const [cafDni, setCafDni] = useState('')
   const [cafDniEstado, setCafDniEstado] = useState<'idle' | 'ok'>('idle')
-  const [cafWhatsapp, setCafWhatsapp] = useState('')   // GAP-22: WhatsApp (paso 1) separado de Yape (paso 3)
+  const [cafWhatsapp] = useState('')   // GAP-22: WhatsApp (paso 1) separado de Yape (paso 3)
   const [cafYape, setCafYape] = useState('')           // GAP-22: Yape para cobros (paso 3)
   const [cafCci, setCafCci] = useState('')             // ESC-06: CCI propio, en todas las modalidades
   // GAP-19: modalidad tributaria TRIB-04 en paso finca
@@ -306,6 +366,31 @@ const AuthScreen: React.FC<Props> = ({ mensajePrevia, pasoInicial = 'inicio', co
       setCargando(false)
     }
   }
+
+  // onSnapshot para detectar verificación de teléfono via Lambda
+  useEffect(() => {
+    if (paso !== 'wa_otp' || !uidRegistrado || isDemo) return
+    let unsub: (() => void) | undefined
+    ;(async () => {
+      const { db } = await import('@/shared/firebase')
+      const { doc, onSnapshot } = await import('firebase/firestore')
+      unsub = onSnapshot(doc(db, 'one_usuarios', uidRegistrado), snap => {
+        const data = snap.data()
+        if (!data) return
+        if (data.telefonoVerificado === true) {
+          limpiarWaOtpPending()
+          const tipo = rolRegistro === 'buyer_b2b' ? 'b2b' : rolRegistro === 'seller' ? 'caficultor' : 'b2c'
+          setAnalyticsUser(uidRegistrado, rolRegistro)
+          completarOnboarding(uidRegistrado, rolRegistro, tipo, 'whatsapp')
+          limpiarConfirmacion()
+          setPaso('wa_verificado')
+        } else if (data.codigoWaError === 'numero_incorrecto') {
+          setError(`Enviaste desde ${data.codigoWaErrorRemitente ?? 'otro número'}, pero registraste ${telefono}. Envía desde el número correcto.`)
+        }
+      })
+    })()
+    return () => unsub?.()
+  }, [paso, uidRegistrado, isDemo, rolRegistro, telefono])
 
   async function handleEmailRegistro(e: React.FormEvent) {
     e.preventDefault()
@@ -467,6 +552,13 @@ const AuthScreen: React.FC<Props> = ({ mensajePrevia, pasoInicial = 'inicio', co
         setRolRegistro('buyer_b2b')
         marcarConfirmacionPendiente()
         setPaso('verifica_correo')        // antes '/catalogo' (ruta inexistente); ahora "¡Bienvenido/a!"
+      } else if (uidRegistrado) {
+        // WhatsApp OTP path — usuario anónimo ya autenticado
+        await guardarDatosEmpresa(uidRegistrado)
+        setAnalyticsUser(uidRegistrado, 'buyer_b2b')
+        completarOnboarding(uidRegistrado, 'buyer_b2b', 'b2b', 'whatsapp')
+        marcarConfirmacionPendiente()
+        setPaso('verifica_correo')
       } else {
         await registrar(email, password, nombre.trim(), 'buyer_b2b', [claveRuc(ruc)])
         const { auth } = await import('@/shared/firebase')
@@ -514,9 +606,9 @@ const AuthScreen: React.FC<Props> = ({ mensajePrevia, pasoInicial = 'inicio', co
       ],
     },
     login: {
-      emoji: '🔐',
+      emoji: '💬',
       title: 'Bienvenido\nde vuelta.',
-      sub: 'Accede a tu catálogo, gestiona pedidos y conecta con caficultores de origen.',
+      sub: 'Confirma tu identidad con un mensaje de WhatsApp. Sin contraseña, sin pasos extra.',
       bg: heroBgLogin,
       features: [],
     },
@@ -582,13 +674,14 @@ const AuthScreen: React.FC<Props> = ({ mensajePrevia, pasoInicial = 'inicio', co
   }
 
   function getHeroKey(): string {
-    if (paso === 'email_login' || paso === 'reset') return 'login'
+    if (paso === 'email_login' || paso === 'reset' || paso === 'wa_login' || paso === 'wa_otp') return 'login'
     if (paso === 'seleccion_rol_registro' || paso === 'email_registro' || paso === 'cuenta_email') return 'quien_eres'
     if (paso === 'seleccion_tipo_cliente' || paso === 'datos_persona' || paso === 'datos_negocio') return 'selector_tipo'
     if (paso === 'registro_caficultor' || paso === 'registro_caficultor_finca' || paso === 'registro_caficultor_identidad') return 'registro_caficultor'
     if (paso === 'abriendo_google') return 'abriendo_google'
     if (paso === 'google_loading') return 'google_loading'
     if (paso === 'cargando_cuenta') return 'cargando'
+    if (paso === 'inicio' && new URLSearchParams(window.location.search).get('rol') === 'seller') return 'registro_caficultor'
     return 'inicio'
   }
 
@@ -646,6 +739,13 @@ const AuthScreen: React.FC<Props> = ({ mensajePrevia, pasoInicial = 'inicio', co
     </svg>
   )
 
+  const waSvg = (
+    <svg width="18" height="18" viewBox="0 0 48 48">
+      <circle cx="24" cy="24" r="24" fill="#25D366"/>
+      <path fill="#fff" d="M35.3 12.7A15.9 15.9 0 0 0 24 8C15.2 8 8 15.2 8 24c0 2.8.7 5.5 2.1 7.9L8 40l8.3-2.2c2.3 1.3 4.9 1.9 7.7 1.9 8.8 0 16-7.2 16-16 0-4.3-1.7-8.3-4.7-11zM24 37.5c-2.5 0-4.9-.7-7-1.9l-.5-.3-5 1.3 1.3-4.9-.3-.5C11.2 29 10.5 26.5 10.5 24c0-7.5 6-13.5 13.5-13.5 3.6 0 7 1.4 9.5 3.9s3.9 5.9 3.9 9.6c0 7.5-6 13.5-13.4 13.5zm7.4-10.1c-.4-.2-2.4-1.2-2.8-1.3-.4-.1-.6-.2-.9.2-.2.4-.9 1.3-1.1 1.6-.2.3-.4.3-.8.1-.4-.2-1.7-.6-3.2-2-1.2-1-2-2.3-2.2-2.7-.2-.4 0-.6.2-.8l.6-.7c.2-.2.2-.4.4-.7.1-.2 0-.5 0-.7-.1-.2-.9-2.2-1.2-3-.3-.8-.6-.7-.9-.7h-.7c-.3 0-.7.1-1 .5-.4.4-1.3 1.3-1.3 3.1s1.4 3.6 1.5 3.8c.2.2 2.7 4.1 6.5 5.8.9.4 1.6.6 2.2.8.9.3 1.8.2 2.4.1.7-.1 2.2-.9 2.5-1.8.3-.8.3-1.5.2-1.7-.1-.1-.3-.2-.7-.4z"/>
+    </svg>
+  )
+
   // ── Render ───────────────────────────────────────────────────────────────────
 
   // Mobile: full gradient fullscreen
@@ -699,8 +799,11 @@ const AuthScreen: React.FC<Props> = ({ mensajePrevia, pasoInicial = 'inicio', co
         <div style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', textAlign: 'center' }}>
           <div style={{ fontSize: 48, marginBottom: 14, filter: 'drop-shadow(0 4px 16px rgba(201,110,75,0.6))' }}>☕</div>
           <div style={{ fontFamily: 'Cormorant Garamond, serif', fontSize: 32, fontWeight: 700, color: '#f2e0cc', marginBottom: 5, letterSpacing: '0.03em' }}>Tunay <span style={{ color: '#f2e0cc' }}>·</span> <span style={{ color: '#c96e4b' }}>Wasi</span></div>
-          <div style={{ fontSize: 9, color: '#9e7d60', letterSpacing: '0.18em', textTransform: 'uppercase', marginBottom: 14 }}>Café de origen, directo al comprador</div>
-          <div style={{ fontSize: 11, color: '#a08060', textAlign: 'center', lineHeight: 1.6, maxWidth: 220 }}>Compra café de origen directo al productor peruano</div>
+          <div style={{ fontSize: 9, color: '#9e7d60', letterSpacing: '0.14em', textTransform: 'uppercase', marginBottom: 16 }}>El café peruano, directo al productor</div>
+          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', justifyContent: 'center' }}>
+            <div style={{ display: 'inline-flex', alignItems: 'center', gap: 5, padding: '5px 11px', borderRadius: 20, border: '1px solid rgba(201,110,75,.35)', background: 'rgba(201,110,75,.08)', fontSize: 9, fontWeight: 600, color: '#c9906a', fontFamily: 'Montserrat, sans-serif' }}>☕ Verde y tostado</div>
+            <div style={{ display: 'inline-flex', alignItems: 'center', gap: 5, padding: '5px 11px', borderRadius: 20, border: '1px solid rgba(143,175,138,.35)', background: 'rgba(143,175,138,.08)', fontSize: 9, fontWeight: 600, color: '#8faf8a', fontFamily: 'Montserrat, sans-serif' }}>🌿 Productores verificados</div>
+          </div>
           {mensajePrevia && (
             <div style={{ marginTop: 20, background: 'rgba(201,110,75,0.15)', border: '1px solid rgba(201,110,75,0.3)', borderRadius: 10, padding: '12px 16px', maxWidth: 320 }}>
               <p style={{ margin: 0, fontSize: 13, color: '#f2e0cc', lineHeight: 1.5 }}>{mensajePrevia}</p>
@@ -720,33 +823,32 @@ const AuthScreen: React.FC<Props> = ({ mensajePrevia, pasoInicial = 'inicio', co
                 border: 'none', background: '#fff', color: '#1a1a1a',
                 fontSize: 12, fontWeight: 700, fontFamily: 'Montserrat, sans-serif',
                 cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 10,
-                boxShadow: '0 2px 8px rgba(0,0,0,0.18)',
+                boxShadow: '0 2px 8px rgba(0,0,0,0.18)', margin: 0,
               }}>
                 {googleSvg}
                 Continuar con Google
               </button>
 
-              <button onClick={() => { setError(null); setPaso('seleccion_rol_registro') }} style={{
-                width: '100%', padding: '13px 0', borderRadius: 10,
-                border: 'none', background: '#c96e4b',
-                color: '#fff', fontSize: 12, fontWeight: 700,
-                fontFamily: 'Montserrat, sans-serif', cursor: 'pointer',
-              }}>
-                Registrarme →
-              </button>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                <div style={{ flex: 1, height: 1, background: 'rgba(242,224,204,0.15)' }} />
+                <span style={{ fontSize: 9, color: '#666', fontWeight: 600 }}>O</span>
+                <div style={{ flex: 1, height: 1, background: 'rgba(242,224,204,0.15)' }} />
+              </div>
 
               <button onClick={() => { setError(null); setPaso('wa_login') }} style={{
-                width: '100%', padding: '12px 0', borderRadius: 10,
-                border: '1px solid rgba(242,224,204,0.2)', background: 'rgba(242,224,204,0.08)',
-                color: '#f2e0cc', fontSize: 11, fontWeight: 600,
+                width: '100%', padding: '13px 0', borderRadius: 10,
+                border: 'none', background: '#25D366',
+                color: '#fff', fontSize: 12, fontWeight: 700,
                 fontFamily: 'Montserrat, sans-serif', cursor: 'pointer',
+                display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8,
               }}>
-                💬 ¿Ya tienes cuenta? Ingresar
+                {waSvg}
+                Continuar con WhatsApp
               </button>
             </>
           )}
-          <p style={{ fontSize: 9, color: '#555', textAlign: 'center', lineHeight: 1.6, paddingTop: 2 }}>
-            Al continuar aceptas los <span style={{ color: '#c96e4b', textDecoration: 'underline' }}>términos de uso</span> de TunayWasi
+          <p style={{ fontSize: 8, color: '#444', textAlign: 'center', lineHeight: 1.6, paddingTop: 2 }}>
+            Al continuar aceptas los <span style={{ color: '#c96e4b', textDecoration: 'underline', cursor: 'pointer' }}>Términos de Servicio</span> y la <span style={{ color: '#c96e4b', textDecoration: 'underline', cursor: 'pointer' }}>Política de Privacidad</span> de TunayWasi.
           </p>
         </div>
       </div>
@@ -773,12 +875,14 @@ const AuthScreen: React.FC<Props> = ({ mensajePrevia, pasoInicial = 'inicio', co
 
         {/* ── Inicio ── */}
         {paso === 'inicio' && (
-          <div style={{ width: '100%', maxWidth: 340, display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
-            <div style={{ textAlign: 'center', marginBottom: 36 }}>
-              <div style={{ fontFamily: 'Cormorant Garamond, serif', fontSize: 38, fontWeight: 700, color: 'var(--tw-text)', letterSpacing: '0.02em', marginBottom: 4 }}>
-                Tunay <span style={{ color: 'var(--tw-text)' }}>·</span> <span style={{ color: 'var(--tw-terra)' }}>Wasi</span>
-              </div>
-              <div style={{ fontSize: 11, color: 'var(--tw-text-muted)', letterSpacing: '0.14em', textTransform: 'uppercase' }}>Café de origen, directo al comprador</div>
+          <div style={{ width: '100%', maxWidth: 320, display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
+            <div style={{ fontFamily: 'Cormorant Garamond, serif', fontSize: 28, fontWeight: 700, color: 'var(--tw-text)', letterSpacing: '0.02em', marginBottom: 4, textAlign: 'center' }}>
+              Tunay · <span style={{ color: 'var(--tw-terra)' }}>Wasi</span>
+            </div>
+            <div style={{ fontSize: 10, color: 'var(--tw-text-muted)', letterSpacing: '0.12em', textTransform: 'uppercase', marginBottom: 20, textAlign: 'center' }}>El café peruano, directo al productor</div>
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', justifyContent: 'center', marginBottom: 28 }}>
+              <div style={{ display: 'inline-flex', alignItems: 'center', gap: 5, padding: '5px 12px', borderRadius: 20, border: '1px solid rgba(201,110,75,.35)', background: 'rgba(201,110,75,.08)', fontSize: 10, fontWeight: 600, color: '#c9906a' }}>☕ Verde y tostado</div>
+              <div style={{ display: 'inline-flex', alignItems: 'center', gap: 5, padding: '5px 12px', borderRadius: 20, border: '1px solid rgba(143,175,138,.35)', background: 'rgba(143,175,138,.08)', fontSize: 10, fontWeight: 600, color: 'var(--tw-sage)' }}>🌿 Productores verificados</div>
             </div>
             {mensajePrevia && (
               <div style={{ background: 'rgba(201,110,75,0.1)', border: '1px solid rgba(201,110,75,0.25)', borderRadius: 10, padding: '12px 16px', marginBottom: 20, width: '100%' }}>
@@ -786,23 +890,20 @@ const AuthScreen: React.FC<Props> = ({ mensajePrevia, pasoInicial = 'inicio', co
               </div>
             )}
             {error && <p style={{ color: '#f87171', fontSize: 12, marginBottom: 16, padding: '10px 14px', background: 'rgba(248,113,113,0.1)', borderRadius: 8, width: '100%' }}>{error}</p>}
-            <button onClick={handleGoogle} disabled={cargando} style={{ width: '100%', padding: '12px 24px', borderRadius: 10, border: '1px solid rgba(0,0,0,0.12)', background: '#fff', color: '#1a1a1a', fontSize: 13, fontWeight: 700, fontFamily: 'Montserrat, sans-serif', cursor: cargando ? 'not-allowed' : 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 10, boxShadow: '0 2px 8px rgba(0,0,0,0.18)', marginBottom: 20, opacity: cargando ? 0.7 : 1 }}>
+            <button onClick={handleGoogle} disabled={cargando} style={{ width: '100%', padding: '13px 24px', borderRadius: 10, border: '1px solid rgba(0,0,0,0.12)', background: '#fff', color: '#1a1a1a', fontSize: 13, fontWeight: 700, fontFamily: 'Montserrat, sans-serif', cursor: cargando ? 'not-allowed' : 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 10, boxShadow: '0 2px 8px rgba(0,0,0,0.18)', marginBottom: 16, opacity: cargando ? 0.7 : 1 }}>
               {cargando ? <span style={{ fontSize: 11 }}>Abriendo Google…</span> : <>{googleSvg}Continuar con Google</>}
             </button>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 20, width: '100%' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 16, width: '100%' }}>
               <div style={{ flex: 1, height: 1, background: 'var(--tw-border)' }} />
               <span style={{ fontSize: 10, color: 'var(--tw-text-muted)', fontWeight: 600 }}>O</span>
               <div style={{ flex: 1, height: 1, background: 'var(--tw-border)' }} />
             </div>
-            <button onClick={() => { setError(null); setPaso('wa_login') }} style={{ width: '100%', padding: '12px 24px', borderRadius: 10, border: '1px solid var(--tw-border)', background: 'transparent', color: 'var(--tw-text)', fontSize: 12, fontWeight: 700, fontFamily: 'Montserrat, sans-serif', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, marginBottom: 14 }}>
-              💬 Ingresar con WhatsApp
+            <button onClick={() => { setError(null); setPaso('wa_login') }} style={{ width: '100%', padding: '13px 24px', borderRadius: 10, border: 'none', background: '#25D366', color: '#fff', fontSize: 12, fontWeight: 700, fontFamily: 'Montserrat, sans-serif', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, marginBottom: 20 }}>
+              {waSvg}
+              Continuar con WhatsApp
             </button>
-            <p style={{ fontSize: 11, color: 'var(--tw-text-muted)', textAlign: 'center', lineHeight: 1.6, marginBottom: 16 }}>
-              ¿No tienes cuenta?{' '}
-              <button onClick={() => { setError(null); setPaso('seleccion_rol_registro') }} style={{ background: 'none', border: 'none', color: 'var(--tw-terra)', cursor: 'pointer', fontSize: 11, fontWeight: 700, fontFamily: 'Montserrat, sans-serif', padding: 0 }}>Registrarse</button>
-            </p>
-            <p style={{ fontSize: 9, color: 'var(--tw-text-muted)', textAlign: 'center', lineHeight: 1.6 }}>
-              Al continuar aceptas los <span style={{ color: 'var(--tw-terra)', textDecoration: 'underline', cursor: 'pointer' }}>términos de uso</span> y la <span style={{ color: 'var(--tw-terra)', textDecoration: 'underline', cursor: 'pointer' }}>política de privacidad</span> de TunayWasi
+            <p style={{ fontSize: 9, color: 'var(--tw-text-muted)', textAlign: 'center', lineHeight: 1.6, margin: 0 }}>
+              Al continuar aceptas los <span style={{ color: 'var(--tw-terra)', textDecoration: 'underline', cursor: 'pointer' }}>Términos de Servicio</span> y la <span style={{ color: 'var(--tw-terra)', textDecoration: 'underline', cursor: 'pointer' }}>Política de Privacidad</span> de TunayWasi
             </p>
           </div>
         )}
@@ -821,42 +922,74 @@ const AuthScreen: React.FC<Props> = ({ mensajePrevia, pasoInicial = 'inicio', co
               </div>
             )}
             <div style={{ textAlign: 'center', marginBottom: 20, width: '100%' }}>
-              {!googlePendingTipo && <div style={{ fontFamily: 'Cormorant Garamond, serif', fontSize: 28, fontWeight: 700, letterSpacing: '0.08em', marginBottom: 4 }}>Tunay <span style={{ color: 'var(--tw-text)' }}>·</span> <span style={{ color: 'var(--tw-terra)' }}>Wasi</span></div>}
+              {!googlePendingTipo && <>
+                <div style={{ fontFamily: 'Cormorant Garamond, serif', fontSize: 28, fontWeight: 700, letterSpacing: '0.08em', marginBottom: 4 }}>Tunay <span style={{ color: 'var(--tw-text)' }}>·</span> <span style={{ color: 'var(--tw-terra)' }}>Wasi</span></div>
+                <div style={{ fontSize: 8, fontWeight: 700, color: 'var(--tw-terra)', textTransform: 'uppercase', letterSpacing: '0.12em', marginBottom: 5 }}>Primera vez en TunayWasi</div>
+              </>}
               <h2 style={{ margin: '0 0 4px', fontSize: 20, fontFamily: 'Cormorant Garamond, serif', fontWeight: 700, color: 'var(--tw-text)' }}>¿Cómo usarás TunayWasi?</h2>
-              <p style={{ margin: 0, fontSize: 10, color: 'var(--tw-text-muted)' }}>Elige tu perfil para continuar</p>
+              <p style={{ margin: 0, fontSize: 10, color: 'var(--tw-text-muted)' }}>Elige cómo quieres usar la plataforma. Puedes ajustarlo después.</p>
             </div>
             {error && <p style={{ color: '#f87171', fontSize: 12, marginBottom: 16, padding: '10px 14px', background: 'rgba(248,113,113,0.1)', borderRadius: 8, width: '100%' }}>{error}</p>}
             <div style={{ display: 'flex', flexDirection: 'column', gap: 10, width: '100%' }}>
-              {/* Soy Cliente */}
-              <button
-                onClick={() => {
-                  setError(null)
-                  setPaso('seleccion_tipo_cliente')
-                }}
-                style={{ display: 'flex', alignItems: 'center', gap: 14, padding: 16, borderRadius: 12, border: '2px solid var(--tw-terra)', background: 'rgba(201,110,75,0.06)', cursor: 'pointer', textAlign: 'left', fontFamily: 'Montserrat, sans-serif', width: '100%', transition: 'background .15s' }}
-              >
-                <span style={{ fontSize: 26, flexShrink: 0 }}>🧑</span>
-                <div style={{ flex: 1 }}>
-                  <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--tw-text)', marginBottom: 2 }}>Soy Cliente</div>
-                  <div style={{ fontSize: 10, color: 'var(--tw-text-muted)' }}>Persona, cafetería, restaurante o tienda</div>
-                </div>
-                <span style={{ fontSize: 18, color: 'var(--tw-terra)' }}>›</span>
-              </button>
-              {/* Soy Caficultor */}
+              {/* Soy Caficultor / Productor */}
               <button
                 onClick={() => {
                   setError(null)
                   setRolRegistro('seller')
                   setPaso('registro_caficultor')
                 }}
-                style={{ display: 'flex', alignItems: 'center', gap: 14, padding: 16, borderRadius: 12, border: '2px solid rgba(143,175,138,0.4)', background: 'rgba(143,175,138,0.06)', cursor: 'pointer', textAlign: 'left', fontFamily: 'Montserrat, sans-serif', width: '100%' }}
+                style={{ display: 'flex', alignItems: 'flex-start', gap: 14, padding: 16, borderRadius: 12, border: '1px solid rgba(143,175,138,.4)', background: 'rgba(143,175,138,.06)', cursor: 'pointer', textAlign: 'left', fontFamily: 'Montserrat, sans-serif', width: '100%', transition: 'background .15s' }}
               >
-                <span style={{ fontSize: 26, flexShrink: 0 }}>🌱</span>
+                <span style={{ fontSize: 24, flexShrink: 0, marginTop: 1 }}>🌿</span>
                 <div style={{ flex: 1 }}>
-                  <div style={{ fontSize: 13, fontWeight: 700, color: '#8faf8a', marginBottom: 2 }}>Soy Caficultor</div>
-                  <div style={{ fontSize: 10, color: 'var(--tw-text-muted)' }}>Vende tu café directo a compradores</div>
+                  <div style={{ fontSize: 13, fontWeight: 700, color: '#8faf8a', marginBottom: 3 }}>Soy Caficultor / Productor</div>
+                  <div style={{ fontSize: 10, color: 'var(--tw-text-muted)', marginBottom: 6 }}>Subo mis lotes, obtengo precio justo. Verificación requerida.</div>
+                  <div style={{ display: 'flex', gap: 5 }}>
+                    <span style={{ padding: '2px 7px', borderRadius: 6, background: 'rgba(143,175,138,.12)', border: '1px solid rgba(143,175,138,.3)', fontSize: 8, fontWeight: 700, color: '#8faf8a' }}>Seller</span>
+                    <span style={{ padding: '2px 7px', borderRadius: 6, background: 'rgba(255,180,50,.08)', border: '1px solid rgba(255,180,50,.25)', fontSize: 8, fontWeight: 600, color: '#c9a060' }}>Verificación pendiente</span>
+                  </div>
                 </div>
-                <span style={{ fontSize: 18, color: '#8faf8a' }}>›</span>
+                <span style={{ fontSize: 18, color: '#8faf8a', flexShrink: 0 }}>›</span>
+              </button>
+              {/* Compro para mí — B2C */}
+              <button
+                onClick={() => {
+                  setError(null)
+                  setRolRegistro('buyer_b2c')
+                  setPaso('seleccion_tipo_cliente')
+                }}
+                style={{ display: 'flex', alignItems: 'flex-start', gap: 14, padding: 16, borderRadius: 12, border: '1px solid rgba(201,110,75,.4)', background: 'rgba(201,110,75,.06)', cursor: 'pointer', textAlign: 'left', fontFamily: 'Montserrat, sans-serif', width: '100%', transition: 'background .15s' }}
+              >
+                <span style={{ fontSize: 24, flexShrink: 0, marginTop: 1 }}>☕</span>
+                <div style={{ flex: 1 }}>
+                  <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--tw-text)', marginBottom: 3 }}>Compro café para mí o mi hogar</div>
+                  <div style={{ fontSize: 10, color: 'var(--tw-text-muted)', marginBottom: 6 }}>Verde o tostado fraccionado (1–5 kg). Boleta o factura. Compra inmediata.</div>
+                  <div style={{ display: 'flex', gap: 5 }}>
+                    <span style={{ padding: '2px 7px', borderRadius: 6, background: 'rgba(201,110,75,.12)', border: '1px solid rgba(201,110,75,.3)', fontSize: 8, fontWeight: 700, color: '#c96e4b' }}>B2C</span>
+                    <span style={{ padding: '2px 7px', borderRadius: 6, background: 'rgba(37,211,102,.08)', border: '1px solid rgba(37,211,102,.25)', fontSize: 8, fontWeight: 600, color: '#25a855' }}>Acceso inmediato</span>
+                  </div>
+                </div>
+                <span style={{ fontSize: 18, color: 'var(--tw-terra)', flexShrink: 0 }}>›</span>
+              </button>
+              {/* Compro para mi negocio — B2B */}
+              <button
+                onClick={() => {
+                  setError(null)
+                  setRolRegistro('buyer_b2b')
+                  setPaso('seleccion_tipo_cliente')
+                }}
+                style={{ display: 'flex', alignItems: 'flex-start', gap: 14, padding: 16, borderRadius: 12, border: '1px solid rgba(242,224,204,.2)', background: 'rgba(242,224,204,.04)', cursor: 'pointer', textAlign: 'left', fontFamily: 'Montserrat, sans-serif', width: '100%', transition: 'background .15s' }}
+              >
+                <span style={{ fontSize: 24, flexShrink: 0, marginTop: 1 }}>🏪</span>
+                <div style={{ flex: 1 }}>
+                  <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--tw-text)', marginBottom: 3 }}>Compro para mi cafetería o negocio</div>
+                  <div style={{ fontSize: 10, color: 'var(--tw-text-muted)', marginBottom: 6 }}>Sacos (30–69 kg) y fracciones. Factura. Validación de RUC al pagar.</div>
+                  <div style={{ display: 'flex', gap: 5 }}>
+                    <span style={{ padding: '2px 7px', borderRadius: 6, background: 'rgba(100,140,200,.12)', border: '1px solid rgba(100,140,200,.3)', fontSize: 8, fontWeight: 700, color: '#7090c0' }}>B2B</span>
+                    <span style={{ padding: '2px 7px', borderRadius: 6, background: 'rgba(255,180,50,.08)', border: '1px solid rgba(255,180,50,.25)', fontSize: 8, fontWeight: 600, color: '#c9a060' }}>Validación en checkout</span>
+                  </div>
+                </div>
+                <span style={{ fontSize: 18, color: 'var(--tw-text-muted)', flexShrink: 0 }}>›</span>
               </button>
             </div>
             <p style={{ marginTop: 16, fontSize: 10, color: 'var(--tw-text-muted)', textAlign: 'center' }}>
@@ -910,9 +1043,8 @@ const AuthScreen: React.FC<Props> = ({ mensajePrevia, pasoInicial = 'inicio', co
                   else setPaso('datos_negocio')
                 } else {
                   // WhatsApp OTP
-                  const codigo = generarCodigoWa()
-                  setCodigoWa(codigo)
-                  setPaso('wa_otp')
+                  triggerWaOtp(nombre.trim(), telefono.trim(), rolRegistro,
+                    rolRegistro === 'buyer_b2b' ? { empresa: { estadoActivacion: 'PENDING_DOCS' } } : undefined)
                 }
               }}
               style={{ width: '100%', padding: '14px', borderRadius: 10, border: 'none', background: 'var(--tw-terra)', color: '#fff', fontSize: 13, fontWeight: 700, fontFamily: 'Montserrat, sans-serif', cursor: 'pointer', marginTop: 4 }}
@@ -1083,8 +1215,12 @@ const AuthScreen: React.FC<Props> = ({ mensajePrevia, pasoInicial = 'inicio', co
             <h2 style={{ margin: '0 0 4px', fontSize: 26, fontFamily: 'Cormorant Garamond, serif', color: 'var(--tw-text)', fontWeight: 700 }}>Ingresar</h2>
             <div style={{ fontSize: 9, color: 'var(--tw-text-muted)', textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: 24 }}>Por WhatsApp — sin contraseña</div>
             {error && <p style={{ color: '#f87171', fontSize: 12, marginBottom: 14, padding: '10px 14px', background: 'rgba(248,113,113,0.1)', borderRadius: 8 }}>{error}</p>}
-            <label style={{ display: 'block', marginBottom: 4, fontSize: 9, fontWeight: 700, color: 'var(--tw-text-muted)', letterSpacing: '0.08em', textTransform: 'uppercase' }}>Número de celular (WhatsApp) <span style={{ color: 'var(--tw-terra)' }}>*</span></label>
-            <input type="tel" placeholder="+51 999 000 000" value={telefono} onChange={e => setTelefono(e.target.value)} autoComplete="tel" style={inputStyle} />
+            <label style={{ display: 'block', marginBottom: 5, fontSize: 9, fontWeight: 700, color: 'var(--tw-text-muted)', letterSpacing: '0.1em', textTransform: 'uppercase' }}>Número de celular <span style={{ color: 'var(--tw-terra)' }}>*</span></label>
+            <div style={{ display: 'flex', gap: 8, marginBottom: 6 }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 5, padding: '11px 12px', borderRadius: 8, border: '1px solid var(--tw-border)', background: 'var(--tw-card)', fontSize: 13, fontWeight: 600, color: 'var(--tw-text)', whiteSpace: 'nowrap', flexShrink: 0, fontFamily: 'Montserrat, sans-serif' }}>🇵🇪 +51</div>
+              <input type="tel" placeholder="987 654 321" maxLength={9} value={telefono} onChange={e => setTelefono(e.target.value)} autoComplete="tel" inputMode="numeric" style={{ ...inputStyle, flex: 1, marginBottom: 0, letterSpacing: '0.05em' }} />
+            </div>
+            <div style={{ fontSize: 10, color: 'var(--tw-text-muted)', marginBottom: 20 }}>9 dígitos · el mismo que registraste</div>
             <button
               onClick={() => {
                 if (!telefono.trim()) { setError('Ingresa tu número de celular.'); return }
@@ -1103,79 +1239,64 @@ const AuthScreen: React.FC<Props> = ({ mensajePrevia, pasoInicial = 'inicio', co
             <button onClick={handleGoogle} disabled={cargando} style={{ width: '100%', padding: '12px 24px', borderRadius: 10, border: '1px solid rgba(0,0,0,0.12)', background: '#fff', color: '#1a1a1a', fontSize: 13, fontWeight: 700, fontFamily: 'Montserrat, sans-serif', cursor: cargando ? 'not-allowed' : 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 10, boxShadow: '0 2px 8px rgba(0,0,0,0.18)', marginBottom: 14, opacity: cargando ? 0.7 : 1 }}>
               {googleSvg} Continuar con Google
             </button>
-            <div style={{ textAlign: 'center', paddingTop: 14, borderTop: '1px solid var(--tw-border)' }}>
-              <p style={{ margin: 0, fontSize: 11, color: 'var(--tw-text-muted)' }}>
-                ¿No tienes cuenta?{' '}
-                <button onClick={() => { setError(null); setPaso('seleccion_rol_registro') }} style={{ background: 'none', border: 'none', color: 'var(--tw-terra)', cursor: 'pointer', fontSize: 11, fontWeight: 700 }}>Registrarme</button>
-              </p>
-            </div>
           </div>
         )}
 
         {/* ── WhatsApp OTP — verificación celular (B2C registro / login) ── */}
         {paso === 'wa_otp' && (() => {
           const codigo = codigoWa || 'CAFE-00000000'
-          const mensajeWa = `${codigo} ${obtenerSessionIdAuth()}`
+          const mensajeWa = codigo
           const waLink = `https://wa.me/51905933391?text=${encodeURIComponent(mensajeWa)}`
           return (
-            <div style={{ width: '100%', maxWidth: 360, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 18 }}>
-              <div style={{ textAlign: 'center' }}>
-                <div style={{ fontSize: 44, marginBottom: 10 }}>💬</div>
-                <h2 style={{ margin: '0 0 6px', fontSize: 24, fontFamily: 'Cormorant Garamond, serif', color: 'var(--tw-text)', fontWeight: 700, textAlign: 'center' }}>Verifica tu celular</h2>
-                <p style={{ margin: 0, fontSize: 12, color: 'var(--tw-text-muted)', lineHeight: 1.6 }}>
-                  Escanea el QR o copia el código y envíalo manualmente.
-                </p>
-              </div>
-
-              {/* Código + botón copiar */}
-              <div style={{ width: '100%', padding: '12px 18px', borderRadius: 12, background: 'rgba(139,90,60,0.08)', border: '1px solid var(--tw-terra)', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
-                <div>
-                  <div style={{ fontSize: 10, color: 'var(--tw-text-muted)', textTransform: 'uppercase', letterSpacing: '0.08em', marginBottom: 4 }}>Tu código</div>
-                  <div style={{ fontSize: 24, fontWeight: 800, letterSpacing: '0.1em', color: 'var(--tw-terra)', fontFamily: 'Montserrat, sans-serif' }}>{codigo}</div>
-                </div>
-                <button
-                  onClick={() => navigator.clipboard.writeText(mensajeWa).catch(() => {})}
-                  style={{ padding: '7px 12px', borderRadius: 8, border: '1px solid var(--tw-border)', background: 'transparent', color: 'var(--tw-text-muted)', fontSize: 11, fontWeight: 600, cursor: 'pointer', flexShrink: 0, fontFamily: 'Montserrat, sans-serif' }}
-                >
-                  Copiar código
-                </button>
-              </div>
-
-              {/* QR */}
-              <div style={{ background: '#fff', padding: 14, borderRadius: 12, boxShadow: '0 2px 12px rgba(0,0,0,0.08)' }}>
-                <React.Suspense fallback={<div style={{ width: 180, height: 180, background: '#eee', borderRadius: 4 }} />}>
-                  <QRCodeSVGAuth value={waLink} size={180} />
-                </React.Suspense>
-              </div>
-
-              {/* Nota número + opción manual */}
-              <div style={{ width: '100%', textAlign: 'center' }}>
-                {telefono && (
-                  <p style={{ margin: '0 0 6px', fontSize: 11, color: 'var(--tw-text-muted)' }}>
-                    💡 Si tienes dos WhatsApp, envía desde <strong style={{ color: 'var(--tw-text)' }}>{telefono}</strong>
-                  </p>
-                )}
-                <p style={{ margin: 0, fontSize: 10, color: 'var(--tw-text-faint)' }}>
-                  ¿No funciona el QR? Copia el código y envíalo a{' '}
-                  <a href="https://wa.me/51905933391" target="_blank" rel="noopener noreferrer" style={{ color: 'var(--tw-terra)', textDecoration: 'none', fontWeight: 600 }}>
-                    905 933 391
-                  </a>
-                </p>
-              </div>
-
-              <p style={{ fontSize: 10, color: 'var(--tw-text-muted)', lineHeight: 1.5, textAlign: 'center', margin: 0 }}>
-                Esperando confirmación… El código caduca en 3 minutos.
+            <div style={{ width: '100%', maxWidth: 360, display: 'flex', flexDirection: 'column', alignItems: 'center', textAlign: 'center' }}>
+              <div style={{ width: 64, height: 64, borderRadius: 16, background: 'rgba(37,211,102,.12)', border: '2px solid rgba(37,211,102,.4)', display: 'flex', alignItems: 'center', justifyContent: 'center', marginBottom: 16, fontSize: 28 }}>💬</div>
+              <h2 style={{ margin: '0 0 6px', fontSize: 22, fontFamily: 'Cormorant Garamond, serif', color: 'var(--tw-text)', fontWeight: 700 }}>Confirma que eres tú</h2>
+              <p style={{ margin: '0 0 16px', fontSize: 11, color: 'var(--tw-text-muted)', lineHeight: 1.6 }}>
+                Abre WhatsApp y envía exactamente este mensaje al número +51 905 933 391.
               </p>
-              {isDemo && (
-                <button
-                  onClick={() => {
-                    completarOnboarding('demo', rolRegistro || 'buyer_b2c', flujoOnb !== 'desconocido' ? flujoOnb : 'b2c', 'whatsapp')
-                    setPaso('verifica_correo')
-                  }}
-                  style={{ width: '100%', padding: '11px', borderRadius: 10, border: '1px dashed var(--tw-border)', background: 'transparent', color: 'var(--tw-text-muted)', fontSize: 11, fontWeight: 600, fontFamily: 'Montserrat, sans-serif', cursor: 'pointer' }}
-                >Simular verificación (demo)</button>
+
+              {/* Caja de código */}
+              <div style={{ background: 'var(--tw-card)', border: '1px solid var(--tw-border)', borderRadius: 10, padding: 14, marginBottom: 16, width: '100%' }}>
+                <div style={{ fontSize: 9, fontWeight: 700, color: 'var(--tw-text-muted)', textTransform: 'uppercase', letterSpacing: '0.1em', marginBottom: 6 }}>Tu código de acceso</div>
+                <div style={{ fontSize: 26, fontWeight: 800, color: 'var(--tw-text)', letterSpacing: '0.12em', fontFamily: 'Montserrat, sans-serif' }}>{codigo}</div>
+                <div style={{ fontSize: 9, color: 'var(--tw-text-muted)', marginTop: 4 }}>Expira en 3 minutos · Código de un solo uso</div>
+              </div>
+
+              {/* Botón WA */}
+              <a
+                href={waLink}
+                target="_blank"
+                rel="noopener noreferrer"
+                style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, width: '100%', padding: 14, borderRadius: 10, background: '#25D366', color: '#fff', fontSize: 13, fontWeight: 700, textDecoration: 'none', marginBottom: 12, fontFamily: 'Montserrat, sans-serif' }}
+              >
+                {waSvg}Enviar código por WhatsApp
+              </a>
+
+              {/* Dots esperando */}
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, marginBottom: 14 }}>
+                <div style={{ width: 7, height: 7, borderRadius: '50%', background: '#25D366', animation: 'gldot 1.4s ease-in-out infinite' }} />
+                <div style={{ width: 7, height: 7, borderRadius: '50%', background: '#25D366', animation: 'gldot 1.4s ease-in-out 0.35s infinite' }} />
+                <div style={{ width: 7, height: 7, borderRadius: '50%', background: '#25D366', animation: 'gldot 1.4s ease-in-out 0.7s infinite' }} />
+                <span style={{ fontSize: 10, color: 'var(--tw-text-muted)', marginLeft: 4 }}>Esperando verificación…</span>
+              </div>
+
+              {telefono && (
+                <p style={{ margin: '0 0 8px', fontSize: 11, color: 'var(--tw-text-muted)' }}>
+                  💡 Envía desde <strong style={{ color: 'var(--tw-text)' }}>{telefono}</strong>
+                </p>
               )}
-              <button onClick={() => { setError(null); setPaso('cuenta_email') }} style={{ background: 'none', border: 'none', color: 'var(--tw-text-muted)', cursor: 'pointer', fontSize: 11, padding: 0 }}>← Cambiar número</button>
+
+              <div style={{ borderTop: '1px dashed rgba(255,255,255,.08)', paddingTop: 12, width: '100%' }}>
+                {isDemo && (
+                  <button
+                    onClick={() => {
+                      completarOnboarding('demo', rolRegistro || 'buyer_b2c', flujoOnb !== 'desconocido' ? flujoOnb : 'b2c', 'whatsapp')
+                      setPaso('wa_verificado')
+                    }}
+                    style={{ width: '100%', padding: '11px', borderRadius: 10, border: '1px dashed var(--tw-border)', background: 'transparent', color: 'var(--tw-text-muted)', fontSize: 11, fontWeight: 600, fontFamily: 'Montserrat, sans-serif', cursor: 'pointer', marginBottom: 8 }}
+                  >▶ Simular: acceso confirmado</button>
+                )}
+              </div>
             </div>
           )
         })()}
@@ -1274,82 +1395,45 @@ const AuthScreen: React.FC<Props> = ({ mensajePrevia, pasoInicial = 'inicio', co
         {paso === 'registro_caficultor' && (
           <div style={{ width: '100%', maxWidth: 360, display: 'flex', flexDirection: 'column' }}>
             <button onClick={() => { setError(null); setPaso('seleccion_rol_registro') }} style={{ background: 'none', border: 'none', color: 'var(--tw-text-muted)', cursor: 'pointer', fontSize: 11, marginBottom: 24, padding: 0, fontFamily: 'Montserrat, sans-serif', alignSelf: 'flex-start' }}>← Volver</button>
-            <div style={{ display: 'flex', gap: 6, marginBottom: 28 }}>
-              <div style={{ flex: 1, height: 3, borderRadius: 2, background: 'var(--tw-terra)' }} />
-              <div style={{ flex: 1, height: 3, borderRadius: 2, background: '#2a2a2a' }} />
-              <div style={{ flex: 1, height: 3, borderRadius: 2, background: '#2a2a2a' }} />
-            </div>
-            <div style={{ fontSize: 10, fontWeight: 700, color: '#8faf8a', textTransform: 'uppercase', letterSpacing: '0.1em', marginBottom: 6 }}>Paso 1 de 3</div>
+            <div style={{ fontSize: 10, fontWeight: 700, color: '#8faf8a', textTransform: 'uppercase', letterSpacing: '0.1em', marginBottom: 6 }}>Registro — 1 paso</div>
             <h2 style={{ margin: '0 0 4px', fontSize: 22, fontFamily: 'Cormorant Garamond, serif', color: 'var(--tw-text)', fontWeight: 700 }}>Crea tu cuenta</h2>
-            <div style={{ fontSize: 11, color: '#888', marginBottom: 22 }}>{googlePendingTipo ? 'Confirma tus datos de Google.' : 'Para empezar a vender tu café directamente a negocios peruanos.'}</div>
+            <div style={{ fontSize: 11, color: '#888', marginBottom: 22 }}>Listo en ~60 seg. Identidad y finca las completas en el portal.</div>
             {error && <p style={{ color: '#f87171', fontSize: 12, marginBottom: 14, padding: '10px 14px', background: 'rgba(248,113,113,0.1)', borderRadius: 8 }}>{error}</p>}
             <div style={{ display: 'flex', flexDirection: 'column', gap: 13 }}>
               <div>
                 <label style={{ display: 'block', fontSize: 9, fontWeight: 700, color: '#888', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: 4 }}>Nombre completo <span style={{ color: 'var(--tw-terra)' }}>*</span></label>
-                <input
-                  type="text" placeholder="María Quispe Condori"
-                  value={googlePendingTipo ? pendingNombre : nombre}
-                  onChange={e => googlePendingTipo ? setPendingNombre(e.target.value) : setNombre(e.target.value)}
-                  autoComplete="name" style={inputStyle}
-                />
+                <input type="text" placeholder="María Quispe Condori" value={nombre} onChange={e => setNombre(e.target.value)} autoComplete="name" style={inputStyle} />
               </div>
               <div>
-                <label style={{ display: 'block', fontSize: 9, fontWeight: 700, color: '#888', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: 4 }}>WhatsApp <span style={{ color: 'var(--tw-terra)' }}>*</span></label>
-                <input type="tel" placeholder="+51 987 654 321" value={cafWhatsapp} onChange={e => setCafWhatsapp(e.target.value)} style={inputStyle} />
+                <label style={{ display: 'block', fontSize: 9, fontWeight: 700, color: '#888', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: 4 }}>Número de celular (WhatsApp) <span style={{ color: 'var(--tw-terra)' }}>*</span></label>
+                <input type="tel" placeholder="+51 987 654 321" value={telefono} onChange={e => setTelefono(e.target.value)} autoComplete="tel" style={inputStyle} />
+                <div style={{ fontSize: 9, color: 'var(--tw-text-faint)', marginTop: 3 }}>9 dígitos · de preferencia con WhatsApp</div>
               </div>
               <div>
-                <label style={{ display: 'block', fontSize: 9, fontWeight: 700, color: '#888', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: 4 }}>Email <span style={{ color: 'var(--tw-terra)' }}>*</span></label>
-                <input
-                  type="email" placeholder="tu@correo.com"
-                  value={googlePendingTipo ? pendingEmail : email}
-                  onChange={e => googlePendingTipo ? setPendingEmail(e.target.value) : setEmail(e.target.value)}
-                  autoComplete="email"
-                  readOnly={emailBloqueadoGoogle}
-                  style={{ ...inputStyle, ...(emailBloqueadoGoogle ? { opacity: 0.6, cursor: 'not-allowed', background: '#111' } : {}) }}
-                />
-              </div>
-              {!googlePendingTipo ? (
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
-                  <div>
-                    <label style={{ display: 'block', fontSize: 9, fontWeight: 700, color: '#888', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: 4 }}>Contraseña <span style={{ color: 'var(--tw-terra)' }}>*</span></label>
-                    <input type="password" placeholder="Mín. 8 chars + 1 núm" value={password} onChange={e => setPassword(e.target.value)} autoComplete="new-password" style={inputStyle} />
-                  </div>
-                  <div>
-                    <label style={{ display: 'block', fontSize: 9, fontWeight: 700, color: '#888', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: 4 }}>Confirmar <span style={{ color: 'var(--tw-terra)' }}>*</span></label>
-                    <input type="password" placeholder="Repite" value={passwordConfirm} onChange={e => setPasswordConfirm(e.target.value)} autoComplete="new-password" style={inputStyle} />
-                  </div>
+                <label style={{ display: 'block', fontSize: 9, fontWeight: 700, color: '#888', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: 7 }}>Tipo de registro <span style={{ color: 'var(--tw-terra)' }}>*</span></label>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 7 }}>
+                  {([['SOLO_DNI', 'Solo DNI', 'Vende café. Cobro vía transferencia bancaria.'], ['RUC_PROPIO', 'RUC propio', 'Emites facturas. Todos los tipos de café.']] as [TipoRegistroCaficultor, string, string][]).map(([val, label, desc]) => (
+                    <label key={val} onClick={() => setFincaTipoRegistro(val)} style={{ display: 'flex', alignItems: 'flex-start', gap: 9, padding: '9px 11px', borderRadius: 8, border: `1px solid ${fincaTipoRegistro === val ? '#4a7c59' : 'var(--tw-border)'}`, background: fincaTipoRegistro === val ? 'rgba(74,124,89,0.06)' : 'transparent', cursor: 'pointer' }}>
+                      <input type="radio" readOnly checked={fincaTipoRegistro === val} style={{ accentColor: '#4a7c59', flexShrink: 0, marginTop: 2 }} />
+                      <div>
+                        <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--tw-text)', marginBottom: 1 }}>{label}</div>
+                        <div style={{ fontSize: 9, color: '#888', lineHeight: 1.4 }}>{desc}</div>
+                      </div>
+                    </label>
+                  ))}
                 </div>
+              </div>
+              {googlePendingTipo ? (
+                <>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '10px 12px', borderRadius: 8, background: 'rgba(66,133,244,0.08)', border: '1px solid rgba(66,133,244,0.2)' }}>
+                    <span style={{ fontSize: 14 }}>🔒</span>
+                    <span style={{ fontSize: 10, color: '#4285F4' }}>Cuenta verificada con Google. No necesitas código adicional.</span>
+                  </div>
+                  <button onClick={() => { if (!pendingNombre.trim()) { setError('Ingresa tu nombre.'); return }; if (!cafWhatsapp.trim()) { setError('Ingresa tu WhatsApp.'); return }; setError(null); setPaso('registro_caficultor_finca') }} style={{ width: '100%', padding: '14px', borderRadius: 10, border: 'none', background: '#4a7c59', color: '#fff', fontSize: 13, fontWeight: 700, fontFamily: 'Montserrat, sans-serif', cursor: 'pointer' }}>Siguiente →</button>
+                </>
               ) : (
-                <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '10px 12px', borderRadius: 8, background: 'rgba(66,133,244,0.08)', border: '1px solid rgba(66,133,244,0.2)' }}>
-                  <span style={{ fontSize: 14 }}>🔒</span>
-                  <span style={{ fontSize: 10, color: '#4285F4' }}>Cuenta verificada con Google. No necesitas contraseña.</span>
-                </div>
+                <button onClick={() => { if (!nombre.trim()) { setError('Ingresa tu nombre.'); return }; if (!telefono.trim()) { setError('Ingresa tu número de celular.'); return }; setError(null); triggerWaOtp(nombre.trim(), telefono.trim(), 'seller', { modalidadCaficultor: fincaTipoRegistro }) }} disabled={cargando} style={{ width: '100%', padding: '14px', borderRadius: 10, border: 'none', background: '#4a7c59', color: '#fff', fontSize: 13, fontWeight: 700, fontFamily: 'Montserrat, sans-serif', cursor: cargando ? 'not-allowed' : 'pointer', opacity: cargando ? 0.6 : 1 }}>{cargando ? 'Verificando...' : 'Registrarme →'}</button>
               )}
-              <button
-                onClick={() => {
-                  const n = googlePendingTipo ? pendingNombre : nombre
-                  if (!n.trim()) { setError('Ingresa tu nombre.'); return }
-                  if (!cafWhatsapp.trim()) { setError('Ingresa tu WhatsApp.'); return }
-                  if (googlePendingTipo) {
-                    if (!pendingEmail.includes('@')) { setError('Ingresa un email válido.'); return }
-                    setError(null)
-                    setPaso('registro_caficultor_finca')
-                    return
-                  }
-                  if (!email.includes('@')) { setError('Ingresa un email válido.'); return }
-                  if (password.length < 8) { setError('La contraseña debe tener al menos 8 caracteres.'); return }
-                  if (!/\d/.test(password)) { setError('La contraseña debe incluir al menos 1 número.'); return }
-                  if (password !== passwordConfirm) { setError('Las contraseñas no coinciden.'); return }   // BUG-REG-05
-                  // BUG-REG-04: la cuenta NO se crea aquí (AppONE sacaba al usuario del alta al ver el perfil
-                  // seller). Se crea al final del paso 3, como en /registro-caficultor y en el flujo Google.
-                  setError(null)
-                  setPaso('registro_caficultor_finca')
-                }}
-                disabled={cargando}
-                style={{ width: '100%', padding: '14px', borderRadius: 10, border: 'none', background: '#4a7c59', color: '#fff', fontSize: 13, fontWeight: 700, fontFamily: 'Montserrat, sans-serif', cursor: cargando ? 'not-allowed' : 'pointer', opacity: cargando ? 0.6 : 1, marginTop: 4 }}
-              >
-                {cargando ? 'Creando cuenta...' : 'Siguiente →'}
-              </button>
             </div>
           </div>
         )}
@@ -1669,6 +1753,63 @@ const AuthScreen: React.FC<Props> = ({ mensajePrevia, pasoInicial = 'inicio', co
         )}
 
         {/* ── Verifica tu correo ── */}
+        {paso === 'wa_verificado' && (() => {
+          const esSeller = rolRegistro === 'seller'
+          const esB2B    = rolRegistro === 'buyer_b2b'
+          return (
+            <div style={{ width: '100%', maxWidth: 360, textAlign: 'center' }}>
+              <div style={{ width: 68, height: 68, borderRadius: '50%', background: 'rgba(37,211,102,.15)', border: '2.5px solid #25D366', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 16px', fontSize: 28, color: '#25D366', fontWeight: 800 }}>✓</div>
+              {!esSeller && (
+                <div style={{ display: 'inline-flex', alignItems: 'center', gap: 5, padding: '3px 10px', borderRadius: 14, background: 'rgba(143,175,138,.12)', border: '1px solid rgba(143,175,138,.3)', fontSize: 10, fontWeight: 700, color: '#8faf8a', marginBottom: 12 }}>
+                  {esB2B ? 'Negocio · Cuenta activa' : 'Comprador · Boleta electrónica'}
+                </div>
+              )}
+              <h2 style={{ margin: '0 0 8px', fontSize: 24, fontFamily: 'Cormorant Garamond, serif', fontWeight: 700, color: 'var(--tw-text)' }}>
+                {esSeller ? '¡Número verificado!' : '¡Bienvenido/a!'}
+              </h2>
+              <p style={{ fontSize: 12, color: 'var(--tw-text-muted)', marginBottom: esSeller || esB2B ? 20 : 24, lineHeight: 1.6 }}>
+                {esSeller
+                  ? 'Tu cuenta está activa. Puedes explorar el portal desde ya.'
+                  : esB2B
+                    ? 'Tu cuenta está activa. Puedes explorar el catálogo desde ya.'
+                    : 'Tu cuenta está lista. DNI y dirección los completas en tu primera compra.'}
+              </p>
+              {esSeller && (
+                <div style={{ background: 'rgba(232,184,75,.07)', border: '1px solid rgba(232,184,75,.22)', borderRadius: 12, padding: '14px 16px', textAlign: 'left', marginBottom: 16 }}>
+                  <div style={{ fontSize: 11, fontWeight: 700, color: '#e8b84b', marginBottom: 10 }}>📋 Para habilitar ventas, completa en el portal</div>
+                  {[['✓', 'Registro completado — ¡listo!'], ['2', 'Identidad: foto DNI anverso + reverso + selfie. Requerido para aprobar.'], ['3', 'Finca: nombre, ubicación, hectáreas y variedades. Requerido para publicar lotes.']].map(([num, text], i) => (
+                    <div key={i} style={{ display: 'flex', gap: 9, marginBottom: i < 2 ? 7 : 0, alignItems: 'flex-start' }}>
+                      <div style={{ width: 17, height: 17, borderRadius: '50%', background: i === 0 ? '#e8b84b' : 'transparent', border: i === 0 ? 'none' : '1.5px solid #e8b84b', color: i === 0 ? '#000' : '#e8b84b', fontSize: 8, fontWeight: 800, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, marginTop: 1 }}>{num}</div>
+                      <span style={{ fontSize: 11, color: i === 0 ? '#aaa' : '#aaa' }}>{i === 0 ? <span style={{ color: '#ccc' }}>Registro completado — ¡listo!</span> : text}</span>
+                    </div>
+                  ))}
+                </div>
+              )}
+              {esB2B && (
+                <div style={{ background: 'rgba(201,110,75,.08)', border: '1px solid rgba(201,110,75,.2)', borderRadius: 10, padding: '12px 14px', textAlign: 'left', marginBottom: 16 }}>
+                  <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--tw-terra)', marginBottom: 10 }}>📋 Para activar ventas mayoristas</div>
+                  {[['1', 'Datos de empresa', 'RUC (11 dígitos) → auto-completa razón social en SUNAT'], ['2', 'Identidad del contacto', 'DNI + nombre del encargado'], ['3', 'Documento de respaldo', 'Ficha RUC en PDF o foto']].map(([num, titulo, desc], i) => (
+                    <div key={i} style={{ display: 'flex', gap: 9, marginBottom: i < 2 ? 8 : 0, alignItems: 'flex-start' }}>
+                      <div style={{ width: 18, height: 18, borderRadius: '50%', background: 'rgba(201,110,75,.2)', border: '1px solid rgba(201,110,75,.4)', color: 'var(--tw-terra)', fontSize: 9, fontWeight: 800, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, marginTop: 1 }}>{num}</div>
+                      <div style={{ fontSize: 10, color: '#c4b297', lineHeight: 1.5 }}><strong style={{ color: 'var(--tw-text)' }}>{titulo}</strong><br /><span style={{ color: '#888' }}>{desc}</span></div>
+                    </div>
+                  ))}
+                </div>
+              )}
+              {esSeller ? (
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+                  <button onClick={() => { limpiarConfirmacion(); navigate('/caficultor-portal') }} style={{ padding: '14px', borderRadius: 10, border: 'none', background: '#4a7c59', color: '#fff', fontSize: 12, fontWeight: 700, fontFamily: 'Montserrat, sans-serif', cursor: 'pointer' }}>Ir a mi portal →</button>
+                  <button onClick={() => { limpiarConfirmacion(); navigate('/') }} style={{ padding: '14px', borderRadius: 10, border: '1px solid var(--tw-border)', background: 'transparent', color: 'var(--tw-text-muted)', fontSize: 12, fontWeight: 700, fontFamily: 'Montserrat, sans-serif', cursor: 'pointer' }}>Ver catálogo</button>
+                </div>
+              ) : (
+                <button onClick={() => { limpiarConfirmacion(); navigate(esB2B ? '/portal' : '/') }} style={{ width: '100%', padding: '14px', borderRadius: 10, border: 'none', background: 'var(--tw-terra)', color: '#fff', fontSize: 13, fontWeight: 700, fontFamily: 'Montserrat, sans-serif', cursor: 'pointer' }}>
+                  {esB2B ? 'Ir al portal →' : 'Ver catálogo →'}
+                </button>
+              )}
+            </div>
+          )
+        })()}
+
         {paso === 'verifica_correo' && (
           // D-15-06 · paso 8: "¡Bienvenido/a!" (antes "Verifica tu correo", que AppONE saltaba al cargar el perfil)
           <div data-testid="onboarding-bienvenida" style={{ width: '100%', maxWidth: 400, textAlign: 'center' }}>

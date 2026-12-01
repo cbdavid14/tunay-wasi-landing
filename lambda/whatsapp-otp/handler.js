@@ -71,14 +71,20 @@ exports.waCallback = async (event) => {
   }
 
   // POST: mensaje entrante
-  const rawBody = event.body || ''
-  const firma   = event.headers?.['x-hub-signature-256'] || ''
+  const isBase64 = event.isBase64Encoded === true
+  const rawBody  = isBase64
+    ? Buffer.from(event.body || '', 'base64').toString('utf8')
+    : (event.body || '')
+  const firma = event.headers?.['x-hub-signature-256'] || ''
+
+  console.log('POST recibido — firma:', firma ? firma.slice(0, 20) + '...' : 'AUSENTE', '| base64:', isBase64, '| body len:', rawBody.length)
 
   // Regla 1 — firma
   if (!verificarFirma(rawBody, firma)) {
-    console.warn('Firma inválida')
+    console.warn('Firma inválida — rechazado')
     return { statusCode: 403, body: 'Forbidden' }
   }
+  console.log('Firma OK')
 
   let payload
   try {
@@ -100,30 +106,27 @@ exports.waCallback = async (event) => {
   const remitente = msg.from          // ej. "51917959370"
   const texto     = msg.text?.body?.trim() ?? ''
 
-  // Parsear "CAFE-XXXXXXXX <sessionId>"
-  const partes = texto.split(/\s+/)
-  const codigo     = partes[0] ?? ''
-  const sessionId  = partes[1] ?? ''
+  // Parsear "CAFE-XXXXXXXX"
+  const codigo = texto.split(/\s+/)[0] ?? ''
 
-  if (!codigo.startsWith('CAFE-') || !sessionId) {
+  if (!codigo.startsWith('CAFE-')) {
     return { statusCode: 200, body: 'OK' }
   }
 
   const db = getDb()
 
-  // Buscar usuario por codigoWa + codigoWaSessionId (Reglas 2 y 3)
   const snap = await db.collection('one_usuarios')
     .where('codigoWa', '==', codigo)
-    .where('codigoWaSessionId', '==', sessionId)
-    .limit(1)
+    .limit(5)
     .get()
 
   if (snap.empty) {
-    console.log('Código no encontrado:', codigo, sessionId)
+    console.log('Código no encontrado:', codigo)
     return { statusCode: 200, body: 'OK' }
   }
 
-  const userDoc  = snap.docs[0]
+  const userDoc = snap.docs[0]
+
   const userData = userDoc.data()
   const uid      = userDoc.id
 
@@ -170,16 +173,86 @@ exports.waCallback = async (event) => {
     return { statusCode: 200, body: 'OK' }
   }
 
+  // Regla 5 — teléfono no debe pertenecer a otra cuenta ya verificada
+  const dupSnap = await db.collection('one_usuarios')
+    .where('telefono', '==', userData.telefono)
+    .limit(10)
+    .get()
+  const duplicado = dupSnap.docs.find(d => d.id !== uid && d.data().telefonoVerificado === true)
+  if (duplicado) {
+    console.log(`Teléfono duplicado: ${userData.telefono} ya pertenece a uid ${duplicado.id}`)
+    await enviarMensajeWa(remitente,
+      `⚠️ Este número de WhatsApp ya tiene una cuenta activa en Tunay Wasi.\n\n` +
+      `Para ingresar, ve a la app e inicia sesión con tu número.`)
+    return { statusCode: 200, body: 'OK' }
+  }
+
   // ✅ Todo correcto — marcar como verificado y limpiar campos temporales
   await db.collection('one_usuarios').doc(uid).update({
     telefonoVerificado: true,
-    codigoWa:          admin.firestore.FieldValue.delete(),
-    codigoWaExpira:    admin.firestore.FieldValue.delete(),
-    codigoWaSessionId: admin.firestore.FieldValue.delete(),
-    codigoWaError:     admin.firestore.FieldValue.delete(),
+    codigoWa:       admin.firestore.FieldValue.delete(),
+    codigoWaExpira: admin.firestore.FieldValue.delete(),
+    codigoWaError:  admin.firestore.FieldValue.delete(),
     codigoWaErrorRemitente: admin.firestore.FieldValue.delete(),
   })
 
   console.log('Teléfono verificado para uid:', uid)
   return { statusCode: 200, body: 'OK' }
+}
+
+// ─── GET /wa/check-phone ──────────────────────────────────────────────────────
+// Verifica si un número de teléfono ya está asociado a una cuenta verificada.
+// Requiere Authorization: Bearer <firebase-id-token>
+// Query param: telefono (con o sin prefijo de país)
+// Responde: { disponible: true } o { disponible: false }
+
+exports.checkPhone = async (event) => {
+  const cors = {
+    'Access-Control-Allow-Origin': '*',
+    'Access-Control-Allow-Headers': 'Authorization',
+  }
+
+  // Verificar token Firebase
+  const authHeader = event.headers?.authorization ?? event.headers?.Authorization ?? ''
+  const idToken = authHeader.replace(/^Bearer\s+/i, '')
+  if (!idToken) return { statusCode: 401, headers: cors, body: 'Unauthorized' }
+
+  const db = getDb()  // inicializa Firebase antes de usar admin.auth()
+
+  try {
+    await admin.auth(firebaseApp).verifyIdToken(idToken)
+  } catch (e) {
+    console.error('[checkPhone] verifyIdToken error:', e?.message ?? e)
+    return { statusCode: 401, headers: cors, body: 'Token inválido' }
+  }
+
+  const telefonoRaw = event.queryStringParameters?.telefono ?? ''
+  if (!telefonoRaw) return { statusCode: 400, headers: cors, body: 'Falta telefono' }
+
+  const norm = telefonoRaw.replace(/\D/g, '')
+
+  try {
+    const snap = await db.collection('one_usuarios')
+      .where('telefonoVerificado', '==', true)
+      .limit(50)
+      .get()
+
+    const ocupado = snap.docs.some(d => {
+      const t = (d.data().telefono ?? '').replace(/\D/g, '')
+      return norm === t || `51${t}` === norm || t === `51${norm}`
+    })
+
+    return {
+      statusCode: 200,
+      headers: { ...cors, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ disponible: !ocupado }),
+    }
+  } catch (e) {
+    console.error('[checkPhone] Firestore error:', e?.message ?? e)
+    return {
+      statusCode: 200,
+      headers: { ...cors, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ disponible: true }),
+    }
+  }
 }

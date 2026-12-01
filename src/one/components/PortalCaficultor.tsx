@@ -1062,7 +1062,7 @@ const PortalCaficultor: React.FC<Props> = ({ usuarioId: _usuarioId, caficultorId
   const [logAgenciasExtra, setLogAgenciasExtra] = useState<{ id: string; nombre: string }[]>([])
   const [logAgenciaInputVal, setLogAgenciaInputVal] = useState('')
   // Wizard: 2 pasos — A (Origen + agencias), B (Reglas gratis)
-  const [logConfigStep, setLogConfigStep] = useState<0 | 1>(0)
+  const [logConfigStep, setLogConfigStep] = useState<0 | 1 | 2 | 3>(0)
   const [logGratisAgencia, setLogGratisAgencia] = useState(true)
   const [logGratisAgenciaKg, setLogGratisAgenciaKg] = useState('5')
   const [logGratisDomicilio, setLogGratisDomicilio] = useState(true)
@@ -2483,9 +2483,11 @@ const PortalCaficultor: React.FC<Props> = ({ usuarioId: _usuarioId, caficultorId
       }
     }
 
-    const stepTabs: { id: 0 | 1; label: string }[] = [
+    const stepTabs: { id: 0 | 1 | 2 | 3; label: string }[] = [
       { id: 0, label: '0 · Origen y agencias' },
-      { id: 1, label: '1 · Envío gratis' },
+      { id: 1, label: '1 · Lote' },
+      { id: 2, label: '2 · Courier' },
+      { id: 3, label: '3 · Envío gratis' },
     ]
 
     return (
@@ -2511,7 +2513,7 @@ const PortalCaficultor: React.FC<Props> = ({ usuarioId: _usuarioId, caficultorId
               <button key={t.id}
                 onClick={() => !locked && setLogConfigStep(t.id)}
                 style={{
-                  flex: 1, padding: '7px 4px', border: 'none', borderRight: t.id < 1 ? '1px solid var(--tw-border)' : 'none',
+                  flex: 1, padding: '7px 4px', border: 'none', borderRight: t.id < 3 ? '1px solid var(--tw-border)' : 'none',
                   background: active ? 'var(--tw-terra)' : done ? 'rgba(143,175,138,0.1)' : 'var(--tw-card)',
                   color: active ? '#fff' : done ? 'var(--tw-sage)' : locked ? 'var(--tw-border)' : 'var(--tw-text-muted)',
                   fontSize: 10, fontWeight: 700, cursor: locked ? 'not-allowed' : 'pointer', fontFamily: 'Montserrat, sans-serif',
@@ -2709,7 +2711,7 @@ const PortalCaficultor: React.FC<Props> = ({ usuarioId: _usuarioId, caficultorId
                 {logUbigeoSel && (
                   <button onClick={() => { void guardarLogistica(); setLogConfigStep(1) }} disabled={logisticaGuardando}
                     style={{ width: '100%', padding: '11px', borderRadius: 10, border: 'none', background: logisticaGuardando ? 'var(--tw-text-muted)' : 'var(--tw-terra)', color: '#fff', fontSize: 12, fontWeight: 700, cursor: logisticaGuardando ? 'not-allowed' : 'pointer', fontFamily: 'Montserrat, sans-serif' }}>
-                    {logisticaGuardando ? 'Guardando...' : 'Guardar y continuar → Reglas de envío gratis'}
+                    {logisticaGuardando ? 'Guardando...' : 'Guardar y continuar →'}
                   </button>
                 )}
               </div>
@@ -2744,8 +2746,130 @@ const PortalCaficultor: React.FC<Props> = ({ usuarioId: _usuarioId, caficultorId
             </div>
             )} {/* fin paso 0 */}
 
-            {/* ── PASO 1: Reglas de envío gratis ── */}
+            {/* ── PASO 1: Lote publicado + precio ── */}
             {logConfigStep === 1 && (
+              <div style={{ display: 'flex', gap: 20, alignItems: 'flex-start', flexWrap: 'wrap' }}>
+                <div style={{ flex: '1 1 320px', minWidth: 0, display: 'flex', flexDirection: 'column', gap: 12 }}>
+                  <div style={{ padding: '14px 16px', borderRadius: 10, border: '1px solid var(--tw-border)', background: 'var(--tw-card)' }}>
+                    <p style={{ margin: '0 0 12px', fontSize: 11, fontWeight: 700, color: 'var(--tw-text)', fontFamily: 'Montserrat, sans-serif', display: 'flex', alignItems: 'center', gap: 8 }}>
+                      <span style={{ width: 20, height: 20, borderRadius: '50%', background: 'var(--tw-terra)', color: '#fff', fontSize: 9, fontWeight: 700, display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}>1</span>
+                      Lote publicado
+                    </p>
+                    {productos.length === 0 ? (
+                      <p style={{ color: 'var(--tw-text-muted)', fontSize: 12, fontFamily: 'Montserrat, sans-serif' }}>
+                        No tienes lotes publicados aún. Ve a "Mis cafés" para agregar un producto.
+                      </p>
+                    ) : (
+                      productos.map(prod => (
+                        <div key={prod.id} style={{ display: 'flex', alignItems: 'flex-start', gap: 12, padding: '12px 0', borderBottom: '1px solid var(--tw-border)' }}>
+                          <div style={{ width: 44, height: 44, borderRadius: 10, background: 'linear-gradient(135deg,rgba(201,110,75,0.2),rgba(143,175,138,0.15))', border: '1px solid rgba(143,175,138,0.3)', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+                            <span style={{ fontSize: 7, fontWeight: 700, color: 'var(--tw-text-muted)', letterSpacing: '0.05em' }}>SCA</span>
+                            <span style={{ fontSize: 16, fontWeight: 700, color: 'var(--tw-sage)', lineHeight: 1 }}>{(prod as ProductoONE & { scaScore?: number }).scaScore ?? '—'}</span>
+                          </div>
+                          <div style={{ flex: 1 }}>
+                            <p style={{ margin: '0 0 2px', fontSize: 12, fontWeight: 700, color: 'var(--tw-text)', fontFamily: 'Montserrat, sans-serif' }}>{prod.nombre}</p>
+                            <p style={{ margin: '0 0 8px', fontSize: 10, color: 'var(--tw-text-muted)', fontFamily: 'Montserrat, sans-serif' }}>{prod.proceso} · Stock: {prod.kgDisponibles} kg</p>
+                            <div style={{ position: 'relative', maxWidth: 160 }}>
+                              <span style={{ position: 'absolute', left: 10, top: '50%', transform: 'translateY(-50%)', fontSize: 11, color: 'var(--tw-text-muted)', fontWeight: 700, fontFamily: 'Montserrat, sans-serif' }}>S/</span>
+                              <input
+                                type="number"
+                                step="0.50"
+                                min="10"
+                                defaultValue={prod.precioBaseKgCents ? (prod.precioBaseKgCents / 100).toFixed(2) : ''}
+                                placeholder="0.00"
+                                style={{ width: '100%', paddingLeft: 28, paddingRight: 10, paddingTop: 7, paddingBottom: 7, borderRadius: 7, border: '1px solid var(--tw-border)', background: 'var(--tw-bg)', color: 'var(--tw-text)', fontSize: 12, fontWeight: 700, fontFamily: 'Montserrat, sans-serif', outline: 'none', boxSizing: 'border-box' }}
+                              />
+                            </div>
+                            <p style={{ margin: '3px 0 0', fontSize: 9, color: 'var(--tw-text-muted)', fontFamily: 'Montserrat, sans-serif' }}>Precio visible en catálogo para negocios</p>
+                          </div>
+                        </div>
+                      ))
+                    )}
+                  </div>
+                  <div style={{ display: 'flex', gap: 10 }}>
+                    <button onClick={() => setLogConfigStep(0)}
+                      style={{ padding: '11px 18px', borderRadius: 10, border: '1px solid var(--tw-border)', background: 'transparent', color: 'var(--tw-text)', fontSize: 12, fontWeight: 700, cursor: 'pointer', fontFamily: 'Montserrat, sans-serif' }}>
+                      ← Paso 0
+                    </button>
+                    <button onClick={() => setLogConfigStep(2)}
+                      style={{ flex: 1, padding: '11px', borderRadius: 10, border: 'none', background: 'var(--tw-terra)', color: '#fff', fontSize: 12, fontWeight: 700, cursor: 'pointer', fontFamily: 'Montserrat, sans-serif' }}>
+                      Continuar → Courier
+                    </button>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* ── PASO 2: Courier y modalidad ── */}
+            {logConfigStep === 2 && (
+              <div style={{ display: 'flex', gap: 20, alignItems: 'flex-start', flexWrap: 'wrap' }}>
+                <div style={{ flex: '1 1 320px', minWidth: 0, display: 'flex', flexDirection: 'column', gap: 12 }}>
+                  <div style={{ padding: '14px 16px', borderRadius: 10, border: '1px solid var(--tw-border)', background: 'var(--tw-card)' }}>
+                    <p style={{ margin: '0 0 12px', fontSize: 11, fontWeight: 700, color: 'var(--tw-text)', fontFamily: 'Montserrat, sans-serif', display: 'flex', alignItems: 'center', gap: 8 }}>
+                      <span style={{ width: 20, height: 20, borderRadius: '50%', background: 'var(--tw-terra)', color: '#fff', fontSize: 9, fontWeight: 700, display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}>2</span>
+                      Courier seleccionado
+                    </p>
+                    {Object.entries(logAgenciasActivas).filter(([, v]) => v).length === 0 ? (
+                      <p style={{ color: 'var(--tw-text-muted)', fontSize: 12, fontFamily: 'Montserrat, sans-serif' }}>
+                        No hay agencias activas. Vuelve al Paso 0 para activar al menos una.
+                      </p>
+                    ) : (
+                      <>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 14, paddingBottom: 12, borderBottom: '1px solid var(--tw-border)' }}>
+                          <div style={{ width: 36, height: 36, borderRadius: 8, background: 'rgba(201,110,75,0.12)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 18, flexShrink: 0 }}>🚚</div>
+                          <div>
+                            <p style={{ margin: '0 0 1px', fontSize: 12, fontWeight: 700, color: 'var(--tw-text)', fontFamily: 'Montserrat, sans-serif' }}>
+                              {Object.entries(logAgenciasActivas).filter(([, v]) => v).length} agencia(s) activa(s)
+                            </p>
+                            <p style={{ margin: 0, fontSize: 9, color: 'var(--tw-sage)', fontFamily: 'Montserrat, sans-serif' }}>← configuradas en Paso 0</p>
+                          </div>
+                        </div>
+                        <p style={{ margin: '0 0 8px', fontSize: 11, fontWeight: 700, color: 'var(--tw-text)', fontFamily: 'Montserrat, sans-serif' }}>Modalidad de entrega</p>
+                        {([
+                          { id: 'agencia', label: 'Agencia', sub: 'El negocio retira en su agencia más cercana' },
+                          { id: 'domicilio', label: 'Domicilio directo', sub: 'Courier entrega en la puerta del negocio' },
+                        ] as { id: string; label: string; sub: string }[]).map(opt => {
+                          const hayDomicilio = Object.entries(logAgenciasDomicilio).some(([, v]) => v)
+                          const disabled = opt.id === 'domicilio' && !hayDomicilio
+                          return (
+                            <div key={opt.id}
+                              style={{ display: 'flex', alignItems: 'flex-start', gap: 10, padding: '10px 12px', borderRadius: 8, border: `1px solid ${!disabled ? 'var(--tw-terra)' : 'var(--tw-border)'}`, marginBottom: 8, opacity: disabled ? 0.4 : 1, cursor: disabled ? 'not-allowed' : 'default', background: !disabled ? 'rgba(201,110,75,0.05)' : 'transparent' }}>
+                              <div style={{ width: 16, height: 16, borderRadius: '50%', border: `2px solid ${!disabled ? 'var(--tw-terra)' : 'var(--tw-border)'}`, background: !disabled ? 'var(--tw-terra)' : 'transparent', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 8, color: '#fff', flexShrink: 0, marginTop: 1 }}>
+                                {!disabled && '●'}
+                              </div>
+                              <div>
+                                <p style={{ margin: '0 0 2px', fontSize: 12, fontWeight: 700, color: 'var(--tw-text)', fontFamily: 'Montserrat, sans-serif' }}>{opt.label}</p>
+                                <p style={{ margin: 0, fontSize: 10, color: 'var(--tw-text-muted)', fontFamily: 'Montserrat, sans-serif' }}>{disabled ? 'No activaste domicilio en Paso 0' : opt.sub}</p>
+                              </div>
+                            </div>
+                          )
+                        })}
+                        <div style={{ marginTop: 10 }}>
+                          <p style={{ margin: '0 0 6px', fontSize: 10, fontWeight: 700, color: 'var(--tw-text-muted)', textTransform: 'uppercase', letterSpacing: '0.07em', fontFamily: 'Montserrat, sans-serif' }}>Cobertura</p>
+                          <select style={{ width: '100%', background: 'var(--tw-bg)', border: '1px solid var(--tw-border)', borderRadius: 7, padding: '8px 10px', fontSize: 12, color: 'var(--tw-text)', fontFamily: 'Montserrat, sans-serif', outline: 'none' }}>
+                            <option>Todo el Perú</option>
+                            <option>Lima Metropolitana</option>
+                          </select>
+                        </div>
+                      </>
+                    )}
+                  </div>
+                  <div style={{ display: 'flex', gap: 10 }}>
+                    <button onClick={() => setLogConfigStep(1)}
+                      style={{ padding: '11px 18px', borderRadius: 10, border: '1px solid var(--tw-border)', background: 'transparent', color: 'var(--tw-text)', fontSize: 12, fontWeight: 700, cursor: 'pointer', fontFamily: 'Montserrat, sans-serif' }}>
+                      ← Paso 1
+                    </button>
+                    <button onClick={() => setLogConfigStep(3)}
+                      style={{ flex: 1, padding: '11px', borderRadius: 10, border: 'none', background: 'var(--tw-terra)', color: '#fff', fontSize: 12, fontWeight: 700, cursor: 'pointer', fontFamily: 'Montserrat, sans-serif' }}>
+                      Continuar → Reglas gratis
+                    </button>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* ── PASO 3: Reglas de envío gratis ── */}
+            {logConfigStep === 3 && (
               <div style={{ display: 'flex', gap: 20, alignItems: 'flex-start', flexWrap: 'wrap' }}>
                 <div style={{ flex: '1 1 320px', minWidth: 0, display: 'flex', flexDirection: 'column', gap: 12 }}>
 
@@ -2806,6 +2930,10 @@ const PortalCaficultor: React.FC<Props> = ({ usuarioId: _usuarioId, caficultorId
                   </div>
 
                   <div style={{ display: 'flex', gap: 10 }}>
+                    <button onClick={() => setLogConfigStep(2)}
+                      style={{ padding: '11px 18px', borderRadius: 10, border: '1px solid var(--tw-border)', background: 'transparent', color: 'var(--tw-text)', fontSize: 12, fontWeight: 700, cursor: 'pointer', fontFamily: 'Montserrat, sans-serif' }}>
+                      ← Paso 2
+                    </button>
                     <button onClick={guardarLogistica} disabled={logisticaGuardando}
                       style={{ flex: 1, padding: '11px', borderRadius: 10, border: 'none', background: logisticaGuardando ? 'var(--tw-text-muted)' : 'var(--tw-terra)', color: '#fff', fontSize: 12, fontWeight: 700, cursor: logisticaGuardando ? 'not-allowed' : 'pointer', fontFamily: 'Montserrat, sans-serif' }}>
                       {logisticaGuardando ? 'Guardando...' : 'Guardar configuración'}

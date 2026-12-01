@@ -32,7 +32,6 @@ import PortalEmprendedor from '@/one/components/PortalEmprendedor'
 import PortalCaficultor from '@/one/components/PortalCaficultor'
 import PerfilCaficultor from '@/one/components/PerfilCaficultor'
 import RegistroEmprendedor from '@/one/components/RegistroEmprendedor'
-import RegistroCaficultor from '@/one/components/RegistroCaficultor'
 import LandingCaficultores from '@/one/components/LandingCaficultores'
 import LandingEmprendedor from '@/one/components/LandingEmprendedor'
 import LandingCafeVerde from '@/one/components/LandingCafeVerde'
@@ -230,11 +229,13 @@ function GlobalHeader({
   const esNegocio = usuarioONE?.rol === 'buyer_b2b' || usuarioONE?.rol === 'buyer_b2c'
   const esAdmin = usuarioONE?.rol === 'admin'
 
-  const navItems = [
-    { href: '/', label: 'Catálogo', emoji: '☕' },
+  const navExplorar = [
+    { href: '/',             label: 'Catálogo',    emoji: '☕' },
     { href: '/caficultores', label: 'Caficultores', emoji: '🌱' },
-    { href: '/docs', label: 'Guías', emoji: '📖' },
-    { href: '/soporte', label: 'Soporte', emoji: '💬' },
+  ]
+  const navSoporte = [
+    { href: '/soporte', label: 'Asesor',      emoji: '💬' },
+    { href: '/docs',    label: 'Guías y Docs', emoji: '📖' },
   ]
 
   return (
@@ -331,7 +332,7 @@ function GlobalHeader({
               </a>
             ) : (
               <>
-                <a href="/registro-caficultor" onClick={e => { e.preventDefault(); navigate('/registro-caficultor') }} className="header-producer-btn" style={{ padding: '5px 8px', borderRadius: 7, border: '1px dashed var(--tw-sage)', background: 'transparent', color: 'var(--tw-sage)', fontSize: 10, fontWeight: 600, textDecoration: 'none', whiteSpace: 'nowrap' }}>
+                <a href="/login?rol=seller" onClick={e => { e.preventDefault(); irALogin({ rol: 'seller' }) }} className="header-producer-btn" style={{ padding: '5px 8px', borderRadius: 7, border: '1px dashed var(--tw-sage)', background: 'transparent', color: 'var(--tw-sage)', fontSize: 10, fontWeight: 600, textDecoration: 'none', whiteSpace: 'nowrap' }}>
                   <span className="header-producer-full">🌱 Soy productor</span>
                   <span className="header-producer-short">🌱 Soy Productor</span>
                 </a>
@@ -381,10 +382,10 @@ function GlobalHeader({
         display: 'flex', flexDirection: 'column',
         fontFamily: 'Montserrat, sans-serif',
       }}>
-        {/* Sección principal */}
+        {/* Sección Explorar */}
         <div style={{ padding: '16px 0 8px' }}>
-          <p style={{ margin: '0 20px 8px', fontSize: 9, fontWeight: 700, color: 'var(--tw-text-muted)', textTransform: 'uppercase', letterSpacing: '0.1em' }}>Explorar</p>
-          {navItems.map(item => (
+          <p style={{ margin: '0 20px 4px', fontSize: 8, fontWeight: 700, color: 'var(--tw-text-muted)', textTransform: 'uppercase', letterSpacing: '0.08em' }}>Explorar</p>
+          {navExplorar.map(item => (
             <a
               key={item.href}
               href={item.href}
@@ -405,11 +406,32 @@ function GlobalHeader({
           ))}
         </div>
 
-        {/* Divider */}
-        <div style={{ height: 1, background: 'var(--tw-border)', margin: '8px 20px' }} />
+        {/* Sección Soporte */}
+        <div style={{ padding: '0 0 8px' }}>
+          <p style={{ margin: '0 20px 4px', fontSize: 8, fontWeight: 700, color: 'var(--tw-text-muted)', textTransform: 'uppercase', letterSpacing: '0.08em' }}>Soporte</p>
+          {navSoporte.map(item => (
+            <a
+              key={item.href}
+              href={item.href}
+              onClick={cerrarMenu}
+              style={{
+                display: 'flex', alignItems: 'center', gap: 12,
+                padding: '10px 20px',
+                textDecoration: 'none',
+                color: currentPath === item.href ? 'var(--tw-terra)' : 'var(--tw-text)',
+                background: currentPath === item.href ? 'rgba(201,110,75,.08)' : 'transparent',
+                fontSize: 13, fontWeight: currentPath === item.href ? 700 : 500,
+                borderLeft: currentPath === item.href ? '3px solid var(--tw-terra)' : '3px solid transparent',
+              }}
+            >
+              <span style={{ fontSize: 16 }}>{item.emoji}</span>
+              {item.label}
+            </a>
+          ))}
+        </div>
 
-        {/* Sección usuario */}
-        {usuarioONE ? (
+        {/* Sección usuario (autenticado) */}
+        {usuarioONE && (
           <div style={{ padding: '8px 0' }}>
             <p style={{ margin: '0 20px 8px', fontSize: 9, fontWeight: 700, color: 'var(--tw-text-muted)', textTransform: 'uppercase', letterSpacing: '0.1em' }}>Mi cuenta</p>
 
@@ -463,29 +485,38 @@ function GlobalHeader({
               Cerrar sesión
             </button>
           </div>
-        ) : (
-          <div style={{ padding: '8px 20px 16px', display: 'flex', flexDirection: 'column', gap: 8 }}>
-            <p style={{ margin: '0 0 2px', fontSize: 9, fontWeight: 700, color: 'var(--tw-sage)', textTransform: 'uppercase', letterSpacing: '0.1em' }}>¿Eres productor?</p>
-            <a href="/registro-caficultor" onClick={e => { e.preventDefault(); navigate('/registro-caficultor'); cerrarMenu() }} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '10px 12px', borderRadius: 10, border: '1px solid var(--tw-sage)', background: 'rgba(143,175,138,0.07)', textDecoration: 'none' }}>
-              <div style={{ width: 28, height: 28, borderRadius: 7, background: 'rgba(143,175,138,0.2)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 15, flexShrink: 0 }}>🌱</div>
+        )}
+
+        {/* Spacer */}
+        <div style={{ flex: 1 }} />
+
+        {/* Footer guest — solo visible cuando no hay sesión */}
+        {!usuarioONE && (
+          <div style={{ padding: '8px 12px 10px', display: 'flex', flexDirection: 'column', gap: 6, borderTop: '1px solid var(--tw-border)' }}>
+            <a href="/login?rol=seller" onClick={e => { e.preventDefault(); irALogin({ rol: 'seller' }); cerrarMenu() }}
+              style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '8px 10px', borderRadius: 8, border: '1px solid var(--tw-sage)', background: 'rgba(143,175,138,.07)', textDecoration: 'none' }}>
+              <div style={{ width: 24, height: 24, borderRadius: 6, background: 'rgba(143,175,138,.2)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 13, flexShrink: 0 }}>🌱</div>
               <div style={{ flex: 1 }}>
-                <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--tw-text)', marginBottom: 1 }}>Registrarme como caficultor</div>
-                <div style={{ fontSize: 10, color: 'var(--tw-text-muted)' }}>Vende directo, sin intermediarios</div>
+                <div style={{ fontSize: 9, fontWeight: 700, color: 'var(--tw-text)' }}>Soy caficultor</div>
+                <div style={{ fontSize: 8, color: 'var(--tw-text-muted)' }}>Vende directo</div>
               </div>
-              <span style={{ fontSize: 14, color: 'var(--tw-sage)' }}>›</span>
+              <span style={{ fontSize: 12, color: 'var(--tw-sage)' }}>›</span>
             </a>
-            <div style={{ height: 1, background: 'var(--tw-border)', margin: '2px 0' }} />
-            <a href="/login" onClick={e => { e.preventDefault(); irALogin(); cerrarMenu() }} style={{ padding: '9px 0', borderRadius: 8, border: '1px solid var(--tw-terra)', background: 'transparent', color: 'var(--tw-terra)', fontSize: 12, fontWeight: 700, textDecoration: 'none', textAlign: 'center' }}>
-              Ingresar
-            </a>
-            <a href="/login" onClick={e => { e.preventDefault(); irALogin({ registro: true }); cerrarMenu() }} style={{ padding: '9px 0', borderRadius: 8, background: 'var(--tw-terra)', color: '#fff', fontSize: 12, fontWeight: 700, textDecoration: 'none', textAlign: 'center' }}>
-              Crear cuenta
-            </a>
+            <div style={{ display: 'flex', gap: 5 }}>
+              <a href="/login" onClick={e => { e.preventDefault(); irALogin(); cerrarMenu() }}
+                style={{ flex: 1, padding: 7, borderRadius: 7, border: '1px solid var(--tw-terra)', background: 'transparent', color: 'var(--tw-terra)', fontSize: 10, fontWeight: 700, textDecoration: 'none', textAlign: 'center' }}>
+                Ingresar
+              </a>
+              <a href="/login" onClick={e => { e.preventDefault(); irALogin({ registro: true }); cerrarMenu() }}
+                style={{ flex: 1, padding: 7, borderRadius: 7, border: 'none', background: 'var(--tw-terra)', color: '#fff', fontSize: 10, fontWeight: 700, textDecoration: 'none', textAlign: 'center' }}>
+                Registrarse
+              </a>
+            </div>
           </div>
         )}
 
-        {/* Footer del panel */}
-        <div style={{ marginTop: 'auto', padding: '16px 20px', borderTop: '1px solid var(--tw-border)' }}>
+        {/* Selector de tema */}
+        <div style={{ padding: '12px 20px 16px', borderTop: '1px solid var(--tw-border)' }}>
           <p style={{ margin: '0 0 8px', fontSize: 9, fontWeight: 700, color: 'var(--tw-text-muted)', textTransform: 'uppercase', letterSpacing: '0.1em' }}>Tema</p>
           <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
             {(['cream', 'dark', 'white'] as const).map(t => (
@@ -971,7 +1002,7 @@ const AppONE: React.FC = () => {
         <GlobalHeader
           carritoCount={carritoItems.length}
           onIrAlCheckout={() => {
-            if (!user && !isDemo) { irALogin() }
+            if (!user && !isDemo) { navigate('/checkout') }
             else { irAlCarritoPortal() }
           }}
           usuarioONE={usuarioONE}
@@ -1180,12 +1211,8 @@ const AppONE: React.FC = () => {
   }
 
   if (ruta === '/registro-caficultor') {
-    return (
-      <>
-        <PageMeta title="Regístrate como caficultor" description="Crea tu perfil de caficultor en Tunay Wasi y empieza a vender tu café de especialidad." canonical={`${BASE_URL}/registro-caficultor`} />
-        <RegistroCaficultor isDemo={isDemo} />
-      </>
-    )
+    navigate('/login?rol=seller')
+    return null
   }
 
   if (ruta === '/registro-emprendedor') {
@@ -1206,8 +1233,36 @@ const AppONE: React.FC = () => {
     if (!user && !isDemo) {
       trackCarritoMeta('login_requerido', { itemCount: carritoItems.length })
       track('login_requerido', { itemCount: carritoItems.length, pasoDesde: 'checkout' })
-      irALogin()
-      return null
+      return withHeader(
+        <div style={{ maxWidth: 420, margin: '40px auto', padding: '0 16px' }}>
+          <div style={{ background: 'var(--tw-card)', border: '1px solid var(--tw-border)', borderRadius: 14, padding: 24 }}>
+            <div style={{ fontSize: 24, marginBottom: 10, textAlign: 'center' }}>🛒</div>
+            <h2 style={{ margin: '0 0 6px', fontSize: 16, fontWeight: 700, color: 'var(--tw-text)', textAlign: 'center', fontFamily: 'Montserrat, sans-serif' }}>Tu carrito ({carritoItems.length})</h2>
+            <p style={{ margin: '0 0 18px', fontSize: 11, color: 'var(--tw-text-muted)', textAlign: 'center' }}>Inicia sesión para completar tu compra. Tu carrito se conserva.</p>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginBottom: 20 }}>
+              {carritoItems.map((linea, i) => (
+                <div key={i} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '8px 12px', borderRadius: 8, background: 'var(--tw-bg)', border: '1px solid var(--tw-border)', fontSize: 11 }}>
+                  <div>
+                    <div style={{ fontWeight: 700, color: 'var(--tw-text)' }}>{linea.producto.nombre}</div>
+                    <div style={{ fontSize: 9, color: 'var(--tw-text-muted)' }}>{linea.formato} · {linea.qty} ud.</div>
+                  </div>
+                  <div style={{ fontWeight: 700, color: 'var(--tw-terra)' }}>S/ {((linea.producto.precioBaseKgCents / 100) * linea.qty).toFixed(2)}</div>
+                </div>
+              ))}
+            </div>
+            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13, fontWeight: 700, color: 'var(--tw-text)', marginBottom: 16, padding: '0 4px' }}>
+              <span>Total</span>
+              <span style={{ color: 'var(--tw-terra)' }}>S/ {(totalCarritoCents / 100).toFixed(2)}</span>
+            </div>
+            <button onClick={() => irALogin()} style={{ width: '100%', padding: 13, borderRadius: 10, border: 'none', background: 'var(--tw-terra)', color: '#fff', fontSize: 13, fontWeight: 700, cursor: 'pointer', fontFamily: 'Montserrat, sans-serif', marginBottom: 8 }}>
+              Iniciar sesión para pagar →
+            </button>
+            <button onClick={() => navigate('/')} style={{ width: '100%', padding: 10, borderRadius: 10, border: '1px solid var(--tw-border)', background: 'transparent', color: 'var(--tw-text-muted)', fontSize: 11, fontWeight: 600, cursor: 'pointer', fontFamily: 'Montserrat, sans-serif' }}>
+              ← Seguir comprando
+            </button>
+          </div>
+        </div>
+      )
     }
     trackCarritoMeta('checkout', { itemCount: carritoItems.length })
     track('checkout_inicio', { itemCount: carritoItems.length, totalCents: totalCarritoCents })
@@ -1353,7 +1408,7 @@ const AppONE: React.FC = () => {
           key="auth"
           mensajePrevia={hayCarrito ? 'Para continuar con tu pedido, ingresa o crea tu cuenta.' : undefined}
           onSuccess={() => { /* AuthScreen maneja la redirección directamente */ }}
-          pasoInicial={esRegistro ? 'cuenta_email' : new URLSearchParams(window.location.search).get('registro') === '1' ? 'seleccion_rol_registro' : 'inicio'}
+          pasoInicial='inicio'
         />
       </>
     )

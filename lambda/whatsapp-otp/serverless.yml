@@ -1,11 +1,23 @@
 service: tunaywasi-whatsapp-otp
 
+useDotenv: true
+
 provider:
   name: aws
   runtime: nodejs22.x
   region: us-east-1
   memorySize: 256
   timeout: 10
+  httpApi:
+    cors:
+      allowedOrigins: '*'
+      allowedHeaders:
+        - Authorization
+        - Content-Type
+      allowedMethods:
+        - GET
+        - POST
+        - OPTIONS
   environment:
     WHATSAPP_APP_SECRET: ${env:WHATSAPP_APP_SECRET}
     WHATSAPP_VERIFY_TOKEN: ${env:WHATSAPP_VERIFY_TOKEN}
@@ -26,3 +38,9 @@ functions:
       - httpApi:
           path: /wa/callback
           method: post
+  checkPhone:
+    handler: handler.checkPhone
+    events:
+      - httpApi:
+          path: /wa/check-phone
+          method: get

@@ -9,10 +9,10 @@ import { navigate } from '@/router'
 import { irALogin } from '../retorno'
 import { auth } from '@/shared/firebase'
 import { db } from '@/shared/firebase'
-import { doc, setDoc, serverTimestamp, onSnapshot } from 'firebase/firestore'
+import { doc, setDoc, serverTimestamp, onSnapshot, waitForPendingWrites, getDocFromServer } from 'firebase/firestore'
 import { claveRuc, errorFormatoRuc } from '../documentos'
 import { completarOnboarding, useOnboardingTracking } from '../onboarding'
-import { signInAnonymously } from 'firebase/auth'
+import { signInAnonymously, signOut } from 'firebase/auth'
 
 // REG-04: comprador B2B con RUC 10 (persona natural con negocio) o 20 (persona jurídica)
 const PREFIJOS_RUC_B2B = ['10', '20'] as const
@@ -254,6 +254,7 @@ const RegistroEmprendedor: React.FC<{ isDemo: boolean }> = ({ isDemo }) => {
       setCodigoWa(codigo)
       if (!isDemo) {
         // Crear cuenta anónima en Firebase Auth; el webhook WhatsApp la vincula con teléfono
+        await signOut(auth).catch(() => {})
         const cred = await signInAnonymously(auth)
         const uid = cred.user.uid
         setUidRegistrado(uid)
@@ -262,6 +263,7 @@ const RegistroEmprendedor: React.FC<{ isDemo: boolean }> = ({ isDemo }) => {
         // Regla 1: webhook valida X-Hub-Signature-256 (responsabilidad del Lambda /wa/callback)
         const expira = new Date(Date.now() + 3 * 60 * 1000)
         await setDoc(doc(db, 'one_usuarios', uid), {
+          uid,
           nombre,
           telefono,
           rol: 'buyer_b2b',
@@ -279,6 +281,10 @@ const RegistroEmprendedor: React.FC<{ isDemo: boolean }> = ({ isDemo }) => {
           documentos: [claveRuc(ruc)],
           updatedAt: serverTimestamp(),
         }, { merge: true })
+        await waitForPendingWrites(db)
+        const serverSnap = await getDocFromServer(doc(db, 'one_usuarios', uid))
+        console.log('[reg] doc en servidor:', serverSnap.exists(), '| uid:', uid, '| proyecto:', import.meta.env.VITE_FIREBASE_PROJECT_ID)
+        if (!serverSnap.exists()) throw new Error(`Firestore rechazó el write (uid ${uid})`)
         completarOnboarding(uid, 'buyer_b2b', 'b2b', 'whatsapp')
       }
       setPaso('wa_otp')

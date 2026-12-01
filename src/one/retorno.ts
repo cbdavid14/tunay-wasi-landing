@@ -41,9 +41,13 @@ export function limpiarRetorno(): void {
  * Navega al login guardando la página actual como retorno.
  * Si ya estamos dentro del onboarding (/login, /registro…) conserva el retorno original.
  */
-export function irALogin(opciones: { registro?: boolean } = {}): void {
+export function irALogin(opciones: { registro?: boolean; rol?: string } = {}): void {
   guardarRetorno(window.location.pathname + window.location.search)
-  navigate(opciones.registro ? '/login?registro=1' : '/login')
+  const params = new URLSearchParams()
+  if (opciones.registro) params.set('registro', '1')
+  if (opciones.rol) params.set('rol', opciones.rol)
+  const qs = params.toString()
+  navigate(qs ? `/login?${qs}` : '/login')
 }
 
 export function hayCarrito(): boolean {
@@ -74,7 +78,7 @@ export function destinoTrasAcceso(rol: RolONE | null | undefined, esCuentaNueva:
   if (hayCarrito() && rol !== 'seller') return '/checkout'
   const r = leerRetorno()
   if (r && rutaPermitida(r, rol)) return r
-  return esCuentaNueva ? '/' : portalDeRol(rol)
+  return (esCuentaNueva && rol !== 'seller' && rol !== 'buyer_b2b') ? '/' : portalDeRol(rol)
 }
 
 export function irTrasAcceso(rol: RolONE | null | undefined, esCuentaNueva = false): void {

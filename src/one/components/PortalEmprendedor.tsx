@@ -4853,6 +4853,23 @@ const PortalEmprendedor: React.FC<Props> = ({ usuarioId, nombreUsuario, isDemo =
               <button style={{ padding: '7px 14px', borderRadius: 8, border: '1px solid var(--tw-border)', background: 'transparent', color: 'var(--tw-text-muted)', fontSize: 11, cursor: 'pointer', fontFamily: 'Montserrat, sans-serif' }}>Cancelar</button>
               <button onClick={() => toast('Perfil actualizado', 'ok')} style={{ padding: '7px 14px', borderRadius: 8, border: 'none', background: 'var(--tw-terra)', color: '#fff', fontSize: 11, fontWeight: 700, cursor: 'pointer', fontFamily: 'Montserrat, sans-serif' }}>Guardar cambios</button>
             </div>
+            {/* Datos fiscales opcionales B2C */}
+            <div style={{ marginTop: 20, paddingTop: 16, borderTop: '1px solid var(--tw-border)' }}>
+              <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--tw-text)', fontFamily: 'Montserrat, sans-serif', marginBottom: 4 }}>
+                Datos fiscales <span style={{ fontSize: 9, color: 'var(--tw-text-muted)', fontWeight: 400 }}>(opcional)</span>
+              </div>
+              <div style={{ fontSize: 10, color: 'var(--tw-text-muted)', marginBottom: 12 }}>Para facturas a nombre de tu empresa</div>
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+                <div>
+                  <div style={fLabel}>RUC</div>
+                  <input type="text" maxLength={11} placeholder="20XXXXXXXXX" style={inputSt} />
+                </div>
+                <div>
+                  <div style={fLabel}>Razón social</div>
+                  <input type="text" placeholder="Mi Empresa SAC" style={inputSt} />
+                </div>
+              </div>
+            </div>
           </div>
         )}
 
@@ -4960,6 +4977,7 @@ const PortalEmprendedor: React.FC<Props> = ({ usuarioId, nombreUsuario, isDemo =
               </div>
               <div style={{ marginBottom: 20 }}>
                 <div style={sTitle}>Canal</div>
+                {notifToggle('whatsapp', 'WhatsApp', 'Avisos de pedidos y confirmaciones por WhatsApp')}
                 {notifToggle('email', 'Email')}
                 {notifToggle('push', 'Push (app Android)')}
               </div>
@@ -5112,6 +5130,73 @@ const PortalEmprendedor: React.FC<Props> = ({ usuarioId, nombreUsuario, isDemo =
                     <div style={fLabel}>Razón social</div>
                     <input style={{ ...inputSt, opacity: 0.7, cursor: 'not-allowed' }} value={empRazonSocial || '—'} readOnly aria-readonly="true" />
                   </div>
+                </div>
+                <div style={{ marginTop: 10 }}>
+                  <div style={fLabel}>Dirección fiscal</div>
+                  <input style={inputSt} defaultValue={(emp as any)?.direccionFiscal ?? ''} placeholder="Av. República de Panamá 3030, San Isidro, Lima" />
+                </div>
+              </div>
+              {/* ── Documentación legal KYC ── */}
+              <div style={{ marginBottom: 20, paddingTop: 16, borderTop: '1px solid var(--tw-border)' }}>
+                <div style={sTitle}>📄 Documentación legal</div>
+                <div style={{ fontSize: 10, color: 'var(--tw-text-muted)', marginBottom: 12 }}>Sube estos documentos para completar tu verificación B2B</div>
+                {([
+                  { id: 'ficha_sunat', label: 'Ficha SUNAT', sub: 'Consulta RUC actualizada (máx 30 días)', required: true },
+                  { id: 'poder_notarial', label: 'Poder notarial', sub: 'Si firmas en representación de la empresa', required: false },
+                  { id: 'contrato_firmado', label: 'Contrato firmado', sub: 'Contrato de compra-venta TunayWasi', required: true },
+                ] as { id: string; label: string; sub: string; required: boolean }[]).map(doc => (
+                  <div key={doc.id} style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '12px 14px', borderRadius: 10, border: '1px solid var(--tw-border)', background: 'var(--tw-card)', marginBottom: 8 }}>
+                    <div style={{ width: 40, height: 40, borderRadius: 8, background: 'rgba(201,110,75,0.08)', border: '2px dashed rgba(201,110,75,0.3)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 18, flexShrink: 0 }}>📎</div>
+                    <div style={{ flex: 1 }}>
+                      <p style={{ margin: '0 0 2px', fontSize: 12, fontWeight: 700, color: 'var(--tw-text)', fontFamily: 'Montserrat, sans-serif' }}>
+                        {doc.label}
+                        {doc.required && <span style={{ marginLeft: 6, fontSize: 9, color: 'var(--tw-terra)', fontWeight: 700 }}>requerido</span>}
+                      </p>
+                      <p style={{ margin: 0, fontSize: 10, color: 'var(--tw-text-muted)', fontFamily: 'Montserrat, sans-serif' }}>{doc.sub}</p>
+                    </div>
+                    <button style={{ padding: '7px 14px', borderRadius: 7, border: '1px solid var(--tw-terra)', background: 'rgba(201,110,75,0.08)', color: 'var(--tw-terra)', fontSize: 11, fontWeight: 700, cursor: 'pointer', fontFamily: 'Montserrat, sans-serif', whiteSpace: 'nowrap' }}>
+                      Subir
+                    </button>
+                  </div>
+                ))}
+              </div>
+              {/* ── Datos bancarios ── */}
+              <div style={{ marginBottom: 20, paddingTop: 16, borderTop: '1px solid var(--tw-border)' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 14 }}>
+                  <div style={sTitle}>🏦 Datos bancarios</div>
+                  <span style={{ fontSize: 9, fontWeight: 700, color: 'var(--tw-text-muted)', background: 'rgba(143,175,138,0.1)', padding: '2px 6px', borderRadius: 4 }}>Opcional</span>
+                </div>
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12, marginBottom: 10 }}>
+                  <div>
+                    <div style={fLabel}>Banco</div>
+                    <select style={{ ...inputSt, cursor: 'pointer' }}>
+                      <option value="">Seleccionar...</option>
+                      <option>BCP</option><option>BBVA</option><option>Interbank</option>
+                      <option>Scotiabank</option><option>BanBif</option><option>Pichincha</option>
+                    </select>
+                  </div>
+                  <div>
+                    <div style={fLabel}>Tipo de cuenta</div>
+                    <select style={{ ...inputSt, cursor: 'pointer' }}>
+                      <option value="">Seleccionar...</option>
+                      <option>Cuenta corriente</option><option>Cuenta de ahorros</option>
+                    </select>
+                  </div>
+                </div>
+                <div style={{ marginBottom: 10 }}>
+                  <div style={fLabel}>Nº de cuenta</div>
+                  <input style={inputSt} type="text" placeholder="123-456789-0-12" />
+                </div>
+                <div style={{ marginBottom: 10 }}>
+                  <div style={fLabel}>Nº interbancario (CCI)</div>
+                  <input style={inputSt} type="text" placeholder="002-123-456789012-99" />
+                </div>
+                <div style={{ marginBottom: 10 }}>
+                  <div style={fLabel}>Titular de la cuenta</div>
+                  <input style={inputSt} type="text" placeholder="Razón social o nombre completo" />
+                </div>
+                <div style={{ padding: '10px 12px', background: 'rgba(143,175,138,0.06)', border: '1px solid rgba(143,175,138,0.15)', borderRadius: 8 }}>
+                  <p style={{ margin: 0, fontSize: 10, color: 'var(--tw-sage)', fontFamily: 'Montserrat, sans-serif' }}>💡 Usamos estos datos para coordinar devoluciones y liquidaciones cuando aplique.</p>
                 </div>
               </div>
               <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>

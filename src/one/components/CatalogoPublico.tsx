@@ -64,9 +64,14 @@ export const CatalogoPublico: React.FC<CatalogoProps> = ({
   const [procesoFilter, setProcesoFilter] = useState<string>('all')
   const [typeFilter, setTypeFilter] = useState<TipoProducto | 'all'>('all')
   const [saboresFilter, setSaboresFilter] = useState<'all' | 'floral' | 'frutal' | 'chocolate' | 'caramelo'>('all')
+  const [variedadFilter, setVariedadFilter] = useState<string>('all')
+  const [presentacionFilter, setPresentacionFilter] = useState<string>('all')
+  const [precioMin, setPrecioMin] = useState<string>('')
+  const [precioMax, setPrecioMax] = useState<string>('')
   const [sortBy, setSortBy] = useState<'relevancia' | 'recientes' | 'precio_asc' | 'precio_desc' | 'evidencia'>('relevancia')
   const [_orderStep, _setOrderStep] = useState(1)
   const [appDrawerOpen, setAppDrawerOpen] = useState(false)
+
   const [productoDetalle, setProductoDetalle] = useState<ProductoONE | null>(null)
   const [detalleFormato, setDetalleFormato] = useState<string>('1kg')
   const [detalleCantidad, setDetalleCantidad] = useState(1)
@@ -154,12 +159,19 @@ export const CatalogoPublico: React.FC<CatalogoProps> = ({
 
   const cafésFiltrados = useMemo(() => {
     const q = search.toLowerCase().trim()
-    const fuente: MockCafe[] = productos.filter(p => p.status === 'activo').map(toMockCafe)
+    const fuente: MockCafe[] = productos
+      .filter(p => p.status === 'activo')
+      .filter(p => presentacionFilter === 'all' || (p.formatosDisponibles ?? []).includes(presentacionFilter as import('@/one/types').FormatoONE))
+      .map(toMockCafe)
 
     const filtrados = fuente.filter(c => {
       const matchRegion = regionFilter === 'all' || c.region === regionFilter
       const matchProceso = procesoFilter === 'all' || c.proceso === procesoFilter
       const matchType = typeFilter === 'all' || c.productType === typeFilter
+      const matchVariedad = variedadFilter === 'all' || c.variedad === variedadFilter
+      const pMin = precioMin !== '' ? parseFloat(precioMin) : null
+      const pMax = precioMax !== '' ? parseFloat(precioMax) : null
+      const matchPrecio = (pMin === null || c.precio >= pMin) && (pMax === null || c.precio <= pMax)
       // GAP-F04-09: filtro por nivel de evidencia eliminado — spec §8 indica que el nivel de
       // evidencia NO debe ser filtro de catálogo (estados vacíos frecuentes en volumen bajo)
       const notasStr = c.notas.toLowerCase()
@@ -170,7 +182,7 @@ export const CatalogoPublico: React.FC<CatalogoProps> = ({
         c.caf.toLowerCase().includes(q) ||
         c.region.toLowerCase().includes(q) ||
         c.notas.toLowerCase().includes(q)
-      return matchRegion && matchProceso && matchType && matchSabor && matchSearch
+      return matchRegion && matchProceso && matchType && matchVariedad && matchPrecio && matchSabor && matchSearch
     })
 
     // Ordenamiento
@@ -181,19 +193,21 @@ export const CatalogoPublico: React.FC<CatalogoProps> = ({
       if (sortBy === 'recientes') return b.id - a.id
       return 0 // relevancia — mantener orden original
     })
-  }, [search, regionFilter, procesoFilter, typeFilter, saboresFilter, sortBy, productos]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [search, regionFilter, procesoFilter, typeFilter, variedadFilter, presentacionFilter, precioMin, precioMax, saboresFilter, sortBy, productos]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // Filtro más restrictivo activo (para sugerencia vacío US-47)
   const filtroMasRestrictivo = useMemo((): { label: string; limpiar: () => void } | null => {
     if (saboresFilter !== 'all') return { label: `perfil "${saboresFilter}"`, limpiar: () => setSaboresFilter('all') }
     if (procesoFilter !== 'all') return { label: `proceso ${procesoFilter}`, limpiar: () => setProcesoFilter('all') }
+    if (variedadFilter !== 'all') return { label: `variedad ${variedadFilter}`, limpiar: () => setVariedadFilter('all') }
+    if (presentacionFilter !== 'all') return { label: `presentación ${presentacionFilter}`, limpiar: () => setPresentacionFilter('all') }
     if (typeFilter !== 'all') return { label: `tipo ${typeFilter === 'TYPE_A' ? 'Verde' : typeFilter === 'TYPE_B' ? 'Tostado' : 'Molido'}`, limpiar: () => setTypeFilter('all') }
     if (regionFilter !== 'all') return { label: `región ${regionFilter}`, limpiar: () => setRegionFilter('all') }
     if (search) return { label: `búsqueda "${search}"`, limpiar: () => setSearch('') }
     return null
-  }, [saboresFilter, procesoFilter, typeFilter, regionFilter, search])
+  }, [saboresFilter, procesoFilter, variedadFilter, presentacionFilter, typeFilter, regionFilter, search])
 
-  const hayFiltrosActivos = regionFilter !== 'all' || procesoFilter !== 'all' || typeFilter !== 'all' || saboresFilter !== 'all' || search !== ''
+  const hayFiltrosActivos = regionFilter !== 'all' || procesoFilter !== 'all' || typeFilter !== 'all' || variedadFilter !== 'all' || presentacionFilter !== 'all' || saboresFilter !== 'all' || precioMin !== '' || precioMax !== '' || search !== ''
 
   const cafesLavado = useMemo(() => cafésFiltrados.filter(c => c.proceso === 'Lavado'), [cafésFiltrados])
   const cafesNatural = useMemo(() => cafésFiltrados.filter(c => c.proceso === 'Natural'), [cafésFiltrados])
@@ -202,6 +216,10 @@ export const CatalogoPublico: React.FC<CatalogoProps> = ({
   const scrollRow = (ref: React.RefObject<HTMLDivElement | null>, dir: 'left' | 'right') => {
     if (!ref.current) return
     ref.current.scrollBy({ left: dir === 'right' ? 360 : -360, behavior: 'smooth' })
+  }
+
+  const handleCarrito = () => {
+    onIrAlCheckout?.()
   }
 
   const handleCardClick = (m: MockCafe) => {
@@ -216,25 +234,9 @@ export const CatalogoPublico: React.FC<CatalogoProps> = ({
     }
   }
 
-  // 🔒 guest: guarda el producto como intención (D-15-02) y va directo a "¿Cómo usarás TunayWasi?"
-  // (/login?registro=1). Tras registrarse, el destino único lo lleva al checkout con su producto.
-  // El café verde (TYPE_A) no se guarda: una persona no puede comprarlo (TIPO-01).
-  const irARegistroDesdeCandado = (m: MockCafe) => {
-    if (m.productType !== 'TYPE_A') {
-      const prod = productos.find(p => p.nombre === m.nombre)
-      if (prod) onSeleccionar?.(prod, '1kg')
-    }
-    marcarOrigenOnboarding('candado_tarjeta')
-    irALogin({ registro: true })
-  }
-
   const handleAddClick = (e: React.MouseEvent, m: MockCafe) => {
     e.stopPropagation()
-    if (!rolUsuario) {
-      irARegistroDesdeCandado(m)
-      return
-    }
-    // TYPE_A = café verde — solo buyer_b2b APPROVED puede comprar (B2B-02, TIPO-01)
+    // TYPE_A: solo B2B aprobado (ya filtrado en renderAddBtn, pero doble check)
     if (m.productType === 'TYPE_A') {
       if (rolUsuario !== 'buyer_b2b' || estadoAprobacionB2B !== 'APPROVED') return
     }
@@ -245,39 +247,42 @@ export const CatalogoPublico: React.FC<CatalogoProps> = ({
   }
 
   const renderAddBtn = (m: MockCafe) => {
-    if (!rolUsuario) {
+    // TYPE_A (café verde) siempre requiere B2B aprobado — ese sí mantiene candado/restricción
+    if (m.productType === 'TYPE_A') {
+      if (!rolUsuario || rolUsuario === 'buyer_b2c') {
+        return (
+          <button
+            className="sc-add-btn"
+            onClick={ev => { ev.stopPropagation(); navigate('/registro-emprendedor?tipo=negocio') }}
+            title="Solo disponible para empresas aprobadas"
+            style={{ fontSize: 7, padding: '3px 5px', width: 'auto', minWidth: 36, background: 'var(--tw-sage)' }}
+          >Negocio →</button>
+        )
+      }
+      if (rolUsuario === 'buyer_b2b' && estadoAprobacionB2B !== 'APPROVED') {
+        return (
+          <button
+            className="sc-add-btn"
+            disabled
+            title="Solo disponible para empresas aprobadas"
+            style={{ opacity: 0.45, cursor: 'not-allowed', fontSize: 9 }}
+            onClick={ev => ev.stopPropagation()}
+          >⏳</button>
+        )
+      }
+    }
+    // buyer_b2b APPROVED on NEGOTIABLE → botón cotización amber
+    if (rolUsuario === 'buyer_b2b' && estadoAprobacionB2B === 'APPROVED' && m.pricingMode === 'NEGOTIABLE') {
       return (
         <button
           className="sc-add-btn"
-          onClick={ev => { ev.stopPropagation(); irARegistroDesdeCandado(m) }}
-          title="Regístrate para comprar"
-          style={{ fontSize: 10, padding: '3px 6px', opacity: 0.85 }}
-        >🔒</button>
+          onClick={ev => { ev.stopPropagation(); onSolicitarCotizacion?.(productos.find(p => p.nombre === m.nombre) ?? null as never) }}
+          title="Iniciar negociación"
+          style={{ fontSize: 9, padding: '3px 6px', width: 'auto', minWidth: 36, background: '#d4890a', color: '#fff' }}
+        >⊕ Cot.</button>
       )
     }
-    // TIPO-VIS-04: buyer_b2c on TYPE_A → "¿Eres tostador o cafetería? → Registrar negocio"
-    if (rolUsuario === 'buyer_b2c' && m.productType === 'TYPE_A') {
-      return (
-        <button
-          className="sc-add-btn"
-          onClick={ev => { ev.stopPropagation(); navigate('/registro-emprendedor?tipo=negocio') }}
-          title="¿Eres tostador o cafetería? Registra tu negocio"
-          style={{ fontSize: 7, padding: '3px 5px', width: 'auto', minWidth: 36, background: 'var(--tw-sage)' }}
-        >Negocio →</button>
-      )
-    }
-    // buyer_b2b PENDING/REJECTED/SUSPENDED on TYPE_A → disabled (B2B-02)
-    if (rolUsuario === 'buyer_b2b' && m.productType === 'TYPE_A' && estadoAprobacionB2B !== 'APPROVED') {
-      return (
-        <button
-          className="sc-add-btn"
-          disabled
-          title="Solo disponible para empresas aprobadas"
-          style={{ opacity: 0.45, cursor: 'not-allowed', fontSize: 9 }}
-          onClick={ev => ev.stopPropagation()}
-        >B2B</button>
-      )
-    }
+    // Visitante y todos los roles con acceso: botón + normal (login se pide solo al checkout)
     return (
       <button
         className={`sc-add-btn${isEnCarrito(m) ? ' in-cart' : ''}`}
@@ -437,31 +442,33 @@ export const CatalogoPublico: React.FC<CatalogoProps> = ({
         }
         .d-banner-pend a { color: var(--tw-terra); font-weight: 700; text-decoration: none; cursor: pointer; }
 
-        /* Cards de Producto */
+        /* Cards de Producto — spec: simulador-home.html buildCard() */
         .sc-product-card {
-          background: var(--tw-card);
-          border: 1px solid var(--tw-border);
-          border-radius: 10px;
+          background: #fff;
+          border-radius: 16px;
           overflow: hidden;
           cursor: pointer;
-          transition: transform .18s ease, box-shadow .18s ease, border-color .15s;
+          transition: transform .15s, box-shadow .15s;
           position: relative;
           display: flex;
           flex-direction: column;
+          box-shadow: 0 2px 8px rgba(0,0,0,.18);
         }
         .sc-product-card:hover {
-          transform: translateY(-3px);
-          box-shadow: 0 8px 24px rgba(201,110,75,.2);
-          border-color: var(--tw-terra);
+          transform: translateY(-2px);
+          box-shadow: 0 6px 18px rgba(201,110,75,.22);
         }
         .sc-photo {
-          height: 80px;
-          background: linear-gradient(135deg, #2a1810, #1a0f08);
+          height: 190px;
+          background: linear-gradient(145deg, #fdf8f4, #f5ede2);
           display: flex;
           align-items: center;
           justify-content: center;
-          font-size: 28px;
+          font-size: 56px;
           position: relative;
+        }
+        @media (max-width: 768px) {
+          .sc-photo { height: 115px; font-size: 46px; }
         }
         .sc-sca-badge {
           position: absolute;
@@ -507,10 +514,15 @@ export const CatalogoPublico: React.FC<CatalogoProps> = ({
         .tipo-tostado { background: #7a4f28; }
         .tipo-molido  { background: #8b6914; }
 
-        .sc-info { padding: 8px 10px; display: flex; flex-direction: column; flex: 1; }
-        .sc-name { font-size: 11px; font-weight: 700; color: var(--tw-text); line-height: 1.2; margin-bottom: 2px; }
-        .sc-caf { font-size: 9px; color: var(--tw-terra); font-weight: 600; margin-bottom: 2px; }
+        .sc-info { padding: 12px 14px 6px; display: flex; flex-direction: column; flex: 1; background: #fff; }
+        .sc-name { font-size: 13px; font-weight: 700; color: #1a1a1a; line-height: 1.3; margin-bottom: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .sc-caf { font-size: 10.5px; color: #888; margin-bottom: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
         .sc-notes { font-size: 9px; color: var(--tw-text-muted); margin-bottom: 5px; flex: 1; }
+        @media (max-width: 768px) {
+          .sc-info { padding: 9px 10px 4px; }
+          .sc-name { font-size: 10.5px; }
+          .sc-caf { font-size: 9px; }
+        }
         .sc-badges { display: flex; gap: 4px; flex-wrap: wrap; margin-bottom: 5px; }
         .sc-badge {
           font-size: 8px; font-weight: 700; padding: 2px 6px; border-radius: 4px; white-space: nowrap;
@@ -519,9 +531,12 @@ export const CatalogoPublico: React.FC<CatalogoProps> = ({
         .sc-badge-muybueno    { background: rgba(74,144,196,.15);  color: #4a90c4; border: 1px solid rgba(74,144,196,.3); }
         .sc-badge-bueno       { background: rgba(201,110,75,.12);  color: #c96e4b; border: 1px solid rgba(201,110,75,.25); }
         .sc-badge-negociable  { background: rgba(143,175,138,.15); color: #8faf8a; border: 1px solid rgba(143,175,138,.3); }
-        .sc-footer { display: flex; align-items: center; justify-content: space-between; margin-top: auto; }
-        .sc-price { font-size: 13px; font-weight: 700; color: var(--tw-text); }
-        .sc-price-sub { font-size: 8px; color: var(--tw-text-muted); }
+        .sc-footer { display: flex; align-items: center; justify-content: space-between; margin-top: auto; padding: 6px 14px 12px; background: #fff; gap: 4px; }
+        @media (max-width: 768px) {
+          .sc-footer { padding: 4px 10px 8px; }
+        }
+        .sc-price { font-size: 14px; font-weight: 800; color: #1a1a1a; }
+        .sc-price-sub { font-size: 9.5px; color: #888; }
         .sc-add-btn {
           width: 26px;
           height: 26px;
@@ -716,12 +731,25 @@ export const CatalogoPublico: React.FC<CatalogoProps> = ({
         )}
         {!embeddedMode && (<div className={`app-drawer ${appDrawerOpen ? 'open' : ''}`}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20 }}>
-            <div style={{ fontFamily: 'var(--tw-font-display)', fontSize: 18, fontWeight: 700, color: 'var(--tw-text)' }}>
-              Tunay · Wasi
+            <div>
+              <div style={{ fontFamily: 'var(--tw-font-display)', fontSize: 18, fontWeight: 700, color: 'var(--tw-text)' }}>
+                Tunay · Wasi
+              </div>
+              {rolUsuario && (
+                <div style={{ fontSize: 10, fontWeight: 600, color: 'var(--tw-text-muted)', marginTop: 2 }}>
+                  {rolUsuario === 'seller' ? '🌱 Portal Caficultor'
+                    : rolUsuario === 'buyer_b2b' && estadoAprobacionB2B === 'APPROVED' ? '🏢 Negocio B2B · Café Directo'
+                    : rolUsuario === 'buyer_b2b' ? '🏢 Negocio B2B · Pendiente aprobación'
+                    : rolUsuario === 'buyer_b2c' ? '🛍 Tienda · Café Especialidad'
+                    : rolUsuario === 'admin' ? '⚙️ Administrador'
+                    : ''}
+                </div>
+              )}
             </div>
             <button onClick={() => setAppDrawerOpen(false)} style={{ background: 'none', border: 'none', fontSize: 16, cursor: 'pointer', color: 'var(--tw-text-muted)' }}>✕</button>
           </div>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+            <div style={{ fontSize: 8, fontWeight: 700, color: 'var(--tw-text-muted)', textTransform: 'uppercase', letterSpacing: '0.1em', padding: '8px 10px 4px' }}>Explorar</div>
             <a href="/" onClick={() => setAppDrawerOpen(false)} style={{ padding: '8px 10px', borderRadius: 6, background: 'rgba(201,110,75,.08)', color: 'var(--tw-terra)', textDecoration: 'none', fontWeight: 700, fontSize: 12 }}>☕ Catálogo</a>
             {rolUsuario === 'buyer_b2b' || rolUsuario === 'buyer_b2c' || rolUsuario === 'admin' ? (
               <>
@@ -735,12 +763,11 @@ export const CatalogoPublico: React.FC<CatalogoProps> = ({
               </>
             ) : (
               <>
-                <a href="/portal" onClick={() => setAppDrawerOpen(false)} style={{ padding: '8px 10px', borderRadius: 6, color: 'var(--tw-text)', textDecoration: 'none', fontSize: 12 }}>📦 Mis Compras</a>
-                <a href="/para-cafeterias" onClick={() => setAppDrawerOpen(false)} style={{ padding: '8px 10px', borderRadius: 6, color: 'var(--tw-terra)', textDecoration: 'none', fontSize: 12 }}>☕ Soy Negocio</a>
+                <a href="/para-caficultores" onClick={() => setAppDrawerOpen(false)} style={{ padding: '8px 10px', borderRadius: 6, color: 'var(--tw-sage)', textDecoration: 'none', fontSize: 12 }}>🌱 Caficultores</a>
+                <a href="/soporte" onClick={() => setAppDrawerOpen(false)} style={{ padding: '8px 10px', borderRadius: 6, color: 'var(--tw-text)', textDecoration: 'none', fontSize: 12 }}>💬 Asesor</a>
+                <a href="/docs" onClick={() => setAppDrawerOpen(false)} style={{ padding: '8px 10px', borderRadius: 6, color: 'var(--tw-text)', textDecoration: 'none', fontSize: 12 }}>📖 Guías y Docs</a>
               </>
             )}
-            <a href="/docs" onClick={() => setAppDrawerOpen(false)} style={{ padding: '8px 10px', borderRadius: 6, color: 'var(--tw-text)', textDecoration: 'none', fontSize: 12 }}>📄 Documentación</a>
-            <a href="/soporte" onClick={() => setAppDrawerOpen(false)} style={{ padding: '8px 10px', borderRadius: 6, color: 'var(--tw-text)', textDecoration: 'none', fontSize: 12 }}>❓ Preguntas frecuentes</a>
           </div>
           {/* Theme switcher en drawer */}
           <div style={{ marginTop: 'auto', paddingTop: 14, borderTop: '1px solid var(--tw-border)', marginBottom: 14 }}>
@@ -831,7 +858,7 @@ export const CatalogoPublico: React.FC<CatalogoProps> = ({
             ))}
           </div>
           {/* Cart Icon */}
-          <div style={{ position: 'relative', cursor: 'pointer', padding: '0 4px', flexShrink: 0 }} onClick={onIrAlCheckout}>
+          <div style={{ position: 'relative', cursor: 'pointer', padding: '0 4px', flexShrink: 0 }} onClick={handleCarrito}>
             <span style={{ fontSize: 18 }}>🛒</span>
             {carritoCount > 0 && (
               <span style={{ position: 'absolute', top: -4, right: -4, background: 'var(--tw-terra)', color: '#fff', fontSize: 8, fontWeight: 700, borderRadius: 8, padding: '1px 5px', minWidth: 14, textAlign: 'center' }}>{carritoCount}</span>
@@ -904,42 +931,82 @@ export const CatalogoPublico: React.FC<CatalogoProps> = ({
               {!hideFiltersHeader && (<>
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8, flexWrap: 'wrap', gap: 6 }}>
                 <h2 style={{ margin: 0, fontSize: 14, fontWeight: 700, color: 'var(--tw-text)' }}>Cafés disponibles</h2>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                  <div style={{ fontSize: 9, color: 'var(--tw-text-muted)' }}><span>{cafésFiltrados.length}</span> resultados</div>
-                  <select value={sortBy} onChange={e => setSortBy(e.target.value as typeof sortBy)}
-                    style={{ fontSize: 10, padding: '4px 8px', borderRadius: 6, border: '1px solid var(--tw-border)', background: 'var(--tw-card)', color: 'var(--tw-text)', cursor: 'pointer', fontFamily: 'var(--tw-font-body)' }}>
-                    <option value="relevancia">Relevancia</option>
-                    <option value="recientes">Más recientes</option>
-                    <option value="precio_asc">Precio: menor a mayor</option>
-                    <option value="precio_desc">Precio: mayor a menor</option>
-                    <option value="evidencia">Mayor evidencia</option>
-                  </select>
-                </div>
+                <div style={{ fontSize: 9, color: 'var(--tw-text-muted)' }}><span>{cafésFiltrados.length}</span> resultados</div>
               </div>
-              <div className="d-filters-row" style={{ display: 'flex', flexWrap: 'wrap', gap: 5, marginBottom: 8 }}>
+              {/* Fila 1: Tipo */}
+              <div className="d-filters-row" style={{ display: 'flex', flexWrap: 'wrap', gap: 5, marginBottom: 6 }}>
+                <button className={`d-fchip ${typeFilter === 'all' ? 'active' : ''}`} onClick={() => setTypeFilter('all')}>Todos</button>
+                <button className={`d-fchip ${typeFilter === 'TYPE_A' ? 'active' : ''}`} onClick={() => setTypeFilter('TYPE_A')} title="Café verde · Solo compra B2B aprobado">🌿 Verde</button>
+                <button className={`d-fchip ${typeFilter === 'TYPE_B' ? 'active' : ''}`} onClick={() => setTypeFilter('TYPE_B')} title="Café tostado en grano">☕ Tostado</button>
+                <button className={`d-fchip ${typeFilter === 'TYPE_C' ? 'active' : ''}`} onClick={() => setTypeFilter('TYPE_C')} title="Café tostado y molido">🫘 Molido</button>
+              </div>
+              {/* Fila 2: Región */}
+              <div className="d-filters-row" style={{ display: 'flex', flexWrap: 'wrap', gap: 5, marginBottom: 6 }}>
                 <button className={`d-fchip ${regionFilter === 'all' ? 'active' : ''}`} onClick={() => setRegionFilter('all')}>Todos</button>
                 <button className={`d-fchip ${regionFilter === 'Cajamarca' ? 'active' : ''}`} onClick={() => setRegionFilter('Cajamarca')}>Cajamarca</button>
                 <button className={`d-fchip ${regionFilter === 'Cusco' ? 'active' : ''}`} onClick={() => setRegionFilter('Cusco')}>Cusco</button>
                 <button className={`d-fchip ${regionFilter === 'Puno' ? 'active' : ''}`} onClick={() => setRegionFilter('Puno')}>Puno</button>
                 <button className={`d-fchip ${regionFilter === 'San Martín' ? 'active' : ''}`} onClick={() => setRegionFilter('San Martín')}>San Martín</button>
-                <div className="d-filters-divider" style={{ width: 1, background: 'var(--tw-border)', margin: '0 2px' }} />
+                <button className={`d-fchip ${regionFilter === 'Huánuco' ? 'active' : ''}`} onClick={() => setRegionFilter('Huánuco')}>Huánuco</button>
+              </div>
+              {/* Fila 3: Variedad */}
+              <div className="d-filters-row" style={{ display: 'flex', flexWrap: 'wrap', gap: 5, marginBottom: 6 }}>
+                <button className={`d-fchip ${variedadFilter === 'all' ? 'active' : ''}`} onClick={() => setVariedadFilter('all')}>Todas</button>
+                <button className={`d-fchip ${variedadFilter === 'Gesha' ? 'active' : ''}`} onClick={() => setVariedadFilter('Gesha')}>Gesha</button>
+                <button className={`d-fchip ${variedadFilter === 'Bourbon' ? 'active' : ''}`} onClick={() => setVariedadFilter('Bourbon')}>Bourbon</button>
+                <button className={`d-fchip ${variedadFilter === 'Caturra' ? 'active' : ''}`} onClick={() => setVariedadFilter('Caturra')}>Caturra</button>
+                <button className={`d-fchip ${variedadFilter === 'Typica' ? 'active' : ''}`} onClick={() => setVariedadFilter('Typica')}>Typica</button>
+                <button className={`d-fchip ${variedadFilter === 'Pache' ? 'active' : ''}`} onClick={() => setVariedadFilter('Pache')}>Pache</button>
+              </div>
+              {/* Fila 4: Proceso */}
+              <div className="d-filters-row" style={{ display: 'flex', flexWrap: 'wrap', gap: 5, marginBottom: 6 }}>
                 <button className={`d-fchip ${procesoFilter === 'all' ? 'active' : ''}`} onClick={() => setProcesoFilter('all')}>Todo proceso</button>
                 <button className={`d-fchip ${procesoFilter === 'Lavado' ? 'active' : ''}`} onClick={() => setProcesoFilter('Lavado')}>Lavado</button>
                 <button className={`d-fchip ${procesoFilter === 'Natural' ? 'active' : ''}`} onClick={() => setProcesoFilter('Natural')}>Natural</button>
                 <button className={`d-fchip ${procesoFilter === 'Honey' ? 'active' : ''}`} onClick={() => setProcesoFilter('Honey')}>Honey</button>
-                <div className="d-filters-divider" style={{ width: 1, background: 'var(--tw-border)', margin: '0 2px' }} />
-                <button className={`d-fchip ${typeFilter === 'all' ? 'active' : ''}`} onClick={() => setTypeFilter('all')}>Todo tipo</button>
-                <button className={`d-fchip ${typeFilter === 'TYPE_A' ? 'active' : ''}`} onClick={() => setTypeFilter('TYPE_A')} title="Café verde · Solo compra B2B aprobado">🌿 Verde</button>
-                <button className={`d-fchip ${typeFilter === 'TYPE_B' ? 'active' : ''}`} onClick={() => setTypeFilter('TYPE_B')} title="Café tostado en grano">☕ Tostado</button>
-                <button className={`d-fchip ${typeFilter === 'TYPE_C' ? 'active' : ''}`} onClick={() => setTypeFilter('TYPE_C')} title="Café tostado y molido">🫘 Molido</button>
               </div>
-              {/* Filtros de perfil de taza — sin filtro por evidencia (spec §8: nivel de evidencia NO es filtro de catálogo) */}
-              <div className="d-filters-row" style={{ display: 'flex', flexWrap: 'wrap', gap: 5, marginBottom: 8 }}>
+              {/* Fila 5: Perfil de taza */}
+              <div className="d-filters-row" style={{ display: 'flex', flexWrap: 'wrap', gap: 5, marginBottom: 6 }}>
                 <button className={`d-fchip ${saboresFilter === 'all' ? 'active' : ''}`} onClick={() => setSaboresFilter('all')}>Todo perfil</button>
                 <button className={`d-fchip ${saboresFilter === 'floral' ? 'active' : ''}`} onClick={() => setSaboresFilter('floral')}>🌸 Floral</button>
                 <button className={`d-fchip ${saboresFilter === 'frutal' ? 'active' : ''}`} onClick={() => setSaboresFilter('frutal')}>🍓 Frutal</button>
-                <button className={`d-fchip ${saboresFilter === 'chocolate' ? 'active' : ''}`} onClick={() => setSaboresFilter('chocolate')}>🍫 Chocolate</button>
-                <button className={`d-fchip ${saboresFilter === 'caramelo' ? 'active' : ''}`} onClick={() => setSaboresFilter('caramelo')}>🍯 Caramelo</button>
+                <button className={`d-fchip ${saboresFilter === 'chocolate' ? 'active' : ''}`} onClick={() => setSaboresFilter('chocolate')}>🍫 Chocolate/Nuez</button>
+                <button className={`d-fchip ${saboresFilter === 'caramelo' ? 'active' : ''}`} onClick={() => setSaboresFilter('caramelo')}>🍯 Caramelo/Miel</button>
+              </div>
+              {/* Fila 6: Presentación */}
+              <div className="d-filters-row" style={{ display: 'flex', flexWrap: 'wrap', gap: 5, marginBottom: 8 }}>
+                <button className={`d-fchip ${presentacionFilter === 'all' ? 'active' : ''}`} onClick={() => setPresentacionFilter('all')}>Todas</button>
+                <button className={`d-fchip ${presentacionFilter === '250g' ? 'active' : ''}`} onClick={() => setPresentacionFilter('250g')}>250g</button>
+                <button className={`d-fchip ${presentacionFilter === '500g' ? 'active' : ''}`} onClick={() => setPresentacionFilter('500g')}>500g</button>
+                <button className={`d-fchip ${presentacionFilter === '1kg' ? 'active' : ''}`} onClick={() => setPresentacionFilter('1kg')}>1 kg</button>
+                {(rolUsuario === 'buyer_b2b' || rolUsuario === 'admin') && <>
+                  <button className={`d-fchip ${presentacionFilter === '10kg' ? 'active' : ''}`} onClick={() => setPresentacionFilter('10kg')}>≥ 10 kg</button>
+                  <button className={`d-fchip ${presentacionFilter === '50kg' ? 'active' : ''}`} onClick={() => setPresentacionFilter('50kg')}>≥ 50 kg</button>
+                </>}
+              </div>
+              {/* Fila 7: Precio + Ordenar */}
+              <div style={{ display: 'flex', alignItems: 'flex-end', gap: 8, flexWrap: 'wrap', marginBottom: 8 }}>
+                <div>
+                  <div style={{ fontSize: 7.5, fontWeight: 700, color: 'var(--tw-text-muted)', textTransform: 'uppercase', letterSpacing: '.06em', marginBottom: 3 }}>Precio S/</div>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
+                    <input type="number" placeholder="Mín" value={precioMin} onChange={e => setPrecioMin(e.target.value)}
+                      style={{ width: 52, height: 24, border: '1px solid var(--tw-border)', borderRadius: 5, padding: '0 5px', fontSize: 9, background: 'var(--tw-card)', color: 'var(--tw-text)', fontFamily: 'JetBrains Mono, monospace', outline: 'none' }} />
+                    <span style={{ fontSize: 9, color: 'var(--tw-text-muted)' }}>–</span>
+                    <input type="number" placeholder="Máx" value={precioMax} onChange={e => setPrecioMax(e.target.value)}
+                      style={{ width: 52, height: 24, border: '1px solid var(--tw-border)', borderRadius: 5, padding: '0 5px', fontSize: 9, background: 'var(--tw-card)', color: 'var(--tw-text)', fontFamily: 'JetBrains Mono, monospace', outline: 'none' }} />
+                  </div>
+                </div>
+                <div style={{ marginLeft: 'auto' }}>
+                  <div style={{ fontSize: 7.5, fontWeight: 700, color: 'var(--tw-text-muted)', textTransform: 'uppercase', letterSpacing: '.06em', marginBottom: 3 }}>Ordenar</div>
+                  <select value={sortBy} onChange={e => setSortBy(e.target.value as typeof sortBy)}
+                    style={{ fontSize: 9, fontWeight: 600, padding: '3px 7px', borderRadius: 6, border: '1px solid var(--tw-border)', background: 'var(--tw-card)', color: 'var(--tw-text)', cursor: 'pointer', outline: 'none', fontFamily: 'var(--tw-font-body)' }}>
+                    <option value="relevancia">Relevancia</option>
+                    <option value="recientes">Más recientes</option>
+                    <option value="precio_asc">Precio menor a mayor</option>
+                    <option value="precio_desc">Precio mayor a menor</option>
+                    <option value="evidencia">Mayor evidencia</option>
+                  </select>
+                </div>
               </div>
               {/* Etiquetas de filtros activos */}
               {hayFiltrosActivos && (
@@ -947,10 +1014,13 @@ export const CatalogoPublico: React.FC<CatalogoProps> = ({
                   <span style={{ fontSize: 9, color: 'var(--tw-text-muted)', fontFamily: 'var(--tw-font-body)' }}>Activos:</span>
                   {regionFilter !== 'all' && <span className="d-fchip active" style={{ cursor: 'default' }}>{regionFilter} <span onClick={() => setRegionFilter('all')} style={{ cursor: 'pointer', marginLeft: 4 }}>×</span></span>}
                   {procesoFilter !== 'all' && <span className="d-fchip active" style={{ cursor: 'default' }}>{procesoFilter} <span onClick={() => setProcesoFilter('all')} style={{ cursor: 'pointer', marginLeft: 4 }}>×</span></span>}
+                  {variedadFilter !== 'all' && <span className="d-fchip active" style={{ cursor: 'default' }}>{variedadFilter} <span onClick={() => setVariedadFilter('all')} style={{ cursor: 'pointer', marginLeft: 4 }}>×</span></span>}
+                  {presentacionFilter !== 'all' && <span className="d-fchip active" style={{ cursor: 'default' }}>{presentacionFilter} <span onClick={() => setPresentacionFilter('all')} style={{ cursor: 'pointer', marginLeft: 4 }}>×</span></span>}
+                  {(precioMin !== '' || precioMax !== '') && <span className="d-fchip active" style={{ cursor: 'default' }}>S/ {precioMin || '0'} – {precioMax || '∞'} <span onClick={() => { setPrecioMin(''); setPrecioMax('') }} style={{ cursor: 'pointer', marginLeft: 4 }}>×</span></span>}
                   {typeFilter !== 'all' && <span className="d-fchip active" style={{ cursor: 'default' }}>{typeFilter === 'TYPE_A' ? '🌿 Verde' : typeFilter === 'TYPE_B' ? '☕ Tostado' : '🫘 Molido'} <span onClick={() => setTypeFilter('all')} style={{ cursor: 'pointer', marginLeft: 4 }}>×</span></span>}
                   {saboresFilter !== 'all' && <span className="d-fchip active" style={{ cursor: 'default' }}>{saboresFilter} <span onClick={() => setSaboresFilter('all')} style={{ cursor: 'pointer', marginLeft: 4 }}>×</span></span>}
                   {search && <span className="d-fchip active" style={{ cursor: 'default' }}>"{search}" <span onClick={() => setSearch('')} style={{ cursor: 'pointer', marginLeft: 4 }}>×</span></span>}
-                  <button onClick={() => { setRegionFilter('all'); setProcesoFilter('all'); setTypeFilter('all'); setSaboresFilter('all'); setSearch('') }}
+                  <button onClick={() => { setRegionFilter('all'); setProcesoFilter('all'); setTypeFilter('all'); setVariedadFilter('all'); setPresentacionFilter('all'); setSaboresFilter('all'); setPrecioMin(''); setPrecioMax(''); setSearch('') }}
                     style={{ fontSize: 9, color: 'var(--tw-terra)', background: 'none', border: 'none', cursor: 'pointer', fontFamily: 'var(--tw-font-body)', padding: '2px 4px', textDecoration: 'underline' }}>
                     Limpiar todos
                   </button>
@@ -990,7 +1060,7 @@ export const CatalogoPublico: React.FC<CatalogoProps> = ({
                       <button onClick={() => scrollRow(lavadoRef, 'right')} style={{ width: 22, height: 22, borderRadius: '50%', border: '1px solid var(--tw-border)', background: 'var(--tw-card)', cursor: 'pointer', fontSize: 11, color: 'var(--tw-text)' }}>›</button>
                     </div>
                   </div>
-                  <div ref={lavadoRef} style={{ display: 'grid', gridAutoFlow: 'column', gridAutoColumns: '160px', gap: 8, overflowX: 'auto', paddingBottom: 6, scrollbarWidth: 'none', minWidth: 0 }}>
+                  <div ref={lavadoRef} style={{ display: 'grid', gridAutoFlow: 'column', gridAutoColumns: '230px', gap: 10, overflowX: 'auto', paddingBottom: 6, scrollbarWidth: 'none', minWidth: 0 }}>
                     {cafesLavado.map(c => (
                       <div key={c.firestoreId ?? c.id} className="sc-product-card" onClick={() => handleCardClick(c)}>
                         <div className="sc-photo">
@@ -1032,7 +1102,7 @@ export const CatalogoPublico: React.FC<CatalogoProps> = ({
                       <button onClick={() => scrollRow(naturalRef, 'right')} style={{ width: 22, height: 22, borderRadius: '50%', border: '1px solid var(--tw-border)', background: 'var(--tw-card)', cursor: 'pointer', fontSize: 11, color: 'var(--tw-text)' }}>›</button>
                     </div>
                   </div>
-                  <div ref={naturalRef} style={{ display: 'grid', gridAutoFlow: 'column', gridAutoColumns: '160px', gap: 8, overflowX: 'auto', paddingBottom: 6, scrollbarWidth: 'none', minWidth: 0 }}>
+                  <div ref={naturalRef} style={{ display: 'grid', gridAutoFlow: 'column', gridAutoColumns: '230px', gap: 10, overflowX: 'auto', paddingBottom: 6, scrollbarWidth: 'none', minWidth: 0 }}>
                     {cafesNatural.map(c => (
                       <div key={c.firestoreId ?? c.id} className="sc-product-card" onClick={() => handleCardClick(c)}>
                         <div className="sc-photo">
@@ -1074,7 +1144,7 @@ export const CatalogoPublico: React.FC<CatalogoProps> = ({
                       <button onClick={() => scrollRow(honeyRef, 'right')} style={{ width: 22, height: 22, borderRadius: '50%', border: '1px solid var(--tw-border)', background: 'var(--tw-card)', cursor: 'pointer', fontSize: 11, color: 'var(--tw-text)' }}>›</button>
                     </div>
                   </div>
-                  <div ref={honeyRef} style={{ display: 'grid', gridAutoFlow: 'column', gridAutoColumns: '160px', gap: 8, overflowX: 'auto', paddingBottom: 6, scrollbarWidth: 'none', minWidth: 0 }}>
+                  <div ref={honeyRef} style={{ display: 'grid', gridAutoFlow: 'column', gridAutoColumns: '230px', gap: 10, overflowX: 'auto', paddingBottom: 6, scrollbarWidth: 'none', minWidth: 0 }}>
                     {cafesHoney.map(c => (
                       <div key={c.firestoreId ?? c.id} className="sc-product-card" onClick={() => handleCardClick(c)}>
                         <div className="sc-photo">
@@ -1108,7 +1178,7 @@ export const CatalogoPublico: React.FC<CatalogoProps> = ({
                   <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--tw-text)' }}>Caficultores destacados</div>
                   <a href="/caficultores" onClick={(e) => { e.preventDefault(); navigate('/caficultores') }} style={{ fontSize: 10, color: 'var(--tw-terra)', fontWeight: 600, textDecoration: 'none' }}>Ver todos →</a>
                 </div>
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 10 }}>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 12 }}>
                   {loading ? (
                     <div style={{ fontSize: 11, color: 'var(--tw-text-muted)', padding: '8px 0' }}>Cargando…</div>
                   ) : Array.from(caficultores.values()).filter(c => c.activo).slice(0, 3).length === 0 ? (
@@ -1116,8 +1186,8 @@ export const CatalogoPublico: React.FC<CatalogoProps> = ({
                   ) : Array.from(caficultores.values()).filter(c => c.activo).slice(0, 3).map(c => {
                     const lotesCount = productos.filter(p => p.caficultorId === c.id && p.status === 'activo').length
                     return (
-                      <div key={c.id} style={{ background: 'var(--tw-card)', border: '1px solid var(--tw-border)', borderRadius: 10, padding: '10px 12px', display: 'flex', gap: 8, alignItems: 'center', cursor: 'pointer' }}>
-                        <div style={{ width: 34, height: 34, borderRadius: '50%', background: 'linear-gradient(135deg,#c96e4b,#8faf8a)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 16, flexShrink: 0 }}>☕</div>
+                      <div key={c.id} style={{ background: 'var(--tw-card)', border: '1px solid var(--tw-border)', borderRadius: 12, padding: '14px 12px', display: 'flex', gap: 10, alignItems: 'center' }}>
+                        <div style={{ width: 40, height: 40, borderRadius: '50%', background: 'linear-gradient(135deg,#c96e4b,#8faf8a)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 18, flexShrink: 0 }}>☕</div>
                         <div style={{ flex: 1, minWidth: 0 }}>
                           <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--tw-text)' }}>{c.nombre}</div>
                           <div style={{ fontSize: 9, color: 'var(--tw-terra)', fontWeight: 600 }}>{c.region} · {lotesCount} lote{lotesCount !== 1 ? 's' : ''}</div>
@@ -1141,20 +1211,20 @@ export const CatalogoPublico: React.FC<CatalogoProps> = ({
                     <div style={{ fontFamily: 'var(--tw-font-display)', fontSize: 18, fontWeight: 700, color: 'var(--tw-text)', marginBottom: 4 }}>
                       Café de especialidad <span style={{ color: 'var(--tw-terra)' }}>directo del productor</span>
                     </div>
-                    <div style={{ fontSize: 10, color: 'var(--tw-text-muted)', lineHeight: 1.5, marginBottom: 12 }}>
-                      Conectamos emprendedores con caficultores peruanos certificados. Sin intermediarios, con trazabilidad completa y pago seguro a través de escrow.
+                    <div style={{ fontSize: 10, color: 'var(--tw-text-muted)', lineHeight: 1.6, marginBottom: 14 }}>
+                      Comprás exactamente lo que el caficultor cosechó. Cada lote tiene origen, variedad, proceso y nivel de evidencia verificado — no una mezcla genérica.
                     </div>
                     <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-                      {[['🔒','Pago escrow','Tu dinero seguro'],['📜','Certificado SCA','Calidad verificada'],['🚚','Envío rastreado','Shalom · Olva · Hub']].map(([ico, t, s]) => (
-                        <div key={t} style={{ background: 'var(--tw-card)', border: '1px solid var(--tw-border)', borderRadius: 6, padding: '6px 10px', display: 'flex', alignItems: 'center', gap: 6 }}>
-                          <span>{ico}</span>
-                          <div><div style={{ fontSize: 9, fontWeight: 700, color: 'var(--tw-text)' }}>{t}</div><div style={{ fontSize: 8, color: 'var(--tw-text-muted)' }}>{s}</div></div>
+                      {[['🌱','Trazabilidad total','Finca · variedad · cosecha'],['💰','0% comisión · beta','Precio justo al productor'],['🤖','IA orientativa','Perfil de taza por imagen']].map(([ico, t, s]) => (
+                        <div key={t} style={{ background: 'var(--tw-card)', border: '1px solid var(--tw-border)', borderRadius: 8, padding: '8px 12px', display: 'flex', alignItems: 'center', gap: 6 }}>
+                          <span style={{ fontSize: 14 }}>{ico}</span>
+                          <div><div style={{ fontSize: 10, fontWeight: 700, color: 'var(--tw-text)' }}>{t}</div><div style={{ fontSize: 9, color: 'var(--tw-text-muted)' }}>{s}</div></div>
                         </div>
                       ))}
                     </div>
                   </div>
                   <div className="cat-stats-panel" style={{ background: 'var(--tw-card)', border: '1px solid var(--tw-border)', borderRadius: 10, padding: 12 }}>
-                    <div style={{ fontSize: 10, fontWeight: 700, color: 'var(--tw-text)', marginBottom: 8 }}>📊 Estadísticas</div>
+                    <div style={{ fontSize: 10, fontWeight: 700, color: 'var(--tw-text)', marginBottom: 8 }}>📊 Mercado hoy</div>
                     {(() => {
                       const activos = productos.filter(p => p.status === 'activo')
                       const nCafics = caficultores.size
@@ -1193,7 +1263,7 @@ export const CatalogoPublico: React.FC<CatalogoProps> = ({
               {/* ── REGIONES PRODUCTORAS ── */}
               <div style={{ marginTop: 20, paddingTop: 16, borderTop: '1px solid var(--tw-border)' }}>
                 <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--tw-text)', marginBottom: 10 }}>Regiones productoras</div>
-                <div className="cat-regiones-grid" style={{ display: 'grid', gap: 8 }}>
+                <div className="cat-regiones-grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(6, 1fr)', gap: 8 }}>
                   {(() => {
                     const REGION_ICONS: Record<string, string> = { 'Cajamarca': '🏔️', 'Cusco': '🌿', 'Puno': '🌄', 'San Martín': '🌺', 'Huánuco': '⛰️', 'Amazonas': '🌳', 'Junín': '🏞️', 'Ayacucho': '🌾' }
                     const regionMap = new Map<string, number>()
@@ -1203,8 +1273,8 @@ export const CatalogoPublico: React.FC<CatalogoProps> = ({
                     })
                     if (regionMap.size === 0) return <div style={{ fontSize: 11, color: 'var(--tw-text-muted)' }}>Próximamente</div>
                     return Array.from(regionMap.entries()).map(([name, count]) => (
-                      <div key={name} onClick={() => setRegionFilter(name)} style={{ background: 'var(--tw-card)', border: '1px solid var(--tw-border)', borderRadius: 8, padding: '8px 6px', textAlign: 'center', cursor: 'pointer', transition: 'border-color .15s' }}>
-                        <div style={{ fontSize: 18, marginBottom: 2 }}>{REGION_ICONS[name] ?? '📍'}</div>
+                      <div key={name} onClick={() => setRegionFilter(name)} style={{ background: 'var(--tw-card)', border: '1px solid var(--tw-border)', borderRadius: 10, padding: '10px 8px', textAlign: 'center', cursor: 'pointer', transition: 'border-color .15s' }} onMouseOver={e => (e.currentTarget.style.borderColor = 'var(--tw-terra)')} onMouseOut={e => (e.currentTarget.style.borderColor = 'var(--tw-border)')}>
+                        <div style={{ fontSize: 20, marginBottom: 4 }}>{REGION_ICONS[name] ?? '📍'}</div>
                         <div style={{ fontSize: 9, fontWeight: 700, color: 'var(--tw-text)' }}>{name}</div>
                         <div style={{ fontSize: 8, color: 'var(--tw-text-muted)' }}>{count} lote{count !== 1 ? 's' : ''}</div>
                       </div>
@@ -1263,12 +1333,13 @@ export const CatalogoPublico: React.FC<CatalogoProps> = ({
                 <div style={{ marginTop: 10, border: '1px solid var(--tw-terra)', borderRadius: 10, padding: 10, textAlign: 'center', background: 'var(--tw-card)' }}>
                   <div style={{ fontSize: 9, color: 'var(--tw-text-muted)', marginBottom: 2 }}>Carrito actual ({carritoCount})</div>
                   <div style={{ fontSize: 14, fontWeight: 700, color: 'var(--tw-terra)' }}>S/ {(totalCarritoCents / 100).toFixed(2)}</div>
-                  <button onClick={onIrAlCheckout} style={{ marginTop: 6, width: '100%', padding: '6px 10px', borderRadius: 7, border: 'none', background: 'var(--tw-terra)', color: '#fff', fontSize: 10, fontWeight: 700, cursor: 'pointer' }}>Ir al carrito →</button>
+                  <button onClick={handleCarrito} style={{ marginTop: 6, width: '100%', padding: '6px 10px', borderRadius: 7, border: 'none', background: 'var(--tw-terra)', color: '#fff', fontSize: 10, fontWeight: 700, cursor: 'pointer' }}>Ir al carrito →</button>
                 </div>
               )}
             </aside>}
 
           </div>
+
         </main>
 
         {/* ── TOAST ── */}
@@ -1521,18 +1592,38 @@ export const CatalogoPublico: React.FC<CatalogoProps> = ({
               <a href="/caficultor-portal" onClick={(e) => { e.preventDefault(); navigate('/caficultor-portal') }} className="bn-item"><span className="bn-icon">🤖</span><span>Wasi</span></a>
               <a href="/caficultor-portal" onClick={(e) => { e.preventDefault(); navigate('/caficultor-portal') }} className="bn-item"><span className="bn-icon">👤</span><span>Perfil</span></a>
             </>
-          ) : (
+          ) : rolUsuario === 'buyer_b2b' ? (
             <>
-              <a href="/" onClick={(e) => { e.preventDefault(); navigate('/') }} className="bn-item active"><span className="bn-icon">☕</span><span>Catálogo</span></a>
+              <a href="/portal" onClick={(e) => { e.preventDefault(); navigate('/portal') }} className="bn-item"><span className="bn-icon">📊</span><span>Dashboard</span></a>
+              <a href="/" onClick={(e) => { e.preventDefault(); navigate('/') }} className="bn-item active"><span className="bn-icon">☕</span><span>Lotes</span></a>
+              <a href="/portal" onClick={(e) => { e.preventDefault(); navigate('/portal') }} className="bn-item"><span className="bn-icon">🧪</span><span>Muestras</span></a>
+              <a href="/portal" onClick={(e) => { e.preventDefault(); navigate('/portal') }} className="bn-item"><span className="bn-icon">🤝</span><span>Negocios</span></a>
               <a href="/portal" onClick={(e) => { e.preventDefault(); navigate('/portal') }} className="bn-item" style={{ position: 'relative' }}>
                 <span className="bn-icon">📦</span>
                 {(carritoCount ?? 0) > 0 && (<span className="bn-badge">{carritoCount}</span>)}
-                <span>Mis Compras</span>
+                <span>Pedidos</span>
               </a>
-              <a href="/docs" onClick={(e) => { e.preventDefault(); navigate('/docs') }} className="bn-item"><span className="bn-icon">📄</span><span>Docs</span></a>
-              <a href="/para-caficultores" onClick={(e) => { e.preventDefault(); navigate('/para-caficultores') }} className="bn-item"><span className="bn-icon">🌱</span><span>Caficultor</span></a>
-              <button className="bn-item" onClick={() => irALogin({ registro: true })} style={{ position: 'relative' }}>
-                <span className="bn-icon">👤</span><span>Perfil</span>
+            </>
+          ) : rolUsuario === 'buyer_b2c' ? (
+            <>
+              <a href="/" onClick={(e) => { e.preventDefault(); navigate('/') }} className="bn-item active"><span className="bn-icon">🏠</span><span>Inicio</span></a>
+              <a href="/" onClick={(e) => { e.preventDefault(); navigate('/') }} className="bn-item"><span className="bn-icon">☕</span><span>Catálogo</span></a>
+              <a href="/portal" onClick={(e) => { e.preventDefault(); navigate('/portal') }} className="bn-item"><span className="bn-icon">❤️</span><span>Favoritos</span></a>
+              <a href="/portal" onClick={(e) => { e.preventDefault(); navigate('/portal') }} className="bn-item" style={{ position: 'relative' }}>
+                <span className="bn-icon">📦</span>
+                {(carritoCount ?? 0) > 0 && (<span className="bn-badge">{carritoCount}</span>)}
+                <span>Pedidos</span>
+              </a>
+              <a href="/portal" onClick={(e) => { e.preventDefault(); navigate('/portal') }} className="bn-item"><span className="bn-icon">👤</span><span>Perfil</span></a>
+            </>
+          ) : (
+            <>
+              <a href="/" onClick={(e) => { e.preventDefault(); navigate('/') }} className="bn-item active"><span className="bn-icon">☕</span><span>Catálogo</span></a>
+              <a href="/para-caficultores" onClick={(e) => { e.preventDefault(); navigate('/para-caficultores') }} className="bn-item"><span className="bn-icon">🌱</span><span>Caficultores</span></a>
+              <a href="/soporte" onClick={(e) => { e.preventDefault(); navigate('/soporte') }} className="bn-item"><span className="bn-icon">💬</span><span>Asesor</span></a>
+              <a href="/docs" onClick={(e) => { e.preventDefault(); navigate('/docs') }} className="bn-item"><span className="bn-icon">📖</span><span>Guías y Docs</span></a>
+              <button className="bn-item" onClick={() => irALogin()} style={{ background: 'none', border: 'none', cursor: 'pointer' }}>
+                <span className="bn-icon">👤</span><span>Ingresar</span>
               </button>
             </>
           )}

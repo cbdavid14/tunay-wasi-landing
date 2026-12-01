@@ -1,0 +1,614 @@
+<testsuites id="" name="" tests="134" failures="0" skipped="134" errors="0" time="0.14038099999999998">
+<testsuite name="27-registro-login-gate.spec.ts" timestamp="2026-11-28T19:37:13.528Z" hostname="chromium-qa" tests="67" failures="0" skipped="67" time="0" errors="0">
+<testcase name="27 — Registro y login gate › 1 — Página de registro B2C carga sin sesión (US-01)" classname="27-registro-login-gate.spec.ts">
+<skipped>
+</skipped>
+</testcase>
+<testcase name="27 — Registro y login gate › 2 — Formulario de registro B2C tiene campos obligatorios (US-01)" classname="27-registro-login-gate.spec.ts">
+<skipped>
+</skipped>
+</testcase>
+<testcase name="27 — Registro y login gate › 3 — Registro B2B muestra campos de empresa (US-02)" classname="27-registro-login-gate.spec.ts">
+<skipped>
+</skipped>
+</testcase>
+<testcase name="27 — Registro y login gate › 4 — Login gate se muestra inline al clickar &quot;Agregar&quot; como guest (US-43)" classname="27-registro-login-gate.spec.ts">
+<skipped>
+</skipped>
+</testcase>
+<testcase name="27 — Registro y login gate › 5 — Login gate: botón &quot;Ingresar&quot; navega a login conservando contexto (US-43)" classname="27-registro-login-gate.spec.ts">
+<skipped>
+</skipped>
+</testcase>
+<testcase name="27 — Registro y login gate › 6 — Login gate: botón &quot;Registrarse&quot; navega al registro (US-43)" classname="27-registro-login-gate.spec.ts">
+<skipped>
+</skipped>
+</testcase>
+<testcase name="27 — Registro y login gate › 7 — Guest no puede acceder a #/portal (INV-01 · US-43)" classname="27-registro-login-gate.spec.ts">
+<skipped>
+</skipped>
+</testcase>
+<testcase name="27 — Registro y login gate › 8 — Guest no puede acceder a #/checkout (INV-01)" classname="27-registro-login-gate.spec.ts">
+<skipped>
+</skipped>
+</testcase>
+<testcase name="27 — Registro y login gate › 9 — Página de login muestra formulario email+contraseña (US-02)" classname="27-registro-login-gate.spec.ts">
+<skipped>
+</skipped>
+</testcase>
+<testcase name="27 — Registro y login gate › 10 — Login con credenciales incorrectas muestra error (US-02 validación)" classname="27-registro-login-gate.spec.ts">
+<skipped>
+</skipped>
+</testcase>
+<testcase name="27 — Registro y login gate › 11 — B2C puede iniciar sesión correctamente (US-02)" classname="27-registro-login-gate.spec.ts">
+<skipped>
+</skipped>
+</testcase>
+<testcase name="27b — Unicidad y formato DNI/RUC (REG-01→REG-04) › 12 — RUC con dígito verificador inválido se rechaza (REG-04)" classname="27-registro-login-gate.spec.ts">
+<skipped>
+</skipped>
+</testcase>
+<testcase name="27b — Unicidad y formato DNI/RUC (REG-01→REG-04) › 13 — Cooperativa pide el RUC 20 de la cooperativa y rechaza RUC 10 (TRIB-04 · REG-03)" classname="27-registro-login-gate.spec.ts">
+<skipped>
+</skipped>
+</testcase>
+<testcase name="27b — Unicidad y formato DNI/RUC (REG-01→REG-04) › 14 — DNI B2C duplicado se rechaza (REG-01)" classname="27-registro-login-gate.spec.ts">
+<skipped>
+</skipped>
+</testcase>
+<testcase name="27b — Unicidad y formato DNI/RUC (REG-01→REG-04) › 15 — RUC B2B duplicado se rechaza (REG-02)" classname="27-registro-login-gate.spec.ts">
+<skipped>
+</skipped>
+</testcase>
+<testcase name="27b — Unicidad y formato DNI/RUC (REG-01→REG-04) › 27b-X — flujo completo B2B: 3 pasos → PENDING_APPROVAL" classname="27-registro-login-gate.spec.ts">
+<skipped>
+</skipped>
+</testcase>
+<testcase name="27b — Unicidad y formato DNI/RUC (REG-01→REG-04) › 27b-Y — flujo B2B requiere teléfono en paso 1" classname="27-registro-login-gate.spec.ts">
+<skipped>
+</skipped>
+</testcase>
+<testcase name="27b — Unicidad y formato DNI/RUC (REG-01→REG-04) › 27b-Z — flujo B2B: dirección fiscal obligatoria en paso 2" classname="27-registro-login-gate.spec.ts">
+<skipped>
+</skipped>
+</testcase>
+<testcase name="27b — Unicidad y formato DNI/RUC (REG-01→REG-04) › 27b-W — flujo B2B: RUC rechazado por SUNAT bloquea avance al paso 3" classname="27-registro-login-gate.spec.ts">
+<skipped>
+</skipped>
+</testcase>
+<testcase name="27b — Unicidad y formato DNI/RUC (REG-01→REG-04) › 27b-V — flujo B2B: razón social autofill y no editable tras RUC válido" classname="27-registro-login-gate.spec.ts">
+<skipped>
+</skipped>
+</testcase>
+<testcase name="27c — Embudo de onboarding (iter.16) › 16 — /login registra el paso &quot;bienvenida&quot; en one_analytics" classname="27-registro-login-gate.spec.ts">
+<skipped>
+</skipped>
+</testcase>
+<testcase name="27c — Embudo de onboarding (iter.16) › 17 — /registro registra el paso &quot;cuenta&quot; con puerta P3" classname="27-registro-login-gate.spec.ts">
+<skipped>
+</skipped>
+</testcase>
+<testcase name="27d — Retorno tras login (AUTH-04) › 18 — &quot;Ingresar&quot; del header vuelve a la página de origen tras el login" classname="27-registro-login-gate.spec.ts">
+<skipped>
+</skipped>
+</testcase>
+<testcase name="27d — Retorno tras login (AUTH-04) › 19 — Con carrito, tras el login va a /checkout (destino único)" classname="27-registro-login-gate.spec.ts">
+<skipped>
+</skipped>
+</testcase>
+<testcase name="27d — Retorno tras login (AUTH-04) › 20 — 🔒 de la tarjeta (guest) va a &quot;¿Cómo usarás TunayWasi?&quot; (/login?registro=1)" classname="27-registro-login-gate.spec.ts">
+<skipped>
+</skipped>
+</testcase>
+<testcase name="27d — Retorno tras login (AUTH-04) › 21 — &quot;Agregar al carrito&quot; del detalle (guest) también va a /login?registro=1 (GAP-F01-13)" classname="27-registro-login-gate.spec.ts">
+<skipped>
+</skipped>
+</testcase>
+<testcase name="27d — Retorno tras login (AUTH-04) › 22 — Alta de persona desde /login muestra &quot;¡Bienvenido/a!&quot; y no se salta (3.5 · GAP-F01-18)" classname="27-registro-login-gate.spec.ts">
+<skipped>
+</skipped>
+</testcase>
+<testcase name="27d — Retorno tras login (AUTH-04) › 22b — Caficultor Paso 1: el Email se puede escribir (limpio)" classname="27-registro-login-gate.spec.ts">
+<skipped>
+</skipped>
+</testcase>
+<testcase name="27d — Retorno tras login (AUTH-04) › 22b — Caficultor Paso 1: el Email se puede escribir (pending-sin-email)" classname="27-registro-login-gate.spec.ts">
+<skipped>
+</skipped>
+</testcase>
+<testcase name="27d — Retorno tras login (AUTH-04) › 22b — Caficultor Paso 1: el Email se puede escribir (pending-rancio)" classname="27-registro-login-gate.spec.ts">
+<skipped>
+</skipped>
+</testcase>
+<testcase name="27d — Retorno tras login (AUTH-04) › 22c — Caficultor Paso 1: con pending de Google válido el Email queda bloqueado" classname="27-registro-login-gate.spec.ts">
+<properties>
+<property name="skip" value="">
+</property>
+</properties>
+<skipped>
+</skipped>
+</testcase>
+<testcase name="27e — Menú ☰: acceso en móvil › 23 — El botón ☰ abre el panel lateral (menú principal)" classname="27-registro-login-gate.spec.ts">
+<skipped>
+</skipped>
+</testcase>
+<testcase name="27e — Menú ☰: acceso en móvil › 24 — Menú ☰ (guest): &quot;Ingresar&quot; navega a /login" classname="27-registro-login-gate.spec.ts">
+<skipped>
+</skipped>
+</testcase>
+<testcase name="27e — Menú ☰: acceso en móvil › 25 — Menú ☰ (guest): &quot;Crear cuenta&quot; navega a /login?registro=1" classname="27-registro-login-gate.spec.ts">
+<skipped>
+</skipped>
+</testcase>
+<testcase name="27e — Menú ☰: acceso en móvil › 26 — Menú ☰: &quot;Registrarme como caficultor&quot; navega al registro de caficultor" classname="27-registro-login-gate.spec.ts">
+<skipped>
+</skipped>
+</testcase>
+<testcase name="27f — Alta caficultor por /login (BUG-REG-04/05/06) › 26 — BUG-REG-04: el alta recorre Cuenta → Finca → Identidad y termina con el perfil completo" classname="27-registro-login-gate.spec.ts">
+<properties>
+<property name="skip" value="">
+</property>
+</properties>
+<skipped>
+</skipped>
+</testcase>
+<testcase name="27f — Alta caficultor por /login (BUG-REG-04/05/06) › 27 — BUG-REG-04: un seller a medias (sin bloque caficultor) vuelve a completar el alta" classname="27-registro-login-gate.spec.ts">
+<properties>
+<property name="skip" value="">
+</property>
+</properties>
+<skipped>
+</skipped>
+</testcase>
+<testcase name="27f — Alta caficultor por /login (BUG-REG-04/05/06) › 28 — BUG-REG-05: &quot;Confirmar&quot; distinto de la contraseña no deja avanzar (caficultor)" classname="27-registro-login-gate.spec.ts">
+<skipped>
+</skipped>
+</testcase>
+<testcase name="27f — Alta caficultor por /login (BUG-REG-04/05/06) › 29 — BUG-REG-05: &quot;Confirmar&quot; distinto de la contraseña no deja avanzar (cliente)" classname="27-registro-login-gate.spec.ts">
+<skipped>
+</skipped>
+</testcase>
+<testcase name="27f — Alta caficultor por /login (BUG-REG-04/05/06) › 30 — BUG-REG-06: el caficultor cierra sesión desde el menú ☰ y vuelve como guest" classname="27-registro-login-gate.spec.ts">
+<skipped>
+</skipped>
+</testcase>
+<testcase name="27f — Alta caficultor por /login (BUG-REG-04/05/06) › 31 — BUG-REG-06: &quot;Cerrar sesión&quot; visible en el Perfil del portal caficultor" classname="27-registro-login-gate.spec.ts">
+<skipped>
+</skipped>
+</testcase>
+<testcase name="27f — Alta caficultor por /login (BUG-REG-04/05/06) › 32 — BUG-REG-06: &quot;Cerrar sesión&quot; visible en el Perfil del portal de negocio" classname="27-registro-login-gate.spec.ts">
+<skipped>
+</skipped>
+</testcase>
+<testcase name="27g — Flujo caficultor actualizado (GAP-19/20/21/22/13) › 33 — GAP-19: caficultor SOLO_DNI no ve el campo RUC y puede avanzar" classname="27-registro-login-gate.spec.ts">
+<skipped>
+</skipped>
+</testcase>
+<testcase name="27g — Flujo caficultor actualizado (GAP-19/20/21/22/13) › 34 — GAP-19: caficultor RUC_PROPIO ve el campo RUC y no avanza con RUC inválido" classname="27-registro-login-gate.spec.ts">
+<skipped>
+</skipped>
+</testcase>
+<testcase name="27g — Flujo caficultor actualizado (GAP-19/20/21/22/13) › 35 — GAP-19: caficultor COOPERATIVA solo acepta RUC prefijo 20 y rechaza prefijo 10" classname="27-registro-login-gate.spec.ts">
+<skipped>
+</skipped>
+</testcase>
+<testcase name="27g — Flujo caficultor actualizado (GAP-19/20/21/22/13) › 36 — GAP-21: el paso identidad muestra &quot;Verificación manual&quot; y &quot;24&quot; horas" classname="27-registro-login-gate.spec.ts">
+<skipped>
+</skipped>
+</testcase>
+<testcase name="27g — Flujo caficultor actualizado (GAP-19/20/21/22/13) › 37 — GAP-22: el Paso 1 tiene campo WhatsApp separado; Yape aparece en el Paso 3" classname="27-registro-login-gate.spec.ts">
+<skipped>
+</skipped>
+</testcase>
+<testcase name="27g — Flujo caficultor actualizado (GAP-19/20/21/22/13) › 38 — GAP-13: el paso identidad tiene input[type=file] para foto DNI con accept=&quot;image/*&quot;" classname="27-registro-login-gate.spec.ts">
+<skipped>
+</skipped>
+</testcase>
+<testcase name="27g — Flujo caficultor actualizado (GAP-19/20/21/22/13) › 39 — GAP-13: el paso identidad tiene input[type=file] para selfie con accept=&quot;image/*&quot;" classname="27-registro-login-gate.spec.ts">
+<skipped>
+</skipped>
+</testcase>
+<testcase name="27g — Flujo caficultor actualizado (GAP-19/20/21/22/13) › 40 — GAP-13: intentar avanzar sin foto DNI muestra error descriptivo" classname="27-registro-login-gate.spec.ts">
+<skipped>
+</skipped>
+</testcase>
+<testcase name="27h — ESC-06: Yape restringido por modalidad tributaria › 41 — ESC-06: descripción SOLO_DNI NO menciona &quot;Yape/Plin&quot; como método de cobro (AuthScreen)" classname="27-registro-login-gate.spec.ts">
+<skipped>
+</skipped>
+</testcase>
+<testcase name="27h — ESC-06: Yape restringido por modalidad tributaria › 42 — ESC-06: COOPERATIVA muestra campo CCI (no campo Yape personal) en paso identidad (/registro-caficultor)" classname="27-registro-login-gate.spec.ts">
+<skipped>
+</skipped>
+</testcase>
+<testcase name="27h — ESC-06: Yape restringido por modalidad tributaria › 43 — ESC-06: el CCI es opcional en el alta, pero si se escribe debe tener 20 dígitos" classname="27-registro-login-gate.spec.ts">
+<skipped>
+</skipped>
+</testcase>
+<testcase name="27h — ESC-06: Yape restringido por modalidad tributaria › 44 — ESC-06: caficultor COOPERATIVA — tab Cobros oculta &quot;Número Yape&quot; y muestra &quot;CCI Cooperativa&quot;" classname="27-registro-login-gate.spec.ts">
+<properties>
+<property name="skip" value="">
+</property>
+</properties>
+<skipped>
+</skipped>
+</testcase>
+<testcase name="27h — ESC-06: Yape restringido por modalidad tributaria › 45 — ESC-06: caficultor RUC_PROPIO — tab Cobros muestra campo Yape (Yape Business)" classname="27-registro-login-gate.spec.ts">
+<properties>
+<property name="skip" value="">
+</property>
+</properties>
+<skipped>
+</skipped>
+</testcase>
+<testcase name="27i — F-01 formulario Persona único (GAP-F01-17) › 44 — /registro (P3) abre &quot;Paso 1 · Tu cuenta&quot; con teléfono y Google" classname="27-registro-login-gate.spec.ts">
+<skipped>
+</skipped>
+</testcase>
+<testcase name="27i — F-01 formulario Persona único (GAP-F01-17) › 45 — Sin teléfono no se pasa del paso 1 (D-15-03)" classname="27-registro-login-gate.spec.ts">
+<skipped>
+</skipped>
+</testcase>
+<testcase name="27i — F-01 formulario Persona único (GAP-F01-17) › 46 — Alta por /registro guarda teléfono, DNI y dirección, y muestra &quot;¡Bienvenido/a!&quot;" classname="27-registro-login-gate.spec.ts">
+<skipped>
+</skipped>
+</testcase>
+<testcase name="27i — F-01 formulario Persona único (GAP-F01-17) › 47 — Google nuevo pasa siempre por &quot;¿Cómo quieres registrarte?&quot;" classname="27-registro-login-gate.spec.ts">
+<properties>
+<property name="skip" value="">
+</property>
+</properties>
+<skipped>
+</skipped>
+</testcase>
+<testcase name="27i — F-01 formulario Persona único (GAP-F01-17) › 48 — Con ?demo=1 no se muestra el onboarding (/login?demo=1)" classname="27-registro-login-gate.spec.ts">
+<properties>
+<property name="skip" value="">
+</property>
+</properties>
+<skipped>
+</skipped>
+</testcase>
+<testcase name="27i — F-01 formulario Persona único (GAP-F01-17) › 48 — Con ?demo=1 no se muestra el onboarding (/login?registro=1&amp;demo=1)" classname="27-registro-login-gate.spec.ts">
+<properties>
+<property name="skip" value="">
+</property>
+</properties>
+<skipped>
+</skipped>
+</testcase>
+<testcase name="27i — F-01 formulario Persona único (GAP-F01-17) › 48 — Con ?demo=1 no se muestra el onboarding (/registro?demo=1)" classname="27-registro-login-gate.spec.ts">
+<properties>
+<property name="skip" value="">
+</property>
+</properties>
+<skipped>
+</skipped>
+</testcase>
+<testcase name="27j — AUTH-01 / AUTH-04 / B2B-PENDING sin acceso mayorista › AUTH-01: el guest ve el catálogo y al intentar comprar pasa a &quot;¿Cómo usarás TunayWasi?&quot; (D-15-01)" classname="27-registro-login-gate.spec.ts">
+<skipped>
+</skipped>
+</testcase>
+<testcase name="27j — AUTH-01 / AUTH-04 / B2B-PENDING sin acceso mayorista › AUTH-04: tras login, el usuario regresa a la página exacta de origen (returnTo)" classname="27-registro-login-gate.spec.ts">
+<skipped>
+</skipped>
+</testcase>
+<testcase name="27j — AUTH-01 / AUTH-04 / B2B-PENDING sin acceso mayorista › F02/B2B-01: B2B PENDING no ve precios mayoristas tras registro" classname="27-registro-login-gate.spec.ts">
+<skipped>
+</skipped>
+</testcase>
+<testcase name="27j — AUTH-01 / AUTH-04 / B2B-PENDING sin acceso mayorista › F02/B2B-01: B2B PENDING es bloqueado y ve banner de revisión al ir al portal" classname="27-registro-login-gate.spec.ts">
+<skipped>
+</skipped>
+</testcase>
+<testcase name="27j — AUTH-01 / AUTH-04 / B2B-PENDING sin acceso mayorista › F02/REG-04: RUC de 10 dígitos se rechaza en registro B2B (REG-04 · formato mínimo)" classname="27-registro-login-gate.spec.ts">
+<skipped>
+</skipped>
+</testcase>
+</testsuite>
+<testsuite name="27-registro-login-gate.spec.ts" timestamp="2026-11-28T19:37:13.528Z" hostname="mobile-qa" tests="67" failures="0" skipped="67" time="0" errors="0">
+<testcase name="27 — Registro y login gate › 1 — Página de registro B2C carga sin sesión (US-01)" classname="27-registro-login-gate.spec.ts">
+<skipped>
+</skipped>
+</testcase>
+<testcase name="27 — Registro y login gate › 2 — Formulario de registro B2C tiene campos obligatorios (US-01)" classname="27-registro-login-gate.spec.ts">
+<skipped>
+</skipped>
+</testcase>
+<testcase name="27 — Registro y login gate › 3 — Registro B2B muestra campos de empresa (US-02)" classname="27-registro-login-gate.spec.ts">
+<skipped>
+</skipped>
+</testcase>
+<testcase name="27 — Registro y login gate › 4 — Login gate se muestra inline al clickar &quot;Agregar&quot; como guest (US-43)" classname="27-registro-login-gate.spec.ts">
+<skipped>
+</skipped>
+</testcase>
+<testcase name="27 — Registro y login gate › 5 — Login gate: botón &quot;Ingresar&quot; navega a login conservando contexto (US-43)" classname="27-registro-login-gate.spec.ts">
+<skipped>
+</skipped>
+</testcase>
+<testcase name="27 — Registro y login gate › 6 — Login gate: botón &quot;Registrarse&quot; navega al registro (US-43)" classname="27-registro-login-gate.spec.ts">
+<skipped>
+</skipped>
+</testcase>
+<testcase name="27 — Registro y login gate › 7 — Guest no puede acceder a #/portal (INV-01 · US-43)" classname="27-registro-login-gate.spec.ts">
+<skipped>
+</skipped>
+</testcase>
+<testcase name="27 — Registro y login gate › 8 — Guest no puede acceder a #/checkout (INV-01)" classname="27-registro-login-gate.spec.ts">
+<skipped>
+</skipped>
+</testcase>
+<testcase name="27 — Registro y login gate › 9 — Página de login muestra formulario email+contraseña (US-02)" classname="27-registro-login-gate.spec.ts">
+<skipped>
+</skipped>
+</testcase>
+<testcase name="27 — Registro y login gate › 10 — Login con credenciales incorrectas muestra error (US-02 validación)" classname="27-registro-login-gate.spec.ts">
+<skipped>
+</skipped>
+</testcase>
+<testcase name="27 — Registro y login gate › 11 — B2C puede iniciar sesión correctamente (US-02)" classname="27-registro-login-gate.spec.ts">
+<skipped>
+</skipped>
+</testcase>
+<testcase name="27b — Unicidad y formato DNI/RUC (REG-01→REG-04) › 12 — RUC con dígito verificador inválido se rechaza (REG-04)" classname="27-registro-login-gate.spec.ts">
+<skipped>
+</skipped>
+</testcase>
+<testcase name="27b — Unicidad y formato DNI/RUC (REG-01→REG-04) › 13 — Cooperativa pide el RUC 20 de la cooperativa y rechaza RUC 10 (TRIB-04 · REG-03)" classname="27-registro-login-gate.spec.ts">
+<skipped>
+</skipped>
+</testcase>
+<testcase name="27b — Unicidad y formato DNI/RUC (REG-01→REG-04) › 14 — DNI B2C duplicado se rechaza (REG-01)" classname="27-registro-login-gate.spec.ts">
+<skipped>
+</skipped>
+</testcase>
+<testcase name="27b — Unicidad y formato DNI/RUC (REG-01→REG-04) › 15 — RUC B2B duplicado se rechaza (REG-02)" classname="27-registro-login-gate.spec.ts">
+<skipped>
+</skipped>
+</testcase>
+<testcase name="27b — Unicidad y formato DNI/RUC (REG-01→REG-04) › 27b-X — flujo completo B2B: 3 pasos → PENDING_APPROVAL" classname="27-registro-login-gate.spec.ts">
+<skipped>
+</skipped>
+</testcase>
+<testcase name="27b — Unicidad y formato DNI/RUC (REG-01→REG-04) › 27b-Y — flujo B2B requiere teléfono en paso 1" classname="27-registro-login-gate.spec.ts">
+<skipped>
+</skipped>
+</testcase>
+<testcase name="27b — Unicidad y formato DNI/RUC (REG-01→REG-04) › 27b-Z — flujo B2B: dirección fiscal obligatoria en paso 2" classname="27-registro-login-gate.spec.ts">
+<skipped>
+</skipped>
+</testcase>
+<testcase name="27b — Unicidad y formato DNI/RUC (REG-01→REG-04) › 27b-W — flujo B2B: RUC rechazado por SUNAT bloquea avance al paso 3" classname="27-registro-login-gate.spec.ts">
+<skipped>
+</skipped>
+</testcase>
+<testcase name="27b — Unicidad y formato DNI/RUC (REG-01→REG-04) › 27b-V — flujo B2B: razón social autofill y no editable tras RUC válido" classname="27-registro-login-gate.spec.ts">
+<skipped>
+</skipped>
+</testcase>
+<testcase name="27c — Embudo de onboarding (iter.16) › 16 — /login registra el paso &quot;bienvenida&quot; en one_analytics" classname="27-registro-login-gate.spec.ts">
+<skipped>
+</skipped>
+</testcase>
+<testcase name="27c — Embudo de onboarding (iter.16) › 17 — /registro registra el paso &quot;cuenta&quot; con puerta P3" classname="27-registro-login-gate.spec.ts">
+<skipped>
+</skipped>
+</testcase>
+<testcase name="27d — Retorno tras login (AUTH-04) › 18 — &quot;Ingresar&quot; del header vuelve a la página de origen tras el login" classname="27-registro-login-gate.spec.ts">
+<skipped>
+</skipped>
+</testcase>
+<testcase name="27d — Retorno tras login (AUTH-04) › 19 — Con carrito, tras el login va a /checkout (destino único)" classname="27-registro-login-gate.spec.ts">
+<skipped>
+</skipped>
+</testcase>
+<testcase name="27d — Retorno tras login (AUTH-04) › 20 — 🔒 de la tarjeta (guest) va a &quot;¿Cómo usarás TunayWasi?&quot; (/login?registro=1)" classname="27-registro-login-gate.spec.ts">
+<skipped>
+</skipped>
+</testcase>
+<testcase name="27d — Retorno tras login (AUTH-04) › 21 — &quot;Agregar al carrito&quot; del detalle (guest) también va a /login?registro=1 (GAP-F01-13)" classname="27-registro-login-gate.spec.ts">
+<skipped>
+</skipped>
+</testcase>
+<testcase name="27d — Retorno tras login (AUTH-04) › 22 — Alta de persona desde /login muestra &quot;¡Bienvenido/a!&quot; y no se salta (3.5 · GAP-F01-18)" classname="27-registro-login-gate.spec.ts">
+<skipped>
+</skipped>
+</testcase>
+<testcase name="27d — Retorno tras login (AUTH-04) › 22b — Caficultor Paso 1: el Email se puede escribir (limpio)" classname="27-registro-login-gate.spec.ts">
+<skipped>
+</skipped>
+</testcase>
+<testcase name="27d — Retorno tras login (AUTH-04) › 22b — Caficultor Paso 1: el Email se puede escribir (pending-sin-email)" classname="27-registro-login-gate.spec.ts">
+<skipped>
+</skipped>
+</testcase>
+<testcase name="27d — Retorno tras login (AUTH-04) › 22b — Caficultor Paso 1: el Email se puede escribir (pending-rancio)" classname="27-registro-login-gate.spec.ts">
+<skipped>
+</skipped>
+</testcase>
+<testcase name="27d — Retorno tras login (AUTH-04) › 22c — Caficultor Paso 1: con pending de Google válido el Email queda bloqueado" classname="27-registro-login-gate.spec.ts">
+<properties>
+<property name="skip" value="">
+</property>
+</properties>
+<skipped>
+</skipped>
+</testcase>
+<testcase name="27e — Menú ☰: acceso en móvil › 23 — El botón ☰ abre el panel lateral (menú principal)" classname="27-registro-login-gate.spec.ts">
+<skipped>
+</skipped>
+</testcase>
+<testcase name="27e — Menú ☰: acceso en móvil › 24 — Menú ☰ (guest): &quot;Ingresar&quot; navega a /login" classname="27-registro-login-gate.spec.ts">
+<skipped>
+</skipped>
+</testcase>
+<testcase name="27e — Menú ☰: acceso en móvil › 25 — Menú ☰ (guest): &quot;Crear cuenta&quot; navega a /login?registro=1" classname="27-registro-login-gate.spec.ts">
+<skipped>
+</skipped>
+</testcase>
+<testcase name="27e — Menú ☰: acceso en móvil › 26 — Menú ☰: &quot;Registrarme como caficultor&quot; navega al registro de caficultor" classname="27-registro-login-gate.spec.ts">
+<skipped>
+</skipped>
+</testcase>
+<testcase name="27f — Alta caficultor por /login (BUG-REG-04/05/06) › 26 — BUG-REG-04: el alta recorre Cuenta → Finca → Identidad y termina con el perfil completo" classname="27-registro-login-gate.spec.ts">
+<properties>
+<property name="skip" value="">
+</property>
+</properties>
+<skipped>
+</skipped>
+</testcase>
+<testcase name="27f — Alta caficultor por /login (BUG-REG-04/05/06) › 27 — BUG-REG-04: un seller a medias (sin bloque caficultor) vuelve a completar el alta" classname="27-registro-login-gate.spec.ts">
+<properties>
+<property name="skip" value="">
+</property>
+</properties>
+<skipped>
+</skipped>
+</testcase>
+<testcase name="27f — Alta caficultor por /login (BUG-REG-04/05/06) › 28 — BUG-REG-05: &quot;Confirmar&quot; distinto de la contraseña no deja avanzar (caficultor)" classname="27-registro-login-gate.spec.ts">
+<skipped>
+</skipped>
+</testcase>
+<testcase name="27f — Alta caficultor por /login (BUG-REG-04/05/06) › 29 — BUG-REG-05: &quot;Confirmar&quot; distinto de la contraseña no deja avanzar (cliente)" classname="27-registro-login-gate.spec.ts">
+<skipped>
+</skipped>
+</testcase>
+<testcase name="27f — Alta caficultor por /login (BUG-REG-04/05/06) › 30 — BUG-REG-06: el caficultor cierra sesión desde el menú ☰ y vuelve como guest" classname="27-registro-login-gate.spec.ts">
+<skipped>
+</skipped>
+</testcase>
+<testcase name="27f — Alta caficultor por /login (BUG-REG-04/05/06) › 31 — BUG-REG-06: &quot;Cerrar sesión&quot; visible en el Perfil del portal caficultor" classname="27-registro-login-gate.spec.ts">
+<skipped>
+</skipped>
+</testcase>
+<testcase name="27f — Alta caficultor por /login (BUG-REG-04/05/06) › 32 — BUG-REG-06: &quot;Cerrar sesión&quot; visible en el Perfil del portal de negocio" classname="27-registro-login-gate.spec.ts">
+<skipped>
+</skipped>
+</testcase>
+<testcase name="27g — Flujo caficultor actualizado (GAP-19/20/21/22/13) › 33 — GAP-19: caficultor SOLO_DNI no ve el campo RUC y puede avanzar" classname="27-registro-login-gate.spec.ts">
+<skipped>
+</skipped>
+</testcase>
+<testcase name="27g — Flujo caficultor actualizado (GAP-19/20/21/22/13) › 34 — GAP-19: caficultor RUC_PROPIO ve el campo RUC y no avanza con RUC inválido" classname="27-registro-login-gate.spec.ts">
+<skipped>
+</skipped>
+</testcase>
+<testcase name="27g — Flujo caficultor actualizado (GAP-19/20/21/22/13) › 35 — GAP-19: caficultor COOPERATIVA solo acepta RUC prefijo 20 y rechaza prefijo 10" classname="27-registro-login-gate.spec.ts">
+<skipped>
+</skipped>
+</testcase>
+<testcase name="27g — Flujo caficultor actualizado (GAP-19/20/21/22/13) › 36 — GAP-21: el paso identidad muestra &quot;Verificación manual&quot; y &quot;24&quot; horas" classname="27-registro-login-gate.spec.ts">
+<skipped>
+</skipped>
+</testcase>
+<testcase name="27g — Flujo caficultor actualizado (GAP-19/20/21/22/13) › 37 — GAP-22: el Paso 1 tiene campo WhatsApp separado; Yape aparece en el Paso 3" classname="27-registro-login-gate.spec.ts">
+<skipped>
+</skipped>
+</testcase>
+<testcase name="27g — Flujo caficultor actualizado (GAP-19/20/21/22/13) › 38 — GAP-13: el paso identidad tiene input[type=file] para foto DNI con accept=&quot;image/*&quot;" classname="27-registro-login-gate.spec.ts">
+<skipped>
+</skipped>
+</testcase>
+<testcase name="27g — Flujo caficultor actualizado (GAP-19/20/21/22/13) › 39 — GAP-13: el paso identidad tiene input[type=file] para selfie con accept=&quot;image/*&quot;" classname="27-registro-login-gate.spec.ts">
+<skipped>
+</skipped>
+</testcase>
+<testcase name="27g — Flujo caficultor actualizado (GAP-19/20/21/22/13) › 40 — GAP-13: intentar avanzar sin foto DNI muestra error descriptivo" classname="27-registro-login-gate.spec.ts">
+<skipped>
+</skipped>
+</testcase>
+<testcase name="27h — ESC-06: Yape restringido por modalidad tributaria › 41 — ESC-06: descripción SOLO_DNI NO menciona &quot;Yape/Plin&quot; como método de cobro (AuthScreen)" classname="27-registro-login-gate.spec.ts">
+<skipped>
+</skipped>
+</testcase>
+<testcase name="27h — ESC-06: Yape restringido por modalidad tributaria › 42 — ESC-06: COOPERATIVA muestra campo CCI (no campo Yape personal) en paso identidad (/registro-caficultor)" classname="27-registro-login-gate.spec.ts">
+<skipped>
+</skipped>
+</testcase>
+<testcase name="27h — ESC-06: Yape restringido por modalidad tributaria › 43 — ESC-06: el CCI es opcional en el alta, pero si se escribe debe tener 20 dígitos" classname="27-registro-login-gate.spec.ts">
+<skipped>
+</skipped>
+</testcase>
+<testcase name="27h — ESC-06: Yape restringido por modalidad tributaria › 44 — ESC-06: caficultor COOPERATIVA — tab Cobros oculta &quot;Número Yape&quot; y muestra &quot;CCI Cooperativa&quot;" classname="27-registro-login-gate.spec.ts">
+<properties>
+<property name="skip" value="">
+</property>
+</properties>
+<skipped>
+</skipped>
+</testcase>
+<testcase name="27h — ESC-06: Yape restringido por modalidad tributaria › 45 — ESC-06: caficultor RUC_PROPIO — tab Cobros muestra campo Yape (Yape Business)" classname="27-registro-login-gate.spec.ts">
+<properties>
+<property name="skip" value="">
+</property>
+</properties>
+<skipped>
+</skipped>
+</testcase>
+<testcase name="27i — F-01 formulario Persona único (GAP-F01-17) › 44 — /registro (P3) abre &quot;Paso 1 · Tu cuenta&quot; con teléfono y Google" classname="27-registro-login-gate.spec.ts">
+<skipped>
+</skipped>
+</testcase>
+<testcase name="27i — F-01 formulario Persona único (GAP-F01-17) › 45 — Sin teléfono no se pasa del paso 1 (D-15-03)" classname="27-registro-login-gate.spec.ts">
+<skipped>
+</skipped>
+</testcase>
+<testcase name="27i — F-01 formulario Persona único (GAP-F01-17) › 46 — Alta por /registro guarda teléfono, DNI y dirección, y muestra &quot;¡Bienvenido/a!&quot;" classname="27-registro-login-gate.spec.ts">
+<skipped>
+</skipped>
+</testcase>
+<testcase name="27i — F-01 formulario Persona único (GAP-F01-17) › 47 — Google nuevo pasa siempre por &quot;¿Cómo quieres registrarte?&quot;" classname="27-registro-login-gate.spec.ts">
+<properties>
+<property name="skip" value="">
+</property>
+</properties>
+<skipped>
+</skipped>
+</testcase>
+<testcase name="27i — F-01 formulario Persona único (GAP-F01-17) › 48 — Con ?demo=1 no se muestra el onboarding (/login?demo=1)" classname="27-registro-login-gate.spec.ts">
+<properties>
+<property name="skip" value="">
+</property>
+</properties>
+<skipped>
+</skipped>
+</testcase>
+<testcase name="27i — F-01 formulario Persona único (GAP-F01-17) › 48 — Con ?demo=1 no se muestra el onboarding (/login?registro=1&amp;demo=1)" classname="27-registro-login-gate.spec.ts">
+<properties>
+<property name="skip" value="">
+</property>
+</properties>
+<skipped>
+</skipped>
+</testcase>
+<testcase name="27i — F-01 formulario Persona único (GAP-F01-17) › 48 — Con ?demo=1 no se muestra el onboarding (/registro?demo=1)" classname="27-registro-login-gate.spec.ts">
+<properties>
+<property name="skip" value="">
+</property>
+</properties>
+<skipped>
+</skipped>
+</testcase>
+<testcase name="27j — AUTH-01 / AUTH-04 / B2B-PENDING sin acceso mayorista › AUTH-01: el guest ve el catálogo y al intentar comprar pasa a &quot;¿Cómo usarás TunayWasi?&quot; (D-15-01)" classname="27-registro-login-gate.spec.ts">
+<skipped>
+</skipped>
+</testcase>
+<testcase name="27j — AUTH-01 / AUTH-04 / B2B-PENDING sin acceso mayorista › AUTH-04: tras login, el usuario regresa a la página exacta de origen (returnTo)" classname="27-registro-login-gate.spec.ts">
+<skipped>
+</skipped>
+</testcase>
+<testcase name="27j — AUTH-01 / AUTH-04 / B2B-PENDING sin acceso mayorista › F02/B2B-01: B2B PENDING no ve precios mayoristas tras registro" classname="27-registro-login-gate.spec.ts">
+<skipped>
+</skipped>
+</testcase>
+<testcase name="27j — AUTH-01 / AUTH-04 / B2B-PENDING sin acceso mayorista › F02/B2B-01: B2B PENDING es bloqueado y ve banner de revisión al ir al portal" classname="27-registro-login-gate.spec.ts">
+<skipped>
+</skipped>
+</testcase>
+<testcase name="27j — AUTH-01 / AUTH-04 / B2B-PENDING sin acceso mayorista › F02/REG-04: RUC de 10 dígitos se rechaza en registro B2B (REG-04 · formato mínimo)" classname="27-registro-login-gate.spec.ts">
+<skipped>
+</skipped>
+</testcase>
+</testsuite>
+</testsuites>
