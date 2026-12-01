@@ -417,6 +417,7 @@ function GlobalHeader({
             {(esCaficultor ? [
               { id: 'productos', emoji: '🌱', label: 'Mis cafés',  href: '/caficultor-portal' },
               { id: 'pedidos',   emoji: '📦', label: 'Mis Ventas', href: '/caficultor-portal' },
+              { id: 'muestras',  emoji: '🧪', label: 'Muestras',   href: '/caficultor-portal' },
               { id: 'pagos',     emoji: '💰', label: 'Mis Pagos',  href: '/caficultor-portal' },
               { id: 'wasi',      emoji: '🤖', label: 'Wasi',       href: '/caficultor-portal' },
               { id: 'perfil',    emoji: '⚙️', label: 'Perfil',     href: '/caficultor-portal' },

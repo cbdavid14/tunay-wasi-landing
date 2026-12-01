@@ -810,3 +810,43 @@ export interface CreateReposicionInput {
   cantidadUnidades: number
   presentacion: FormatoONE
 }
+
+// ─── Muestras ────────────────────────────────────────────────────────────────
+
+export type EstadoMuestra = 'solicitada' | 'aprobada' | 'rechazada' | 'enviada' | 'recibida'
+
+export interface Muestra {
+  id: string
+  productoId: string
+  productoNombre: string
+  caficultorId: string
+  caficultorNombre: string
+  negocioId: string
+  negocioNombre: string
+  cantidadGramos: number
+  motivoSolicitud?: string
+  motivoRechazo?: string
+  codigoTracking?: string
+  agenciaEnvio?: string
+  estado: EstadoMuestra
+  creadoEn: string
+  actualizadoEn: string
+}
+
+export interface SolicitarMuestraInput {
+  productoId: string
+  productoNombre: string
+  caficultorId: string
+  caficultorNombre: string
+  negocioId: string
+  negocioNombre: string
+  cantidadGramos: number
+  motivoSolicitud?: string
+}
+
+export interface ResponderMuestraInput {
+  estado: EstadoMuestra
+  motivoRechazo?: string
+  codigoTracking?: string
+  agenciaEnvio?: string
+}

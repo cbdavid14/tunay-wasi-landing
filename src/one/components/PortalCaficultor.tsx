@@ -14,6 +14,7 @@ import {
   fetchPagosByCaficultor, fetchReclamosByCaficultor,
   fetchEvidenciasByProducto, crearEvidencia,
   fetchUsuario,
+  getMuestrasByCaficultor, responderMuestra,
 } from '../service'
 import { db } from '@/shared/firebase'
 import { FormCobrosCaficultor } from './FormCobrosCaficultor'
@@ -140,7 +141,7 @@ const UploadFoto: React.FC<{
   )
 }
 
-type Tab = 'productos' | 'pedidos' | 'historial' | 'pagos' | 'perfil' | 'wasi' | 'alertas'
+type Tab = 'productos' | 'pedidos' | 'historial' | 'pagos' | 'perfil' | 'wasi' | 'alertas' | 'muestras'
 type PedidoSubTab = 'ofertas' | 'activos' | 'historial' | 'reclamos'
 type SettingsTab = 'perfil' | 'finca' | 'cobros' | 'envio' | 'direcciones' | 'notificaciones' | 'seguridad' | null
 
@@ -965,6 +966,7 @@ const PortalCaficultor: React.FC<Props> = ({ usuarioId: _usuarioId, caficultorId
   const [pedidos, setPedidos] = useState<PedidoONE[]>([])
   const [productos, setProductos] = useState<ProductoONE[]>([])
   const [calificaciones, setCalificaciones] = useState<CalificacionCaficultor[]>([])
+  const [muestras, setMuestras] = useState<import('../types').Muestra[]>([])
   const [loading, setLoading] = useState(true)
   const [accionando, setAccionando] = useState<string | null>(null)
   const [stockEditando, setStockEditando] = useState<string | null>(null)
@@ -1222,6 +1224,13 @@ const PortalCaficultor: React.FC<Props> = ({ usuarioId: _usuarioId, caficultorId
       .catch(() => {/* silencio — UI muestra lista vacía */})
       .finally(() => setFichaEvidenciasLoading(false))
   }, [fichaLoteId, isDemo])
+
+  useEffect(() => {
+    if (tab !== 'muestras' || isDemo) return
+    getMuestrasByCaficultor(caficultorId)
+      .then(ms => setMuestras(ms))
+      .catch(() => {/* lista vacía */})
+  }, [tab, caficultorId, isDemo])
 
   function misItems(pedido: PedidoONE) {
     return pedido.items.filter(i => productoIds.has(i.productoId) || i.caficultorId === caficultorId)
@@ -3633,6 +3642,60 @@ const PortalCaficultor: React.FC<Props> = ({ usuarioId: _usuarioId, caficultorId
           {tab === 'historial' && renderHistorial()}
           {tab === 'pagos' && renderPagos()}
           {tab === 'perfil' && renderPerfil()}
+
+          {tab === 'muestras' && (
+            <div>
+              <h2 style={{ fontSize: 18, fontWeight: 700, color: 'var(--tw-text)', marginBottom: 16, fontFamily: 'Montserrat, sans-serif' }}>
+                🧪 Solicitudes de Muestras
+              </h2>
+              {muestras.length === 0 ? (
+                <div style={{ textAlign: 'center', padding: '48px 24px', color: 'var(--tw-text-muted)', fontSize: 14 }}>
+                  Sin solicitudes de muestras
+                </div>
+              ) : muestras.map(m => {
+                const badgeColor: Record<string, string> = {
+                  solicitada: '#3b82f6', aprobada: '#22c55e', rechazada: '#ef4444',
+                  enviada: 'var(--tw-terra)', recibida: 'var(--tw-text-muted)'
+                }
+                return (
+                  <div key={m.id} style={{ background: 'var(--tw-card2)', borderRadius: 12, padding: '14px 16px', marginBottom: 10, border: '1px solid var(--tw-border)' }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 8 }}>
+                      <div>
+                        <div style={{ fontSize: 14, fontWeight: 700, color: 'var(--tw-text)' }}>{m.negocioNombre}</div>
+                        <div style={{ fontSize: 12, color: 'var(--tw-text-muted)', marginTop: 2 }}>{m.productoNombre} · {m.cantidadGramos}g</div>
+                        {m.motivoSolicitud && <div style={{ fontSize: 12, color: 'var(--tw-text-muted)', marginTop: 2, fontStyle: 'italic' }}>"{m.motivoSolicitud}"</div>}
+                      </div>
+                      <span style={{ fontSize: 11, fontWeight: 700, padding: '3px 10px', borderRadius: 20, background: (badgeColor[m.estado] ?? '#888') + '22', color: badgeColor[m.estado] ?? '#888', border: `1px solid ${badgeColor[m.estado] ?? '#888'}44` }}>
+                        {m.estado}
+                      </span>
+                    </div>
+                    {m.estado === 'solicitada' && (
+                      <div style={{ display: 'flex', gap: 8, marginTop: 8 }}>
+                        <button onClick={() => responderMuestra(m.id, { estado: 'aprobada' }).then(() => getMuestrasByCaficultor(caficultorId).then(setMuestras))} style={{ flex: 1, padding: '7px 0', borderRadius: 8, background: 'var(--tw-sage)', color: '#fff', border: 'none', fontSize: 12, fontWeight: 700, cursor: 'pointer' }}>
+                          ✓ Aprobar
+                        </button>
+                        <button onClick={() => { const motivo = window.prompt('Motivo de rechazo:'); if (motivo) responderMuestra(m.id, { estado: 'rechazada', motivoRechazo: motivo }).then(() => getMuestrasByCaficultor(caficultorId).then(setMuestras)) }} style={{ flex: 1, padding: '7px 0', borderRadius: 8, background: 'var(--tw-error, #c95a4b)', color: '#fff', border: 'none', fontSize: 12, fontWeight: 700, cursor: 'pointer' }}>
+                          ✕ Rechazar
+                        </button>
+                      </div>
+                    )}
+                    {m.estado === 'aprobada' && (
+                      <div style={{ marginTop: 8 }}>
+                        <button onClick={() => { const codigo = window.prompt('Código de tracking:'); const agencia = window.prompt('Agencia (OLVA, Shalom, Serpost...)'); if (codigo && agencia) responderMuestra(m.id, { estado: 'enviada', codigoTracking: codigo, agenciaEnvio: agencia }).then(() => getMuestrasByCaficultor(caficultorId).then(setMuestras)) }} style={{ width: '100%', padding: '7px 0', borderRadius: 8, background: 'var(--tw-terra)', color: '#fff', border: 'none', fontSize: 12, fontWeight: 700, cursor: 'pointer' }}>
+                          📦 Registrar envío
+                        </button>
+                      </div>
+                    )}
+                    {m.estado === 'enviada' && (
+                      <div style={{ fontSize: 12, color: 'var(--tw-text-muted)', marginTop: 6 }}>
+                        Enviado por {m.agenciaEnvio} · Tracking: <strong style={{ color: 'var(--tw-text)' }}>{m.codigoTracking}</strong>
+                      </div>
+                    )}
+                  </div>
+                )
+              })}
+            </div>
+          )}
 
           {tab === 'alertas' && (
             <NotificacionesCaficultor

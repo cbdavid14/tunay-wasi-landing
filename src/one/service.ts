@@ -53,6 +53,9 @@ import type {
   ReclamoONE,
   CreateReclamoInput,
   CreateReposicionInput,
+  Muestra,
+  SolicitarMuestraInput,
+  ResponderMuestraInput,
 } from './types'
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
@@ -1596,5 +1599,45 @@ export async function cancelarPedidoExpirado(pedidoId: string, adminUid?: string
       ...(adminUid ? { canceladoPor: adminUid } : {}),
       updatedAt: new Date().toISOString(),
     })
+  })
+}
+
+// ─── Muestras ────────────────────────────────────────────────────────────────
+
+export async function getMuestrasByNegocio(negocioId: string): Promise<Muestra[]> {
+  const q = query(
+    collection(db, 'one_muestras'),
+    where('negocioId', '==', negocioId),
+    orderBy('actualizadoEn', 'desc')
+  )
+  const snap = await getDocs(q)
+  return snap.docs.map(d => ({ id: d.id, ...d.data() } as Muestra))
+}
+
+export async function getMuestrasByCaficultor(caficultorId: string): Promise<Muestra[]> {
+  const q = query(
+    collection(db, 'one_muestras'),
+    where('caficultorId', '==', caficultorId),
+    orderBy('actualizadoEn', 'desc')
+  )
+  const snap = await getDocs(q)
+  return snap.docs.map(d => ({ id: d.id, ...d.data() } as Muestra))
+}
+
+export async function solicitarMuestra(data: SolicitarMuestraInput): Promise<string> {
+  const now = new Date().toISOString()
+  const ref = await addDoc(collection(db, 'one_muestras'), {
+    ...data,
+    estado: 'solicitada' as const,
+    creadoEn: now,
+    actualizadoEn: now,
+  })
+  return ref.id
+}
+
+export async function responderMuestra(id: string, respuesta: ResponderMuestraInput): Promise<void> {
+  await updateDoc(doc(db, 'one_muestras', id), {
+    ...respuesta,
+    actualizadoEn: new Date().toISOString(),
   })
 }

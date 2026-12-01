@@ -24,6 +24,7 @@ import {
   updateDireccionesNegocio,
   marcarEnDisputa,
   fetchProducto,
+  getMuestrasByNegocio,
 } from '../service'
 import {
   demoFetchPedidosByNegocio,
@@ -76,7 +77,7 @@ function stepDePedido(p: PedidoONE): number {
 }
 
 
-type Tab = 'catalogo' | 'mis_compras' | 'carrito' | 'perfil' | 'wasi'
+type Tab = 'catalogo' | 'mis_compras' | 'carrito' | 'perfil' | 'wasi' | 'muestras'
 type SubTab = 'ofertas' | 'pedidos' | 'mensajes' | 'resenias' | 'reclamos'
 type SettingsTabNeg = 'empresa' | 'direcciones' | 'notificaciones' | 'seguridad' | null
 
@@ -301,6 +302,7 @@ const ModalEditarPerfil: React.FC<{
 const NAV_ITEMS: { id: Tab; emoji: string; label: string }[] = [
   { id: 'catalogo',    emoji: '☕', label: 'Catálogo' },
   { id: 'mis_compras', emoji: '📦', label: 'Mis Compras' },
+  { id: 'muestras',    emoji: '🧪', label: 'Muestras' },
   { id: 'carrito',     emoji: '🛒', label: 'Carrito' },
   { id: 'wasi',        emoji: '🤖', label: 'Wasi' },
   { id: 'perfil',      emoji: '⚙️', label: 'Perfil' },
@@ -545,6 +547,7 @@ const PortalEmprendedor: React.FC<Props> = ({ usuarioId, nombreUsuario, isDemo =
   const [pedidos, setPedidos] = useState<PedidoONE[]>([])
   const [usuario, setUsuario] = useState<UsuarioONE | null>(null)
   const [loading, setLoading] = useState(true)
+  const [muestras, setMuestras] = useState<import('../types').Muestra[]>([])
   const [pedidoACalificar, setPedidoACalificar] = useState<PedidoONE | null>(null)
   const [editandoPerfil, setEditandoPerfil] = useState(false)
   const [toasts, setToasts] = useState<ToastMsg[]>([])
@@ -957,6 +960,13 @@ const PortalEmprendedor: React.FC<Props> = ({ usuarioId, nombreUsuario, isDemo =
     setPagoProvincia(principal.provincia ?? '')
     setPagoReferencia(principal.referencia ?? '')
   }, [carritoVista, direcciones])
+
+  useEffect(() => {
+    if (tab !== 'muestras' || isDemo) return
+    getMuestrasByNegocio(usuarioId)
+      .then(ms => setMuestras(ms))
+      .catch(() => {/* lista vacía */})
+  }, [tab, usuarioId, isDemo])
 
   async function handleCrearReclamo() {
     if (!reclamoForm.pedidoId) { toast('Selecciona el pedido relacionado', 'error'); return }
@@ -5951,6 +5961,46 @@ const PortalEmprendedor: React.FC<Props> = ({ usuarioId, nombreUsuario, isDemo =
           {tab === 'mis_compras' && renderMisCompras()}
           {tab === 'carrito'     && renderCarrito()}
           {tab === 'perfil'      && renderPerfil()}
+          {tab === 'muestras' && (
+            <div>
+              <h2 style={{ fontSize: 18, fontWeight: 700, color: 'var(--tw-text)', marginBottom: 16, fontFamily: 'Montserrat, sans-serif' }}>
+                🧪 Mis Muestras
+              </h2>
+              {muestras.length === 0 ? (
+                <div style={{ textAlign: 'center', padding: '48px 24px', color: 'var(--tw-text-muted)', fontSize: 14 }}>
+                  Sin solicitudes de muestras. Puedes solicitar una desde el detalle de cualquier producto en el catálogo.
+                </div>
+              ) : muestras.map(m => {
+                const badgeColor: Record<string, string> = {
+                  solicitada: '#3b82f6', aprobada: '#22c55e', rechazada: '#ef4444',
+                  enviada: 'var(--tw-terra)', recibida: 'var(--tw-text-muted)'
+                }
+                return (
+                  <div key={m.id} style={{ background: 'var(--tw-card2)', borderRadius: 12, padding: '14px 16px', marginBottom: 10, border: '1px solid var(--tw-border)' }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
+                      <div>
+                        <div style={{ fontSize: 14, fontWeight: 700, color: 'var(--tw-text)' }}>{m.productoNombre}</div>
+                        <div style={{ fontSize: 12, color: 'var(--tw-text-muted)', marginTop: 2 }}>{m.caficultorNombre} · {m.cantidadGramos}g</div>
+                      </div>
+                      <span style={{ fontSize: 11, fontWeight: 700, padding: '3px 10px', borderRadius: 20, background: (badgeColor[m.estado] ?? '#888') + '22', color: badgeColor[m.estado] ?? '#888', border: `1px solid ${badgeColor[m.estado] ?? '#888'}44` }}>
+                        {m.estado}
+                      </span>
+                    </div>
+                    {m.estado === 'enviada' && (
+                      <div style={{ fontSize: 12, color: 'var(--tw-text-muted)', marginTop: 8 }}>
+                        📦 Enviado por <strong style={{ color: 'var(--tw-text)' }}>{m.agenciaEnvio}</strong> · Tracking: <strong style={{ color: 'var(--tw-terra)' }}>{m.codigoTracking}</strong>
+                      </div>
+                    )}
+                    {m.estado === 'rechazada' && m.motivoRechazo && (
+                      <div style={{ fontSize: 12, color: '#ef4444', marginTop: 6, fontStyle: 'italic' }}>
+                        Rechazada: "{m.motivoRechazo}"
+                      </div>
+                    )}
+                  </div>
+                )
+              })}
+            </div>
+          )}
           {tab === 'wasi' && (
             <div style={{ height: 'calc(100vh - 180px)', display: 'flex', flexDirection: 'column' }}>
               <WasiChat rol="buyer_b2b" nombreUsuario={nombreLocal} />
