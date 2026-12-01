@@ -32,6 +32,7 @@ import ChatPedido from './ChatPedido'
 import WasiChat from './WasiChat'
 import { type DireccionONE } from './ModalDireccion'
 import NotificacionesCaficultor from './NotificacionesCaficultor'
+import PrecioPergaminoWidget from './PrecioPergaminoWidget'
 
 
 const PROCESO_COLORS: Record<string, string> = {
@@ -1968,6 +1969,7 @@ const PortalCaficultor: React.FC<Props> = ({ usuarioId: _usuarioId, caficultorId
 
     return (
       <div>
+        <PrecioPergaminoWidget />
         {/* Header con contador y botón */}
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 }}>
           <p style={{ margin: 0, fontSize: 13, color: 'var(--tw-text-muted)' }}>
