@@ -1058,6 +1058,49 @@ const PortalEmprendedor: React.FC<Props> = ({ usuarioId, nombreUsuario, isDemo =
             </button>
           </div>
         )}
+
+        {/* ── Resumen B2C/B2B: KPIs + bienvenida ── */}
+        {(() => {
+          const pedidosEntregados = pedidos.filter(p => p.logisticaStatus === 'entregado' || p.logisticaStatus === 'resuelto_ok')
+          const totalGastadoCents = pedidosEntregados.reduce((s, p) => s + (p.totalCents ?? 0), 0)
+          const ultimoPedido = pedidos.length > 0
+            ? pedidos.reduce((latest, p) => new Date(p.createdAt) > new Date(latest.createdAt) ? p : latest)
+            : null
+
+          if (pedidos.length === 0) {
+            return (
+              <div style={{ margin: '0 16px 20px', padding: '18px 20px', background: 'var(--tw-card)', borderRadius: 14, border: '1px solid var(--tw-border)', display: 'flex', alignItems: 'center', gap: 16 }}>
+                <span style={{ fontSize: 28 }}>☕</span>
+                <div>
+                  <div style={{ fontSize: 14, fontWeight: 700, color: 'var(--tw-text)', fontFamily: 'Cormorant Garamond, serif' }}>¡Bienvenido a TunayWasi!</div>
+                  <div style={{ fontSize: 12, color: 'var(--tw-text-muted)', marginTop: 3 }}>Explora el catálogo y haz tu primer pedido directo al productor.</div>
+                </div>
+              </div>
+            )
+          }
+
+          return (
+            <div style={{ margin: '0 16px 20px', padding: '14px 16px', background: 'var(--tw-card)', borderRadius: 14, border: '1px solid var(--tw-border)' }}>
+              <div style={{ display: 'flex', gap: 24, flexWrap: 'wrap', marginBottom: ultimoPedido ? 10 : 0 }}>
+                <div>
+                  <div style={{ fontSize: 10, color: 'var(--tw-text-muted)', textTransform: 'uppercase', letterSpacing: '0.07em', marginBottom: 2 }}>Total gastado</div>
+                  <div style={{ fontSize: 18, fontWeight: 700, color: 'var(--tw-terra)', fontFamily: 'Cormorant Garamond, serif' }}>{formatCents(totalGastadoCents)}</div>
+                </div>
+                <div>
+                  <div style={{ fontSize: 10, color: 'var(--tw-text-muted)', textTransform: 'uppercase', letterSpacing: '0.07em', marginBottom: 2 }}>Pedidos</div>
+                  <div style={{ fontSize: 18, fontWeight: 700, color: 'var(--tw-text)', fontFamily: 'Cormorant Garamond, serif' }}>{pedidos.length}</div>
+                </div>
+                {ultimoPedido && (
+                  <div>
+                    <div style={{ fontSize: 10, color: 'var(--tw-text-muted)', textTransform: 'uppercase', letterSpacing: '0.07em', marginBottom: 2 }}>Último pedido</div>
+                    <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--tw-text)' }}>{formatFecha(ultimoPedido.createdAt)}</div>
+                  </div>
+                )}
+              </div>
+            </div>
+          )
+        })()}
+
         <CatalogoPublico
           isDemo={isDemo}
           embeddedMode={true}
