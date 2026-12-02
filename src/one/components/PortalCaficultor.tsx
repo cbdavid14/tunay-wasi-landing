@@ -3925,7 +3925,7 @@ const PortalCaficultor: React.FC<Props> = ({ usuarioId: _usuarioId, caficultorId
 
         {/* PRINCIPAL */}
         <div className="caf-nav-section">Principal</div>
-        <a className={`caf-nav-item${tab === 'inicio' ? ' active' : ''}`} href="/caficultor-portal">
+        <a className={`caf-nav-item${tab === 'inicio' ? ' active' : ''}`} href="/inicio">
           <span className="caf-ico">🏠</span>Inicio
         </a>
         <a className={`caf-nav-item${tab === 'productos' ? ' active' : ''}`} href="/mis-lotes">

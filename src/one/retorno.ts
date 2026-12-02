@@ -60,7 +60,7 @@ export function hayCarrito(): boolean {
 }
 
 function portalDeRol(rol: RolONE | null | undefined): string {
-  if (rol === 'seller') return '/caficultor-portal'
+  if (rol === 'seller') return '/inicio'
   if (rol === 'admin') return '/admin'
   return '/portal'
 }
@@ -69,7 +69,7 @@ function portalDeRol(rol: RolONE | null | undefined): string {
 function rutaPermitida(ruta: string, rol: RolONE | null | undefined): boolean {
   const p = ruta.split('?')[0]
   if (p === '/admin' || p.startsWith('/admin/')) return rol === 'admin'
-  if (p === '/caficultor-portal' || p === '/portal-caficultores') return rol === 'seller'
+  if (p === '/inicio' || p === '/portal-caficultores') return rol === 'seller'
   if (p === '/portal' || p === '/checkout') return rol !== 'seller'
   return true
 }

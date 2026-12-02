@@ -68,7 +68,7 @@ export const CafLayout: React.FC<CafLayoutProps> = ({ caficultorId, isDemo = fal
                 Cuenta en revisión — el botón "Publicar" queda bloqueado hasta aprobación.
               </span>
               <a
-                href="/caficultor-portal"
+                href="/inicio"
                 style={{ padding: '4px 10px', borderRadius: 6, border: 'none', background: 'rgba(232,184,75,.2)', color: '#c9a060', fontSize: 11, fontWeight: 700, cursor: 'pointer', fontFamily: 'Montserrat, sans-serif', whiteSpace: 'nowrap', textDecoration: 'none' }}
               >
                 Ver pasos →

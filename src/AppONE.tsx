@@ -8,7 +8,7 @@
  *   #/registro-caficultor → RegistroCaficultor (público, sin auth)
  *   #/checkout            → CheckoutONE (requiere auth)
  *   #/portal              → PortalEmprendedor (requiere auth + rol negocio)
- *   #/caficultor-portal   → CafInicio (requiere auth + rol caficultor)
+ *   #/inicio   → CafInicio (requiere auth + rol caficultor)
  *   #/mis-lotes           → CafMisLotes
  *   #/mis-pedidos         → CafMisPedidos
  *   #/mis-ofertas         → CafMisOfertas
@@ -330,8 +330,8 @@ function GlobalHeader({
             {/* Avatar */}
             {inicial ? (
               <a
-                href={esCaficultor ? '/caficultor-portal' : esAdmin ? '/admin' : '/portal'}
-                onClick={(e) => { e.preventDefault(); navigate(esCaficultor ? '/caficultor-portal' : esAdmin ? '/admin' : '/portal') }}
+                href={esCaficultor ? '/inicio' : esAdmin ? '/admin' : '/portal'}
+                onClick={(e) => { e.preventDefault(); navigate(esCaficultor ? '/inicio' : esAdmin ? '/admin' : '/portal') }}
                 style={{ display: 'flex', alignItems: 'center', textDecoration: 'none', position: 'relative' }}
               >
                 <div style={{ width: 28, height: 28, borderRadius: '50%', background: 'var(--tw-terra)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 12, fontWeight: 700, color: '#fff', flexShrink: 0 }}>
@@ -515,7 +515,7 @@ function GlobalHeader({
                 }
                 return [
                   sectionLabel('PRINCIPAL'),
-                  navBtn('/caficultor-portal', '🏠', 'Inicio'),
+                  navBtn('/inicio', '🏠', 'Inicio'),
                   navBtn('/mis-lotes',          '☕', 'Mis Lotes'),
                   navBtn('/mis-pedidos',         '📦', 'Mis Pedidos'),
                   navBtn('/mis-ofertas',         '🤝', 'Mis Ofertas'),
@@ -1422,7 +1422,7 @@ const AppONE: React.FC = () => {
     }
     // TIPO-02 INVARIANTE: caficultor no accede al portal de negocio
     if (usuarioONE?.rol === 'seller') {
-      navigate('/caficultor-portal')
+      navigate('/inicio')
       return null
     }
     track('portal_negocio_visto', { rolUsuario: usuarioONE?.rol ?? 'buyer_b2b' })
@@ -1437,7 +1437,7 @@ const AppONE: React.FC = () => {
     )
   }
 
-  if (ruta === '/caficultor-portal' || ruta === '/portal-caficultores' ||
+  if (ruta === '/inicio' || ruta === '/portal-caficultores' ||
       ruta === '/mis-lotes' || ruta === '/mis-pedidos' || ruta === '/mis-ofertas' ||
       ruta === '/mis-muestras' || ruta === '/mi-finca' || ruta === '/mi-cuenta' || ruta === '/mi-configuracion') {
     if (!user && !isDemo) { irALogin(); return null }
@@ -1446,7 +1446,7 @@ const AppONE: React.FC = () => {
     track('portal_caficultor_visto', { rolUsuario: 'seller' })
     const caficultorId = user?.uid ?? DEMO_USER.uid
 
-    if (ruta === '/caficultor-portal' || ruta === '/portal-caficultores')
+    if (ruta === '/inicio' || ruta === '/portal-caficultores')
       return withHeader(<CafInicio caficultorId={caficultorId} isDemo={isDemo} />)
     if (ruta === '/mis-lotes')
       return withHeader(<CafMisLotes caficultorId={caficultorId} isDemo={isDemo} />)

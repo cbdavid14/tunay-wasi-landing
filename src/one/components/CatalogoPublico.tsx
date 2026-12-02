@@ -758,8 +758,8 @@ export const CatalogoPublico: React.FC<CatalogoProps> = ({
               </>
             ) : rolUsuario === 'seller' ? (
               <>
-                <a href="/caficultor-portal" onClick={() => setAppDrawerOpen(false)} style={{ padding: '8px 10px', borderRadius: 6, color: 'var(--tw-sage)', textDecoration: 'none', fontSize: 12, fontWeight: 600 }}>🌱 Mi Portal</a>
-                <a href="/caficultor-portal" onClick={() => setAppDrawerOpen(false)} style={{ padding: '8px 10px', borderRadius: 6, color: 'var(--tw-text)', textDecoration: 'none', fontSize: 12 }}>📦 Mis Ventas</a>
+                <a href="/inicio" onClick={() => setAppDrawerOpen(false)} style={{ padding: '8px 10px', borderRadius: 6, color: 'var(--tw-sage)', textDecoration: 'none', fontSize: 12, fontWeight: 600 }}>🌱 Mi Portal</a>
+                <a href="/inicio" onClick={() => setAppDrawerOpen(false)} style={{ padding: '8px 10px', borderRadius: 6, color: 'var(--tw-text)', textDecoration: 'none', fontSize: 12 }}>📦 Mis Ventas</a>
               </>
             ) : (
               <>
@@ -1593,10 +1593,10 @@ export const CatalogoPublico: React.FC<CatalogoProps> = ({
           {rolUsuario === 'seller' ? (
             <>
               <a href="/" onClick={(e) => { e.preventDefault(); navigate('/') }} className="bn-item active"><span className="bn-icon">☕</span><span>Catálogo</span></a>
-              <a href="/caficultor-portal" onClick={(e) => { e.preventDefault(); navigate('/caficultor-portal') }} className="bn-item"><span className="bn-icon">🌱</span><span>Mis cafés</span></a>
-              <a href="/caficultor-portal" onClick={(e) => { e.preventDefault(); navigate('/caficultor-portal') }} className="bn-item"><span className="bn-icon">📦</span><span>Mis Ventas</span></a>
-              <a href="/caficultor-portal" onClick={(e) => { e.preventDefault(); navigate('/caficultor-portal') }} className="bn-item"><span className="bn-icon">🤖</span><span>Wasi</span></a>
-              <a href="/caficultor-portal" onClick={(e) => { e.preventDefault(); navigate('/caficultor-portal') }} className="bn-item"><span className="bn-icon">👤</span><span>Perfil</span></a>
+              <a href="/inicio" onClick={(e) => { e.preventDefault(); navigate('/inicio') }} className="bn-item"><span className="bn-icon">🌱</span><span>Mis cafés</span></a>
+              <a href="/inicio" onClick={(e) => { e.preventDefault(); navigate('/inicio') }} className="bn-item"><span className="bn-icon">📦</span><span>Mis Ventas</span></a>
+              <a href="/inicio" onClick={(e) => { e.preventDefault(); navigate('/inicio') }} className="bn-item"><span className="bn-icon">🤖</span><span>Wasi</span></a>
+              <a href="/inicio" onClick={(e) => { e.preventDefault(); navigate('/inicio') }} className="bn-item"><span className="bn-icon">👤</span><span>Perfil</span></a>
             </>
           ) : rolUsuario === 'buyer_b2b' ? (
             <>

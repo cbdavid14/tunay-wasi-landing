@@ -8,7 +8,7 @@ interface Props {
 }
 
 const rutaPorTab: Record<string, string> = {
-  inicio: '/caficultor-portal', productos: '/mis-lotes',
+  inicio: '/inicio', productos: '/mis-lotes',
   pedidos: '/mis-pedidos', ofertas: '/mis-ofertas',
   muestras: '/mis-muestras', perfil: '/mi-finca',
   mi_cuenta: '/mi-cuenta', configuracion: '/mi-configuracion',
@@ -21,7 +21,7 @@ const CafMisOfertas: React.FC<Props> = ({ caficultorId, isDemo = false }) => {
       caficultorId={caficultorId}
       isDemo={isDemo}
       tab="pedidos"
-      onTabChange={(t) => navigate(rutaPorTab[t] ?? '/caficultor-portal')}
+      onTabChange={(t) => navigate(rutaPorTab[t] ?? '/inicio')}
     />
   )
 }
