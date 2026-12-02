@@ -478,23 +478,45 @@ function GlobalHeader({
                   {label}
                 </a>
               )
-              if (esCaficultor) return [
-                sectionLabel('PRINCIPAL'),
-                menuTabBtn('inicio',    '🏠', 'Inicio',        '/caficultor-portal'),
-                menuTabBtn('productos', '☕', 'Mis Lotes',     '/caficultor-portal'),
-                menuTabBtn('pedidos',   '📦', 'Mis Ventas',    '/caficultor-portal'),
-                menuTabBtn('muestras',  '🧪', 'Muestras',      '/caficultor-portal'),
-                sectionLabel('MI PERFIL'),
-                menuTabBtn('perfil',    '🌾', 'Mi Finca',      '/caficultor-portal'),
-                menuTabBtn('mi_cuenta', '👤', 'Mi Cuenta',     '/caficultor-portal'),
-                menuTabBtn('configuracion', '⚙️', 'Configuración', '/caficultor-portal'),
-                sectionLabel('EXPLORAR'),
-                menuTabBtn('catalogo',  '☕', 'Catálogo',      '/'),
-                menuExternalLink('caficultores', '🌱', 'Caficultores', '/caficultores'),
-                sectionLabel('SOPORTE'),
-                menuExternalLink('asesor', '💬', 'Asesor', '/soporte'),
-                menuExternalLink('docs',   '📖', 'Guías y Docs', '/docs'),
-              ]
+              if (esCaficultor) {
+                const navBtn = (href: string, emoji: string, label: string) => {
+                  const isActive = currentPath === href
+                  return (
+                    <button
+                      key={href}
+                      onClick={() => { navigate(href); cerrarMenu() }}
+                      style={{
+                        display: 'flex', alignItems: 'center', gap: 12, width: '100%',
+                        padding: '10px 20px', background: isActive ? 'rgba(201,110,75,.08)' : 'transparent',
+                        border: 'none', borderLeft: isActive ? '3px solid var(--tw-terra)' : '3px solid transparent',
+                        color: isActive ? 'var(--tw-terra)' : 'var(--tw-text)',
+                        fontSize: 13, fontWeight: isActive ? 700 : 500, cursor: 'pointer',
+                        fontFamily: 'Montserrat, sans-serif', textAlign: 'left',
+                      }}
+                    >
+                      <span style={{ fontSize: 16 }}>{emoji}</span>
+                      {label}
+                    </button>
+                  )
+                }
+                return [
+                  sectionLabel('PRINCIPAL'),
+                  navBtn('/caficultor-portal', '🏠', 'Inicio'),
+                  navBtn('/mis-lotes',          '☕', 'Mis Lotes'),
+                  navBtn('/mis-ventas',          '📦', 'Mis Ventas'),
+                  navBtn('/mis-muestras',        '🧪', 'Muestras'),
+                  sectionLabel('MI PERFIL'),
+                  navBtn('/mi-finca',            '🌾', 'Mi Finca'),
+                  navBtn('/mi-cuenta',           '👤', 'Mi Cuenta'),
+                  navBtn('/mi-configuracion',    '⚙️', 'Configuración'),
+                  sectionLabel('EXPLORAR'),
+                  navBtn('/', '☕', 'Catálogo'),
+                  menuExternalLink('caficultores', '🌱', 'Caficultores', '/caficultores'),
+                  sectionLabel('SOPORTE'),
+                  menuExternalLink('asesor', '💬', 'Asesor', '/soporte'),
+                  menuExternalLink('docs',   '📖', 'Guías y Docs', '/docs'),
+                ]
+              }
               if (usuarioONE?.rol === 'buyer_b2c') return [
                 sectionLabel('TIENDA'),
                 menuTabBtn('catalogo',     '☕', 'Catálogo',    '/'),
@@ -827,7 +849,6 @@ const AppONE: React.FC = () => {
   const [kitSeleccionados, setKitSeleccionados] = useState<Set<string>>(new Set())
   const [kitConfirmando, setKitConfirmando] = useState(false)
   const [portalTabNeg, setPortalTabNeg] = useState(() => new URLSearchParams(window.location.search).get('tab') ?? 'mis_compras')
-  const [portalTabCaf, setPortalTabCaf] = useState('productos')
   const [catalogoSearch, setCatalogoSearch] = useState('')
 
   // ── Modal cotización (para cuando CatalogoPublico se usa fuera del portal) ──
@@ -942,7 +963,7 @@ const AppONE: React.FC = () => {
 
   // Al entrar al portal: marcar todos los estados actuales como vistos
   useEffect(() => {
-    if ((ruta !== '/portal' && ruta !== '/caficultor-portal') || !usuarioONE) return
+    if ((ruta !== '/portal' && !ruta.startsWith('/caficultor') && ruta !== '/mis-lotes' && ruta !== '/mis-ventas' && ruta !== '/mis-muestras' && ruta !== '/mi-finca' && ruta !== '/mi-cuenta' && ruta !== '/mi-configuracion') || !usuarioONE) return
     async function marcarVisto() {
       try {
         const { fetchPedidosByNegocio, fetchPedidosByCaficultor } = await import('./one/service')
@@ -1066,8 +1087,8 @@ const AppONE: React.FC = () => {
           usuarioONE={usuarioONE}
           hash={path}
           avatarBadge={avatarBadge}
-          portalTab={ruta === '/portal' ? portalTabNeg : ruta === '/caficultor-portal' ? portalTabCaf : undefined}
-          onPortalTabChange={ruta === '/portal' ? setPortalTabNeg : ruta === '/caficultor-portal' ? setPortalTabCaf : undefined}
+          portalTab={ruta === '/portal' ? portalTabNeg : undefined}
+          onPortalTabChange={ruta === '/portal' ? setPortalTabNeg : undefined}
           searchValue={catalogoSearch}
           onSearchChange={setCatalogoSearch}
           mostrarCarrito={!esCaficultor}
@@ -1401,29 +1422,42 @@ const AppONE: React.FC = () => {
     )
   }
 
-  if (ruta === '/caficultor-portal' || ruta === '/portal-caficultores') {
-    if (!user && !isDemo) {
-      irALogin()
-      return null
-    }
-    if (user && !usuarioONE && !isDemo) {
-      irALogin()
-      return null
-    }
-    // BUG-REG-04: alta a medias → volver a completar el onboarding (no un portal vacío)
-    if (!isDemo && sellerIncompleto(usuarioONE)) {
-      navigate('/login')
-      return null
-    }
+  if (ruta === '/caficultor-portal' || ruta === '/portal-caficultores' ||
+      ruta === '/mis-lotes' || ruta === '/mis-ventas' || ruta === '/mis-muestras' ||
+      ruta === '/mi-finca' || ruta === '/mi-cuenta' || ruta === '/mi-configuracion') {
+    if (!user && !isDemo) { irALogin(); return null }
+    if (user && !usuarioONE && !isDemo) { irALogin(); return null }
+    if (!isDemo && sellerIncompleto(usuarioONE)) { navigate('/login'); return null }
     track('portal_caficultor_visto', { rolUsuario: 'seller' })
     const caficultorId = user?.uid ?? DEMO_USER.uid
+    const tabPorRuta: Record<string, Parameters<typeof PortalCaficultor>[0]['tab']> = {
+      '/caficultor-portal':  'inicio',
+      '/portal-caficultores':'inicio',
+      '/mis-lotes':          'productos',
+      '/mis-ventas':         'pedidos',
+      '/mis-muestras':       'muestras',
+      '/mi-finca':           'perfil',
+      '/mi-cuenta':          'mi_cuenta',
+      '/mi-configuracion':   'configuracion',
+    }
     return withHeader(
       <PortalCaficultor
         usuarioId={user?.uid ?? DEMO_USER.uid}
         caficultorId={caficultorId}
         isDemo={isDemo}
-        tab={portalTabCaf as Parameters<typeof PortalCaficultor>[0]['tab']}
-        onTabChange={setPortalTabCaf}
+        tab={tabPorRuta[ruta] ?? 'inicio'}
+        onTabChange={(t) => {
+          const rutaPorTab: Record<string, string> = {
+            inicio:        '/caficultor-portal',
+            productos:     '/mis-lotes',
+            pedidos:       '/mis-ventas',
+            muestras:      '/mis-muestras',
+            perfil:        '/mi-finca',
+            mi_cuenta:     '/mi-cuenta',
+            configuracion: '/mi-configuracion',
+          }
+          navigate(rutaPorTab[t] ?? '/caficultor-portal')
+        }}
       />
     )
   }

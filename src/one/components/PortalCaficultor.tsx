@@ -3925,50 +3925,42 @@ const PortalCaficultor: React.FC<Props> = ({ usuarioId: _usuarioId, caficultorId
 
         {/* PRINCIPAL */}
         <div className="caf-nav-section">Principal</div>
-        <button className={`caf-nav-item${tab === 'inicio' ? ' active' : ''}`}
-          onClick={() => onTabChange?.('inicio')}>
+        <a className={`caf-nav-item${tab === 'inicio' ? ' active' : ''}`} href="/caficultor-portal">
           <span className="caf-ico">🏠</span>Inicio
-        </button>
-        <button className={`caf-nav-item${tab === 'productos' ? ' active' : ''}`}
-          onClick={() => onTabChange?.('productos')}>
+        </a>
+        <a className={`caf-nav-item${tab === 'productos' ? ' active' : ''}`} href="/mis-lotes">
           <span className="caf-ico">☕</span>Mis Lotes
           {badgeLotes > 0 && <span className="caf-badge">{badgeLotes}</span>}
-        </button>
-        <button className="caf-nav-item" style={{ cursor: 'default', pointerEvents: 'none' }}>
+        </a>
+        <span className="caf-nav-item" style={{ cursor: 'default', pointerEvents: 'none' }}>
           <span className="caf-ico">📦</span>Mis Ventas
-        </button>
+        </span>
         {/* Sub-items Mis Ventas */}
-        <button className={`caf-nav-item${tab === 'pedidos' ? ' active' : ''}`}
-          style={{ paddingLeft: 38, fontSize: 11 }}
-          onClick={() => onTabChange?.('pedidos')}>
+        <a className={`caf-nav-item${tab === 'pedidos' ? ' active' : ''}`}
+          style={{ paddingLeft: 38, fontSize: 11 }} href="/mis-ventas">
           <span className="caf-ico" style={{ fontSize: 13 }}>📦</span>Pedidos
           {badgeVentas > 0 && <span className="caf-badge-red">{badgeVentas}</span>}
-        </button>
-        <button className={`caf-nav-item${tab === 'pedidos' ? '' : ''}`}
-          style={{ paddingLeft: 38, fontSize: 11 }}
-          onClick={() => onTabChange?.('pedidos')}>
+        </a>
+        <a className={`caf-nav-item${tab === 'pedidos' ? ' active' : ''}`}
+          style={{ paddingLeft: 38, fontSize: 11 }} href="/mis-ventas">
           <span className="caf-ico" style={{ fontSize: 13 }}>🤝</span>Ofertas B2B
-        </button>
-        <button className={`caf-nav-item${tab === 'muestras' ? ' active' : ''}`}
-          style={{ paddingLeft: 38, fontSize: 11 }}
-          onClick={() => onTabChange?.('muestras')}>
+        </a>
+        <a className={`caf-nav-item${tab === 'muestras' ? ' active' : ''}`}
+          style={{ paddingLeft: 38, fontSize: 11 }} href="/mis-muestras">
           <span className="caf-ico" style={{ fontSize: 13 }}>🧪</span>Muestras
-        </button>
+        </a>
 
         {/* MI PERFIL */}
         <div className="caf-nav-section">Mi Perfil</div>
-        <button className={`caf-nav-item${tab === 'perfil' ? ' active' : ''}`}
-          onClick={() => onTabChange?.('perfil')}>
+        <a className={`caf-nav-item${tab === 'perfil' ? ' active' : ''}`} href="/mi-finca">
           <span className="caf-ico">🌾</span>Mi Finca
-        </button>
-        <button className={`caf-nav-item${tab === 'mi_cuenta' ? ' active' : ''}`}
-          onClick={() => onTabChange?.('mi_cuenta')}>
+        </a>
+        <a className={`caf-nav-item${tab === 'mi_cuenta' ? ' active' : ''}`} href="/mi-cuenta">
           <span className="caf-ico">👤</span>Mi Cuenta
-        </button>
-        <button className={`caf-nav-item${tab === 'configuracion' ? ' active' : ''}`}
-          onClick={() => onTabChange?.('configuracion')}>
+        </a>
+        <a className={`caf-nav-item${tab === 'configuracion' ? ' active' : ''}`} href="/mi-configuracion">
           <span className="caf-ico">⚙️</span>Configuración
-        </button>
+        </a>
 
         {/* EXPLORAR */}
         <div className="caf-nav-section">Explorar</div>
