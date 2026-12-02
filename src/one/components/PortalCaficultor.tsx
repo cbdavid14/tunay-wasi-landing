@@ -142,7 +142,7 @@ const UploadFoto: React.FC<{
   )
 }
 
-type Tab = 'productos' | 'pedidos' | 'historial' | 'pagos' | 'perfil' | 'wasi' | 'alertas' | 'muestras'
+type Tab = 'productos' | 'pedidos' | 'historial' | 'pagos' | 'perfil' | 'wasi' | 'alertas' | 'muestras' | 'inicio' | 'mi_cuenta' | 'configuracion' | 'catalogo'
 type PedidoSubTab = 'ofertas' | 'activos' | 'historial' | 'reclamos'
 type SettingsTab = 'perfil' | 'finca' | 'cobros' | 'envio' | 'direcciones' | 'notificaciones' | 'seguridad' | null
 
@@ -3780,6 +3780,9 @@ const PortalCaficultor: React.FC<Props> = ({ usuarioId: _usuarioId, caficultorId
           {tab === 'historial' && renderHistorial()}
           {tab === 'pagos' && renderPagos()}
           {tab === 'perfil' && renderPerfil()}
+          {tab === 'inicio' && renderProductos()}
+          {tab === 'mi_cuenta' && renderPerfil()}
+          {tab === 'configuracion' && renderPerfil()}
 
           {tab === 'muestras' && (
             <div>

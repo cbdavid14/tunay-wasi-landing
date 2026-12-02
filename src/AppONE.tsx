@@ -460,18 +460,20 @@ function GlobalHeader({
                 <p key={`sec-${text}`} style={{ margin: '10px 20px 4px', fontSize: 9, fontWeight: 700, color: 'var(--tw-text-muted)', textTransform: 'uppercase', letterSpacing: '0.1em' }}>{text}</p>
               )
               if (esCaficultor) return [
-                menuTabBtn('productos', '🌱', 'Mis cafés',  '/caficultor-portal'),
-                menuTabBtn('pedidos',   '📦', 'Mis Ventas', '/caficultor-portal'),
-                menuTabBtn('muestras',  '🧪', 'Muestras',   '/caficultor-portal'),
-                menuTabBtn('pagos',     '💰', 'Mis Pagos',  '/caficultor-portal'),
-                menuTabBtn('wasi',      '🤖', 'Wasi',       '/caficultor-portal'),
-                menuTabBtn('perfil',    '⚙️', 'Perfil',     '/caficultor-portal'),
+                sectionLabel('PRINCIPAL'),
+                menuTabBtn('inicio',    '🏠', 'Inicio',        '/caficultor-portal'),
+                menuTabBtn('productos', '☕', 'Mis Lotes',     '/caficultor-portal'),
+                menuTabBtn('pedidos',   '📦', 'Mis Ventas',    '/caficultor-portal'),
+                sectionLabel('MI PERFIL'),
+                menuTabBtn('perfil',    '🌾', 'Mi Finca',      '/caficultor-portal'),
+                menuTabBtn('mi_cuenta', '👤', 'Mi Cuenta',     '/caficultor-portal'),
+                menuTabBtn('configuracion', '⚙️', 'Configuración', '/caficultor-portal'),
+                sectionLabel('EXPLORAR'),
+                menuTabBtn('catalogo',  '☕', 'Catálogo',      '/'),
               ]
               if (usuarioONE?.rol === 'buyer_b2c') return [
                 sectionLabel('TIENDA'),
-                menuTabBtn('inicio',       '🏠', 'Inicio',      '/portal'),
                 menuTabBtn('catalogo',     '☕', 'Catálogo',    '/'),
-                menuTabBtn('favoritos',    '❤️', 'Favoritos',   '/portal'),
                 sectionLabel('MIS PEDIDOS'),
                 menuTabBtn('mis_compras',  '📦', 'Mis Pedidos', '/portal'),
                 menuTabBtn('carrito',      '🛒', 'Mi Carrito',  '/portal'),
@@ -481,16 +483,14 @@ function GlobalHeader({
               ]
               if (usuarioONE?.rol === 'buyer_b2b' || esAdmin) return [
                 sectionLabel('COMPRAS'),
-                menuTabBtn('inicio',       '🏠', 'Dashboard',        '/portal'),
-                menuTabBtn('catalogo',     '☕', 'Catálogo de Lotes', '/'),
-                menuTabBtn('carrito',      '🛒', 'Mi Carrito',        '/portal'),
-                menuTabBtn('mis_compras',  '📦', 'Mis Compras',       '/portal'),
-                sectionLabel('MUESTRAS'),
-                menuTabBtn('muestras',     '🧪', 'Muestras',          '/portal'),
+                menuTabBtn('catalogo',    '☕', 'Catálogo de Lotes', '/'),
+                menuTabBtn('carrito',     '🛒', 'Mi Carrito',        '/portal'),
+                menuTabBtn('mis_compras', '📦', 'Mis Compras',       '/portal'),
+                menuTabBtn('muestras',    '🧪', 'Muestras',          '/portal'),
                 sectionLabel('EMPRESA'),
-                menuTabBtn('empresa',      '🏢', 'Mi Empresa',        '/portal'),
-                menuTabBtn('mi_cuenta',    '👤', 'Mi Cuenta',         '/portal'),
-                menuTabBtn('configuracion','⚙️', 'Configuración',     '/portal'),
+                menuTabBtn('empresa',     '🏢', 'Mi Empresa',        '/portal'),
+                menuTabBtn('mi_cuenta',   '👤', 'Mi Cuenta',         '/portal'),
+                menuTabBtn('configuracion','⚙️', 'Configuración',    '/portal'),
               ]
               return []
             })()}
