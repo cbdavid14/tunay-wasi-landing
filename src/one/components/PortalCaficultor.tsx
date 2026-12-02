@@ -18,7 +18,7 @@ import {
 } from '../service'
 import { db } from '@/shared/firebase'
 import { FormCobrosCaficultor } from './FormCobrosCaficultor'
-import { doc, updateDoc, serverTimestamp } from 'firebase/firestore'
+import { doc, updateDoc, serverTimestamp, getDoc } from 'firebase/firestore'
 import {
   demoFetchPedidosByCaficultor, demoFetchProductosByCaficultorLive,
   demoFetchCaficultor, demoUpdateStock,
@@ -1029,6 +1029,9 @@ const PortalCaficultor: React.FC<Props> = ({ usuarioId: _usuarioId, caficultorId
   const [reclamosCaf, setReclamosCaf] = useState<ReclamoONE[]>([])
   const [reclamosCafLoading, setReclamosCafLoading] = useState(false)
 
+  // Precio del día para sidebar
+  const [preciosPergamino, setPreciosPergamino] = useState<{ pergaminoSolKg: number } | null>(null)
+
   // Drawer detalle pedido
   const [pedidoDetalle, setPedidoDetalle] = useState<PedidoONE | null>(null)
 
@@ -1133,6 +1136,13 @@ const PortalCaficultor: React.FC<Props> = ({ usuarioId: _usuarioId, caficultorId
       .catch(() => toast('No se pudieron cargar las ofertas', 'error'))
       .finally(() => setCotizLoading(false))
   }, [tab, caficultorId, isDemo]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Precio del día para el sidebar
+  useEffect(() => {
+    getDoc(doc(db, 'configuration', 'precios'))
+      .then(snap => { if (snap.exists()) setPreciosPergamino(snap.data() as { pergaminoSolKg: number }) })
+      .catch(() => {})
+  }, [])
 
   useEffect(() => {
     if (tab !== 'pagos' || isDemo) return
@@ -3755,12 +3765,56 @@ const PortalCaficultor: React.FC<Props> = ({ usuarioId: _usuarioId, caficultorId
 
   // ─── Render ──────────────────────────────────────────────────────────────────
 
+  const badgeVentas = pedidos.filter(p => (p.pagoStatus as string) === 'voucher_subido').length
+  const badgeLotes  = productos.length
+
   return (
     <div style={{ minHeight: '100vh', background: 'var(--tw-bg)', fontFamily: 'Montserrat, sans-serif', display: 'flex', overflowX: 'hidden' }}>
       <style>{`
         @keyframes spin { to { transform: rotate(360deg) } }
 
-        /* Sidebar interno eliminado — navegación vive en GlobalHeader */
+        /* ── Sidebar caficultor ── */
+        .caf-sidebar {
+          width: 220px; flex-shrink: 0;
+          background: var(--tw-card); border-right: 1px solid var(--tw-border);
+          display: flex; flex-direction: column; overflow-y: auto;
+          position: sticky; top: 52px; height: calc(100vh - 52px);
+        }
+        @media (max-width: 899px) { .caf-sidebar { display: none; } }
+
+        .caf-user-mini { padding: 16px; border-bottom: 1px solid var(--tw-border); }
+        .caf-user-name { font-size: 12px; font-weight: 700; color: var(--tw-text); margin-bottom: 1px; }
+        .caf-user-phone { font-size: 9px; color: var(--tw-text-muted); }
+
+        .caf-nav-section {
+          font-size: 8px; font-weight: 700; color: var(--tw-text-muted);
+          text-transform: uppercase; letter-spacing: .1em; padding: 12px 16px 6px;
+        }
+        .caf-nav-item {
+          display: flex; align-items: center; gap: 10px; padding: 10px 16px;
+          font-size: 12px; font-weight: 600; color: var(--tw-text-muted);
+          cursor: pointer; transition: background .1s, color .1s;
+          border-left: 3px solid transparent; user-select: none;
+          background: transparent; border-top: none; border-right: none; border-bottom: none;
+          width: 100%; text-align: left; font-family: Montserrat, sans-serif;
+          text-decoration: none;
+        }
+        .caf-nav-item:hover { background: rgba(201,110,75,.06); color: var(--tw-text); }
+        .caf-nav-item.active { background: rgba(201,110,75,.1); color: var(--tw-terra); border-left-color: var(--tw-terra); }
+        .caf-nav-item .caf-ico { font-size: 15px; width: 18px; text-align: center; flex-shrink: 0; }
+        .caf-badge {
+          margin-left: auto; padding: 1px 6px; border-radius: 8px;
+          background: rgba(201,110,75,.15); color: var(--tw-terra);
+          font-size: 9px; font-weight: 700;
+        }
+        .caf-badge-red {
+          margin-left: auto; padding: 1px 6px; border-radius: 8px;
+          background: rgba(233,92,92,.12); color: #e95c5c;
+          font-size: 9px; font-weight: 700;
+        }
+        .caf-sidebar-price {
+          padding: 14px 16px; border-top: 1px solid var(--tw-border); margin-top: auto;
+        }
 
         /* ── Perfil columna derecha ── */
         @media (min-width: 900px) {
@@ -3861,7 +3915,91 @@ const PortalCaficultor: React.FC<Props> = ({ usuarioId: _usuarioId, caficultorId
         @media (max-width: 500px) { .modal-prod-grid-4 { grid-template-columns: repeat(2,1fr); } }
       `}</style>
 
-      {/* Main content — sin sidebar interno, navegación en GlobalHeader */}
+      {/* ── Sidebar fijo desktop — replica exacta del mockup caficultor-portal.html ── */}
+      <aside className="caf-sidebar">
+        {/* Cabecera usuario */}
+        <div className="caf-user-mini">
+          <div className="caf-user-name">{caficultor?.nombre ?? '—'}</div>
+          <div className="caf-user-phone">{caficultor?.region ?? ''}</div>
+        </div>
+
+        {/* PRINCIPAL */}
+        <div className="caf-nav-section">Principal</div>
+        <button className={`caf-nav-item${tab === 'inicio' ? ' active' : ''}`}
+          onClick={() => onTabChange?.('inicio')}>
+          <span className="caf-ico">🏠</span>Inicio
+        </button>
+        <button className={`caf-nav-item${tab === 'productos' ? ' active' : ''}`}
+          onClick={() => onTabChange?.('productos')}>
+          <span className="caf-ico">☕</span>Mis Lotes
+          {badgeLotes > 0 && <span className="caf-badge">{badgeLotes}</span>}
+        </button>
+        <button className="caf-nav-item" style={{ cursor: 'default', pointerEvents: 'none' }}>
+          <span className="caf-ico">📦</span>Mis Ventas
+        </button>
+        {/* Sub-items Mis Ventas */}
+        <button className={`caf-nav-item${tab === 'pedidos' ? ' active' : ''}`}
+          style={{ paddingLeft: 38, fontSize: 11 }}
+          onClick={() => onTabChange?.('pedidos')}>
+          <span className="caf-ico" style={{ fontSize: 13 }}>📦</span>Pedidos
+          {badgeVentas > 0 && <span className="caf-badge-red">{badgeVentas}</span>}
+        </button>
+        <button className={`caf-nav-item${tab === 'pedidos' ? '' : ''}`}
+          style={{ paddingLeft: 38, fontSize: 11 }}
+          onClick={() => onTabChange?.('pedidos')}>
+          <span className="caf-ico" style={{ fontSize: 13 }}>🤝</span>Ofertas B2B
+        </button>
+        <button className={`caf-nav-item${tab === 'muestras' ? ' active' : ''}`}
+          style={{ paddingLeft: 38, fontSize: 11 }}
+          onClick={() => onTabChange?.('muestras')}>
+          <span className="caf-ico" style={{ fontSize: 13 }}>🧪</span>Muestras
+        </button>
+
+        {/* MI PERFIL */}
+        <div className="caf-nav-section">Mi Perfil</div>
+        <button className={`caf-nav-item${tab === 'perfil' ? ' active' : ''}`}
+          onClick={() => onTabChange?.('perfil')}>
+          <span className="caf-ico">🌾</span>Mi Finca
+        </button>
+        <button className={`caf-nav-item${tab === 'mi_cuenta' ? ' active' : ''}`}
+          onClick={() => onTabChange?.('mi_cuenta')}>
+          <span className="caf-ico">👤</span>Mi Cuenta
+        </button>
+        <button className={`caf-nav-item${tab === 'configuracion' ? ' active' : ''}`}
+          onClick={() => onTabChange?.('configuracion')}>
+          <span className="caf-ico">⚙️</span>Configuración
+        </button>
+
+        {/* EXPLORAR */}
+        <div className="caf-nav-section">Explorar</div>
+        <a className="caf-nav-item" href="/">
+          <span className="caf-ico">☕</span>Catálogo
+        </a>
+        <a className="caf-nav-item" href="/caficultores">
+          <span className="caf-ico">🌱</span>Caficultores
+        </a>
+
+        {/* SOPORTE */}
+        <div className="caf-nav-section">Soporte</div>
+        <a className="caf-nav-item" href="/soporte">
+          <span className="caf-ico">💬</span>Asesor
+        </a>
+        <a className="caf-nav-item" href="/docs">
+          <span className="caf-ico">📖</span>Guías y Docs
+        </a>
+
+        {/* Precio del día */}
+        <div className="caf-sidebar-price">
+          <div style={{ fontSize: 8, color: 'var(--tw-text-muted)', textTransform: 'uppercase', letterSpacing: '.08em', marginBottom: 6 }}>📈 Precio hoy</div>
+          <div style={{ fontSize: 14, fontWeight: 800, color: 'var(--tw-text)' }}>
+            S/. {((preciosPergamino?.pergaminoSolKg ?? 8.5) * 46).toFixed(0)}{' '}
+            <span style={{ fontSize: 10, fontWeight: 400, color: 'var(--tw-text-muted)' }}>/ qq</span>
+          </div>
+          <div style={{ fontSize: 9, color: '#8faf8a', marginTop: 2 }}>pergamino húmedo</div>
+        </div>
+      </aside>
+
+      {/* Main content */}
       <div style={{ flex: 1, minHeight: '100vh', minWidth: 0, overflowX: 'hidden' }}>
         <div style={{ padding: '16px 16px 40px' }}>
           {/* Banner de revisión para tabs distintas de inicio */}
