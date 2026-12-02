@@ -958,7 +958,7 @@ interface Props {
   onTabChange?: (t: Tab) => void
 }
 
-const PortalCaficultor: React.FC<Props> = ({ usuarioId: _usuarioId, caficultorId, isDemo = false, tab: tabProp }) => {
+const PortalCaficultor: React.FC<Props> = ({ usuarioId: _usuarioId, caficultorId, isDemo = false, tab: tabProp, onTabChange }) => {
   const tab: Tab = tabProp ?? 'productos'
   const [caficultor, setCaficultor] = useState<CaficultorONE | null>(null)
   // TRIB-04 / REG: identidad y modalidad tributaria (de one_usuarios.caficultor)
@@ -1363,25 +1363,6 @@ const PortalCaficultor: React.FC<Props> = ({ usuarioId: _usuarioId, caficultorId
           <p style={{ color: 'var(--tw-text-muted)', fontFamily: 'Montserrat, sans-serif', fontSize: 13 }}>Cargando...</p>
         </div>
         <style>{`@keyframes spin { to { transform: rotate(360deg) } }`}</style>
-      </div>
-    )
-  }
-
-  if (estadoKyc === 'PENDING_REVIEW' || (!isDemo && estadoKyc !== 'ACTIVO' && estadoKyc !== 'RECHAZADO')) {
-    return (
-      <div style={{ minHeight: '100vh', background: 'var(--tw-bg)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 24, fontFamily: 'Montserrat, sans-serif' }}>
-        <div style={{ maxWidth: 420, textAlign: 'center' }}>
-          <div style={{ fontSize: 48, marginBottom: 16 }}>⏳</div>
-          <h2 style={{ fontFamily: 'Cormorant Garamond, serif', fontSize: 24, color: 'var(--tw-cream)', marginBottom: 12, margin: '0 0 12px' }}>
-            Tu cuenta está en revisión
-          </h2>
-          <p style={{ fontSize: 13, color: 'var(--tw-text-muted)', lineHeight: 1.7, marginBottom: 20 }}>
-            Estamos verificando tu identidad (24–48 horas hábiles). Te notificaremos por email cuando tu cuenta esté activa.
-          </p>
-          <div style={{ background: 'rgba(143,175,138,0.07)', border: '1px solid rgba(143,175,138,0.2)', borderRadius: 10, padding: '12px 16px', fontSize: 12, color: 'var(--tw-sage)' }}>
-            ¿Tienes dudas? Escríbenos a tunaywasi@gmail.com
-          </div>
-        </div>
       </div>
     )
   }
@@ -1958,6 +1939,114 @@ const PortalCaficultor: React.FC<Props> = ({ usuarioId: _usuarioId, caficultorId
           </div>
         )}
 
+      </div>
+    )
+  }
+
+  function renderInicioRevision() {
+    const nombre = caficultor?.nombre ?? 'Hola'
+    const paso: React.CSSProperties = {
+      display: 'flex', alignItems: 'center', gap: 10,
+      padding: '10px 0', borderBottom: '1px solid var(--tw-border)',
+    }
+    const pasoDot = (done: boolean, active: boolean): React.CSSProperties => ({
+      width: 28, height: 28, borderRadius: '50%', flexShrink: 0,
+      display: 'flex', alignItems: 'center', justifyContent: 'center',
+      fontSize: 12, fontWeight: 700,
+      background: done ? 'var(--tw-sage)' : active ? 'rgba(201,110,75,.15)' : 'rgba(0,0,0,.06)',
+      color: done ? '#fff' : active ? 'var(--tw-terra)' : 'var(--tw-text-muted)',
+      border: `1.5px solid ${done ? 'var(--tw-sage)' : active ? 'var(--tw-terra)' : 'var(--tw-border)'}`,
+    })
+    const ctaTerra: React.CSSProperties = {
+      padding: '7px 14px', borderRadius: 8, border: 'none',
+      background: 'var(--tw-terra)', color: '#fff',
+      fontSize: 11, fontWeight: 700, cursor: 'pointer', fontFamily: 'Montserrat, sans-serif',
+      whiteSpace: 'nowrap',
+    }
+    const ctaOutline: React.CSSProperties = {
+      padding: '7px 14px', borderRadius: 8,
+      border: '1px solid var(--tw-border)', background: 'none',
+      color: 'var(--tw-text-muted)', fontSize: 11, fontWeight: 700,
+      cursor: 'pointer', fontFamily: 'Montserrat, sans-serif', whiteSpace: 'nowrap',
+    }
+
+    return (
+      <div style={{ maxWidth: 720 }}>
+        {/* Banner bienvenida */}
+        <div style={{
+          display: 'flex', gap: 14, padding: '16px 18px', borderRadius: 14,
+          background: 'rgba(232,184,75,.1)', border: '1px solid rgba(232,184,75,.4)',
+          marginBottom: 24,
+        }}>
+          <div style={{ fontSize: 28, lineHeight: 1, flexShrink: 0 }}>👋</div>
+          <div>
+            <div style={{ fontSize: 14, fontWeight: 700, color: '#c9a060', marginBottom: 4 }}>
+              ¡Hola, {nombre}! Tu cuenta está en revisión.
+            </div>
+            <div style={{ fontSize: 12, color: 'var(--tw-text-muted)' }}>
+              Completa los siguientes pasos para publicar tus lotes en TunayWasi.
+            </div>
+          </div>
+        </div>
+
+        {/* Checklist pasos */}
+        <div style={{ fontSize: 10, fontWeight: 700, color: 'var(--tw-text-muted)', textTransform: 'uppercase', letterSpacing: '.06em', marginBottom: 12 }}>
+          Pasos para publicar
+        </div>
+        <div style={{ background: 'var(--tw-card)', border: '1px solid var(--tw-border)', borderRadius: 12, padding: '4px 16px', marginBottom: 24 }}>
+          {/* Paso 1: cuenta creada */}
+          <div style={{ ...paso, borderBottom: '1px solid var(--tw-border)' }}>
+            <div style={pasoDot(true, false)}>✓</div>
+            <div style={{ flex: 1 }}>
+              <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--tw-text)' }}>Cuenta creada</div>
+              <div style={{ fontSize: 11, color: 'var(--tw-text-muted)' }}>DNI y WhatsApp verificados · Completado</div>
+            </div>
+            <span style={{ fontSize: 10, fontWeight: 700, color: 'var(--tw-sage)', background: 'rgba(143,175,138,.12)', border: '1px solid rgba(143,175,138,.3)', borderRadius: 6, padding: '2px 8px' }}>✓ Listo</span>
+          </div>
+          {/* Paso 2a: identidad */}
+          <div style={{ ...paso, borderBottom: '1px solid var(--tw-border)' }}>
+            <div style={pasoDot(false, true)}>🪪</div>
+            <div style={{ flex: 1 }}>
+              <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--tw-text)' }}>Validar mi identidad</div>
+              <div style={{ fontSize: 11, color: 'var(--tw-text-muted)' }}>Foto de DNI (anverso + reverso) y selfie con DNI</div>
+            </div>
+            <button style={ctaTerra}>Subir fotos →</button>
+          </div>
+          {/* Paso 2b: finca */}
+          <div style={{ ...paso, borderBottom: 'none' }}>
+            <div style={pasoDot(false, false)}>🌾</div>
+            <div style={{ flex: 1 }}>
+              <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--tw-text-muted)' }}>Datos de mi finca</div>
+              <div style={{ fontSize: 11, color: 'var(--tw-text-muted)' }}>Nombre, región, altitud y variedades · Obligatorio para publicar</div>
+            </div>
+            <button style={ctaOutline}>Registrar →</button>
+          </div>
+        </div>
+
+        {/* Mientras esperas */}
+        <div style={{ fontSize: 10, fontWeight: 700, color: 'var(--tw-text-muted)', textTransform: 'uppercase', letterSpacing: '.06em', marginBottom: 12 }}>
+          Mientras esperas
+        </div>
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16 }}>
+          <div>
+            <button
+              onClick={() => {/* abrir modal nuevo lote */ }}
+              style={{ width: '100%', padding: '13px', borderRadius: 11, border: 'none', background: '#25D366', color: '#fff', fontSize: 12, fontWeight: 700, cursor: 'pointer', fontFamily: 'Montserrat, sans-serif', marginBottom: 6 }}
+            >
+              + Crear mi primer lote (Borrador)
+            </button>
+            <div style={{ fontSize: 10, color: 'var(--tw-text-muted)', textAlign: 'center', marginBottom: 12 }}>
+              Puedes preparar tu lote ahora · Se publicará al aprobar
+            </div>
+            <div style={{ display: 'flex', alignItems: 'flex-start', gap: 8, padding: '10px 13px', borderRadius: 9, background: 'rgba(201,110,75,.06)', border: '1px solid rgba(201,110,75,.2)' }}>
+              <span style={{ fontSize: 14, flexShrink: 0 }}>🔒</span>
+              <div style={{ fontSize: 11, color: 'var(--tw-text-muted)', lineHeight: 1.5 }}>
+                Para publicar en el catálogo, primero completa <strong style={{ color: 'var(--tw-text)' }}>Identidad</strong> y obtén aprobación del Admin.
+              </div>
+            </div>
+          </div>
+          <PrecioPergaminoWidget />
+        </div>
       </div>
     )
   }
@@ -3775,12 +3864,32 @@ const PortalCaficultor: React.FC<Props> = ({ usuarioId: _usuarioId, caficultorId
       {/* Main content — sin sidebar interno, navegación en GlobalHeader */}
       <div style={{ flex: 1, minHeight: '100vh', minWidth: 0, overflowX: 'hidden' }}>
         <div style={{ padding: '16px 16px 40px' }}>
+          {/* Banner de revisión para tabs distintas de inicio */}
+          {estadoKyc === 'PENDING_REVIEW' && tab !== 'inicio' && (
+            <div style={{
+              display: 'flex', alignItems: 'center', gap: 10,
+              padding: '10px 14px', borderRadius: 10,
+              background: 'rgba(232,184,75,.08)', border: '1px solid rgba(232,184,75,.3)',
+              marginBottom: 16, fontSize: 12,
+            }}>
+              <span style={{ fontSize: 16, flexShrink: 0 }}>⏳</span>
+              <span style={{ color: 'var(--tw-text-muted)', flex: 1 }}>
+                Cuenta en revisión — el botón "Publicar" queda bloqueado hasta aprobación.
+              </span>
+              <button
+                onClick={() => onTabChange?.('inicio')}
+                style={{ padding: '4px 10px', borderRadius: 6, border: 'none', background: 'rgba(232,184,75,.2)', color: '#c9a060', fontSize: 11, fontWeight: 700, cursor: 'pointer', fontFamily: 'Montserrat, sans-serif', whiteSpace: 'nowrap' }}
+              >
+                Ver pasos →
+              </button>
+            </div>
+          )}
           {tab === 'pedidos' && renderPedidosTab()}
           {tab === 'productos' && renderProductos()}
           {tab === 'historial' && renderHistorial()}
           {tab === 'pagos' && renderPagos()}
           {tab === 'perfil' && renderPerfil()}
-          {tab === 'inicio' && renderProductos()}
+          {tab === 'inicio' && (estadoKyc === 'PENDING_REVIEW' ? renderInicioRevision() : renderProductos())}
           {tab === 'mi_cuenta' && renderPerfil()}
           {tab === 'configuracion' && renderPerfil()}
 

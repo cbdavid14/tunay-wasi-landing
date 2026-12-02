@@ -1,13 +1,14 @@
 import { test, expect } from '@playwright/test'
 import { loginEmail, esperarCarga, esperarRedQuieta, USERS } from './helpers'
 
-// TIPO-02 · KYC-01
+// TIPO-02 · KYC-01 · KYC-13
 // Cubre:
 //   - Seller no ve ícono 🛒 en el header
 //   - Seller no puede agregar al carrito (toast de bloqueo)
 //   - Seller no puede navegar a /portal (redirige a /caficultor-portal)
-//   - Portal caficultor muestra "cuenta en revisión" cuando estadoKyc === PENDING_REVIEW
-//   - Portal caficultor NO muestra contenido completo antes de resolver estadoKyc
+//   - Portal caficultor muestra checklist onboarding cuando estadoKyc === PENDING_REVIEW
+//   - KYC-13: PENDING_REVIEW NO bloquea el portal — el caficultor accede de inmediato
+//   - Las tabs del portal (Mis cafés, Mis Ventas, etc.) son visibles en PENDING_REVIEW
 
 test.describe('41 — TIPO-02: seller sin carrito · KYC cuenta en revisión', () => {
 
@@ -101,9 +102,10 @@ test.describe('41 — TIPO-02: seller sin carrito · KYC cuenta en revisión', (
     expect(loadingVisible).toBe(true)
   })
 
-  test('6 — Portal caficultor con estadoKyc PENDING_REVIEW muestra pantalla de revisión (KYC-01)', async ({ page }) => {
-    // Este test usa el usuario caficultor QA que debe tener estadoKyc: PENDING_REVIEW
-    // Si el usuario ya está ACTIVO el test hace skip
+  test('6 — Portal caficultor con estadoKyc PENDING_REVIEW muestra checklist onboarding (KYC-13)', async ({ page }) => {
+    // KYC-13: PENDING_REVIEW NO bloquea el portal — muestra checklist de onboarding
+    // en la tab Inicio, pero las demás tabs (Mis cafés, Mis Ventas) siguen accesibles.
+    // Si el usuario ya está ACTIVO el test hace skip.
     await loginEmail(page, USERS.caficultor.email, USERS.caficultor.password)
     await page.goto('/caficultor-portal')
     await esperarRedQuieta(page)
@@ -111,12 +113,13 @@ test.describe('41 — TIPO-02: seller sin carrito · KYC cuenta en revisión', (
 
     const body = await page.locator('body').textContent() ?? ''
 
-    if (body.match(/Tu cuenta está en revisión|en revisión|PENDING_REVIEW/i)) {
-      // Verificar contenido de la pantalla de revisión
+    if (body.match(/en revisión|PENDING_REVIEW|cuenta está en revisión/i)) {
+      // KYC-13: checklist de onboarding visible (no pantalla de bloqueo total)
       await expect(page.getByText(/en revisión/i).first()).toBeVisible()
-      await expect(page.getByText(/24.*48 horas|notificaremos/i).first()).toBeVisible()
-      // No debe mostrar las tabs del portal
-      expect(body).not.toMatch(/Mis cafés|Mis Ventas/)
+      // Las tabs del portal deben seguir siendo accesibles (no bloqueadas)
+      expect(body).toMatch(/Mis cafés|Mis Ventas|Mis Pagos/i)
+      // Debe mostrar pasos del checklist o banner de revisión
+      expect(body).toMatch(/validar identidad|datos.*finca|mientras esperas|onboarding|cuenta creada/i)
     } else if (body.match(/Mis cafés|Mis Ventas/)) {
       // Usuario ya tiene estadoKyc ACTIVO — skip válido
       test.skip()

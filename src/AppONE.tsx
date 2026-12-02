@@ -381,53 +381,56 @@ function GlobalHeader({
         display: 'flex', flexDirection: 'column',
         fontFamily: 'Montserrat, sans-serif',
       }}>
-        {/* Sección Explorar */}
-        <div style={{ padding: '16px 0 8px' }}>
-          <p style={{ margin: '0 20px 4px', fontSize: 8, fontWeight: 700, color: 'var(--tw-text-muted)', textTransform: 'uppercase', letterSpacing: '0.08em' }}>Explorar</p>
-          {navExplorar.map(item => (
-            <a
-              key={item.href}
-              href={item.href}
-              onClick={cerrarMenu}
-              style={{
-                display: 'flex', alignItems: 'center', gap: 12,
-                padding: '10px 20px',
-                textDecoration: 'none',
-                color: currentPath === item.href ? 'var(--tw-terra)' : 'var(--tw-text)',
-                background: currentPath === item.href ? 'rgba(201,110,75,.08)' : 'transparent',
-                fontSize: 13, fontWeight: currentPath === item.href ? 700 : 500,
-                borderLeft: currentPath === item.href ? '3px solid var(--tw-terra)' : '3px solid transparent',
-              }}
-            >
-              <span style={{ fontSize: 16 }}>{item.emoji}</span>
-              {item.label}
-            </a>
-          ))}
-        </div>
+        {/* Sección Explorar + Soporte — ocultas para caficultor (las gestiona el bloque de rol en orden correcto) */}
+        {!esCaficultor && (
+          <>
+            <div style={{ padding: '16px 0 8px' }}>
+              <p style={{ margin: '0 20px 4px', fontSize: 8, fontWeight: 700, color: 'var(--tw-text-muted)', textTransform: 'uppercase', letterSpacing: '0.08em' }}>Explorar</p>
+              {navExplorar.map(item => (
+                <a
+                  key={item.href}
+                  href={item.href}
+                  onClick={cerrarMenu}
+                  style={{
+                    display: 'flex', alignItems: 'center', gap: 12,
+                    padding: '10px 20px',
+                    textDecoration: 'none',
+                    color: currentPath === item.href ? 'var(--tw-terra)' : 'var(--tw-text)',
+                    background: currentPath === item.href ? 'rgba(201,110,75,.08)' : 'transparent',
+                    fontSize: 13, fontWeight: currentPath === item.href ? 700 : 500,
+                    borderLeft: currentPath === item.href ? '3px solid var(--tw-terra)' : '3px solid transparent',
+                  }}
+                >
+                  <span style={{ fontSize: 16 }}>{item.emoji}</span>
+                  {item.label}
+                </a>
+              ))}
+            </div>
 
-        {/* Sección Soporte */}
-        <div style={{ padding: '0 0 8px' }}>
-          <p style={{ margin: '0 20px 4px', fontSize: 8, fontWeight: 700, color: 'var(--tw-text-muted)', textTransform: 'uppercase', letterSpacing: '0.08em' }}>Soporte</p>
-          {navSoporte.map(item => (
-            <a
-              key={item.href}
-              href={item.href}
-              onClick={cerrarMenu}
-              style={{
-                display: 'flex', alignItems: 'center', gap: 12,
-                padding: '10px 20px',
-                textDecoration: 'none',
-                color: currentPath === item.href ? 'var(--tw-terra)' : 'var(--tw-text)',
-                background: currentPath === item.href ? 'rgba(201,110,75,.08)' : 'transparent',
-                fontSize: 13, fontWeight: currentPath === item.href ? 700 : 500,
-                borderLeft: currentPath === item.href ? '3px solid var(--tw-terra)' : '3px solid transparent',
-              }}
-            >
-              <span style={{ fontSize: 16 }}>{item.emoji}</span>
-              {item.label}
-            </a>
-          ))}
-        </div>
+            <div style={{ padding: '0 0 8px' }}>
+              <p style={{ margin: '0 20px 4px', fontSize: 8, fontWeight: 700, color: 'var(--tw-text-muted)', textTransform: 'uppercase', letterSpacing: '0.08em' }}>Soporte</p>
+              {navSoporte.map(item => (
+                <a
+                  key={item.href}
+                  href={item.href}
+                  onClick={cerrarMenu}
+                  style={{
+                    display: 'flex', alignItems: 'center', gap: 12,
+                    padding: '10px 20px',
+                    textDecoration: 'none',
+                    color: currentPath === item.href ? 'var(--tw-terra)' : 'var(--tw-text)',
+                    background: currentPath === item.href ? 'rgba(201,110,75,.08)' : 'transparent',
+                    fontSize: 13, fontWeight: currentPath === item.href ? 700 : 500,
+                    borderLeft: currentPath === item.href ? '3px solid var(--tw-terra)' : '3px solid transparent',
+                  }}
+                >
+                  <span style={{ fontSize: 16 }}>{item.emoji}</span>
+                  {item.label}
+                </a>
+              ))}
+            </div>
+          </>
+        )}
 
         {/* Sección usuario (autenticado) */}
         {usuarioONE && (
@@ -459,17 +462,38 @@ function GlobalHeader({
               const sectionLabel = (text: string) => (
                 <p key={`sec-${text}`} style={{ margin: '10px 20px 4px', fontSize: 9, fontWeight: 700, color: 'var(--tw-text-muted)', textTransform: 'uppercase', letterSpacing: '0.1em' }}>{text}</p>
               )
+              const menuExternalLink = (key: string, emoji: string, label: string, href: string) => (
+                <a
+                  key={key}
+                  href={href}
+                  onClick={cerrarMenu}
+                  style={{
+                    display: 'flex', alignItems: 'center', gap: 12, width: '100%',
+                    padding: '10px 20px', background: 'transparent',
+                    borderLeft: '3px solid transparent', textDecoration: 'none',
+                    color: 'var(--tw-text)', fontSize: 13, fontWeight: 500,
+                  }}
+                >
+                  <span style={{ fontSize: 16 }}>{emoji}</span>
+                  {label}
+                </a>
+              )
               if (esCaficultor) return [
                 sectionLabel('PRINCIPAL'),
                 menuTabBtn('inicio',    '🏠', 'Inicio',        '/caficultor-portal'),
                 menuTabBtn('productos', '☕', 'Mis Lotes',     '/caficultor-portal'),
                 menuTabBtn('pedidos',   '📦', 'Mis Ventas',    '/caficultor-portal'),
+                menuTabBtn('muestras',  '🧪', 'Muestras',      '/caficultor-portal'),
                 sectionLabel('MI PERFIL'),
                 menuTabBtn('perfil',    '🌾', 'Mi Finca',      '/caficultor-portal'),
                 menuTabBtn('mi_cuenta', '👤', 'Mi Cuenta',     '/caficultor-portal'),
                 menuTabBtn('configuracion', '⚙️', 'Configuración', '/caficultor-portal'),
                 sectionLabel('EXPLORAR'),
                 menuTabBtn('catalogo',  '☕', 'Catálogo',      '/'),
+                menuExternalLink('caficultores', '🌱', 'Caficultores', '/caficultores'),
+                sectionLabel('SOPORTE'),
+                menuExternalLink('asesor', '💬', 'Asesor', '/soporte'),
+                menuExternalLink('docs',   '📖', 'Guías y Docs', '/docs'),
               ]
               if (usuarioONE?.rol === 'buyer_b2c') return [
                 sectionLabel('TIENDA'),
