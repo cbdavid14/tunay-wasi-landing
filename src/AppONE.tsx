@@ -8,7 +8,13 @@
  *   #/registro-caficultor → RegistroCaficultor (público, sin auth)
  *   #/checkout            → CheckoutONE (requiere auth)
  *   #/portal              → PortalEmprendedor (requiere auth + rol negocio)
- *   #/caficultor-portal   → PortalCaficultor (requiere auth + rol caficultor)
+ *   #/caficultor-portal   → CafInicio (requiere auth + rol caficultor)
+ *   #/mis-lotes           → CafMisLotes
+ *   #/mis-ventas          → CafMisVentas
+ *   #/mis-muestras        → CafMisMuestras
+ *   #/mi-finca            → CafMiFinca
+ *   #/mi-cuenta           → CafMiCuenta
+ *   #/mi-configuracion    → CafMiConfiguracion
  *   #/admin               → AdminONE (requiere auth + admin)
  */
 import React, { useState, useEffect, useRef } from 'react'
@@ -29,7 +35,13 @@ import CheckoutONE from '@/one/components/CheckoutONE'
 import AuthScreen from '@/one/components/AuthScreen'
 import AdminONE from '@/one/components/AdminONE'
 import PortalEmprendedor from '@/one/components/PortalEmprendedor'
-import PortalCaficultor from '@/one/components/PortalCaficultor'
+import CafInicio from '@/one/pages/caficultor/CafInicio'
+import CafMisMuestras from '@/one/pages/caficultor/CafMisMuestras'
+import CafMisLotes from '@/one/pages/caficultor/CafMisLotes'
+import CafMisVentas from '@/one/pages/caficultor/CafMisVentas'
+import CafMiFinca from '@/one/pages/caficultor/CafMiFinca'
+import CafMiCuenta from '@/one/pages/caficultor/CafMiCuenta'
+import CafMiConfiguracion from '@/one/pages/caficultor/CafMiConfiguracion'
 import PerfilCaficultor from '@/one/components/PerfilCaficultor'
 import RegistroEmprendedor from '@/one/components/RegistroEmprendedor'
 import LandingCaficultores from '@/one/components/LandingCaficultores'
@@ -1430,36 +1442,21 @@ const AppONE: React.FC = () => {
     if (!isDemo && sellerIncompleto(usuarioONE)) { navigate('/login'); return null }
     track('portal_caficultor_visto', { rolUsuario: 'seller' })
     const caficultorId = user?.uid ?? DEMO_USER.uid
-    const tabPorRuta: Record<string, Parameters<typeof PortalCaficultor>[0]['tab']> = {
-      '/caficultor-portal':  'inicio',
-      '/portal-caficultores':'inicio',
-      '/mis-lotes':          'productos',
-      '/mis-ventas':         'pedidos',
-      '/mis-muestras':       'muestras',
-      '/mi-finca':           'perfil',
-      '/mi-cuenta':          'mi_cuenta',
-      '/mi-configuracion':   'configuracion',
-    }
-    return withHeader(
-      <PortalCaficultor
-        usuarioId={user?.uid ?? DEMO_USER.uid}
-        caficultorId={caficultorId}
-        isDemo={isDemo}
-        tab={tabPorRuta[ruta] ?? 'inicio'}
-        onTabChange={(t) => {
-          const rutaPorTab: Record<string, string> = {
-            inicio:        '/caficultor-portal',
-            productos:     '/mis-lotes',
-            pedidos:       '/mis-ventas',
-            muestras:      '/mis-muestras',
-            perfil:        '/mi-finca',
-            mi_cuenta:     '/mi-cuenta',
-            configuracion: '/mi-configuracion',
-          }
-          navigate(rutaPorTab[t] ?? '/caficultor-portal')
-        }}
-      />
-    )
+
+    if (ruta === '/caficultor-portal' || ruta === '/portal-caficultores')
+      return withHeader(<CafInicio caficultorId={caficultorId} isDemo={isDemo} />)
+    if (ruta === '/mis-lotes')
+      return withHeader(<CafMisLotes caficultorId={caficultorId} isDemo={isDemo} />)
+    if (ruta === '/mis-ventas')
+      return withHeader(<CafMisVentas caficultorId={caficultorId} isDemo={isDemo} />)
+    if (ruta === '/mis-muestras')
+      return withHeader(<CafMisMuestras caficultorId={caficultorId} isDemo={isDemo} />)
+    if (ruta === '/mi-finca')
+      return withHeader(<CafMiFinca caficultorId={caficultorId} isDemo={isDemo} />)
+    if (ruta === '/mi-cuenta')
+      return withHeader(<CafMiCuenta caficultorId={caficultorId} isDemo={isDemo} />)
+    if (ruta === '/mi-configuracion')
+      return withHeader(<CafMiConfiguracion caficultorId={caficultorId} isDemo={isDemo} />)
   }
 
   if (ruta === '/admin') {

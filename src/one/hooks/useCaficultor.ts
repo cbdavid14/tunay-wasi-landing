@@ -1,0 +1,125 @@
+import { useState, useEffect } from 'react'
+import { db } from '@/shared/firebase'
+import { doc, getDoc } from 'firebase/firestore'
+import {
+  fetchPedidosByCaficultor, fetchProductos, fetchCaficultor,
+  fetchCalificacionesByCaficultor,
+  fetchUsuario, getMuestrasByCaficultor,
+} from '../service'
+import {
+  demoFetchPedidosByCaficultor, demoFetchProductosByCaficultorLive,
+  demoFetchCaficultor,
+} from '../demoService'
+import type {
+  PedidoONE, ProductoONE, CaficultorONE, CalificacionCaficultor,
+  PagoCaficultorONE, UsuarioONE,
+} from '../types'
+import type { Muestra } from '../types'
+
+export interface ToastMsg { id: number; text: string; tipo: 'ok' | 'error' | 'info' }
+
+export interface CaficultorContextValue {
+  caficultor: CaficultorONE | null
+  setCaficultor: React.Dispatch<React.SetStateAction<CaficultorONE | null>>
+  estadoKyc: 'PENDING_REVIEW' | 'ACTIVO' | 'RECHAZADO' | null
+  setEstadoKyc: React.Dispatch<React.SetStateAction<'PENDING_REVIEW' | 'ACTIVO' | 'RECHAZADO' | null>>
+  perfilFiscal: Pick<NonNullable<UsuarioONE['caficultor']>, 'dni' | 'tipoRegistroCaficultor' | 'ruc' | 'rucCooperativa'> | null
+  pedidos: PedidoONE[]
+  setPedidos: React.Dispatch<React.SetStateAction<PedidoONE[]>>
+  productos: ProductoONE[]
+  setProductos: React.Dispatch<React.SetStateAction<ProductoONE[]>>
+  calificaciones: CalificacionCaficultor[]
+  muestras: Muestra[]
+  setMuestras: React.Dispatch<React.SetStateAction<Muestra[]>>
+  pagos: PagoCaficultorONE[]
+  setPagos: React.Dispatch<React.SetStateAction<PagoCaficultorONE[]>>
+  loading: boolean
+  toasts: ToastMsg[]
+  preciosPergamino: { pergaminoSolKg: number } | null
+  toast: (text: string, tipo?: 'ok' | 'error' | 'info') => void
+  caficultorId: string
+  isDemo: boolean
+}
+
+export function useCaficultor(caficultorId: string, isDemo = false): CaficultorContextValue {
+  const [caficultor, setCaficultor] = useState<CaficultorONE | null>(null)
+  const [perfilFiscal, setPerfilFiscal] = useState<Pick<NonNullable<UsuarioONE['caficultor']>, 'dni' | 'tipoRegistroCaficultor' | 'ruc' | 'rucCooperativa'> | null>(null)
+  const [estadoKyc, setEstadoKyc] = useState<'PENDING_REVIEW' | 'ACTIVO' | 'RECHAZADO' | null>(null)
+  const [pedidos, setPedidos] = useState<PedidoONE[]>([])
+  const [productos, setProductos] = useState<ProductoONE[]>([])
+  const [calificaciones, setCalificaciones] = useState<CalificacionCaficultor[]>([])
+  const [muestras, setMuestras] = useState<Muestra[]>([])
+  const [pagos, setPagos] = useState<PagoCaficultorONE[]>([])
+  const [loading, setLoading] = useState(true)
+  const [toasts, setToasts] = useState<ToastMsg[]>([])
+  const [preciosPergamino, setPreciosPergamino] = useState<{ pergaminoSolKg: number } | null>(null)
+
+  function toast(text: string, tipo: 'ok' | 'error' | 'info' = 'ok') {
+    const id = Date.now()
+    setToasts(prev => [...prev, { id, text, tipo }])
+    setTimeout(() => setToasts(prev => prev.filter(t => t.id !== id)), 3500)
+  }
+
+  useEffect(() => {
+    async function cargar() {
+      try {
+        const [cafic, peds, prods, usuario, cals, mues] = await Promise.all([
+          isDemo ? demoFetchCaficultor(caficultorId) : fetchCaficultor(caficultorId).catch(() => null),
+          isDemo ? demoFetchPedidosByCaficultor(caficultorId) : fetchPedidosByCaficultor(caficultorId).catch((e) => {
+            console.error('fetchPedidosByCaficultor', e)
+            toast('No se pudieron cargar tus ventas', 'error')
+            return [] as Awaited<ReturnType<typeof fetchPedidosByCaficultor>>
+          }),
+          isDemo ? demoFetchProductosByCaficultorLive(caficultorId) : fetchProductos().then(all => all.filter(p => p.caficultorId === caficultorId)),
+          isDemo ? Promise.resolve(null) : fetchUsuario(caficultorId).catch(() => null),
+          isDemo ? Promise.resolve([]) : fetchCalificacionesByCaficultor(caficultorId).catch(() => []),
+          isDemo ? Promise.resolve([]) : getMuestrasByCaficultor(caficultorId).catch(() => []),
+        ])
+        setCaficultor(cafic)
+        setPedidos(peds)
+        setProductos(prods)
+        setCalificaciones(cals as Awaited<ReturnType<typeof fetchCalificacionesByCaficultor>>)
+        setMuestras(mues as Muestra[])
+        if (!isDemo && usuario) {
+          setEstadoKyc(usuario.estadoKyc ?? null)
+          setPerfilFiscal({
+            dni: usuario.caficultor?.dni,
+            tipoRegistroCaficultor: usuario.caficultor?.tipoRegistroCaficultor,
+            ruc: usuario.caficultor?.ruc,
+            rucCooperativa: usuario.caficultor?.rucCooperativa,
+          })
+        }
+      } catch (e) {
+        toast('Error al cargar datos', 'error')
+        console.error(e)
+      } finally {
+        setLoading(false)
+      }
+    }
+    cargar()
+  }, [caficultorId, isDemo]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Precio del día para el sidebar
+  useEffect(() => {
+    getDoc(doc(db, 'configuration', 'precios'))
+      .then(snap => { if (snap.exists()) setPreciosPergamino(snap.data() as { pergaminoSolKg: number }) })
+      .catch(() => {})
+  }, [])
+
+  return {
+    caficultor, setCaficultor,
+    estadoKyc, setEstadoKyc,
+    perfilFiscal,
+    pedidos, setPedidos,
+    productos, setProductos,
+    calificaciones,
+    muestras, setMuestras,
+    pagos, setPagos,
+    loading,
+    toasts,
+    preciosPergamino,
+    toast,
+    caficultorId,
+    isDemo,
+  }
+}
