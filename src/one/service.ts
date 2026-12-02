@@ -1606,9 +1606,9 @@ export async function cancelarPedidoExpirado(pedidoId: string, adminUid?: string
 
 export async function getMuestrasByNegocio(negocioId: string): Promise<Muestra[]> {
   const q = query(
-    collection(db, 'one_muestras'),
-    where('negocioId', '==', negocioId),
-    orderBy('actualizadoEn', 'desc')
+    collection(db, ONE_COLLECTIONS.MUESTRAS),
+    where('buyerId', '==', negocioId),
+    orderBy('updatedAt', 'desc')
   )
   const snap = await getDocs(q)
   return snap.docs.map(d => ({ id: d.id, ...d.data() } as Muestra))
@@ -1616,28 +1616,91 @@ export async function getMuestrasByNegocio(negocioId: string): Promise<Muestra[]
 
 export async function getMuestrasByCaficultor(caficultorId: string): Promise<Muestra[]> {
   const q = query(
-    collection(db, 'one_muestras'),
+    collection(db, ONE_COLLECTIONS.MUESTRAS),
     where('caficultorId', '==', caficultorId),
-    orderBy('actualizadoEn', 'desc')
+    orderBy('updatedAt', 'desc')
   )
   const snap = await getDocs(q)
   return snap.docs.map(d => ({ id: d.id, ...d.data() } as Muestra))
 }
 
 export async function solicitarMuestra(data: SolicitarMuestraInput): Promise<string> {
+  // GAP-MUE-02: validar límite MUE-02 — máx. 2 muestras activas por empresa
+  const activasSnap = await getDocs(query(
+    collection(db, ONE_COLLECTIONS.MUESTRAS),
+    where('buyerId', '==', data.buyerId),
+    where('estado', 'in', ['solicitada', 'preparando', 'enviada', 'recibida'])
+  ))
+  if (activasSnap.size >= 2) {
+    throw new Error('MUE-02: máximo 2 muestras activas por empresa')
+  }
+
   const now = new Date().toISOString()
-  const ref = await addDoc(collection(db, 'one_muestras'), {
+  // GAP-MUE-06: agregar fechaVencimiento (MUE-05: 15 días desde creación)
+  const fechaVencimiento = new Date(Date.now() + 15 * 24 * 60 * 60 * 1000).toISOString()
+
+  const ref = await addDoc(collection(db, ONE_COLLECTIONS.MUESTRAS), {
     ...data,
     estado: 'solicitada' as const,
-    creadoEn: now,
-    actualizadoEn: now,
+    fechaSolicitud: now,
+    fechaVencimiento,
+    createdAt: now,
+    updatedAt: now,
   })
   return ref.id
 }
 
+// GAP-MUE-07: transiciones de estado válidas (state machine) — iter.26 canonical states
+// Estados terminales listados explícitamente con [] para que el guard rechace con mensaje claro
+const TRANSICIONES_VALIDAS: Partial<Record<import('./types').EstadoMuestra, import('./types').EstadoMuestra[]>> = {
+  solicitada: ['preparando', 'rechazada', 'expirada'],
+  preparando: ['enviada', 'rechazada'],
+  enviada:    ['recibida'],
+  recibida:   ['evaluada', 'descartada'],
+  evaluada:   ['descartada'],
+  // terminales — GAP-MUE-EXPIRADA
+  expirada:   [],
+  rechazada:  [],
+  descartada: [],
+}
+
+// GAP-MUE-05: mapa de timestamps por estado de transición
+const FECHA_POR_ESTADO: Partial<Record<import('./types').EstadoMuestra, string>> = {
+  preparando: 'fechaPreparando',
+  enviada:    'fechaEnviada',
+  recibida:   'fechaRecibida',
+  evaluada:   'fechaEvaluada',
+  expirada:   'fechaVencimiento',
+}
+
 export async function responderMuestra(id: string, respuesta: ResponderMuestraInput): Promise<void> {
-  await updateDoc(doc(db, 'one_muestras', id), {
+  // GAP-MUE-07: validar transición de estado
+  if (respuesta.estado) {
+    const snap = await getDoc(doc(db, ONE_COLLECTIONS.MUESTRAS, id))
+    if (!snap.exists()) throw new Error('Muestra no encontrada')
+    const estadoActual = snap.data()?.estado as import('./types').EstadoMuestra | undefined
+    if (estadoActual) {
+      const permitidos = TRANSICIONES_VALIDAS[estadoActual] ?? []
+      if (!permitidos.includes(respuesta.estado)) {
+        throw new Error(`Transición inválida: ${estadoActual} → ${respuesta.estado}`)
+      }
+    }
+  }
+
+  const now = new Date().toISOString()
+  // GAP-MUE-05: escribir timestamp del estado de transición
+  const campoFecha = respuesta.estado ? FECHA_POR_ESTADO[respuesta.estado] : undefined
+  const extraFecha = campoFecha ? { [campoFecha]: now } : {}
+
+  await updateDoc(doc(db, ONE_COLLECTIONS.MUESTRAS, id), {
     ...respuesta,
-    actualizadoEn: new Date().toISOString(),
+    ...extraFecha,
+    updatedAt: now,
   })
+}
+
+// GAP-MUE-06-RECHAZAR: función dedicada para rechazar una muestra con motivo obligatorio
+export async function rechazarMuestra(id: string, motivo: string): Promise<void> {
+  if (!motivo?.trim()) throw new Error('MUE-06: motivo de rechazo requerido')
+  return responderMuestra(id, { estado: 'rechazada', motivoDeclinacion: motivo.trim() })
 }

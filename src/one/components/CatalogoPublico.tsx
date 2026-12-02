@@ -897,7 +897,7 @@ export const CatalogoPublico: React.FC<CatalogoProps> = ({
               <span style={{ fontSize: 16 }}>⏳</span>
               <div style={{ flex: 1, minWidth: 200 }}>
                 <div style={{ fontSize: 12, fontWeight: 700, color: '#e8b84b', fontFamily: 'var(--tw-font-body)' }}>
-                  Tu cuenta de empresa está en revisión por el equipo de TunayWasi
+                  Completa tu información para comprar al por mayor
                 </div>
                 <div style={{ fontSize: 11, color: 'var(--tw-text-muted)', fontFamily: 'var(--tw-font-body)', marginTop: 2 }}>
                   Mientras tanto puedes explorar el catálogo. Los precios mayoristas (S/kg) y cotizaciones estarán disponibles una vez aprobada tu cuenta.
@@ -1074,7 +1074,9 @@ export const CatalogoPublico: React.FC<CatalogoProps> = ({
                           <div className="sc-notes">{c.notas}</div>
                           <div className="sc-footer">
                             <div>
-                              {c.pricingMode === 'NEGOTIABLE'
+                              {rolUsuario === 'buyer_b2b' && estadoAprobacionB2B === 'PENDING_APPROVAL'
+                                ? <><span className="sc-price" style={{ color: 'var(--tw-text-muted)' }}>🔒 S/—</span><span className="sc-price-sub" style={{ display: 'block', fontSize: 9, color: 'var(--tw-text-muted)', marginTop: 2 }}>Disponible tras aprobación</span></>
+                                : c.pricingMode === 'NEGOTIABLE'
                                 ? <><span className="sc-badge sc-badge-negociable">A negociar</span><span className="sc-price-sub" style={{ display: 'block', fontSize: 9, color: 'var(--tw-text-muted)', marginTop: 2 }}>Ref. S/ {c.precio.toFixed(0)}/kg</span></>
                                 : <><span className="sc-price">S/ {c.precio.toFixed(2)}</span><span className="sc-price-sub"> /kg</span></>
                               }
@@ -1116,7 +1118,9 @@ export const CatalogoPublico: React.FC<CatalogoProps> = ({
                           <div className="sc-notes">{c.notas}</div>
                           <div className="sc-footer">
                             <div>
-                              {c.pricingMode === 'NEGOTIABLE'
+                              {rolUsuario === 'buyer_b2b' && estadoAprobacionB2B === 'PENDING_APPROVAL'
+                                ? <><span className="sc-price" style={{ color: 'var(--tw-text-muted)' }}>🔒 S/—</span><span className="sc-price-sub" style={{ display: 'block', fontSize: 9, color: 'var(--tw-text-muted)', marginTop: 2 }}>Disponible tras aprobación</span></>
+                                : c.pricingMode === 'NEGOTIABLE'
                                 ? <><span className="sc-badge sc-badge-negociable">A negociar</span><span className="sc-price-sub" style={{ display: 'block', fontSize: 9, color: 'var(--tw-text-muted)', marginTop: 2 }}>Ref. S/ {c.precio.toFixed(0)}/kg</span></>
                                 : <><span className="sc-price">S/ {c.precio.toFixed(2)}</span><span className="sc-price-sub"> /kg</span></>
                               }
@@ -1158,7 +1162,9 @@ export const CatalogoPublico: React.FC<CatalogoProps> = ({
                           <div className="sc-notes">{c.notas}</div>
                           <div className="sc-footer">
                             <div>
-                              {c.pricingMode === 'NEGOTIABLE'
+                              {rolUsuario === 'buyer_b2b' && estadoAprobacionB2B === 'PENDING_APPROVAL'
+                                ? <><span className="sc-price" style={{ color: 'var(--tw-text-muted)' }}>🔒 S/—</span><span className="sc-price-sub" style={{ display: 'block', fontSize: 9, color: 'var(--tw-text-muted)', marginTop: 2 }}>Disponible tras aprobación</span></>
+                                : c.pricingMode === 'NEGOTIABLE'
                                 ? <><span className="sc-badge sc-badge-negociable">A negociar</span><span className="sc-price-sub" style={{ display: 'block', fontSize: 9, color: 'var(--tw-text-muted)', marginTop: 2 }}>Ref. S/ {c.precio.toFixed(0)}/kg</span></>
                                 : <><span className="sc-price">S/ {c.precio.toFixed(2)}</span><span className="sc-price-sub"> /kg</span></>
                               }

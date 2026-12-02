@@ -14,7 +14,7 @@ import {
   fetchPagosByCaficultor, fetchReclamosByCaficultor,
   fetchEvidenciasByProducto, crearEvidencia,
   fetchUsuario,
-  getMuestrasByCaficultor, responderMuestra,
+  getMuestrasByCaficultor, responderMuestra, rechazarMuestra,
 } from '../service'
 import { db } from '@/shared/firebase'
 import { FormCobrosCaficultor } from './FormCobrosCaficultor'
@@ -968,6 +968,14 @@ const PortalCaficultor: React.FC<Props> = ({ usuarioId: _usuarioId, caficultorId
   const [productos, setProductos] = useState<ProductoONE[]>([])
   const [calificaciones, setCalificaciones] = useState<CalificacionCaficultor[]>([])
   const [muestras, setMuestras] = useState<import('../types').Muestra[]>([])
+  // GAP-MUE-10: estado del modal de declinación (reemplaza window.prompt)
+  const [declinarModal, setDeclinarModal] = useState<{ muestraId: string } | null>(null)
+  const [declinarMotivo, setDeclinarMotivo] = useState('')
+  const [declinarGuardando, setDeclinarGuardando] = useState(false)
+  // GAP-MUE-CAFICULTOR-WINDOW-PROMPT: estado inline form despacho muestra (reemplaza window.prompt)
+  const [despachoMuestraId, setDespachoMuestraId] = useState<string | null>(null)
+  const [despachoTracking, setDespachoTracking] = useState('')
+  const [despachoAgencia, setDespachoAgencia] = useState('')
   const [loading, setLoading] = useState(true)
   const [accionando, setAccionando] = useState<string | null>(null)
   const [stockEditando, setStockEditando] = useState<string | null>(null)
@@ -3784,36 +3792,98 @@ const PortalCaficultor: React.FC<Props> = ({ usuarioId: _usuarioId, caficultorId
                 </div>
               ) : muestras.map(m => {
                 const badgeColor: Record<string, string> = {
-                  solicitada: '#3b82f6', aprobada: '#22c55e', rechazada: '#ef4444',
-                  enviada: 'var(--tw-terra)', recibida: 'var(--tw-text-muted)'
+                  solicitada:  '#f59e0b',
+                  preparando:  '#eab308',
+                  enviada:     '#8faf8a',
+                  recibida:    'var(--tw-terra)',
+                  evaluada:    '#8b5cf6',
+                  expirada:    '#888',
+                  rechazada:   '#ef4444',
+                  descartada:  '#888',
+                }
+                // GAP-MUE-13: etiquetas caficultor orientadas al usuario — iter.26 canonical states
+                const estadoLabelCaf: Record<string, string> = {
+                  solicitada:  '🆕 Nueva solicitud',
+                  preparando:  '📦 En preparación',
+                  enviada:     '🚚 Enviada',
+                  recibida:    '☕ Recibida',
+                  evaluada:    '📝 Evaluada',
+                  expirada:    '⌛ Expirada',
+                  rechazada:   '✕ Rechazada',
+                  descartada:  '🗑 Descartada',
                 }
                 return (
                   <div key={m.id} style={{ background: 'var(--tw-card2)', borderRadius: 12, padding: '14px 16px', marginBottom: 10, border: '1px solid var(--tw-border)' }}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 8 }}>
                       <div>
-                        <div style={{ fontSize: 14, fontWeight: 700, color: 'var(--tw-text)' }}>{m.negocioNombre}</div>
-                        <div style={{ fontSize: 12, color: 'var(--tw-text-muted)', marginTop: 2 }}>{m.productoNombre} · {m.cantidadGramos}g</div>
-                        {m.motivoSolicitud && <div style={{ fontSize: 12, color: 'var(--tw-text-muted)', marginTop: 2, fontStyle: 'italic' }}>"{m.motivoSolicitud}"</div>}
+                        <div style={{ fontSize: 14, fontWeight: 700, color: 'var(--tw-text)' }}>{m.buyerNombre}</div>
+                        <div style={{ fontSize: 12, color: 'var(--tw-text-muted)', marginTop: 2 }}>{m.loteNombre} · {m.pesoGramos}g</div>
+                        {m.notaComprador && <div style={{ fontSize: 12, color: 'var(--tw-text-muted)', marginTop: 2, fontStyle: 'italic' }}>"{m.notaComprador}"</div>}
                       </div>
                       <span style={{ fontSize: 11, fontWeight: 700, padding: '3px 10px', borderRadius: 20, background: (badgeColor[m.estado] ?? '#888') + '22', color: badgeColor[m.estado] ?? '#888', border: `1px solid ${badgeColor[m.estado] ?? '#888'}44` }}>
-                        {m.estado}
+                        {estadoLabelCaf[m.estado] ?? m.estado}
                       </span>
                     </div>
                     {m.estado === 'solicitada' && (
                       <div style={{ display: 'flex', gap: 8, marginTop: 8 }}>
-                        <button onClick={() => responderMuestra(m.id, { estado: 'aprobada' }).then(() => getMuestrasByCaficultor(caficultorId).then(setMuestras))} style={{ flex: 1, padding: '7px 0', borderRadius: 8, background: 'var(--tw-sage)', color: '#fff', border: 'none', fontSize: 12, fontWeight: 700, cursor: 'pointer' }}>
-                          ✓ Aprobar
+                        <button onClick={() => responderMuestra(m.id, { estado: 'preparando' }).then(() => getMuestrasByCaficultor(caficultorId).then(setMuestras))} style={{ flex: 1, padding: '7px 0', borderRadius: 8, background: 'var(--tw-sage)', color: '#fff', border: 'none', fontSize: 12, fontWeight: 700, cursor: 'pointer' }}>
+                          ✓ Aceptar
                         </button>
-                        <button onClick={() => { const motivo = window.prompt('Motivo de rechazo:'); if (motivo) responderMuestra(m.id, { estado: 'rechazada', motivoRechazo: motivo }).then(() => getMuestrasByCaficultor(caficultorId).then(setMuestras)) }} style={{ flex: 1, padding: '7px 0', borderRadius: 8, background: 'var(--tw-error, #c95a4b)', color: '#fff', border: 'none', fontSize: 12, fontWeight: 700, cursor: 'pointer' }}>
-                          ✕ Rechazar
+                        {/* GAP-MUE-10: botón declinar abre modal inline en lugar de window.prompt() */}
+                        <button
+                          onClick={() => { setDeclinarModal({ muestraId: m.id }); setDeclinarMotivo('') }}
+                          style={{ flex: 1, padding: '7px 0', borderRadius: 8, background: 'var(--tw-error, #c95a4b)', color: '#fff', border: 'none', fontSize: 12, fontWeight: 700, cursor: 'pointer' }}
+                        >
+                          ✕ Declinar
                         </button>
                       </div>
                     )}
-                    {m.estado === 'aprobada' && (
+                    {m.estado === 'preparando' && (
                       <div style={{ marginTop: 8 }}>
-                        <button onClick={() => { const codigo = window.prompt('Código de tracking:'); const agencia = window.prompt('Agencia (OLVA, Shalom, Serpost...)'); if (codigo && agencia) responderMuestra(m.id, { estado: 'enviada', codigoTracking: codigo, agenciaEnvio: agencia }).then(() => getMuestrasByCaficultor(caficultorId).then(setMuestras)) }} style={{ width: '100%', padding: '7px 0', borderRadius: 8, background: 'var(--tw-terra)', color: '#fff', border: 'none', fontSize: 12, fontWeight: 700, cursor: 'pointer' }}>
-                          📦 Registrar envío
-                        </button>
+                        {/* GAP-MUE-CAFICULTOR-WINDOW-PROMPT: inline form reemplaza window.prompt */}
+                        {despachoMuestraId === m.id ? (
+                          <div style={{ background: 'var(--tw-card)', border: '1.5px solid var(--tw-terra)', borderRadius: 10, padding: '12px 14px' }}>
+                            <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--tw-text-muted)', textTransform: 'uppercase', letterSpacing: '.07em', marginBottom: 6 }}>Registrar despacho</div>
+                            <input
+                              type="text"
+                              placeholder="Código de tracking"
+                              value={despachoTracking}
+                              onChange={e => setDespachoTracking(e.target.value)}
+                              style={{ width: '100%', padding: '8px 10px', borderRadius: 8, border: '1px solid var(--tw-border)', background: 'var(--tw-card2)', color: 'var(--tw-text)', fontSize: 12, boxSizing: 'border-box', marginBottom: 8 }}
+                            />
+                            <input
+                              type="text"
+                              placeholder="Agencia (OLVA, Shalom, Serpost…)"
+                              value={despachoAgencia}
+                              onChange={e => setDespachoAgencia(e.target.value)}
+                              style={{ width: '100%', padding: '8px 10px', borderRadius: 8, border: '1px solid var(--tw-border)', background: 'var(--tw-card2)', color: 'var(--tw-text)', fontSize: 12, boxSizing: 'border-box', marginBottom: 8 }}
+                            />
+                            <div style={{ display: 'flex', gap: 8 }}>
+                              <button
+                                onClick={async () => {
+                                  if (!despachoTracking.trim() || !despachoAgencia.trim()) return
+                                  await responderMuestra(m.id, { estado: 'enviada', codigoTracking: despachoTracking.trim(), agenciaEnvio: despachoAgencia.trim() })
+                                  setDespachoMuestraId(null); setDespachoTracking(''); setDespachoAgencia('')
+                                  getMuestrasByCaficultor(caficultorId).then(setMuestras)
+                                }}
+                                disabled={!despachoTracking.trim() || !despachoAgencia.trim()}
+                                style={{ flex: 2, padding: '7px 0', borderRadius: 8, background: despachoTracking.trim() && despachoAgencia.trim() ? 'var(--tw-terra)' : '#444', color: '#fff', border: 'none', fontSize: 12, fontWeight: 700, cursor: despachoTracking.trim() && despachoAgencia.trim() ? 'pointer' : 'not-allowed' }}
+                              >
+                                📦 Confirmar despacho
+                              </button>
+                              <button
+                                onClick={() => { setDespachoMuestraId(null); setDespachoTracking(''); setDespachoAgencia('') }}
+                                style={{ flex: 1, padding: '7px 0', borderRadius: 8, border: '1px solid var(--tw-border)', background: 'transparent', color: 'var(--tw-text-muted)', fontSize: 12, fontWeight: 600, cursor: 'pointer' }}
+                              >
+                                Cancelar
+                              </button>
+                            </div>
+                          </div>
+                        ) : (
+                          <button onClick={() => { setDespachoMuestraId(m.id); setDespachoTracking(''); setDespachoAgencia('') }} style={{ width: '100%', padding: '7px 0', borderRadius: 8, background: 'var(--tw-terra)', color: '#fff', border: 'none', fontSize: 12, fontWeight: 700, cursor: 'pointer' }}>
+                            📦 Registrar despacho
+                          </button>
+                        )}
                       </div>
                     )}
                     {m.estado === 'enviada' && (
@@ -4010,6 +4080,55 @@ const PortalCaficultor: React.FC<Props> = ({ usuarioId: _usuarioId, caficultorId
           </div>
         )
       })()}
+
+      {/* GAP-MUE-10: Modal de declinación — reemplaza window.prompt() */}
+      {declinarModal && (
+        <div style={{ position: 'fixed', inset: 0, zIndex: 500, background: 'rgba(0,0,0,0.85)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 20 }} onClick={() => setDeclinarModal(null)}>
+          <div style={{ background: 'var(--tw-card)', borderRadius: 16, padding: '28px 28px 24px', maxWidth: 420, width: '100%', border: '1px solid var(--tw-border)', fontFamily: 'Montserrat, sans-serif' }} onClick={e => e.stopPropagation()}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
+              <h3 style={{ margin: 0, fontSize: 17, color: 'var(--tw-text)', fontWeight: 700 }}>Declinar muestra</h3>
+              <button onClick={() => setDeclinarModal(null)} style={{ background: 'none', border: 'none', color: 'var(--tw-text-muted)', fontSize: 20, cursor: 'pointer', padding: 0, lineHeight: 1 }}>×</button>
+            </div>
+            <p style={{ margin: '0 0 12px', fontSize: 13, color: 'var(--tw-text-muted)' }}>
+              Indica el motivo por el que no puedes enviar esta muestra. El comprador lo verá.
+            </p>
+            <textarea
+              value={declinarMotivo}
+              onChange={e => setDeclinarMotivo(e.target.value)}
+              placeholder="Ej: No tenemos stock disponible de este lote actualmente"
+              rows={3}
+              style={{ width: '100%', padding: '10px 12px', borderRadius: 8, border: '1px solid var(--tw-border)', background: 'var(--tw-card2)', color: 'var(--tw-text)', fontSize: 13, resize: 'none', boxSizing: 'border-box', marginBottom: 16 }}
+            />
+            <div style={{ fontSize: 11, color: declinarMotivo.trim().length >= 10 ? 'var(--tw-text-muted)' : '#ef4444', marginBottom: 12 }}>
+              {declinarMotivo.trim().length}/10 caracteres mínimos
+            </div>
+            <div style={{ display: 'flex', gap: 10 }}>
+              <button onClick={() => setDeclinarModal(null)} style={{ flex: 1, padding: '10px', borderRadius: 8, border: '1px solid var(--tw-border)', background: 'none', color: 'var(--tw-text-muted)', fontSize: 13, fontWeight: 600, cursor: 'pointer' }}>
+                Cancelar
+              </button>
+              <button
+                disabled={declinarMotivo.trim().length < 10 || declinarGuardando}
+                onClick={async () => {
+                  if (declinarMotivo.trim().length < 10) return
+                  setDeclinarGuardando(true)
+                  try {
+                    await rechazarMuestra(declinarModal.muestraId, declinarMotivo.trim())
+                    const updated = await getMuestrasByCaficultor(caficultorId)
+                    setMuestras(updated)
+                    setDeclinarModal(null)
+                    setDeclinarMotivo('')
+                  } finally {
+                    setDeclinarGuardando(false)
+                  }
+                }}
+                style={{ flex: 2, padding: '10px', borderRadius: 8, border: 'none', background: declinarMotivo.trim().length >= 10 ? 'var(--tw-error, #c95a4b)' : '#444', color: '#fff', fontSize: 13, fontWeight: 700, cursor: declinarMotivo.trim().length >= 10 ? 'pointer' : 'not-allowed', opacity: declinarGuardando ? 0.7 : 1 }}
+              >
+                {declinarGuardando ? 'Guardando…' : '✕ Confirmar declinación'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Modal despacho por agencia */}
       {modalDespacho && (

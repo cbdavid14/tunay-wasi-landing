@@ -812,41 +812,83 @@ export interface CreateReposicionInput {
 }
 
 // ─── Muestras ────────────────────────────────────────────────────────────────
-
-export type EstadoMuestra = 'solicitada' | 'aprobada' | 'rechazada' | 'enviada' | 'recibida'
+// Estados canónicos §10c business-rules / f14-muestras.md iter.26
+// Mapeo desde vocabulario anterior: pendiente→solicitada, despachada→enviada,
+// catada/ofertada→evaluada, declinada→rechazada, +expirada
+export type EstadoMuestra = 'solicitada' | 'preparando' | 'enviada' | 'recibida' | 'evaluada' | 'expirada' | 'rechazada' | 'descartada'
 
 export interface Muestra {
   id: string
-  productoId: string
-  productoNombre: string
+  // Empresa compradora (B2B) — GAP-MUE-FIELD-02: usar buyerId/buyerNombre (spec iter.26)
+  buyerId: string
+  buyerNombre: string
+  buyerContacto?: string
+  // Caficultor
   caficultorId: string
   caficultorNombre: string
-  negocioId: string
-  negocioNombre: string
-  cantidadGramos: number
-  motivoSolicitud?: string
-  motivoRechazo?: string
+  finca?: string
+  region?: string
+  // Lote
+  loteId: string
+  loteNombre: string
+  variedad?: string
+  proceso?: string
+  // Detalles de la muestra
+  formato?: string               // 'verde' | 'tostado'
+  pesoGramos: number
+  notaComprador?: string
+  motivoDeclinacion?: string
+  agenciaPreferida?: string
+  direccionDestino?: string
+  // Envío
   codigoTracking?: string
   agenciaEnvio?: string
+  // Estado
   estado: EstadoMuestra
-  creadoEn: string
-  actualizadoEn: string
+  // Fechas
+  fechaSolicitud?: string
+  fechaPreparando?: string
+  fechaEnviada?: string
+  fechaRecibida?: string
+  fechaEvaluada?: string
+  fechaVencimiento?: string
+  // Catación
+  cataPuntajeSca?: number
+  cataNotes?: string
+  ofertaId?: string
+  // Timestamps Firestore
+  createdAt: string
+  updatedAt: string
 }
 
 export interface SolicitarMuestraInput {
-  productoId: string
-  productoNombre: string
+  loteId: string
+  loteNombre: string
   caficultorId: string
   caficultorNombre: string
-  negocioId: string
-  negocioNombre: string
-  cantidadGramos: number
-  motivoSolicitud?: string
+  // GAP-MUE-FIELD-02: buyerId/buyerNombre (spec iter.26, antes empresaId/empresaNombre)
+  buyerId: string
+  buyerNombre: string
+  // GAP-MUE-14: contacto de la empresa (nombre del representante + cargo)
+  buyerContacto?: string
+  pesoGramos: number
+  notaComprador?: string
+  agenciaPreferida?: string
+  direccionDestino?: string
+  formato?: string
 }
 
 export interface ResponderMuestraInput {
   estado: EstadoMuestra
-  motivoRechazo?: string
+  motivoDeclinacion?: string
+  // GAP-MUE-09: campo canónico en código es 'codigoTracking' (más descriptivo).
+  // El schema doc f14-muestras.md usa 'tracking' — doc actualizado para alinearse al código.
   codigoTracking?: string
   agenciaEnvio?: string
+  // Campos de catación (B2B → catada)
+  cataPuntajeSca?: number
+  cataNotes?: string
+  ofertaId?: string
+  // Timestamps opcionales que el llamador puede incluir
+  fechaRecibida?: string
 }

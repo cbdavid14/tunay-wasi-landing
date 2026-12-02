@@ -47,6 +47,7 @@ export const ONE_COLLECTIONS = {
   MENUS: 'one_menus',
   MENSAJES: 'one_mensajes',
   UBIGEOS: 'ubigeos',
+  MUESTRAS: 'one_muestras',
   COTIZACIONES: 'one_cotizaciones',
   PAGOS_CAFICULTOR: 'one_pagos_caficultor',
   EVIDENCIAS: 'one_evidencias',

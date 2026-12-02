@@ -1,20 +1,14 @@
 // TunayWasi ONE — operaciones de autenticación
 import {
-  createUserWithEmailAndPassword,
   signInWithEmailAndPassword,
   signOut,
   sendPasswordResetEmail,
-  sendEmailVerification,
-  updateProfile,
   GoogleAuthProvider,
   signInWithPopup,
-  deleteUser,
-  type User,
 } from 'firebase/auth'
 import { auth } from '@/shared/firebase'
 import { navigate } from '@/router'
 import { crearUsuario, fetchUsuario } from './service'
-import { liberarDocumentos, reservarDocumentos } from './documentos'
 import type { CreateUsuarioInput, RolONE } from './types'
 
 const GOOGLE_PENDING_KEY = 'one_google_pending_registro'
@@ -79,97 +73,9 @@ export async function completarRegistroGoogle(
   await crearUsuario(uid, input)
 }
 
-// REG-01/02: reserva DNI/RUC justo después de crear la cuenta Auth. Si está duplicado,
-// borra la cuenta recién creada (no queda usuario huérfano) y relanza el error.
-async function reservarOBorrarCuenta(user: User, rol: RolONE, documentos: string[]): Promise<void> {
-  if (!documentos.length) return
-  try {
-    await reservarDocumentos(user.uid, rol, documentos)
-  } catch (e) {
-    await deleteUser(user).catch(() => {})
-    throw e
-  }
-}
-
-export async function registrar(
-  email: string,
-  password: string,
-  nombre: string,
-  rol: RolONE = 'buyer_b2b',
-  documentos: string[] = []
-): Promise<void> {
-  const cred = await createUserWithEmailAndPassword(auth, email, password)
-  await reservarOBorrarCuenta(cred.user, rol, documentos)
-  // Firestore rechaza campos `undefined`: antes `negocio: undefined` para B2C hacía fallar TODO alta
-  // de persona por email, DESPUÉS de crear la cuenta Auth y reservar el DNI (quedaban huérfanos).
-  const input: CreateUsuarioInput = {
-    uid: cred.user.uid,
-    rol,
-    nombre,
-    email,
-    ...(rol === 'buyer_b2b' ? {
-      negocio: { nombreLocal: '', distritoLocal: '', etapa: 'planificando', pedidoIds: [] },
-    } : {}),
-  }
-  try {
-    await updateProfile(cred.user, { displayName: nombre })
-    await crearUsuario(cred.user.uid, input)
-  } catch (e) {
-    // Rollback: liberar DNI/RUC reservados y borrar la cuenta Auth recién creada
-    await liberarDocumentos(documentos)
-    await deleteUser(cred.user).catch(() => {})
-    throw e
-  }
-  await sendEmailVerification(cred.user).catch(() => {})   // no bloquea el alta
-}
-
-export async function registrarCaficultor(
-  email: string,
-  password: string,
-  nombre: string,
-  datos: {
-    region: string
-    distrito: string
-    altitudMsnm: number
-    kgDisponibles: number
-    variedadPrincipal: string
-    telefono: string
-    fotoUrl?: string
-    fotoDniUrl?: string
-    fotoSelfieUrl?: string
-  },
-  documentos: string[] = []
-): Promise<void> {
-  const cred = await createUserWithEmailAndPassword(auth, email, password)
-  await reservarOBorrarCuenta(cred.user, 'seller', documentos)
-  const input: CreateUsuarioInput = {
-    uid: cred.user.uid,
-    rol: 'seller',
-    nombre,
-    email,
-    caficultor: {
-      region: datos.region,
-      distrito: datos.distrito,
-      altitudMsnm: datos.altitudMsnm,
-      historia: '',
-      foto: datos.fotoUrl ?? '',
-      activo: false,
-    },
-    estadoKyc: 'PENDING_REVIEW' as const,
-    ...(datos.fotoDniUrl ? {
-      fotoDniUrl: datos.fotoDniUrl,
-      fotoSelfieUrl: datos.fotoSelfieUrl ?? '',
-    } : {}),
-  }
-  try {
-    await updateProfile(cred.user, { displayName: nombre })
-    await crearUsuario(cred.user.uid, input)
-  } catch (e) {
-    await liberarDocumentos(documentos)
-    await deleteUser(cred.user).catch(() => {})
-    throw e
-  }
-}
+// AUTH-05 fix: registrar(), registrarCaficultor() y reservarOBorrarCuenta() usan email/contraseña,
+// flujo eliminado en iter.26. Funciones removidas. Solo quedan: loginConGoogle, completarRegistroGoogle,
+// login (helper interno), logout, cerrarSesion, resetPassword, asegurarUsuarioONE.
 
 export async function login(email: string, password: string): Promise<void> {
   await signInWithEmailAndPassword(auth, email, password)

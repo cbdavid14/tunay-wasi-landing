@@ -77,18 +77,26 @@
       // Escritura: el usuario no puede cambiar rol, scoreConfianza ni aprobación.
       match /one_usuarios/{uid} {
         function esDueno() { return request.auth != null && request.auth.uid == uid; }
+        // KYC-P09: usar diff() sobre el sub-objeto empresa para detectar cambios en campos anidados.
+        // keys() y affectedKeys() solo devuelven claves de primer nivel; la notación de punto
+        // ('empresa.estadoAprobacion') no funciona para detectar subcampos → usar diff() sobre empresa.
         function camposEscrituraSeguros() {
+          let camposDiffEmpresa = request.resource.data.get('empresa', {})
+                                    .diff(resource.data.get('empresa', {}))
+                                    .affectedKeys();
           return !request.resource.data.diff(resource.data).affectedKeys()
             .hasAny(['rol', 'scoreConfianza', 'totalCalificaciones',
-                     'empresa.estadoAprobacion', 'empresa.aprobadoPor',
-                     'empresa.aprobadoAt', 'empresa.motivoRechazo',
-                     'fotoDniUrl', 'fotoSelfieUrl', 'fcmTokens']);
+                     'fotoDniUrl', 'fotoSelfieUrl', 'fcmTokens'])
+            && !camposDiffEmpresa.hasAny(['estadoAprobacion', 'aprobadoPor',
+                                          'aprobadoAt', 'motivoRechazo']);
         }
         // get: dueño, admin, o perfil seller sin datos KYC (catálogo público)
         allow get: if esDueno() || esAdminVerificado() ||
                       (resource.data.rol == 'seller' &&
                        !resource.data.keys().hasAny(['fotoDniUrl', 'fotoSelfieUrl']));
-        allow list: if request.auth != null;
+        // SEC-01: solo el admin puede listar toda la colección. Nunca allow list sin restricción
+        // porque expone PII (DNI, fotos KYC, tokens FCM) de todos los usuarios.
+        allow list: if esAdminVerificado();
         // KYC (F-03): el dueño solo puede quedar "en revisión"; nunca aprobarse ni activarse.
         function kycDelDueno() {
           let nuevo = request.resource.data;
@@ -112,11 +120,14 @@
                  getAfter(revision).data.uid == uid &&
                  getAfter(revision).data.resultado == (nuevo.estadoKyc == 'ACTIVO' ? 'APROBADO' : 'RECHAZADO');
         }
+        // KYC-P09: allow create verifica campos anidados de empresa con .get(...).keys().hasAny()
+        // en lugar de notación de punto que no funciona en keys() de primer nivel.
         allow create: if esDueno() &&
                          request.resource.data.uid == uid &&
                          !request.resource.data.keys().hasAny(
-                           ['scoreConfianza', 'totalCalificaciones',
-                            'empresa.estadoAprobacion', 'empresa.aprobadoPor']) &&
+                           ['scoreConfianza', 'totalCalificaciones']) &&
+                         !request.resource.data.get('empresa', {}).keys().hasAny(
+                           ['estadoAprobacion', 'aprobadoPor', 'aprobadoAt', 'motivoRechazo']) &&
                          (request.resource.data.get('rol', '') != 'admin' || esAdminVerificado()) &&
                          kycDelDueno();
         allow update: if (esDueno() && camposEscrituraSeguros() && kycDelDueno()) || decisionKycDelAdmin();
@@ -207,52 +218,54 @@
       match /one_reclamos/{id} {
         allow create: if request.auth != null &&
                          request.resource.data.negocioId == request.auth.uid;
-        allow read: if request.auth != null &&
-                       (resource.data.negocioId == request.auth.uid ||
-                        resource.data.caficultorId == request.auth.uid);
-        allow update, delete: if request.auth != null &&
-                                  request.auth.token.email.matches('.*@tunaywasi\\.pe');
-      }
-
-      // ── one_cotizaciones ─────────────────────────────────────────────────────
-
-      match /one_cotizaciones/{cotizacionId} {
-        allow create: if request.auth != null &&
-                         request.resource.data.negocioId == request.auth.uid;
+        // SEC-03: admin puede leer reclamos. Usar esAdminVerificado() en lugar de email pattern
+        // sin email_verified — evita escalada de privilegios con email no verificado.
         allow read: if request.auth != null &&
                        (resource.data.negocioId == request.auth.uid ||
                         resource.data.caficultorId == request.auth.uid ||
-                        request.auth.token.email.matches('.*@tunaywasi\\.pe') ||
-                        request.auth.token.email == 'tunaywasi@gmail.com');
+                        esAdminVerificado());
+        allow update, delete: if esAdminVerificado();
+      }
+
+      // ── one_cotizaciones ─────────────────────────────────────────────────────
+      // SEC-26: solo buyer_b2b con empresa.estadoAprobacion == APPROVED puede crear.
+      // SEC-03: usar esAdminVerificado() en lugar de email pattern sin email_verified.
+      match /one_cotizaciones/{cotizacionId} {
+        // SEC-26: OFR-01 — el negocioId del documento debe ser el UID del comprador
+        // y el comprador debe estar APPROVED. Requiere un get() adicional.
+        allow create: if request.auth != null
+                         && request.resource.data.negocioId == request.auth.uid
+                         && get(/databases/$(database)/documents/one_usuarios/$(request.auth.uid))
+                              .data.get('empresa', {}).get('estadoAprobacion', '') == 'APPROVED';
+        // SEC-03: leer: buyer (negocioId), seller (caficultorId) o admin verificado.
+        allow read: if request.auth != null &&
+                       (resource.data.negocioId == request.auth.uid ||
+                        resource.data.caficultorId == request.auth.uid ||
+                        esAdminVerificado());
+        // Actualizar: buyer o seller pueden negociar; admin siempre.
         allow update: if request.auth != null &&
                          (resource.data.negocioId == request.auth.uid ||
                           resource.data.caficultorId == request.auth.uid ||
-                          request.auth.token.email.matches('.*@tunaywasi\\.pe') ||
-                          request.auth.token.email == 'tunaywasi@gmail.com');
-        allow delete: if request.auth != null &&
-                         (request.auth.token.email.matches('.*@tunaywasi\\.pe') ||
-                          request.auth.token.email == 'tunaywasi@gmail.com');
+                          esAdminVerificado());
+        // Eliminar: solo admin verificado.
+        allow delete: if esAdminVerificado();
       }
 
       // ── one_documentos — índice de unicidad DNI/RUC (REG-01 → REG-03) ───────
       // Clave = DNI_B2C_<8>, DNI_SELLER_<8> o RUC_<11>. El RUC de cooperativa no se indexa.
       // create solo si la clave NO existe → unicidad atómica. update solo por el mismo dueño
       // (reintentos idempotentes). Sin lectura pública: no se puede consultar si un DNI existe.
+      // SEC-03: usar esAdminVerificado() en lugar de esAdmin() local sin email_verified.
       match /one_documentos/{clave} {
         function camposValidos() {
           return request.resource.data.keys().hasOnly(['uid', 'rol', 'tipo', 'createdAt']) &&
                  request.resource.data.uid == request.auth.uid;
         }
-        function esAdmin() {
-          return request.auth != null &&
-                 (request.auth.token.email.matches('.*@tunaywasi\\.pe') ||
-                  request.auth.token.email == 'tunaywasi@gmail.com');
-        }
         allow create: if request.auth != null && camposValidos() &&
                          clave.matches('^(DNI_B2C_[0-9]{8}|DNI_SELLER_[0-9]{8}|RUC_(10|15|17|20)[0-9]{9})$');
         allow update: if request.auth != null && resource.data.uid == request.auth.uid && camposValidos();
-        allow delete: if (request.auth != null && resource.data.uid == request.auth.uid) || esAdmin();
-        allow read: if esAdmin();
+        allow delete: if (request.auth != null && resource.data.uid == request.auth.uid) || esAdminVerificado();
+        allow read: if esAdminVerificado();
       }
 
       // ── Analytics propia (src/one/analytics.ts) — iter.16 ─────────────────────────
@@ -292,6 +305,32 @@
       match /ubigeos/{id} {
         allow read: if true;
         allow write: if false;
+      }
+
+      // ── SEC-25: one_muestras — F-14 Muestras B2B ────────────────────────────
+      // GAP-MUE-03: colección protegida por rol (empresaId = B2B, caficultorId = caficultor).
+      // Creación: solo el B2B con empresaId == uid puede crear.
+      // Lectura: B2B (empresaId) o caficultor (caficultorId) del documento, o admin.
+      // Actualización: caficultor solo campos de envío/estado; B2B solo campos de recepción/catación.
+      // Eliminación: nunca (registro permanente de auditoría).
+      match /one_muestras/{id} {
+        allow read: if request.auth != null &&
+                       (resource.data.empresaId == request.auth.uid ||
+                        resource.data.caficultorId == request.auth.uid ||
+                        esAdminVerificado());
+        allow create: if request.auth != null &&
+                         request.resource.data.empresaId == request.auth.uid;
+        allow update: if request.auth != null &&
+                         ((resource.data.caficultorId == request.auth.uid &&
+                           request.resource.data.diff(resource.data).affectedKeys()
+                             .hasOnly(['estado', 'agenciaEnvio', 'codigoTracking',
+                                       'fechaPreparando', 'fechaEnviada', 'motivoDeclinacion', 'updatedAt'])) ||
+                          (resource.data.empresaId == request.auth.uid &&
+                           request.resource.data.diff(resource.data).affectedKeys()
+                             .hasOnly(['estado', 'fechaRecibida', 'cataPuntajeSca', 'cataNotes',
+                                       'ofertaId', 'fechaEvaluada', 'updatedAt'])) ||
+                          esAdminVerificado());
+        allow delete: if false;
       }
 
       match /{document=**} {

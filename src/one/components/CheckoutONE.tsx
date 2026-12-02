@@ -392,6 +392,7 @@ const Paso1Form: React.FC<Paso1Props> = ({
   const tarifaFijaDomicilio = logPrincipal?.tarifaFijaDomicilioSoles ?? 0
 
   const hayAgencias = agenciasDisponibles.length > 0
+  // CHK-B2B-01: B2B PENDING puede avanzar desde Paso 1 (carrito); el aviso aparece en Paso 2 (pago)
   const canContinue = lineas.length > 0
     && direccionEntrega.trim().length > 3
     && nombreLocal.trim().length > 0
@@ -820,11 +821,22 @@ interface Paso2FormProps {
   cargando: boolean
   error: string | null
   isDemo: boolean
+  // CHK-B2B-03: campos fiscales B2B en paso de pago
+  esB2b?: boolean
+  b2bAprobado?: boolean
+  rucEmpresa?: string | null
+  razonSocialEmpresa?: string | null
+  tipoComprobante?: 'factura' | 'boleta'
+  onTipoComprobanteChange?: (t: 'factura' | 'boleta') => void
+  numeroOC?: string
+  onNumeroOCChange?: (v: string) => void
 }
 
 const Paso2Form: React.FC<Paso2FormProps> = ({
   totalCents, metodoPago, onMetodoChange, onVoucherSubido,
   onNext, onBack, cargando, error, isDemo,
+  esB2b, b2bAprobado, rucEmpresa, razonSocialEmpresa,
+  tipoComprobante, onTipoComprobanteChange, numeroOC, onNumeroOCChange,
 }) => {
   const fileRef = useRef<HTMLInputElement>(null)
   const [voucherPreview, setVoucherPreview] = useState<string | null>(null)
@@ -868,9 +880,11 @@ const Paso2Form: React.FC<Paso2FormProps> = ({
   // PAY-02: Voucher requerido para ambos métodos — sin voucher no hay pedido
   // Para Yape: requiere haber confirmado el pago Y subido el voucher
   // Para transferencia: voucher obligatorio
-  const puedeConfirmar = metodoPago === 'yape'
+  // CHK-B2B-02: B2B PENDING no puede confirmar pedido
+  const b2bBloquea = !!(esB2b && !b2bAprobado)
+  const puedeConfirmar = !b2bBloquea && (metodoPago === 'yape'
     ? yapePagado && !!(voucherUrl) && !subiendoArchivo
-    : !!(voucherUrl) && !subiendoArchivo
+    : !!(voucherUrl) && !subiendoArchivo)
 
   return (
     <div>
@@ -930,6 +944,61 @@ const Paso2Form: React.FC<Paso2FormProps> = ({
           })}
         </div>
       </div>
+
+      {/* CHK-B2B-03: campos fiscales B2B en paso de pago — solo para B2B APPROVED */}
+      {esB2b && b2bAprobado && (
+        <div style={{ padding: '20px 24px', background: 'var(--tw-card)', border: '1px solid var(--tw-border)', borderRadius: 12, marginBottom: 24 }}>
+          <p style={{ margin: '0 0 16px', fontSize: 11, fontWeight: 700, color: 'var(--tw-text-muted)', textTransform: 'uppercase', letterSpacing: '0.08em' }}>Datos de facturación B2B</p>
+          {/* Aviso si faltan datos fiscales */}
+          {(!rucEmpresa || !razonSocialEmpresa) && (
+            <div style={{ marginBottom: 14, padding: '10px 14px', borderRadius: 8, background: 'rgba(239,68,68,.08)', border: '1px solid rgba(239,68,68,.3)' }}>
+              <p style={{ margin: 0, fontSize: 12, color: 'var(--tw-error)', fontFamily: 'Montserrat, sans-serif' }}>
+                Completa tu RUC y razón social en Configuración antes de confirmar el pedido.
+              </p>
+            </div>
+          )}
+          {/* RUC y razón social (solo lectura — vienen del perfil) */}
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 2fr', gap: 12, marginBottom: 14 }}>
+            <div>
+              <Label>RUC</Label>
+              <div style={{ padding: '12px 14px', borderRadius: 8, border: `1px solid ${!rucEmpresa ? 'rgba(239,68,68,.5)' : 'var(--tw-border)'}`, background: 'var(--tw-bg)', fontSize: 13, color: !rucEmpresa ? 'var(--tw-error)' : 'var(--tw-text)', fontFamily: 'JetBrains Mono, monospace' }}>
+                {rucEmpresa ?? '—'}
+              </div>
+            </div>
+            <div>
+              <Label>Razón Social</Label>
+              <div style={{ padding: '12px 14px', borderRadius: 8, border: `1px solid ${!razonSocialEmpresa ? 'rgba(239,68,68,.5)' : 'var(--tw-border)'}`, background: 'var(--tw-bg)', fontSize: 13, color: !razonSocialEmpresa ? 'var(--tw-error)' : 'var(--tw-text)' }}>
+                {razonSocialEmpresa ?? '—'}
+              </div>
+            </div>
+          </div>
+          {/* Número de OC opcional */}
+          <div style={{ marginBottom: 14 }}>
+            <Label>Nº Orden de Compra (opcional)</Label>
+            <Field
+              value={numeroOC ?? ''}
+              onChange={e => onNumeroOCChange?.(e.target.value)}
+              placeholder="OC-2026-001"
+              maxLength={40}
+            />
+          </div>
+          {/* Tipo de comprobante */}
+          <div>
+            <Label>Comprobante</Label>
+            <div style={{ display: 'flex', gap: 10 }}>
+              {(['factura', 'boleta'] as const).map(t => (
+                <button key={t} type="button" onClick={() => onTipoComprobanteChange?.(t)}
+                  style={{ flex: 1, padding: '10px 0', borderRadius: 8, border: `1px solid ${tipoComprobante === t ? 'var(--tw-terra)' : 'var(--tw-border)'}`, background: tipoComprobante === t ? 'var(--tw-terra)' : 'transparent', color: tipoComprobante === t ? '#fff' : 'var(--tw-text-muted)', fontSize: 12, fontWeight: 700, cursor: 'pointer', textTransform: 'capitalize' }}>
+                  {t === 'factura' ? '🧾 Factura electrónica' : '📄 Boleta'}
+                </button>
+              ))}
+            </div>
+            {tipoComprobante === 'factura' && (
+              <p style={{ margin: '8px 0 0', fontSize: 11, color: 'var(--tw-text-muted)' }}>Se emitirá a {razonSocialEmpresa ?? 'tu empresa'} · RUC {rucEmpresa ?? '—'}</p>
+            )}
+          </div>
+        </div>
+      )}
 
       {/* ── YAPE ── */}
       {metodoPago === 'yape' && (
@@ -1157,9 +1226,15 @@ const Paso2Form: React.FC<Paso2FormProps> = ({
           {cargando ? 'Confirmando pedido...' : 'Confirmar pedido →'}
         </PrimaryBtn>
       )}
-      {metodoPago === 'transferencia' && !puedeConfirmar && (
+      {/* CHK-B2B-02: B2B PENDING → botón Confirmar visible pero deshabilitado */}
+      {b2bBloquea && (
         <PrimaryBtn onClick={onNext} disabled>
-          Sube el comprobante para continuar
+          Confirmar pedido
+        </PrimaryBtn>
+      )}
+      {!b2bBloquea && metodoPago === 'transferencia' && !puedeConfirmar && (
+        <PrimaryBtn onClick={onNext} disabled>
+          Adjunta el comprobante de transferencia
         </PrimaryBtn>
       )}
       <GhostBtn onClick={onBack} style={{ marginTop: 10 }}>← Volver al carrito</GhostBtn>
@@ -1181,27 +1256,27 @@ const Paso3Screen: React.FC<{ pedidoId: string; nombreLocal: string; totalCents:
         Código: <span style={{ color: 'var(--tw-terra)', fontFamily: 'JetBrains Mono, monospace', fontWeight: 700 }}>{pedidoId}</span>
       </p>
       <p style={{ margin: 0, fontSize: 11, color: 'var(--tw-text-muted)', fontFamily: 'Montserrat, sans-serif' }}>
-        Ahora yapea el monto exacto para que el caficultor prepare tu pedido
+        Tu comprobante está en revisión. Te avisaremos por WhatsApp en menos de 2 horas.
       </p>
     </div>
 
     {/* Track-steps */}
     <div style={{ display: 'flex', alignItems: 'center', marginBottom: 20 }}>
       {[
-        { n: '1', label: 'Pagar', active: true },
-        { n: '2', label: 'Confirmar', active: false },
-        { n: '3', label: 'Preparando', active: false },
-        { n: '4', label: 'Entregado', active: false },
+        { n: '✓', label: 'Pago enviado', active: false, done: true },
+        { n: '2', label: 'Verificando', active: true, done: false },
+        { n: '3', label: 'Preparando', active: false, done: false },
+        { n: '4', label: 'Entregado', active: false, done: false },
       ].map((s, i, arr) => (
-        <React.Fragment key={s.n}>
+        <React.Fragment key={s.label}>
           <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4 }}>
             <div style={{
               width: 28, height: 28, borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center',
-              background: s.active ? 'var(--tw-terra)' : 'var(--tw-border)',
-              color: s.active ? '#fff' : 'var(--tw-text-muted)',
+              background: s.done ? 'var(--tw-sage)' : s.active ? 'var(--tw-terra)' : 'var(--tw-border)',
+              color: (s.done || s.active) ? '#fff' : 'var(--tw-text-muted)',
               fontSize: 11, fontWeight: 700, fontFamily: 'Montserrat, sans-serif',
             }}>{s.n}</div>
-            <div style={{ fontSize: 9, color: s.active ? 'var(--tw-terra)' : 'var(--tw-text-muted)', fontWeight: s.active ? 700 : 500, fontFamily: 'Montserrat, sans-serif' }}>{s.label}</div>
+            <div style={{ fontSize: 9, color: s.done ? 'var(--tw-sage)' : s.active ? 'var(--tw-terra)' : 'var(--tw-text-muted)', fontWeight: (s.done || s.active) ? 700 : 500, fontFamily: 'Montserrat, sans-serif' }}>{s.label}</div>
           </div>
           {i < arr.length - 1 && (
             <div style={{ flex: 1, height: 2, background: 'var(--tw-border)', margin: '0 4px', marginBottom: 18 }} />
@@ -1425,6 +1500,11 @@ const CheckoutONE: React.FC<Props> = ({
 
   async function confirmarPedido() {
     if (metodoPago === 'transferencia' && !voucherUrl) return
+    // CHK-05: B2B aprobado debe tener RUC y razón social antes de crear el pedido
+    if (esB2b && b2bAprobado && (!rucEmpresa || !razonSocialEmpresa)) {
+      setError('Completa los datos empresariales (RUC y razón social) en tu perfil antes de proceder.')
+      return
+    }
     setCargando(true)
     setError(null)
     try {
@@ -1589,16 +1669,6 @@ const CheckoutONE: React.FC<Props> = ({
             </div>
 
             {step === PASO_CARRITO && (
-              <>
-              {/* Bloque de verificación B2B: solo si buyer_b2b NO aprobado */}
-              {esB2b && !b2bAprobado && (
-                <div style={{ padding: '20px 24px', background: 'rgba(201,110,75,.08)', border: '1px solid rgba(201,110,75,.3)', borderRadius: 12, margin: '8px 0 0' }}>
-                  <p style={{ margin: '0 0 6px', fontSize: 14, fontWeight: 700, color: 'var(--tw-terra)' }}>Cuenta empresarial pendiente de aprobación</p>
-                  <p style={{ margin: 0, fontSize: 12, color: 'var(--tw-text-muted)', lineHeight: 1.6 }}>
-                    Tu cuenta B2B está en revisión. Podrás completar compras de lotes a granel y cotizaciones una vez que tu cuenta sea aprobada (1–2 días hábiles).
-                  </p>
-                </div>
-              )}
               <Paso1Form
                 lineas={lineas}
                 menuId={menuId}
@@ -1619,56 +1689,23 @@ const CheckoutONE: React.FC<Props> = ({
                 onReposicionChange={setReposicionConfig}
                 onNext={() => { setStep(PASO_PAGO); onPasoChange?.('paso2_pago') }}
               />
-              {/* Campos fiscales B2B: solo para buyer_b2b APPROVED */}
-              {esB2b && b2bAprobado && step === PASO_CARRITO && (
-                <div style={{ padding: '20px 24px', background: 'var(--tw-card)', border: '1px solid var(--tw-border)', borderRadius: 12, marginTop: 16 }}>
-                  <p style={{ margin: '0 0 16px', fontSize: 11, fontWeight: 700, color: 'var(--tw-text-muted)', textTransform: 'uppercase', letterSpacing: '0.08em' }}>Datos de facturación B2B</p>
-                  {/* RUC y razón social (solo lectura — vienen del perfil) */}
-                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 2fr', gap: 12, marginBottom: 14 }}>
-                    <div>
-                      <Label>RUC</Label>
-                      <div style={{ padding: '12px 14px', borderRadius: 8, border: '1px solid var(--tw-border)', background: 'var(--tw-bg)', fontSize: 13, color: 'var(--tw-text)', fontFamily: 'JetBrains Mono, monospace' }}>
-                        {rucEmpresa ?? '—'}
-                      </div>
-                    </div>
-                    <div>
-                      <Label>Razón Social</Label>
-                      <div style={{ padding: '12px 14px', borderRadius: 8, border: '1px solid var(--tw-border)', background: 'var(--tw-bg)', fontSize: 13, color: 'var(--tw-text)' }}>
-                        {razonSocialEmpresa ?? '—'}
-                      </div>
-                    </div>
-                  </div>
-                  {/* Número de OC opcional */}
-                  <div style={{ marginBottom: 14 }}>
-                    <Label>Nº Orden de Compra (opcional)</Label>
-                    <Field
-                      value={numeroOC}
-                      onChange={e => setNumeroOC(e.target.value)}
-                      placeholder="OC-2026-001"
-                      maxLength={40}
-                    />
-                  </div>
-                  {/* Tipo de comprobante */}
-                  <div>
-                    <Label>Comprobante</Label>
-                    <div style={{ display: 'flex', gap: 10 }}>
-                      {(['factura', 'boleta'] as const).map(t => (
-                        <button key={t} type="button" onClick={() => setTipoComprobante(t)}
-                          style={{ flex: 1, padding: '10px 0', borderRadius: 8, border: `1px solid ${tipoComprobante === t ? 'var(--tw-terra)' : 'var(--tw-border)'}`, background: tipoComprobante === t ? 'var(--tw-terra)' : 'transparent', color: tipoComprobante === t ? '#fff' : 'var(--tw-text-muted)', fontSize: 12, fontWeight: 700, cursor: 'pointer', textTransform: 'capitalize' }}>
-                          {t === 'factura' ? '🧾 Factura electrónica' : '📄 Boleta'}
-                        </button>
-                      ))}
-                    </div>
-                    {tipoComprobante === 'factura' && (
-                      <p style={{ margin: '8px 0 0', fontSize: 11, color: 'var(--tw-text-muted)' }}>Se emitirá a {razonSocialEmpresa ?? 'tu empresa'} · RUC {rucEmpresa ?? '—'}</p>
-                    )}
-                  </div>
-                </div>
-              )}
-              </>
             )}
 
             {step === PASO_PAGO && (
+              <>
+              {/* CHK-B2B-02: aviso B2B PENDING en paso de pago (no en carrito) — AUTH-05 */}
+              {esB2b && !b2bAprobado && (
+                <div style={{ padding: '20px 24px', background: 'rgba(201,110,75,.08)', border: '1px solid rgba(201,110,75,.3)', borderRadius: 12, margin: '0 0 20px' }}>
+                  <p style={{ margin: '0 0 6px', fontSize: 14, fontWeight: 700, color: 'var(--tw-terra)' }}>Completa tu información para comprar al por mayor</p>
+                  <p style={{ margin: '0 0 12px', fontSize: 12, color: 'var(--tw-text-muted)', lineHeight: 1.6 }}>
+                    Activa tu cuenta B2B antes de confirmar tu pedido (&le;24h hábiles)
+                  </p>
+                  <a href="/portal?tab=empresa" onClick={(e) => { e.preventDefault(); navigate('/portal?tab=empresa') }}
+                    style={{ display: 'inline-block', padding: '8px 16px', borderRadius: 8, background: 'var(--tw-terra)', color: '#fff', fontSize: 12, fontWeight: 700, textDecoration: 'none', fontFamily: 'Montserrat, sans-serif' }}>
+                    Completar datos empresa →
+                  </a>
+                </div>
+              )}
               <Paso2Form
                 totalCents={totalCents}
                 metodoPago={metodoPago}
@@ -1679,7 +1716,16 @@ const CheckoutONE: React.FC<Props> = ({
                 cargando={cargando}
                 error={error}
                 isDemo={isDemo}
+                esB2b={esB2b}
+                b2bAprobado={b2bAprobado}
+                rucEmpresa={rucEmpresa}
+                razonSocialEmpresa={razonSocialEmpresa}
+                tipoComprobante={tipoComprobante}
+                onTipoComprobanteChange={setTipoComprobante}
+                numeroOC={numeroOC}
+                onNumeroOCChange={setNumeroOC}
               />
+              </>
             )}
           </div>
 

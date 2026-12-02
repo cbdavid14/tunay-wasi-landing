@@ -22,7 +22,7 @@ import type { UsuarioONE, ProductoONE, FormatoONE } from '@/one/types'
 import { calcularPrecioFinal } from '@/one/config'
 import { track, setAnalyticsUser, initAnalytics, setupErrorTracking } from '@/one/analytics'
 import { esRutaOnboarding, EVENTO_PERFIL_ACTUALIZADO, iniciarOnboarding, puertaDeRuta, sellerIncompleto } from '@/one/onboarding'
-import { confirmacionPendiente, destinoTrasAcceso, irALogin, limpiarConfirmacion, limpiarRetorno } from '@/one/retorno'
+import { confirmacionPendiente, destinoTrasAcceso, guardarRetorno, irALogin, limpiarConfirmacion, limpiarRetorno } from '@/one/retorno'
 
 import CatalogoPublico from '@/one/components/CatalogoPublico'
 import CheckoutONE from '@/one/components/CheckoutONE'
@@ -226,7 +226,6 @@ function GlobalHeader({
 
   const inicial = usuarioONE?.nombre ? usuarioONE.nombre[0].toUpperCase() : (usuarioONE ? 'U' : null)
   const esCaficultor = usuarioONE?.rol === 'seller'
-  const esNegocio = usuarioONE?.rol === 'buyer_b2b' || usuarioONE?.rol === 'buyer_b2c'
   const esAdmin = usuarioONE?.rol === 'admin'
 
   const navExplorar = [
@@ -435,39 +434,66 @@ function GlobalHeader({
           <div style={{ padding: '8px 0' }}>
             <p style={{ margin: '0 20px 8px', fontSize: 9, fontWeight: 700, color: 'var(--tw-text-muted)', textTransform: 'uppercase', letterSpacing: '0.1em' }}>Mi cuenta</p>
 
-            {/* Tabs del portal según rol */}
-            {(esCaficultor ? [
-              { id: 'productos', emoji: '🌱', label: 'Mis cafés',  href: '/caficultor-portal' },
-              { id: 'pedidos',   emoji: '📦', label: 'Mis Ventas', href: '/caficultor-portal' },
-              { id: 'muestras',  emoji: '🧪', label: 'Muestras',   href: '/caficultor-portal' },
-              { id: 'pagos',     emoji: '💰', label: 'Mis Pagos',  href: '/caficultor-portal' },
-              { id: 'wasi',      emoji: '🤖', label: 'Wasi',       href: '/caficultor-portal' },
-              { id: 'perfil',    emoji: '⚙️', label: 'Perfil',     href: '/caficultor-portal' },
-            ] : (esNegocio || esAdmin) ? [
-              { id: 'mis_compras', emoji: '📦', label: 'Mis Compras', href: '/portal' },
-              { id: 'carrito',     emoji: '🛒', label: 'Carrito',     href: '/portal' },
-              { id: 'wasi',        emoji: '🤖', label: 'Wasi',        href: '/portal' },
-              { id: 'perfil',      emoji: '⚙️', label: 'Perfil',      href: '/portal' },
-            ] : []).map(item => {
-              const isActive = portalTab === item.id
-              return (
-                <button
-                  key={item.id}
-                  onClick={() => { onPortalTabChange?.(item.id); navigate(item.href); cerrarMenu() }}
-                  style={{
-                    display: 'flex', alignItems: 'center', gap: 12, width: '100%',
-                    padding: '10px 20px', background: isActive ? 'rgba(201,110,75,.08)' : 'transparent',
-                    border: 'none', borderLeft: isActive ? '3px solid var(--tw-terra)' : '3px solid transparent',
-                    color: isActive ? 'var(--tw-terra)' : 'var(--tw-text)',
-                    fontSize: 13, fontWeight: isActive ? 700 : 500, cursor: 'pointer',
-                    fontFamily: 'Montserrat, sans-serif', textAlign: 'left',
-                  }}
-                >
-                  <span style={{ fontSize: 16 }}>{item.emoji}</span>
-                  {item.label}
-                </button>
+            {/* Tabs del portal según rol — GAP-B2C-01 · GAP-B2B-01 */}
+            {(() => {
+              const menuTabBtn = (id: string, emoji: string, label: string, href: string) => {
+                const isActive = portalTab === id
+                return (
+                  <button
+                    key={id}
+                    onClick={() => { onPortalTabChange?.(id); navigate(href); cerrarMenu() }}
+                    style={{
+                      display: 'flex', alignItems: 'center', gap: 12, width: '100%',
+                      padding: '10px 20px', background: isActive ? 'rgba(201,110,75,.08)' : 'transparent',
+                      border: 'none', borderLeft: isActive ? '3px solid var(--tw-terra)' : '3px solid transparent',
+                      color: isActive ? 'var(--tw-terra)' : 'var(--tw-text)',
+                      fontSize: 13, fontWeight: isActive ? 700 : 500, cursor: 'pointer',
+                      fontFamily: 'Montserrat, sans-serif', textAlign: 'left',
+                    }}
+                  >
+                    <span style={{ fontSize: 16 }}>{emoji}</span>
+                    {label}
+                  </button>
+                )
+              }
+              const sectionLabel = (text: string) => (
+                <p key={`sec-${text}`} style={{ margin: '10px 20px 4px', fontSize: 9, fontWeight: 700, color: 'var(--tw-text-muted)', textTransform: 'uppercase', letterSpacing: '0.1em' }}>{text}</p>
               )
-            })}
+              if (esCaficultor) return [
+                menuTabBtn('productos', '🌱', 'Mis cafés',  '/caficultor-portal'),
+                menuTabBtn('pedidos',   '📦', 'Mis Ventas', '/caficultor-portal'),
+                menuTabBtn('muestras',  '🧪', 'Muestras',   '/caficultor-portal'),
+                menuTabBtn('pagos',     '💰', 'Mis Pagos',  '/caficultor-portal'),
+                menuTabBtn('wasi',      '🤖', 'Wasi',       '/caficultor-portal'),
+                menuTabBtn('perfil',    '⚙️', 'Perfil',     '/caficultor-portal'),
+              ]
+              if (usuarioONE?.rol === 'buyer_b2c') return [
+                sectionLabel('TIENDA'),
+                menuTabBtn('inicio',       '🏠', 'Inicio',      '/portal'),
+                menuTabBtn('catalogo',     '☕', 'Catálogo',    '/'),
+                menuTabBtn('favoritos',    '❤️', 'Favoritos',   '/portal'),
+                sectionLabel('MIS PEDIDOS'),
+                menuTabBtn('mis_compras',  '📦', 'Mis Pedidos', '/portal'),
+                menuTabBtn('carrito',      '🛒', 'Mi Carrito',  '/portal'),
+                sectionLabel('CUENTA'),
+                menuTabBtn('perfil',       '👤', 'Mi Perfil',   '/portal'),
+                menuTabBtn('configuracion','⚙️', 'Configuración','/portal'),
+              ]
+              if (usuarioONE?.rol === 'buyer_b2b' || esAdmin) return [
+                sectionLabel('COMPRAS'),
+                menuTabBtn('inicio',       '🏠', 'Dashboard',        '/portal'),
+                menuTabBtn('catalogo',     '☕', 'Catálogo de Lotes', '/'),
+                menuTabBtn('carrito',      '🛒', 'Mi Carrito',        '/portal'),
+                menuTabBtn('mis_compras',  '📦', 'Mis Compras',       '/portal'),
+                sectionLabel('MUESTRAS'),
+                menuTabBtn('muestras',     '🧪', 'Muestras',          '/portal'),
+                sectionLabel('EMPRESA'),
+                menuTabBtn('empresa',      '🏢', 'Mi Empresa',        '/portal'),
+                menuTabBtn('mi_cuenta',    '👤', 'Mi Cuenta',         '/portal'),
+                menuTabBtn('configuracion','⚙️', 'Configuración',     '/portal'),
+              ]
+              return []
+            })()}
 
             {esAdmin && (
               <a href="/admin" onClick={e => { e.preventDefault(); navigate('/admin'); cerrarMenu() }} style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '10px 20px', textDecoration: 'none', color: 'var(--tw-text)', fontSize: 13, fontWeight: 500 }}>
@@ -776,7 +802,7 @@ const AppONE: React.FC = () => {
   const [carritoItems, setCarritoItems] = useState<ItemCarrito[]>(leerCarritoStorage)
   const [kitSeleccionados, setKitSeleccionados] = useState<Set<string>>(new Set())
   const [kitConfirmando, setKitConfirmando] = useState(false)
-  const [portalTabNeg, setPortalTabNeg] = useState('mis_compras')
+  const [portalTabNeg, setPortalTabNeg] = useState(() => new URLSearchParams(window.location.search).get('tab') ?? 'mis_compras')
   const [portalTabCaf, setPortalTabCaf] = useState('productos')
   const [catalogoSearch, setCatalogoSearch] = useState('')
 
@@ -911,7 +937,7 @@ const AppONE: React.FC = () => {
   function irAlCarritoPortal() {
     if (esCaficultor) return  // TIPO-02: seller no tiene carrito
     setPortalTabNeg('carrito')
-    navigate('/portal')
+    navigate('/portal?tab=carrito')
   }
 
   // Persistir carrito en localStorage en cada cambio
@@ -953,8 +979,12 @@ const AppONE: React.FC = () => {
 
   // AUTH-04: el retorno se consume cuando el usuario, ya con sesión y perfil, llega a una ruta
   // fuera del onboarding (antes de cualquier return condicional — rules of hooks)
+  // CHK-RETORNO-01: excluir /checkout para no limpiar el retorno mientras hay carrito activo
   useEffect(() => {
-    if (user && usuarioONE && !esRutaOnboarding(path.split('?')[0])) { limpiarRetorno(); limpiarConfirmacion() }
+    const cleanPath = path.split('?')[0]
+    if (user && usuarioONE && !esRutaOnboarding(cleanPath) && cleanPath !== '/checkout') {
+      limpiarRetorno(); limpiarConfirmacion()
+    }
   }, [path, user, usuarioONE])
 
   if (loading || splashMinDone === false) {
@@ -1002,7 +1032,11 @@ const AppONE: React.FC = () => {
         <GlobalHeader
           carritoCount={carritoItems.length}
           onIrAlCheckout={() => {
-            if (!user && !isDemo) { navigate('/checkout') }
+            if (!user && !isDemo) {
+              // AUTH-06 fix: guardar returnTo='/checkout' igual que el flujo directo de /checkout
+              guardarRetorno('/checkout')
+              navigate('/checkout')
+            }
             else { irAlCarritoPortal() }
           }}
           usuarioONE={usuarioONE}
@@ -1230,9 +1264,16 @@ const AppONE: React.FC = () => {
   }
 
   if (ruta === '/checkout') {
+    // CHK-VISITANTE-01: visitante sin ítems → catálogo (no tiene sentido mostrar checkout vacío)
+    if (!user && !isDemo && carritoItems.length === 0) {
+      navigate('/')
+      return null
+    }
     if (!user && !isDemo) {
       trackCarritoMeta('login_requerido', { itemCount: carritoItems.length })
       track('login_requerido', { itemCount: carritoItems.length, pasoDesde: 'checkout' })
+      // CHK-01: guardar /checkout explícitamente antes de redirigir a login
+      guardarRetorno('/checkout')
       return withHeader(
         <div style={{ maxWidth: 420, margin: '40px auto', padding: '0 16px' }}>
           <div style={{ background: 'var(--tw-card)', border: '1px solid var(--tw-border)', borderRadius: 14, padding: 24 }}>
@@ -1290,6 +1331,7 @@ const AppONE: React.FC = () => {
             localStorage.removeItem(CARRITO_KEY)
             localStorage.removeItem(CARRITO_META_KEY)
             setCarritoItems([])
+            limpiarRetorno()
           }}
         />)
       : withHeader(<CatalogoPublico
@@ -1448,6 +1490,7 @@ const AppONE: React.FC = () => {
           if (!user && !isDemo) {
             trackCarritoMeta('ir_a_login', { itemCount: carritoItems.length })
             track('checkout_intentado', { itemCount: carritoItems.length, pasoDesde: 'catalogo', totalCents: totalCarritoCents })
+            guardarRetorno('/checkout')
             irALogin()
           } else {
             track('checkout_intentado', { itemCount: carritoItems.length, totalCents: totalCarritoCents })

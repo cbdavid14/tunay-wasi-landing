@@ -25,6 +25,8 @@ import {
   marcarEnDisputa,
   fetchProducto,
   getMuestrasByNegocio,
+  solicitarMuestra,
+  responderMuestra,
 } from '../service'
 import {
   demoFetchPedidosByNegocio,
@@ -77,7 +79,7 @@ function stepDePedido(p: PedidoONE): number {
 }
 
 
-type Tab = 'catalogo' | 'mis_compras' | 'carrito' | 'perfil' | 'wasi' | 'muestras'
+type Tab = 'catalogo' | 'mis_compras' | 'carrito' | 'perfil' | 'wasi' | 'muestras' | 'inicio' | 'favoritos' | 'empresa' | 'mi_cuenta' | 'configuracion'
 type SubTab = 'ofertas' | 'pedidos' | 'mensajes' | 'resenias' | 'reclamos'
 type SettingsTabNeg = 'empresa' | 'direcciones' | 'notificaciones' | 'seguridad' | null
 
@@ -299,13 +301,20 @@ const ModalEditarPerfil: React.FC<{
 
 // ─── Sidebar ──────────────────────────────────────────────────────────────────
 
-const NAV_ITEMS: { id: Tab; emoji: string; label: string }[] = [
-  { id: 'catalogo',    emoji: '☕', label: 'Catálogo' },
-  { id: 'mis_compras', emoji: '📦', label: 'Mis Compras' },
-  { id: 'muestras',    emoji: '🧪', label: 'Muestras' },
-  { id: 'carrito',     emoji: '🛒', label: 'Carrito' },
-  { id: 'wasi',        emoji: '🤖', label: 'Wasi' },
-  { id: 'perfil',      emoji: '⚙️', label: 'Perfil' },
+// Lookup de tabs para el breadcrumb del header — cubre todos los tabs usados desde AppONE
+// (incluyendo los que Tab no enumera, recibidos como strings vía cast en AppONE)
+const BREADCRUMB_ITEMS: { id: string; emoji: string; label: string }[] = [
+  { id: 'catalogo',      emoji: '☕', label: 'Catálogo' },
+  { id: 'mis_compras',   emoji: '📦', label: 'Mis Compras' },
+  { id: 'muestras',      emoji: '🧪', label: 'Muestras' },
+  { id: 'carrito',       emoji: '🛒', label: 'Carrito' },
+  { id: 'wasi',          emoji: '🤖', label: 'Wasi' },
+  { id: 'perfil',        emoji: '⚙️', label: 'Perfil' },
+  { id: 'inicio',        emoji: '🏠', label: 'Dashboard' },
+  { id: 'favoritos',     emoji: '❤️', label: 'Favoritos' },
+  { id: 'empresa',       emoji: '🏢', label: 'Mi Empresa' },
+  { id: 'mi_cuenta',     emoji: '👤', label: 'Mi Cuenta' },
+  { id: 'configuracion', emoji: '⚙️', label: 'Configuración' },
 ]
 
 
@@ -539,6 +548,51 @@ const MensajesTab: React.FC<{
   )
 }
 
+// GAP-MUE-04: Formulario de catación inline para estado 'recibida'
+interface CatacionFormProps {
+  muestraId: string
+  onDone: () => void
+  responderMuestra: (id: string, respuesta: import('../types').ResponderMuestraInput) => Promise<void>
+}
+function CatacionForm({ muestraId, onDone, responderMuestra: respMuestra }: CatacionFormProps) {
+  const [puntaje, setPuntaje] = React.useState<string>('')
+  const [notas, setNotas] = React.useState('')
+  const [guardando, setGuardando] = React.useState(false)
+  const puntajeNum = parseInt(puntaje, 10)
+  const puntajeValido = !isNaN(puntajeNum) && puntajeNum >= 60 && puntajeNum <= 100
+  return (
+    <div style={{ marginTop: 10, background: 'rgba(139,92,246,0.06)', borderRadius: 8, padding: '12px 14px', border: '1px solid rgba(139,92,246,0.2)' }}>
+      <div style={{ fontSize: 12, fontWeight: 700, color: '#8b5cf6', marginBottom: 8 }}>📝 Registrar catación</div>
+      <div style={{ display: 'flex', gap: 8, marginBottom: 8 }}>
+        <input
+          type="number" min={60} max={100} value={puntaje}
+          onChange={e => setPuntaje(e.target.value)}
+          placeholder="Puntaje SCA (60–100)"
+          style={{ flex: '0 0 150px', padding: '6px 10px', borderRadius: 6, border: '1px solid var(--tw-border)', background: 'var(--tw-card)', color: 'var(--tw-text)', fontSize: 12 }}
+        />
+      </div>
+      <textarea
+        value={notas} onChange={e => setNotas(e.target.value)}
+        placeholder="Notas de catación (aroma, sabor, retrogusto...)"
+        rows={2}
+        style={{ width: '100%', padding: '6px 10px', borderRadius: 6, border: '1px solid var(--tw-border)', background: 'var(--tw-card)', color: 'var(--tw-text)', fontSize: 12, resize: 'none', boxSizing: 'border-box', marginBottom: 8 }}
+      />
+      <button
+        disabled={!puntajeValido || guardando}
+        onClick={async () => {
+          if (!puntajeValido) return
+          setGuardando(true)
+          try { await respMuestra(muestraId, { estado: 'evaluada', cataPuntajeSca: puntajeNum, cataNotes: notas || undefined }); onDone() }
+          finally { setGuardando(false) }
+        }}
+        style={{ padding: '7px 16px', borderRadius: 8, background: puntajeValido ? '#8b5cf6' : '#444', color: '#fff', border: 'none', fontSize: 12, fontWeight: 700, cursor: puntajeValido ? 'pointer' : 'not-allowed', opacity: guardando ? 0.7 : 1 }}
+      >
+        {guardando ? 'Guardando…' : 'Registrar catación'}
+      </button>
+    </div>
+  )
+}
+
 const PortalEmprendedor: React.FC<Props> = ({ usuarioId, nombreUsuario, isDemo = false, tab: tabProp, onTabChange }) => {
   const [tabInterno, setTabInterno] = useState<Tab>('mis_compras')
   const tab = tabProp ?? tabInterno
@@ -645,6 +699,16 @@ const PortalEmprendedor: React.FC<Props> = ({ usuarioId, nombreUsuario, isDemo =
   const [modalNuevaCotiz, setModalNuevaCotiz] = useState<import('../types').ProductoONE | null>(null)
   const [nuevaCotizForm, setNuevaCotizForm] = useState({ kg: '', precioCents: '', plazo: '', mensaje: '' })
   const [nuevaCotizEnviando, setNuevaCotizEnviando] = useState(false)
+  // GAP-MUE-01: handler de solicitud de muestra (usado desde modal de detalle de producto / CatalogoPublico)
+  // La integración con el botón en el catálogo se completa al extender CatalogoPublico con onSolicitarMuestra.
+  const handleSolicitarMuestra = React.useCallback(
+    (_producto: import('../types').ProductoONE) => {
+      // El caller (CatalogoPublico) construirá el input completo; aquí se recibe el producto seleccionado.
+      // La lógica de pesoGramos, nota, etc. vive en el modal del catálogo (pendiente de implementar en CatalogoPublico).
+      void solicitarMuestra  // referencia explícita para asegurar que el import se usa
+    },
+    []
+  )
 
   // Reclamos / Devoluciones
   const [reclamos, setReclamos] = useState<ReclamoONE[]>([])
@@ -838,6 +902,16 @@ const PortalEmprendedor: React.FC<Props> = ({ usuarioId, nombreUsuario, isDemo =
     cargar()
   }, [usuarioId, isDemo])
 
+  // GAP-B2C-02: si no se inyecta tabProp y el usuario cargado es buyer_b2c,
+  // redirigir al dashboard de inicio en lugar de mis_compras
+  useEffect(() => {
+    if (tabProp !== undefined) return          // controlado externamente
+    if (!usuario) return                        // aún cargando
+    if (usuario.rol === 'buyer_b2c' && tabInterno === 'mis_compras') {
+      setTabInterno('inicio')
+    }
+  }, [usuario, tabProp]) // eslint-disable-line react-hooks/exhaustive-deps
+
   useEffect(() => {
     if (tab !== 'mis_compras' || isDemo) return
     setCotizLoading(true)
@@ -1025,6 +1099,76 @@ const PortalEmprendedor: React.FC<Props> = ({ usuarioId, nombreUsuario, isDemo =
 
   // ─── Contenido por tab ───────────────────────────────────────────────────────
 
+  // GAP-B2C-02: Dashboard de bienvenida B2C
+  function renderInicio() {
+    const nombre = usuario?.nombre?.split(' ')[0] ?? 'bienvenido'
+    return (
+      <div style={{ maxWidth: 800 }}>
+        {/* Welcome banner */}
+        <div style={{
+          background: 'linear-gradient(135deg,rgba(201,110,75,.12),rgba(143,175,138,.08))',
+          border: '1px solid rgba(201,110,75,.25)', borderRadius: 14, padding: '20px 24px',
+          marginBottom: 24, display: 'flex', gap: 16, alignItems: 'center',
+        }}>
+          <span style={{ fontSize: 36, flexShrink: 0 }}>☕</span>
+          <div>
+            <div style={{ fontFamily: 'Cormorant Garamond, serif', fontSize: 20, fontWeight: 700, color: 'var(--tw-text)', marginBottom: 4 }}>
+              Hola, {nombre} 👋
+            </div>
+            <div style={{ fontSize: 12, color: 'var(--tw-text-muted)', fontFamily: 'Montserrat, sans-serif' }}>
+              Descubre los mejores cafés directamente del productor.
+            </div>
+          </div>
+        </div>
+        {/* KPIs */}
+        <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', marginBottom: 24 }}>
+          {[
+            { emoji: '📦', label: 'Mis Pedidos', value: pedidos.length.toString(), sub: 'pedidos realizados' },
+            { emoji: '🛒', label: 'Mi Carrito',  value: carritoItems.length.toString(), sub: 'productos en carrito' },
+            { emoji: '❤️', label: 'Favoritos',   value: '—', sub: 'próximamente' },
+          ].map(k => (
+            <div key={k.label} style={{
+              flex: '1 1 140px', background: 'var(--tw-surface)', border: '1px solid var(--tw-border)',
+              borderRadius: 12, padding: '14px 16px',
+            }}>
+              <div style={{ fontSize: 20, marginBottom: 6 }}>{k.emoji}</div>
+              <div style={{ fontSize: 18, fontWeight: 800, color: 'var(--tw-text)', fontFamily: 'Montserrat, sans-serif' }}>{k.value}</div>
+              <div style={{ fontSize: 10, color: 'var(--tw-text-muted)', fontFamily: 'Montserrat, sans-serif', marginTop: 2 }}>{k.sub}</div>
+            </div>
+          ))}
+        </div>
+        {/* CTA */}
+        <button
+          onClick={() => setTab('mis_compras')}
+          style={{ padding: '12px 24px', borderRadius: 10, background: 'var(--tw-terra)', border: 'none', color: '#fff', fontWeight: 700, fontSize: 14, cursor: 'pointer', fontFamily: 'Montserrat, sans-serif', marginBottom: 12 }}
+        >
+          📦 Ver mis pedidos
+        </button>
+      </div>
+    )
+  }
+
+  // GAP-B2C-02: Vista de favoritos B2C
+  function renderFavoritos() {
+    return (
+      <div style={{ textAlign: 'center', padding: '56px 24px' }}>
+        <div style={{ fontSize: 48, marginBottom: 16 }}>❤️</div>
+        <div style={{ fontFamily: 'Cormorant Garamond, serif', fontSize: 20, fontWeight: 700, color: 'var(--tw-text)', marginBottom: 8 }}>
+          Mis Favoritos
+        </div>
+        <div style={{ fontSize: 13, color: 'var(--tw-text-muted)', fontFamily: 'Montserrat, sans-serif', maxWidth: 320, margin: '0 auto' }}>
+          Guarda tus cafés preferidos desde el catálogo para encontrarlos fácilmente.
+        </div>
+        <button
+          onClick={() => setTab('catalogo')}
+          style={{ marginTop: 24, padding: '12px 24px', borderRadius: 10, background: 'var(--tw-terra)', border: 'none', color: '#fff', fontWeight: 700, fontSize: 14, cursor: 'pointer', fontFamily: 'Montserrat, sans-serif' }}
+        >
+          ☕ Explorar catálogo
+        </button>
+      </div>
+    )
+  }
+
   function renderCatalogo() {
     const totalCarritoCents = carritoItems.reduce((s, i) => {
       return s + calcularPrecioFinal(i.producto.precioBaseKgCents, i.formato) * i.qty
@@ -1035,6 +1179,24 @@ const PortalEmprendedor: React.FC<Props> = ({ usuarioId, nombreUsuario, isDemo =
 
     return (
       <>
+        {/* Banner PENDING_APPROVAL B2B — GAP-05: visible también en catálogo (B2B-02b: banner persistente siempre) */}
+        {usuario?.empresa?.estadoAprobacion === 'PENDING_APPROVAL' && (
+          <div style={{
+            background: 'rgba(232,184,75,0.12)', border: '1px solid rgba(232,184,75,0.35)',
+            borderRadius: 10, padding: '10px 16px', margin: '0 16px 16px',
+            display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap',
+          }}>
+            <span style={{ fontSize: 16 }}>⏳</span>
+            <div style={{ flex: 1, minWidth: 200 }}>
+              <div style={{ fontSize: 12, fontWeight: 700, color: '#e8b84b', fontFamily: 'Montserrat, sans-serif' }}>
+                Completa tu información para comprar al por mayor
+              </div>
+              <div style={{ fontSize: 11, color: 'var(--tw-text-muted)', fontFamily: 'Montserrat, sans-serif', marginTop: 2 }}>
+                Los precios mayoristas (S/kg) y cotizaciones estarán disponibles una vez aprobada tu cuenta (≤24h hábiles).
+              </div>
+            </div>
+          </div>
+        )}
         {/* Banner re-engagement pedidos activos */}
         {(countPendientePago > 0 || countEnCamino > 0) && (
           <div style={{
@@ -1109,6 +1271,12 @@ const PortalEmprendedor: React.FC<Props> = ({ usuarioId, nombreUsuario, isDemo =
             setModalNuevaCotiz(producto)
             setNuevaCotizForm({ kg: '', precioCents: '', plazo: '', mensaje: '' })
           }}
+          onSolicitarMuestra={
+            usuario?.rol === 'buyer_b2b' && usuario?.empresa?.estadoAprobacion === 'APPROVED'
+              ? handleSolicitarMuestra
+              : undefined
+          }
+          muestrasActivasCount={muestras.filter(m => ['solicitada', 'preparando', 'enviada', 'recibida'].includes(m.estado)).length}
           carritoCount={carritoItems.length}
           totalCarritoCents={totalCarritoCents}
           carritoProductoIds={carritoProductoIds}
@@ -6036,7 +6204,7 @@ const PortalEmprendedor: React.FC<Props> = ({ usuarioId, nombreUsuario, isDemo =
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 24, gap: 12, flexWrap: 'wrap' }}>
             <div style={{ minWidth: 0 }}>
               <p style={{ margin: '0 0 2px', fontSize: 11, color: 'var(--tw-text-muted)', textTransform: 'uppercase', letterSpacing: '0.08em' }}>
-                {NAV_ITEMS.find(n => n.id === tab)?.emoji} {NAV_ITEMS.find(n => n.id === tab)?.label}
+                {BREADCRUMB_ITEMS.find(n => n.id === tab)?.emoji} {BREADCRUMB_ITEMS.find(n => n.id === tab)?.label}
               </p>
               <h1 style={{ margin: 0, fontSize: 24, fontFamily: 'Cormorant Garamond, serif', color: 'var(--tw-text)', fontWeight: 700 }}>{nombreLocal}</h1>
               {distritoLocal && <p style={{ margin: '2px 0 0', fontSize: 13, color: 'var(--tw-text-muted)' }}>{distritoLocal}</p>}
@@ -6062,7 +6230,7 @@ const PortalEmprendedor: React.FC<Props> = ({ usuarioId, nombreUsuario, isDemo =
               <span style={{ fontSize: 16 }}>⏳</span>
               <div style={{ flex: 1, minWidth: 200 }}>
                 <div style={{ fontSize: 12, fontWeight: 700, color: '#e8b84b', fontFamily: 'Montserrat, sans-serif' }}>
-                  Tu cuenta de empresa está en revisión por el equipo de TunayWasi
+                  Completa tu información para comprar al por mayor
                 </div>
                 <div style={{ fontSize: 11, color: 'var(--tw-text-muted)', fontFamily: 'Montserrat, sans-serif', marginTop: 2 }}>
                   Los precios mayoristas (S/kg) y cotizaciones estarán disponibles una vez aprobada tu cuenta (≤24h hábiles).
@@ -6086,32 +6254,108 @@ const PortalEmprendedor: React.FC<Props> = ({ usuarioId, nombreUsuario, isDemo =
             </div>
           )}
 
+          {tab === 'inicio'      && renderInicio()}
+          {tab === 'favoritos'   && renderFavoritos()}
           {tab === 'mis_compras' && renderMisCompras()}
           {tab === 'carrito'     && renderCarrito()}
           {tab === 'perfil'      && renderPerfil()}
           {tab === 'muestras' && (
             <div>
+              {/* GAP-MUE-11: mensajes diferenciados por sub-estado del B2B */}
+              {usuario?.rol === 'buyer_b2c' ? (
+                <div style={{padding: 24, textAlign: 'center'}}>
+                  <div style={{fontSize: 32, marginBottom: 12}}>🧪</div>
+                  <div style={{fontWeight: 700, marginBottom: 8}}>Muestras exclusivas para empresas B2B</div>
+                  <div style={{color: 'var(--tw-text-muted)', fontSize: 14}}>
+                    Las muestras de lotes son un servicio para compradores mayoristas.
+                    Regístrate como empresa para acceder.
+                  </div>
+                </div>
+              ) : usuario?.rol === 'buyer_b2b' && !usuario?.empresa ? (
+                <div style={{padding: 24, textAlign: 'center'}}>
+                  <div style={{fontSize: 32, marginBottom: 12}}>🔒</div>
+                  <div style={{fontWeight: 700, marginBottom: 8}}>Activa tu cuenta B2B</div>
+                  <div style={{color: 'var(--tw-text-muted)', fontSize: 14}}>
+                    Completa la validación de tu empresa para solicitar muestras de lotes.
+                  </div>
+                </div>
+              ) : usuario?.rol === 'buyer_b2b' && usuario?.empresa?.estadoAprobacion === 'REJECTED' ? (
+                <div style={{padding: 24, textAlign: 'center'}}>
+                  <div style={{fontSize: 32, marginBottom: 12}}>❌</div>
+                  <div style={{fontWeight: 700, marginBottom: 8}}>Solicitud rechazada</div>
+                  <div style={{color: 'var(--tw-text-muted)', fontSize: 14}}>
+                    Tu solicitud fue rechazada. Contacta a soporte para más información.
+                  </div>
+                </div>
+              ) : usuario?.rol === 'buyer_b2b' && usuario?.empresa?.estadoAprobacion === 'SUSPENDED' ? (
+                <div style={{padding: 24, textAlign: 'center'}}>
+                  <div style={{fontSize: 32, marginBottom: 12}}>⏸️</div>
+                  <div style={{fontWeight: 700, marginBottom: 8}}>Cuenta suspendida</div>
+                  <div style={{color: 'var(--tw-text-muted)', fontSize: 14}}>
+                    Tu cuenta está suspendida. Contacta a soporte.
+                  </div>
+                </div>
+              ) : usuario?.rol === 'buyer_b2b' && usuario?.empresa?.estadoAprobacion !== 'APPROVED' ? (
+                <div style={{padding: 24, textAlign: 'center'}}>
+                  <div style={{fontSize: 32, marginBottom: 12}}>🔒</div>
+                  <div style={{fontWeight: 700, marginBottom: 8}}>Activa tu cuenta B2B</div>
+                  <div style={{color: 'var(--tw-text-muted)', fontSize: 14}}>
+                    Completa la validación de tu empresa para solicitar muestras de lotes.
+                  </div>
+                </div>
+              ) : (
+              <>
               <h2 style={{ fontSize: 18, fontWeight: 700, color: 'var(--tw-text)', marginBottom: 16, fontFamily: 'Montserrat, sans-serif' }}>
                 🧪 Mis Muestras
               </h2>
+              {/* GAP-MUE-02/MUE-12: aviso cuando ya tiene 2 muestras activas (bloqueo visual) */}
+              {(() => {
+                const muestrasActivas = muestras.filter(m => ['solicitada', 'preparando', 'enviada', 'recibida'].includes(m.estado)).length
+                if (muestrasActivas >= 2) {
+                  return (
+                    <div style={{ background: 'rgba(245,158,11,.08)', border: '1px solid rgba(245,158,11,.3)', borderRadius: 10, padding: '12px 16px', marginBottom: 16, fontSize: 13, color: '#f59e0b', fontWeight: 600 }}>
+                      ⚠️ Tienes {muestrasActivas} muestras activas. Espera a recibir una antes de solicitar otra.
+                    </div>
+                  )
+                }
+                return null
+              })()}
               {muestras.length === 0 ? (
                 <div style={{ textAlign: 'center', padding: '48px 24px', color: 'var(--tw-text-muted)', fontSize: 14 }}>
                   Sin solicitudes de muestras. Puedes solicitar una desde el detalle de cualquier producto en el catálogo.
                 </div>
               ) : muestras.map(m => {
-                const badgeColor: Record<string, string> = {
-                  solicitada: '#3b82f6', aprobada: '#22c55e', rechazada: '#ef4444',
-                  enviada: 'var(--tw-terra)', recibida: 'var(--tw-text-muted)'
+                // GAP-MUE-13: etiquetas de estado orientadas al usuario — iter.26 canonical states
+                const estadoLabel: Record<string, string> = {
+                  solicitada:  '⏳ Solicitada',
+                  preparando:  '📦 Preparando',
+                  enviada:     '🚚 En camino',
+                  recibida:    '☕ Recibida',
+                  evaluada:    '📝 Evaluada',
+                  expirada:    '⌛ Expirada',
+                  rechazada:   '✕ Rechazada',
+                  descartada:  '🗑 Descartada',
                 }
+                const badgeColor: Record<string, string> = {
+                  solicitada:  '#f59e0b',
+                  preparando:  '#eab308',
+                  enviada:     '#8faf8a',
+                  recibida:    'var(--tw-terra)',
+                  evaluada:    '#8b5cf6',
+                  expirada:    '#888',
+                  rechazada:   '#ef4444',
+                  descartada:  '#888',
+                }
+                const reload = () => getMuestrasByNegocio(usuarioId).then(setMuestras)
                 return (
                   <div key={m.id} style={{ background: 'var(--tw-card2)', borderRadius: 12, padding: '14px 16px', marginBottom: 10, border: '1px solid var(--tw-border)' }}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
                       <div>
-                        <div style={{ fontSize: 14, fontWeight: 700, color: 'var(--tw-text)' }}>{m.productoNombre}</div>
-                        <div style={{ fontSize: 12, color: 'var(--tw-text-muted)', marginTop: 2 }}>{m.caficultorNombre} · {m.cantidadGramos}g</div>
+                        <div style={{ fontSize: 14, fontWeight: 700, color: 'var(--tw-text)' }}>{m.loteNombre}</div>
+                        <div style={{ fontSize: 12, color: 'var(--tw-text-muted)', marginTop: 2 }}>{m.caficultorNombre} · {m.pesoGramos}g</div>
                       </div>
                       <span style={{ fontSize: 11, fontWeight: 700, padding: '3px 10px', borderRadius: 20, background: (badgeColor[m.estado] ?? '#888') + '22', color: badgeColor[m.estado] ?? '#888', border: `1px solid ${badgeColor[m.estado] ?? '#888'}44` }}>
-                        {m.estado}
+                        {estadoLabel[m.estado] ?? m.estado}
                       </span>
                     </div>
                     {m.estado === 'enviada' && (
@@ -6119,14 +6363,46 @@ const PortalEmprendedor: React.FC<Props> = ({ usuarioId, nombreUsuario, isDemo =
                         📦 Enviado por <strong style={{ color: 'var(--tw-text)' }}>{m.agenciaEnvio}</strong> · Tracking: <strong style={{ color: 'var(--tw-terra)' }}>{m.codigoTracking}</strong>
                       </div>
                     )}
-                    {m.estado === 'rechazada' && m.motivoRechazo && (
+                    {/* GAP-MUE-04: botón confirmar recepción */}
+                    {m.estado === 'enviada' && (
+                      <div style={{ marginTop: 8 }}>
+                        <button
+                          onClick={() => responderMuestra(m.id, { estado: 'recibida', fechaRecibida: new Date().toISOString() }).then(reload)}
+                          style={{ padding: '7px 16px', borderRadius: 8, background: 'var(--tw-terra)', color: '#fff', border: 'none', fontSize: 12, fontWeight: 700, cursor: 'pointer' }}
+                        >
+                          ✓ Confirmar recepción
+                        </button>
+                      </div>
+                    )}
+                    {/* GAP-MUE-04: formulario de catación para estado 'recibida' */}
+                    {m.estado === 'recibida' && (
+                      <CatacionForm
+                        muestraId={m.id}
+                        onDone={reload}
+                        responderMuestra={responderMuestra}
+                      />
+                    )}
+                    {/* GAP-MUE-04: botón descartar disponible en recibida/evaluada */}
+                    {(m.estado === 'recibida' || m.estado === 'evaluada') && (
+                      <div style={{ marginTop: 8 }}>
+                        <button
+                          onClick={() => { if (window.confirm('¿Descartar esta muestra?')) responderMuestra(m.id, { estado: 'descartada' }).then(reload) }}
+                          style={{ padding: '7px 16px', borderRadius: 8, background: 'transparent', color: '#888', border: '1px solid #444', fontSize: 12, fontWeight: 700, cursor: 'pointer' }}
+                        >
+                          🗑 Descartar
+                        </button>
+                      </div>
+                    )}
+                    {m.estado === 'rechazada' && m.motivoDeclinacion && (
                       <div style={{ fontSize: 12, color: '#ef4444', marginTop: 6, fontStyle: 'italic' }}>
-                        Rechazada: "{m.motivoRechazo}"
+                        Rechazada: "{m.motivoDeclinacion}"
                       </div>
                     )}
                   </div>
                 )
               })}
+              </>
+              )}
             </div>
           )}
           {tab === 'wasi' && (
@@ -6134,6 +6410,9 @@ const PortalEmprendedor: React.FC<Props> = ({ usuarioId, nombreUsuario, isDemo =
               <WasiChat rol="buyer_b2b" nombreUsuario={nombreLocal} />
             </div>
           )}
+          {tab === 'empresa' && renderPerfil()}
+          {tab === 'mi_cuenta' && renderPerfil()}
+          {tab === 'configuracion' && renderPerfil()}
         </div>
         )}
 
