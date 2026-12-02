@@ -138,12 +138,12 @@ const InicioActivo: React.FC = () => {
           <div style={{ fontSize: 22, fontWeight: 800, color: 'var(--tw-text)', fontFamily: 'Cormorant Garamond, serif' }}>{productos.length}</div>
           <div style={{ fontSize: 11, color: 'var(--tw-text-muted)' }}>Lotes publicados</div>
         </a>
-        <a href="/mis-ventas" style={{ textDecoration: 'none', display: 'block', padding: '14px 16px', background: 'var(--tw-card)', border: '1px solid var(--tw-border)', borderRadius: 12, cursor: 'pointer' }}>
+        <a href="/mis-pedidos" style={{ textDecoration: 'none', display: 'block', padding: '14px 16px', background: 'var(--tw-card)', border: '1px solid var(--tw-border)', borderRadius: 12, cursor: 'pointer' }}>
           <div style={{ fontSize: 20, marginBottom: 6 }}>📦</div>
           <div style={{ fontSize: 22, fontWeight: 800, color: 'var(--tw-text)', fontFamily: 'Cormorant Garamond, serif' }}>{pedidosActivos.length}</div>
           <div style={{ fontSize: 11, color: 'var(--tw-text-muted)' }}>Pedidos activos</div>
         </a>
-        <a href="/mis-ventas" style={{ textDecoration: 'none', display: 'block', padding: '14px 16px', background: 'var(--tw-card)', border: '1px solid var(--tw-border)', borderRadius: 12, cursor: 'pointer' }}>
+        <a href="/mis-pedidos" style={{ textDecoration: 'none', display: 'block', padding: '14px 16px', background: 'var(--tw-card)', border: '1px solid var(--tw-border)', borderRadius: 12, cursor: 'pointer' }}>
           <div style={{ fontSize: 20, marginBottom: 6 }}>💰</div>
           <div style={{ fontSize: 22, fontWeight: 800, color: 'var(--tw-text)', fontFamily: 'Cormorant Garamond, serif' }}>{pedidos.length}</div>
           <div style={{ fontSize: 11, color: 'var(--tw-text-muted)' }}>Total ventas</div>

@@ -1,0 +1,29 @@
+import React from 'react'
+import PortalCaficultor from '../../components/PortalCaficultor'
+import { navigate } from '@/router'
+
+interface Props {
+  caficultorId: string
+  isDemo?: boolean
+}
+
+const rutaPorTab: Record<string, string> = {
+  inicio: '/caficultor-portal', productos: '/mis-lotes',
+  pedidos: '/mis-pedidos', ofertas: '/mis-ofertas',
+  muestras: '/mis-muestras', perfil: '/mi-finca',
+  mi_cuenta: '/mi-cuenta', configuracion: '/mi-configuracion',
+}
+
+const CafMisOfertas: React.FC<Props> = ({ caficultorId, isDemo = false }) => {
+  return (
+    <PortalCaficultor
+      usuarioId={caficultorId}
+      caficultorId={caficultorId}
+      isDemo={isDemo}
+      tab="pedidos"
+      onTabChange={(t) => navigate(rutaPorTab[t] ?? '/caficultor-portal')}
+    />
+  )
+}
+
+export default CafMisOfertas

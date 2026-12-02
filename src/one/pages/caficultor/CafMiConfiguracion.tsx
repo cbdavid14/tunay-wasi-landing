@@ -16,9 +16,10 @@ const CafMiConfiguracion: React.FC<Props> = ({ caficultorId, isDemo = false }) =
       tab="configuracion"
       onTabChange={(t) => {
         const rutaPorTab: Record<string, string> = {
-          inicio: '/caficultor-portal', productos: '/mis-lotes', pedidos: '/mis-ventas',
-          muestras: '/mis-muestras', perfil: '/mi-finca', mi_cuenta: '/mi-cuenta',
-          configuracion: '/mi-configuracion',
+          inicio: '/caficultor-portal', productos: '/mis-lotes',
+          pedidos: '/mis-pedidos', ofertas: '/mis-ofertas',
+          muestras: '/mis-muestras', perfil: '/mi-finca',
+          mi_cuenta: '/mi-cuenta', configuracion: '/mi-configuracion',
         }
         navigate(rutaPorTab[t] ?? '/caficultor-portal')
       }}

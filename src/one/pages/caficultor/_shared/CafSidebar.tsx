@@ -1,7 +1,7 @@
 import React from 'react'
 import type { CaficultorONE } from '../../../types'
 
-export type CafTab = 'inicio' | 'productos' | 'pedidos' | 'muestras' | 'perfil' | 'mi_cuenta' | 'configuracion'
+export type CafTab = 'inicio' | 'productos' | 'pedidos' | 'ofertas' | 'muestras' | 'perfil' | 'mi_cuenta' | 'configuracion'
 
 interface Props {
   tab: CafTab
@@ -78,12 +78,12 @@ const CafSidebar: React.FC<Props> = ({ tab, caficultor, badgeLotes = 0, badgeVen
       </span>
       {/* Sub-items Mis Ventas */}
       <a className={`caf-nav-item${tab === 'pedidos' ? ' active' : ''}`}
-        style={{ paddingLeft: 38, fontSize: 11 }} href="/mis-ventas">
+        style={{ paddingLeft: 38, fontSize: 11 }} href="/mis-pedidos">
         <span className="caf-ico" style={{ fontSize: 13 }}>📦</span>Pedidos
         {badgeVentas > 0 && <span className="caf-badge-red">{badgeVentas}</span>}
       </a>
-      <a className={`caf-nav-item${tab === 'pedidos' ? ' active' : ''}`}
-        style={{ paddingLeft: 38, fontSize: 11 }} href="/mis-ventas">
+      <a className={`caf-nav-item${tab === 'ofertas' ? ' active' : ''}`}
+        style={{ paddingLeft: 38, fontSize: 11 }} href="/mis-ofertas">
         <span className="caf-ico" style={{ fontSize: 13 }}>🤝</span>Ofertas B2B
       </a>
       <a className={`caf-nav-item${tab === 'muestras' ? ' active' : ''}`}
