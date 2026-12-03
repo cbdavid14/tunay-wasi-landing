@@ -2,7 +2,7 @@
  * AuthScreen.tsx — Login para TunayWasi ONE
  * Opciones: Google Sign-In + WhatsApp OTP (iter.26 — sin email/contraseña en la UI)
  */
-import React, { useState, useEffect, useRef } from 'react'
+import React, { useState, useEffect } from 'react'
 import { navigate } from '@/router'
 import { loginConGoogle } from '../authService'
 import { fetchUsuario } from '../service'
@@ -243,6 +243,8 @@ const AuthScreen: React.FC<Props> = ({ mensajePrevia, pasoInicial = 'inicio', co
       'auth/weak-password': 'La contraseña debe tener al menos 8 caracteres e incluir 1 número.',
       'auth/too-many-requests': 'Demasiados intentos. Espera unos minutos.',
       'auth/invalid-credential': 'Email o contraseña incorrectos.',
+      'auth/popup-blocked': 'El navegador bloqueó la ventana de Google. Permite popups para este sitio e intenta de nuevo.',
+      'auth/unauthorized-domain': 'Este dominio no está autorizado para iniciar sesión con Google.',
     }
     return map[code] ?? 'Ocurrió un error. Intenta de nuevo.'
   }
@@ -257,23 +259,13 @@ const AuthScreen: React.FC<Props> = ({ mensajePrevia, pasoInicial = 'inicio', co
 
   // ── Google ──────────────────────────────────────────────────────────────────
 
-  // Ref para lanzar el popup — se activa cuando handleGoogle setea paso='abriendo_google'
-  const googleTriggerRef = useRef(false)
-
-  // Paso 1: click → muestra abriendo_google (React pinta la pantalla)
+  // Ejecutar signInWithPopup directamente dentro del click del usuario para mantener
+  // la activación del navegador y evitar bloqueos de popup por disparo diferido en useEffect.
   function handleGoogle() {
+    if (cargando) return
     setError(null)
-    googleTriggerRef.current = true
-    setPaso('abriendo_google')
-  }
-
-  // AUTH-02 fix: useEffect vinculado a `paso` — solo corre cuando el paso cambia a 'abriendo_google'.
-  // El trigger previene doble ejecución si React corre el efecto más de una vez con el mismo paso.
-  useEffect(() => {
-    if (paso !== 'abriendo_google') return
-    if (!googleTriggerRef.current) return
-    googleTriggerRef.current = false  // consumir el trigger — no volver a correr
     setCargando(true)
+    setPaso('abriendo_google')
     loginConGoogle().then(async ({ uid, esNuevo, nombre: nb, email: em }) => {
       // Guardar pending sin ninguna condición — onAuthStateChanged puede desmontar
       // este componente en cualquier momento y el nuevo AuthScreen necesita estos datos.
@@ -310,7 +302,7 @@ const AuthScreen: React.FC<Props> = ({ mensajePrevia, pasoInicial = 'inicio', co
     }).finally(() => {
       setCargando(false)
     })
-  }, [paso]) // AUTH-02 fix: dep array [paso] — solo dispara cuando paso cambia a 'abriendo_google'
+  }
 
 
   // AUTH-01 iter.26: handleEmailLogin, handleEmailRegistro y handleReset eliminados.
