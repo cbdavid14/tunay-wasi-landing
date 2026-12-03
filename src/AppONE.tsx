@@ -19,6 +19,7 @@
  *   #/admin               → AdminONE (requiere auth + admin)
  */
 import React, { useState, useEffect, useRef } from 'react'
+import { NavIcon } from '@/shared/NavIcon'
 import { Helmet } from 'react-helmet-async'
 import { onAuthStateChanged } from 'firebase/auth'
 import { auth } from '@/shared/firebase'
@@ -37,8 +38,20 @@ import AuthScreen from '@/one/components/AuthScreen'
 import AdminONE from '@/one/components/AdminONE'
 import PortalEmprendedor from '@/one/components/PortalEmprendedor'
 import CafInicio from '@/one/pages/caficultor/CafInicio'
+import CafMisLotes from '@/one/pages/caficultor/CafMisLotes'
+import CafMisPedidos from '@/one/pages/caficultor/CafMisPedidos'
+import CafMisOfertas from '@/one/pages/caficultor/CafMisOfertas'
 import CafMisMuestras from '@/one/pages/caficultor/CafMisMuestras'
+import CafMiFinca from '@/one/pages/caficultor/CafMiFinca'
+import CafMiCuenta from '@/one/pages/caficultor/CafMiCuenta'
+import CafMiConfiguracion from '@/one/pages/caficultor/CafMiConfiguracion'
+import CafAgregarLote from '@/one/pages/caficultor/CafAgregarLote'
 import PortalCaficultor from '@/one/components/PortalCaficultor'
+import ConsumoInicio from '@/one/pages/consumo/ConsumoInicio'
+import ConsumoFavoritos from '@/one/pages/consumo/ConsumoFavoritos'
+import ConsumoMiCuenta from '@/one/pages/consumo/ConsumoMiCuenta'
+import NegocioInicio from '@/one/pages/negocio/NegocioInicio'
+import NegocioMiCuenta from '@/one/pages/negocio/NegocioMiCuenta'
 import PerfilCaficultor from '@/one/components/PerfilCaficultor'
 import RegistroEmprendedor from '@/one/components/RegistroEmprendedor'
 import LandingCaficultores from '@/one/components/LandingCaficultores'
@@ -210,8 +223,8 @@ function GlobalHeader({
   usuarioONE,
   hash: currentPath,
   avatarBadge = 0,
-  portalTab,
-  onPortalTabChange,
+  portalTab: _portalTab,
+  onPortalTabChange: _onPortalTabChange,
   searchValue,
   onSearchChange,
   mostrarCarrito = true,
@@ -238,12 +251,12 @@ function GlobalHeader({
   const esAdmin = usuarioONE?.rol === 'admin'
 
   const navExplorar = [
-    { href: '/',             label: 'Catálogo',    emoji: '☕' },
-    { href: '/caficultores', label: 'Caficultores', emoji: '🌱' },
+    { href: '/',             label: 'Catálogo',    icon: <NavIcon name="coffee" /> },
+    { href: '/caficultores', label: 'Caficultores', icon: <NavIcon name="plant" /> },
   ]
   const navSoporte = [
-    { href: '/soporte', label: 'Asesor',      emoji: '💬' },
-    { href: '/docs',    label: 'Guías y Docs', emoji: '📖' },
+    { href: '/soporte', label: 'Asesor',      icon: <NavIcon name="chat" /> },
+    { href: '/docs',    label: 'Guías y Docs', icon: <NavIcon name="book" /> },
   ]
 
   return (
@@ -313,7 +326,7 @@ function GlobalHeader({
             {/* Carrito — oculto para sellers (TIPO-02) */}
             {mostrarCarrito && (
               <div style={{ position: 'relative', cursor: 'pointer', flexShrink: 0 }} onClick={onIrAlCheckout}>
-                <span style={{ fontSize: 20 }}>🛒</span>
+                <NavIcon name="cart" size={20} />
                 {carritoCount > 0 && (
                   <span style={{ position: 'absolute', top: -4, right: -4, background: 'var(--tw-terra)', color: '#fff', fontSize: 8, fontWeight: 700, borderRadius: 8, padding: '1px 5px', minWidth: 14, textAlign: 'center' }}>
                     {carritoCount}
@@ -325,8 +338,8 @@ function GlobalHeader({
             {/* Avatar */}
             {inicial ? (
               <a
-                href={esCaficultor ? '/inicio' : esAdmin ? '/admin' : '/portal'}
-                onClick={(e) => { e.preventDefault(); navigate(esCaficultor ? '/inicio' : esAdmin ? '/admin' : '/portal') }}
+                href={esCaficultor ? '/inicio' : esAdmin ? '/admin' : (usuarioONE?.rol === 'buyer_b2c' ? '/consumo/inicio' : '/negocio/inicio')}
+                onClick={(e) => { e.preventDefault(); navigate(esCaficultor ? '/inicio' : esAdmin ? '/admin' : (usuarioONE?.rol === 'buyer_b2c' ? '/consumo/inicio' : '/negocio/inicio')) }}
                 style={{ display: 'flex', alignItems: 'center', textDecoration: 'none', position: 'relative' }}
               >
                 <div style={{ width: 28, height: 28, borderRadius: '50%', background: 'var(--tw-terra)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 12, fontWeight: 700, color: '#fff', flexShrink: 0 }}>
@@ -381,8 +394,8 @@ function GlobalHeader({
       {/* Panel lateral izquierdo */}
       <nav style={{
         position: 'fixed', top: 'var(--header-h)', left: 0, bottom: 0, zIndex: 199,
-        width: 260,
-        background: 'var(--tw-bg)',
+        width: 220,
+        background: 'var(--tw-card)',
         borderRight: '1px solid var(--tw-border)',
         transform: menuAbierto ? 'translateX(0)' : 'translateX(-100%)',
         transition: 'transform 0.25s ease',
@@ -390,50 +403,50 @@ function GlobalHeader({
         display: 'flex', flexDirection: 'column',
         fontFamily: 'Montserrat, sans-serif',
       }}>
-        {/* Sección Explorar + Soporte — ocultas para caficultor (las gestiona el bloque de rol en orden correcto) */}
+        {/* Sección Explorar + Soporte — ocultas para caficultor */}
         {!esCaficultor && (
           <>
-            <div style={{ padding: '16px 0 8px' }}>
-              <p style={{ margin: '0 20px 4px', fontSize: 8, fontWeight: 700, color: 'var(--tw-text-muted)', textTransform: 'uppercase', letterSpacing: '0.08em' }}>Explorar</p>
+            <div style={{ padding: '12px 0 4px' }}>
+              <p style={{ margin: '0 16px 4px', fontSize: 8, fontWeight: 700, color: 'var(--tw-text-muted)', textTransform: 'uppercase', letterSpacing: '.1em', fontFamily: 'Montserrat, sans-serif' }}>Explorar</p>
               {navExplorar.map(item => (
                 <a
                   key={item.href}
                   href={item.href}
-                  onClick={cerrarMenu}
+                  onClick={e => { e.preventDefault(); navigate(item.href); cerrarMenu() }}
                   style={{
-                    display: 'flex', alignItems: 'center', gap: 12,
-                    padding: '10px 20px',
-                    textDecoration: 'none',
-                    color: currentPath === item.href ? 'var(--tw-terra)' : 'var(--tw-text)',
-                    background: currentPath === item.href ? 'rgba(201,110,75,.08)' : 'transparent',
-                    fontSize: 13, fontWeight: currentPath === item.href ? 700 : 500,
+                    display: 'flex', alignItems: 'center', gap: 10,
+                    padding: '10px 16px', textDecoration: 'none',
+                    color: currentPath === item.href ? 'var(--tw-terra)' : 'var(--tw-text-muted)',
+                    background: currentPath === item.href ? 'rgba(201,110,75,.1)' : 'transparent',
+                    fontSize: 12, fontWeight: 600,
                     borderLeft: currentPath === item.href ? '3px solid var(--tw-terra)' : '3px solid transparent',
+                    fontFamily: 'Montserrat, sans-serif',
                   }}
                 >
-                  <span style={{ fontSize: 16 }}>{item.emoji}</span>
+                  <span style={{ width: 18, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>{item.icon}</span>
                   {item.label}
                 </a>
               ))}
             </div>
 
             <div style={{ padding: '0 0 8px' }}>
-              <p style={{ margin: '0 20px 4px', fontSize: 8, fontWeight: 700, color: 'var(--tw-text-muted)', textTransform: 'uppercase', letterSpacing: '0.08em' }}>Soporte</p>
+              <p style={{ margin: '0 16px 4px', fontSize: 8, fontWeight: 700, color: 'var(--tw-text-muted)', textTransform: 'uppercase', letterSpacing: '.1em', fontFamily: 'Montserrat, sans-serif' }}>Soporte</p>
               {navSoporte.map(item => (
                 <a
                   key={item.href}
                   href={item.href}
-                  onClick={cerrarMenu}
+                  onClick={e => { e.preventDefault(); navigate(item.href); cerrarMenu() }}
                   style={{
-                    display: 'flex', alignItems: 'center', gap: 12,
-                    padding: '10px 20px',
-                    textDecoration: 'none',
-                    color: currentPath === item.href ? 'var(--tw-terra)' : 'var(--tw-text)',
-                    background: currentPath === item.href ? 'rgba(201,110,75,.08)' : 'transparent',
-                    fontSize: 13, fontWeight: currentPath === item.href ? 700 : 500,
+                    display: 'flex', alignItems: 'center', gap: 10,
+                    padding: '10px 16px', textDecoration: 'none',
+                    color: currentPath === item.href ? 'var(--tw-terra)' : 'var(--tw-text-muted)',
+                    background: currentPath === item.href ? 'rgba(201,110,75,.1)' : 'transparent',
+                    fontSize: 12, fontWeight: 600,
                     borderLeft: currentPath === item.href ? '3px solid var(--tw-terra)' : '3px solid transparent',
+                    fontFamily: 'Montserrat, sans-serif',
                   }}
                 >
-                  <span style={{ fontSize: 16 }}>{item.emoji}</span>
+                  <span style={{ width: 18, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>{item.icon}</span>
                   {item.label}
                 </a>
               ))}
@@ -443,117 +456,124 @@ function GlobalHeader({
 
         {/* Sección usuario (autenticado) */}
         {usuarioONE && (
-          <div style={{ padding: '8px 0' }}>
-            <p style={{ margin: '0 20px 8px', fontSize: 9, fontWeight: 700, color: 'var(--tw-text-muted)', textTransform: 'uppercase', letterSpacing: '0.1em' }}>Mi cuenta</p>
+          <div style={{ flex: 1 }}>
+            {esCaficultor ? (
+              <div style={{ padding: '16px', borderBottom: '1px solid var(--tw-border)' }}>
+                <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--tw-text)', marginBottom: 1, fontFamily: 'Montserrat, sans-serif' }}>{usuarioONE.nombre}</div>
+                <div style={{ fontSize: 9, color: 'var(--tw-text-muted)', fontFamily: 'Montserrat, sans-serif' }}>
+                  {usuarioONE.telefono ? `${usuarioONE.telefono} · ` : ''}{usuarioONE.caficultor?.region ?? ''}
+                </div>
+              </div>
+            ) : (
+              <p style={{ margin: '12px 16px 4px', fontSize: 8, fontWeight: 700, color: 'var(--tw-text-muted)', textTransform: 'uppercase', letterSpacing: '.1em', fontFamily: 'Montserrat, sans-serif' }}>Mi cuenta</p>
+            )}
 
             {/* Tabs del portal según rol — GAP-B2C-01 · GAP-B2B-01 */}
             {(() => {
-              const menuTabBtn = (id: string, emoji: string, label: string, href: string) => {
-                const isActive = portalTab === id
-                return (
-                  <button
-                    key={id}
-                    onClick={() => { onPortalTabChange?.(id); navigate(href); cerrarMenu() }}
-                    style={{
-                      display: 'flex', alignItems: 'center', gap: 12, width: '100%',
-                      padding: '10px 20px', background: isActive ? 'rgba(201,110,75,.08)' : 'transparent',
-                      border: 'none', borderLeft: isActive ? '3px solid var(--tw-terra)' : '3px solid transparent',
-                      color: isActive ? 'var(--tw-terra)' : 'var(--tw-text)',
-                      fontSize: 13, fontWeight: isActive ? 700 : 500, cursor: 'pointer',
-                      fontFamily: 'Montserrat, sans-serif', textAlign: 'left',
-                    }}
-                  >
-                    <span style={{ fontSize: 16 }}>{emoji}</span>
-                    {label}
-                  </button>
-                )
-              }
               const sectionLabel = (text: string) => (
-                <p key={`sec-${text}`} style={{ margin: '10px 20px 4px', fontSize: 9, fontWeight: 700, color: 'var(--tw-text-muted)', textTransform: 'uppercase', letterSpacing: '0.1em' }}>{text}</p>
+                <p key={`sec-${text}`} style={{ margin: '0', padding: '12px 16px 6px', fontSize: 8, fontWeight: 700, color: 'var(--tw-text-muted)', textTransform: 'uppercase', letterSpacing: '.1em', fontFamily: 'Montserrat, sans-serif' }}>{text}</p>
               )
-              const menuExternalLink = (key: string, emoji: string, label: string, href: string) => (
+              const menuExternalLink = (key: string, icon: React.ReactNode, label: string, href: string) => (
                 <a
                   key={key}
                   href={href}
-                  onClick={cerrarMenu}
+                  onClick={e => { e.preventDefault(); navigate(href); cerrarMenu() }}
                   style={{
-                    display: 'flex', alignItems: 'center', gap: 12, width: '100%',
-                    padding: '10px 20px', background: 'transparent',
+                    display: 'flex', alignItems: 'center', gap: 10, width: '100%',
+                    padding: '10px 16px', background: 'transparent',
                     borderLeft: '3px solid transparent', textDecoration: 'none',
-                    color: 'var(--tw-text)', fontSize: 13, fontWeight: 500,
+                    color: 'var(--tw-text-muted)', fontSize: 12, fontWeight: 600,
+                    fontFamily: 'Montserrat, sans-serif',
                   }}
                 >
-                  <span style={{ fontSize: 16 }}>{emoji}</span>
+                  <span style={{ width: 18, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>{icon}</span>
                   {label}
                 </a>
               )
               if (esCaficultor) {
-                const navBtn = (href: string, emoji: string, label: string) => {
+                const navBtn = (href: string, icon: React.ReactNode, label: string, paddingLeft = 16, fontSize = 12) => {
                   const isActive = currentPath === href
                   return (
                     <button
                       key={href}
                       onClick={() => { navigate(href); cerrarMenu() }}
                       style={{
-                        display: 'flex', alignItems: 'center', gap: 12, width: '100%',
-                        padding: '10px 20px', background: isActive ? 'rgba(201,110,75,.08)' : 'transparent',
+                        display: 'flex', alignItems: 'center', gap: 10, width: '100%',
+                        padding: `10px 16px 10px ${paddingLeft}px`,
+                        background: isActive ? 'rgba(201,110,75,.1)' : 'transparent',
                         border: 'none', borderLeft: isActive ? '3px solid var(--tw-terra)' : '3px solid transparent',
-                        color: isActive ? 'var(--tw-terra)' : 'var(--tw-text)',
-                        fontSize: 13, fontWeight: isActive ? 700 : 500, cursor: 'pointer',
+                        color: isActive ? 'var(--tw-terra)' : 'var(--tw-text-muted)',
+                        fontSize, fontWeight: 600, cursor: 'pointer',
                         fontFamily: 'Montserrat, sans-serif', textAlign: 'left',
                       }}
                     >
-                      <span style={{ fontSize: 16 }}>{emoji}</span>
+                      <span style={{ width: 18, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>{icon}</span>
                       {label}
                     </button>
                   )
                 }
                 return [
                   sectionLabel('PRINCIPAL'),
-                  navBtn('/inicio', '🏠', 'Inicio'),
-                  navBtn('/mis-lotes',          '☕', 'Mis Lotes'),
-                  navBtn('/mis-pedidos',         '📦', 'Mis Pedidos'),
-                  navBtn('/mis-ofertas',         '🤝', 'Mis Ofertas'),
-                  navBtn('/mis-muestras',        '🧪', 'Muestras'),
+                  navBtn('/inicio',    <NavIcon name="home" />,    'Inicio'),
+                  navBtn('/mis-lotes', <NavIcon name="coffee" />,  'Mis Lotes'),
+                  <div key="mis-ventas-parent" style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '10px 16px', color: 'var(--tw-text-muted)', fontSize: 12, fontWeight: 600, cursor: 'default', pointerEvents: 'none' as const, fontFamily: 'Montserrat, sans-serif', borderLeft: '3px solid transparent' }}>
+                    <span style={{ width: 18, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}><NavIcon name="package" /></span>Mis Ventas
+                  </div>,
+                  navBtn('/mis-pedidos',  <NavIcon name="package" size={14} />,   'Pedidos',    38, 11),
+                  navBtn('/mis-ofertas',  <NavIcon name="handshake" size={14} />, 'Ofertas B2B', 38, 11),
+                  navBtn('/mis-muestras', <NavIcon name="lab" size={14} />,       'Muestras',   38, 11),
                   sectionLabel('MI PERFIL'),
-                  navBtn('/mi-finca',            '🌾', 'Mi Finca'),
-                  navBtn('/mi-cuenta',           '👤', 'Mi Cuenta'),
-                  navBtn('/mi-configuracion',    '⚙️', 'Configuración'),
+                  navBtn('/mi-finca',         <NavIcon name="wheat" />,    'Mi Finca'),
+                  navBtn('/mi-cuenta',        <NavIcon name="person" />,   'Mi Cuenta'),
+                  navBtn('/mi-configuracion', <NavIcon name="settings" />, 'Configuración'),
                   sectionLabel('EXPLORAR'),
-                  navBtn('/', '☕', 'Catálogo'),
-                  menuExternalLink('caficultores', '🌱', 'Caficultores', '/caficultores'),
+                  navBtn('/', <NavIcon name="coffee" />, 'Catálogo'),
+                  menuExternalLink('caficultores', <NavIcon name="plant" />, 'Caficultores', '/caficultores'),
                   sectionLabel('SOPORTE'),
-                  menuExternalLink('asesor', '💬', 'Asesor', '/soporte'),
-                  menuExternalLink('docs',   '📖', 'Guías y Docs', '/docs'),
+                  menuExternalLink('asesor', <NavIcon name="chat" />, 'Asesor',       '/soporte'),
+                  menuExternalLink('docs',   <NavIcon name="book" />, 'Guías y Docs', '/docs'),
                 ]
               }
               if (usuarioONE?.rol === 'buyer_b2c') return [
                 sectionLabel('TIENDA'),
-                menuTabBtn('catalogo',     '☕', 'Catálogo',    '/'),
+                menuExternalLink('c-inicio',    <NavIcon name="home" />,    'Inicio',    '/consumo/inicio'),
+                menuExternalLink('c-catalogo',  <NavIcon name="coffee" />,  'Catálogo',  '/'),
                 sectionLabel('MIS PEDIDOS'),
-                menuTabBtn('mis_compras',  '📦', 'Mis Pedidos', '/portal'),
-                menuTabBtn('carrito',      '🛒', 'Mi Carrito',  '/portal'),
+                menuExternalLink('c-pedidos',   <NavIcon name="package" />, 'Mis Pedidos',  '/consumo/mis-compras'),
+                menuExternalLink('c-carrito',   <NavIcon name="cart" />,    'Mi Carrito',   '/carrito'),
+                menuExternalLink('c-favoritos', <NavIcon name="star" />,    'Favoritos',    '/consumo/favoritos'),
                 sectionLabel('CUENTA'),
-                menuTabBtn('perfil',       '👤', 'Mi Perfil',   '/portal'),
-                menuTabBtn('configuracion','⚙️', 'Configuración','/portal'),
+                menuExternalLink('c-perfil',    <NavIcon name="person" />,   'Mi Perfil',      '/consumo/mi-cuenta'),
+                menuExternalLink('c-config',    <NavIcon name="settings" />, 'Configuración',  '/consumo/mi-configuracion'),
+                sectionLabel('EXPLORAR'),
+                menuExternalLink('exp-caficultores-b2c', <NavIcon name="plant" />, 'Caficultores', '/caficultores'),
+                sectionLabel('SOPORTE'),
+                menuExternalLink('asesor-b2c', <NavIcon name="chat" />, 'Asesor',       '/soporte'),
+                menuExternalLink('docs-b2c',   <NavIcon name="book" />, 'Guías y Docs', '/docs'),
               ]
               if (usuarioONE?.rol === 'buyer_b2b' || esAdmin) return [
                 sectionLabel('COMPRAS'),
-                menuTabBtn('catalogo',    '☕', 'Catálogo de Lotes', '/'),
-                menuTabBtn('carrito',     '🛒', 'Mi Carrito',        '/portal'),
-                menuTabBtn('mis_compras', '📦', 'Mis Compras',       '/portal'),
-                menuTabBtn('muestras',    '🧪', 'Muestras',          '/portal'),
+                menuExternalLink('n-inicio',    <NavIcon name="home" />,    'Dashboard',         '/negocio/inicio'),
+                menuExternalLink('n-catalogo',  <NavIcon name="coffee" />,  'Catálogo de Lotes', '/'),
+                menuExternalLink('n-carrito',   <NavIcon name="cart" />,    'Mi Carrito',        '/carrito'),
+                menuExternalLink('n-compras',   <NavIcon name="package" />, 'Mis Compras',       '/negocio/mis-compras'),
+                menuExternalLink('n-muestras',  <NavIcon name="lab" />,     'Muestras',          '/negocio/muestras'),
                 sectionLabel('EMPRESA'),
-                menuTabBtn('empresa',     '🏢', 'Mi Empresa',        '/portal'),
-                menuTabBtn('mi_cuenta',   '👤', 'Mi Cuenta',         '/portal'),
-                menuTabBtn('configuracion','⚙️', 'Configuración',    '/portal'),
+                menuExternalLink('n-empresa',   <NavIcon name="building" />, 'Mi Empresa',    '/negocio/mi-empresa'),
+                menuExternalLink('n-cuenta',    <NavIcon name="person" />,   'Mi Cuenta',     '/negocio/mi-cuenta'),
+                menuExternalLink('n-config',    <NavIcon name="settings" />, 'Configuración', '/negocio/mi-configuracion'),
+                sectionLabel('EXPLORAR'),
+                menuExternalLink('exp-caficultores-b2b', <NavIcon name="plant" />, 'Caficultores', '/caficultores'),
+                sectionLabel('SOPORTE'),
+                menuExternalLink('asesor-b2b', <NavIcon name="chat" />, 'Asesor',       '/soporte'),
+                menuExternalLink('docs-b2b',   <NavIcon name="book" />, 'Guías y Docs', '/docs'),
               ]
               return []
             })()}
 
             {esAdmin && (
-              <a href="/admin" onClick={e => { e.preventDefault(); navigate('/admin'); cerrarMenu() }} style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '10px 20px', textDecoration: 'none', color: 'var(--tw-text)', fontSize: 13, fontWeight: 500 }}>
-                <span style={{ fontSize: 16 }}>⚙️</span> Administración
+              <a href="/admin" onClick={e => { e.preventDefault(); navigate('/admin'); cerrarMenu() }} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '10px 16px', textDecoration: 'none', color: 'var(--tw-text-muted)', fontSize: 12, fontWeight: 600, fontFamily: 'Montserrat, sans-serif', borderLeft: '3px solid transparent' }}>
+                <NavIcon name="settings" size={16} /> Administración
               </a>
             )}
 
@@ -561,9 +581,9 @@ function GlobalHeader({
             <button
               data-testid="menu-cerrar-sesion"
               onClick={() => { cerrarMenu(); void cerrarSesion() }}
-              style={{ display: 'flex', alignItems: 'center', gap: 12, width: '100%', marginTop: 6, padding: '10px 20px', background: 'transparent', border: 'none', borderLeft: '3px solid transparent', color: '#ef4444', fontSize: 13, fontWeight: 600, cursor: 'pointer', fontFamily: 'Montserrat, sans-serif', textAlign: 'left' }}
+              style={{ display: 'flex', alignItems: 'center', gap: 10, width: '100%', marginTop: 4, padding: '10px 16px', background: 'transparent', border: 'none', borderLeft: '3px solid transparent', color: '#ef4444', fontSize: 12, fontWeight: 600, cursor: 'pointer', fontFamily: 'Montserrat, sans-serif', textAlign: 'left' }}
             >
-              <span style={{ fontSize: 16 }}>🚪</span>
+              <span style={{ width: 18, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}><NavIcon name="logout" /></span>
               Cerrar sesión
             </button>
           </div>
@@ -629,6 +649,7 @@ function useAuthONE(isDemo = false) {
   const [user, setUser] = useState<User | null>(null)
   const [usuarioONE, setUsuarioONE] = useState<UsuarioONE | null>(null)
   const [loading, setLoading] = useState(true)
+  const [loadingUsuario, setLoadingUsuario] = useState(true)
 
   // Cuando el usuario está autenticado pero sin doc (registro Google en proceso),
   // reintentar fetchUsuario cada 1.5s hasta encontrar el doc recién creado.
@@ -677,27 +698,34 @@ function useAuthONE(isDemo = false) {
       setUsuarioONE({ uid: DEMO_USER.uid, rol: DEMO_USER.rol, nombre: DEMO_USER.nombre, email: DEMO_USER.email, telefono: DEMO_USER.telefono, createdAt: '2026-01-01T00:00:00.000Z' })
       setAnalyticsUser(DEMO_USER.uid, DEMO_USER.rol)
       setLoading(false)
+      setLoadingUsuario(false)
       return
     }
+    // Fallback: si onAuthStateChanged no dispara en 5s (ej: emuladores E2E lentos), quitar el splash
+    const authTimeout = setTimeout(() => { setLoading(false); setLoadingUsuario(false) }, 5000)
     const unsub = onAuthStateChanged(auth, async (firebaseUser) => {
+      clearTimeout(authTimeout)
       setUser(firebaseUser)
       if (firebaseUser) {
+        // Quitar el splash de inmediato — el usuario ya está autenticado (sesión cacheada).
+        // usuarioONE llega en background; las rutas que lo necesitan tienen su propio guard.
+        setLoading(false)
         try {
           const u = await fetchUsuario(firebaseUser.uid)
           setUsuarioONE(u)
           setAnalyticsUser(firebaseUser.uid, u.rol)
         } catch {
-          // Documento no existe en one_usuarios — usuario incompleto (registro Google abandonado)
-          // No creamos el doc aquí: el rol lo elige el usuario en AuthScreen (paso seleccion_rol)
-          // usuarioONE queda null → el portal no carga → se muestra pantalla de login
           setUsuarioONE(null)
+        } finally {
+          setLoadingUsuario(false)
         }
       } else {
         setUsuarioONE(null)
+        setLoading(false)
+        setLoadingUsuario(false)
       }
-      setLoading(false)
     })
-    return unsub
+    return () => { clearTimeout(authTimeout); unsub() }
   }, [isDemo])
 
   const ADMIN_EMAILS = ['tunaywasi@gmail.com']
@@ -706,7 +734,7 @@ function useAuthONE(isDemo = false) {
     ADMIN_EMAILS.includes(user?.email ?? '')
   )
 
-  return { user, usuarioONE, loading, isAdmin }
+  return { user, usuarioONE, loading, loadingUsuario, isAdmin }
 }
 
 // ─── History router ───────────────────────────────────────────────────────────
@@ -836,15 +864,15 @@ function PageMeta({ title, description, image, canonical, breadcrumb, schema }: 
   )
 }
 
-const SPLASH_MIN_MS = 1000
+const SPLASH_MIN_MS = 300
 
 const AppONE: React.FC = () => {
   useTheme()
   const isDemo = !import.meta.env.PROD && new URLSearchParams(window.location.search).get('demo') === '1'
-  const { user, usuarioONE, loading, isAdmin } = useAuthONE(isDemo)
+  const { user, usuarioONE, loading, loadingUsuario, isAdmin } = useAuthONE(isDemo)
   const esCaficultor = usuarioONE?.rol === 'seller'
 
-  // Splash visible al menos SPLASH_MIN_MS desde que se abrió la página (cuenta el tiempo de carga del bundle)
+  // Splash visible al menos SPLASH_MIN_MS. Si Firebase ya resolvió auth antes del mínimo, se sale igual.
   const [splashMinDone, setSplashMinDone] = useState(() => performance.now() >= SPLASH_MIN_MS)
   useEffect(() => {
     if (splashMinDone) return
@@ -1405,6 +1433,65 @@ const AppONE: React.FC = () => {
         />)
   }
 
+  // ─── Rutas B2C /consumo/* ────────────────────────────────────────────────────
+  if (ruta.startsWith('/consumo/')) {
+    if (!user && !isDemo) { irALogin(); return null }
+    if (user && !usuarioONE && !isDemo) {
+      if (loadingUsuario) return <div style={{ minHeight: '60vh', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><div style={{ width: 32, height: 32, border: '3px solid var(--tw-terra)', borderTopColor: 'transparent', borderRadius: '50%', animation: 'spin 0.8s linear infinite' }} /><style>{`@keyframes spin{to{transform:rotate(360deg)}}`}</style></div>
+      irALogin(); return null
+    }
+    if (usuarioONE?.rol === 'seller') { navigate('/inicio'); return null }
+    const uid = user?.uid ?? DEMO_USER.uid
+
+    if (ruta === '/consumo/inicio')
+      return withHeader(<ConsumoInicio usuarioId={uid} isDemo={isDemo} currentPath={ruta} />)
+    if (ruta === '/consumo/favoritos')
+      return withHeader(<ConsumoFavoritos usuarioId={uid} isDemo={isDemo} currentPath={ruta} />)
+    if (ruta === '/consumo/mi-cuenta' || ruta === '/consumo/mi-configuracion')
+      return withHeader(<ConsumoMiCuenta usuarioId={uid} isDemo={isDemo} currentPath={ruta} />)
+
+    // Rutas aún no extraídas → redirigir al portal legacy con tab apropiado
+    const tabPorRutaConsumo: Record<string, string> = {
+      '/consumo/mis-compras': 'mis_compras',
+    }
+    const tabLegacy = tabPorRutaConsumo[ruta]
+    if (tabLegacy) {
+      setPortalTabNeg(tabLegacy)
+      navigate('/portal?tab=' + tabLegacy)
+      return null
+    }
+    navigate('/consumo/inicio'); return null
+  }
+
+  // ─── Rutas B2B /negocio/* ────────────────────────────────────────────────────
+  if (ruta.startsWith('/negocio/')) {
+    if (!user && !isDemo) { irALogin(); return null }
+    if (user && !usuarioONE && !isDemo) {
+      if (loadingUsuario) return <div style={{ minHeight: '60vh', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><div style={{ width: 32, height: 32, border: '3px solid var(--tw-terra)', borderTopColor: 'transparent', borderRadius: '50%', animation: 'spin 0.8s linear infinite' }} /><style>{`@keyframes spin{to{transform:rotate(360deg)}}`}</style></div>
+      irALogin(); return null
+    }
+    if (usuarioONE?.rol === 'seller') { navigate('/inicio'); return null }
+    const uid = user?.uid ?? DEMO_USER.uid
+
+    if (ruta === '/negocio/inicio')
+      return withHeader(<NegocioInicio usuarioId={uid} isDemo={isDemo} currentPath={ruta} />)
+    if (ruta === '/negocio/mi-empresa' || ruta === '/negocio/mi-cuenta' || ruta === '/negocio/mi-configuracion')
+      return withHeader(<NegocioMiCuenta usuarioId={uid} isDemo={isDemo} currentPath={ruta} />)
+
+    // Rutas aún no extraídas → redirigir al portal legacy con tab apropiado
+    const tabPorRutaNegocio: Record<string, string> = {
+      '/negocio/mis-compras': 'mis_compras',
+      '/negocio/muestras':    'muestras',
+    }
+    const tabLegacyNeg = tabPorRutaNegocio[ruta]
+    if (tabLegacyNeg) {
+      setPortalTabNeg(tabLegacyNeg)
+      navigate('/portal?tab=' + tabLegacyNeg)
+      return null
+    }
+    navigate('/negocio/inicio'); return null
+  }
+
   if (ruta === '/portal') {
     if (!user && !isDemo) {
       irALogin()
@@ -1433,18 +1520,38 @@ const AppONE: React.FC = () => {
   }
 
   if (ruta === '/inicio' || ruta === '/portal-caficultores' ||
-      ruta === '/mis-lotes' || ruta === '/mis-pedidos' || ruta === '/mis-ofertas' ||
+      ruta === '/mis-lotes' || ruta === '/mis-lotes/nuevo' || ruta === '/mis-pedidos' || ruta === '/mis-ofertas' ||
       ruta === '/mis-muestras' || ruta === '/mi-finca' || ruta === '/mi-cuenta' || ruta === '/mi-configuracion') {
     if (!user && !isDemo) { irALogin(); return null }
-    if (user && !usuarioONE && !isDemo) { irALogin(); return null }
+    if (user && !usuarioONE && !isDemo) {
+      // Si aún está cargando el perfil, mostrar spinner mínimo en vez de redirigir
+      if (loadingUsuario) return <div style={{ minHeight: '60vh', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><div style={{ width: 32, height: 32, border: '3px solid var(--tw-terra)', borderTopColor: 'transparent', borderRadius: '50%', animation: 'spin 0.8s linear infinite' }} /><style>{`@keyframes spin{to{transform:rotate(360deg)}}`}</style></div>
+      irALogin(); return null
+    }
     if (!isDemo && sellerIncompleto(usuarioONE)) { navigate('/login'); return null }
     track('portal_caficultor_visto', { rolUsuario: 'seller' })
     const caficultorId = user?.uid ?? DEMO_USER.uid
 
     if (ruta === '/inicio' || ruta === '/portal-caficultores')
       return withHeader(<CafInicio caficultorId={caficultorId} isDemo={isDemo} />)
+    if (ruta === '/mis-pedidos')
+      return withHeader(<CafMisPedidos caficultorId={caficultorId} isDemo={isDemo} />)
+    if (ruta === '/mis-ofertas')
+      return withHeader(<CafMisOfertas caficultorId={caficultorId} isDemo={isDemo} />)
     if (ruta === '/mis-muestras')
       return withHeader(<CafMisMuestras caficultorId={caficultorId} isDemo={isDemo} />)
+    if (ruta === '/mi-finca')
+      return withHeader(<CafMiFinca caficultorId={caficultorId} isDemo={isDemo} />)
+    if (ruta === '/mi-cuenta')
+      return withHeader(<CafMiCuenta caficultorId={caficultorId} isDemo={isDemo} />)
+    if (ruta === '/mi-configuracion')
+      return withHeader(<CafMiConfiguracion caficultorId={caficultorId} isDemo={isDemo} />)
+
+    if (ruta === '/mis-lotes')
+      return withHeader(<CafMisLotes caficultorId={caficultorId} isDemo={isDemo} />)
+
+    if (ruta === '/mis-lotes/nuevo')
+      return withHeader(<CafAgregarLote caficultorId={caficultorId} isDemo={isDemo} />)
 
     // Rutas aún en el monolito — tab directo
     const tabPorRuta: Record<string, Parameters<typeof PortalCaficultor>[0]['tab']> = {
@@ -1504,7 +1611,7 @@ const AppONE: React.FC = () => {
             <AuthScreen
               key="auth"
               onSuccess={() => { /* AuthScreen maneja la redirección directamente */ }}
-              pasoInicial={sellerIncompleto(usuarioONE) ? 'registro_caficultor_finca' : usuarioONE ? 'verifica_correo' : 'seleccion_rol_registro'}
+              pasoInicial={sellerIncompleto(usuarioONE) ? 'wa_verificado' : usuarioONE ? 'verifica_correo' : 'seleccion_rol_registro'}
               completarSeller={sellerIncompleto(usuarioONE)}
             />
           </>
