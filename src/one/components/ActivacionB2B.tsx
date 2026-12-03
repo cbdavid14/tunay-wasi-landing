@@ -4,7 +4,8 @@
  * El buyer_b2b puede navegar el portal pero las compras mayoristas están bloqueadas
  * hasta completar los 3 documentos requeridos.
  */
-import React, { useState } from 'react'
+import React, { useState, type ReactNode } from 'react'
+import { NavIcon } from '@/shared/NavIcon'
 
 type DocEstado = 'pendiente' | 'subido' | 'aprobado' | 'rechazado'
 
@@ -68,12 +69,12 @@ const ActivacionB2B: React.FC<Props> = ({
   const pendientes = pasos.filter(p => p.estado === 'pendiente' || p.estado === 'rechazado').length
   const todasAprobadas = pasos.every(p => p.estado === 'aprobado')
 
-  const tabs = [
-    { key: 'inicio' as const, icon: '🏠', label: 'Inicio' },
-    { key: 'catalogo' as const, icon: '🛒', label: 'Catálogo' },
-    { key: 'cotizaciones' as const, icon: '📋', label: 'Cotizaciones' },
-    { key: 'pedidos' as const, icon: '📦', label: 'Pedidos' },
-    { key: 'config' as const, icon: '⚙️', label: 'Configuración' },
+  const tabs: Array<{ key: 'inicio' | 'catalogo' | 'cotizaciones' | 'pedidos' | 'config'; icon: ReactNode; label: string }> = [
+    { key: 'inicio',       icon: <NavIcon name="home" />,      label: 'Inicio' },
+    { key: 'catalogo',     icon: <NavIcon name="coffee" />,    label: 'Catálogo' },
+    { key: 'cotizaciones', icon: <NavIcon name="clipboard" />, label: 'Cotizaciones' },
+    { key: 'pedidos',      icon: <NavIcon name="package" />,   label: 'Pedidos' },
+    { key: 'config',       icon: <NavIcon name="settings" />,  label: 'Configuración' },
   ]
 
   return (
@@ -87,7 +88,7 @@ const ActivacionB2B: React.FC<Props> = ({
         <p style={{ margin: 0, fontSize: 18, fontWeight: 700, color: 'var(--tw-text)', fontFamily: 'Cormorant Garamond, serif' }}>Tunay · Wasi</p>
         <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
           <span style={{ fontSize: 11, color: 'var(--tw-text-muted)' }}>{nombre}</span>
-          <div style={{ width: 30, height: 30, borderRadius: '50%', background: 'var(--tw-sage-muted)', border: '1px solid var(--tw-sage)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 14 }}>🏢</div>
+          <div style={{ width: 30, height: 30, borderRadius: '50%', background: 'var(--tw-sage-muted)', border: '1px solid var(--tw-sage)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--tw-sage)' }}><NavIcon name="building" size={16} /></div>
         </div>
       </header>
 
@@ -97,7 +98,7 @@ const ActivacionB2B: React.FC<Props> = ({
           background: 'rgba(201,110,75,.08)', borderBottom: '1px solid rgba(201,110,75,.2)',
           padding: '10px 32px', display: 'flex', alignItems: 'center', gap: 10,
         }}>
-          <span style={{ fontSize: 16 }}>📋</span>
+          <NavIcon name="clipboard" size={16} style={{ color: 'var(--tw-terra)', flexShrink: 0 }} />
           <p style={{ margin: 0, fontSize: 11, color: 'var(--tw-terra)', flex: 1 }}>
             <strong>Completa tu documentación</strong> para habilitar compras mayoristas.{' '}
             <span style={{ fontWeight: 400 }}>{pendientes} paso{pendientes !== 1 ? 's' : ''} pendiente{pendientes !== 1 ? 's' : ''}.</span>

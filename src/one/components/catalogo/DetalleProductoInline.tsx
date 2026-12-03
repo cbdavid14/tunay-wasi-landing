@@ -18,6 +18,8 @@ interface Props {
   userUid?: string | null
   onSolicitarCotizacion?: (p: ProductoONE) => void
   onRegistrarNegocio?: () => void
+  esFavorito?: boolean
+  onToggleFavorito?: (productoId: string, agregar: boolean) => void
 }
 
 // ── Helpers de badges ──────────────────────────────────────────────────────────
@@ -69,6 +71,8 @@ export const DetalleProductoInline: React.FC<Props> = ({
   userUid = null,
   onSolicitarCotizacion,
   onRegistrarNegocio,
+  esFavorito = false,
+  onToggleFavorito,
 }) => {
   const [imgIdx, setImgIdx] = useState(0)
   const [cantidadKgVerde, setCantidadKgVerde] = useState(10)
@@ -572,14 +576,25 @@ export const DetalleProductoInline: React.FC<Props> = ({
                     </div>
                   )
                 ) : (
-                  <button
-                    onClick={() => { onAgregar(producto, formato as FormatoONE); void kgLabel }}
-                    disabled={producto.status !== 'activo'}
-                    style={{ width: '100%', padding: '12px 16px', borderRadius: 10, border: 'none', background: producto.status !== 'activo' ? 'var(--tw-border)' : 'var(--tw-terra)', color: '#fff', fontSize: 13, fontWeight: 700, cursor: producto.status !== 'activo' ? 'not-allowed' : 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontFamily: 'Montserrat, sans-serif', opacity: producto.status !== 'activo' ? 0.6 : 1 }}
-                  >
-                    <span>{producto.status === 'agotado' ? 'Agotado' : producto.status === 'pausado' ? 'No disponible temporalmente' : 'Agregar al carrito'}</span>
-                    {producto.status === 'activo' && <span style={{ fontWeight: 800 }}>S/ {precioTotal.toFixed(2)}</span>}
-                  </button>
+                  <div style={{ display: 'flex', gap: 8 }}>
+                    <button
+                      onClick={() => { onAgregar(producto, formato as FormatoONE); void kgLabel }}
+                      disabled={producto.status !== 'activo'}
+                      style={{ flex: 1, padding: '12px 16px', borderRadius: 10, border: 'none', background: producto.status !== 'activo' ? 'var(--tw-border)' : 'var(--tw-terra)', color: '#fff', fontSize: 13, fontWeight: 700, cursor: producto.status !== 'activo' ? 'not-allowed' : 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontFamily: 'Montserrat, sans-serif', opacity: producto.status !== 'activo' ? 0.6 : 1 }}
+                    >
+                      <span>{producto.status === 'agotado' ? 'Agotado' : producto.status === 'pausado' ? 'No disponible temporalmente' : 'Agregar al carrito'}</span>
+                      {producto.status === 'activo' && <span style={{ fontWeight: 800 }}>S/ {precioTotal.toFixed(2)}</span>}
+                    </button>
+                    {onToggleFavorito && (
+                      <button
+                        onClick={() => onToggleFavorito(producto.id, !esFavorito)}
+                        title={esFavorito ? 'Quitar de favoritos' : 'Guardar en favoritos'}
+                        style={{ padding: '12px 14px', borderRadius: 10, border: `1.5px solid ${esFavorito ? '#ef4444' : 'var(--tw-border)'}`, background: esFavorito ? 'rgba(239,68,68,.08)' : 'var(--tw-card)', color: esFavorito ? '#ef4444' : 'var(--tw-text-muted)', fontSize: 18, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', transition: 'all .15s' }}
+                      >
+                        {esFavorito ? '❤️' : '🤍'}
+                      </button>
+                    )}
+                  </div>
                 )}
               </div>
             )}

@@ -2,13 +2,14 @@
  * PortalCaficultor.tsx — Dashboard del caficultor
  * Dark mode Netflix-style con sidebar navigation, CRUD de productos, toast
  */
-import React, { useEffect, useState, useRef } from 'react'
+import React, { useEffect, useState, useRef, type ReactNode } from 'react'
+import { NavIcon } from '@/shared/NavIcon'
 import { navigate } from '@/router'
-import { cerrarSesion } from '../authService'
+import { cerrarSesion, resetPassword } from '../authService'
 import {
   fetchPedidosByCaficultor, fetchProductos, fetchCaficultor,
-  fetchCalificacionesByCaficultor, updateStock,
-  crearProducto, updateProducto, updateCaficultor, despacharAgencia,
+  fetchCalificacionesByCaficultor,
+  updateCaficultor, despacharAgencia,
   fetchUbigeos, fetchLogisticaCaficultor, saveLogisticaCaficultor,
   fetchCotizacionesCaficultor, responderCotizacion,
   fetchPagosByCaficultor, fetchReclamosByCaficultor,
@@ -21,34 +22,18 @@ import { FormCobrosCaficultor } from './FormCobrosCaficultor'
 import { doc, updateDoc, serverTimestamp, getDoc } from 'firebase/firestore'
 import {
   demoFetchPedidosByCaficultor, demoFetchProductosByCaficultorLive,
-  demoFetchCaficultor, demoUpdateStock,
-  demoCrearProducto, demoUpdateProducto, demoUpdateCaficultor,
+  demoFetchCaficultor,
+  demoUpdateCaficultor,
   demoDespacharAgencia,
   demoFetchUbigeos, demoFetchLogisticaCaficultor, demoSaveLogisticaCaficultor,
 } from '../demoService'
-import { PROCESO_LABELS, calcularPrecioFinal, FORMATOS_FIXED, FORMATOS_NEGOTIABLE, FORMATO_LABELS } from '../config'
-import type { PedidoONE, ProductoONE, CaficultorONE, CalificacionCaficultor, UbigeoONE, LogisticaCaficultorONE, AgenciaLogisticaONE, CotizacionONE, PagoCaficultorONE, FormatoONE, LogisticaStatusONE, ReclamoONE, EvidenciaONE, NivelEvidencia, UsuarioONE } from '../types'
+import type { PedidoONE, ProductoONE, CaficultorONE, CalificacionCaficultor, UbigeoONE, LogisticaCaficultorONE, AgenciaLogisticaONE, CotizacionONE, PagoCaficultorONE, LogisticaStatusONE, ReclamoONE, EvidenciaONE, NivelEvidencia, UsuarioONE } from '../types'
 import ChatPedido from './ChatPedido'
 import WasiChat from './WasiChat'
 import { type DireccionONE } from './ModalDireccion'
 import NotificacionesCaficultor from './NotificacionesCaficultor'
 import PrecioPergaminoWidget from './PrecioPergaminoWidget'
 
-
-const PROCESO_COLORS: Record<string, string> = {
-  lavado: '#4a90c4', natural: 'var(--tw-terra)', honey: '#f39c12', anaerobico: '#9b59b6',
-}
-
-// ─── Cosecha: lista de mes/año (año actual + año anterior) ────────────────────
-const MESES_ES = ['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre']
-function generarOpcionesCosecha(): string[] {
-  const anio = new Date().getFullYear()
-  const opciones: string[] = ['']
-  for (let m = 11; m >= 0; m--) opciones.push(`${MESES_ES[m]} ${anio}`)
-  for (let m = 11; m >= 0; m--) opciones.push(`${MESES_ES[m]} ${anio - 1}`)
-  return opciones
-}
-const OPCIONES_COSECHA = generarOpcionesCosecha()
 
 // ─── Helper: subir foto a Cloudinary ─────────────────────────────────────────
 async function subirFotoStorage(file: File, _ruta: string): Promise<string> {
@@ -149,7 +134,7 @@ type SettingsTab = 'perfil' | 'finca' | 'cobros' | 'envio' | 'direcciones' | 'no
 // ─── Filter bar shared component ──────────────────────────────────────────────
 
 const FilterBar: React.FC<{ children: React.ReactNode }> = ({ children }) => (
-  <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginBottom: 18, padding: '14px 16px', background: '#0d0d0d', borderRadius: 12, border: `1px solid var(--tw-border)`, alignItems: 'center' }}>
+  <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginBottom: 18, padding: '14px 16px', background: 'var(--tw-card)', borderRadius: 12, border: `1px solid var(--tw-border)`, alignItems: 'center' }}>
     {children}
   </div>
 )
@@ -173,7 +158,7 @@ const SearchInput: React.FC<{ value: string; onChange: (v: string) => void; plac
     placeholder={placeholder ?? 'Buscar...'}
     style={{
       padding: '6px 12px', borderRadius: 8, border: `1px solid var(--tw-border)`,
-      background: '#141414', color: 'var(--tw-text)', fontSize: 12,
+      background: 'var(--tw-bg)', color: 'var(--tw-text)', fontSize: 12,
       fontFamily: 'Montserrat, sans-serif', outline: 'none', width: 'min(180px, 100%)',
     }}
   />
@@ -184,12 +169,6 @@ function formatFecha(iso: string): string {
   try { return new Date(iso).toLocaleDateString('es-PE', { day: '2-digit', month: 'short' }) }
   catch { return iso }
 }
-function colorStock(kg: number): string {
-  if (kg > 20) return 'var(--tw-sage)'
-  if (kg > 10) return '#f39c12'
-  return '#e74c3c'
-}
-
 // ─── Toast ────────────────────────────────────────────────────────────────────
 
 interface ToastMsg { id: number; text: string; tipo: 'ok' | 'error' | 'info' }
@@ -210,641 +189,6 @@ const Toast: React.FC<{ msgs: ToastMsg[]; onRemove: (id: number) => void }> = ({
   </div>
 )
 
-// ─── Modal producto (crear/editar) ────────────────────────────────────────────
-
-interface ProductoFormData {
-  nombre: string; variedad: string; proceso: string; tipoCafe: 'verde' | 'tostado' | 'molido' | 'ambos'
-  altitudMsnm: string; cosecha: string
-  notasSabor: string; descripcion: string; puntajeReferencial: string
-  precioBaseKgSoles: string; kgDisponibles: string; fotos: string[]
-  pricingMode: 'FIXED' | 'NEGOTIABLE'
-  formatosDisponibles: FormatoONE[]
-  reposicionActiva: boolean; kgMinReserva: string; frecuenciaReposicion: number | null; prioridadTueste: boolean
-  // Campos café verde (TYPE_A)
-  humedad: string; densidad: string; criba: string; kgMinPedido: string
-}
-
-const TIPOS_CAFE: { value: ProductoFormData['tipoCafe']; label: string }[] = [
-  { value: 'verde',   label: 'Café verde' },
-  { value: 'tostado', label: 'Tostado en grano' },
-  { value: 'molido',  label: 'Tostado y Molido' },
-]
-
-const CRIBA_OPTS = ['14', '15', '16', '17/18', '18/19', '19/20', '20+']
-
-const PROCESOS: { value: string; label: string }[] = [
-  { value: 'lavado', label: 'Lavado' },
-  { value: 'natural', label: 'Natural' },
-  { value: 'honey', label: 'Honey' },
-  { value: 'anaerobico', label: 'Anaeróbico' },
-]
-
-const ModalProducto: React.FC<{
-  caficultorId: string; caficultorNombre: string; producto?: ProductoONE; isDemo: boolean
-  /** TRIB-01: caficultor registrado solo con DNI → solo puede publicar café verde (TYPE_A) */
-  soloDni?: boolean
-  onClose: () => void
-  onToast: (t: string, tipo?: 'ok' | 'error' | 'info') => void
-  onGuardado: (p: ProductoONE) => void
-}> = ({ caficultorId, caficultorNombre, producto, isDemo, soloDni = false, onClose, onToast, onGuardado }) => {
-  const esEdicion = !!producto
-
-  const [form, setForm] = useState<ProductoFormData>({
-    nombre: producto?.nombre ?? '',
-    variedad: producto?.variedad ?? '',
-    proceso: producto?.proceso ?? 'lavado',
-    tipoCafe: ((producto as any)?.tipoCafe ?? (soloDni ? 'verde' : 'tostado')) as ProductoFormData['tipoCafe'],
-    altitudMsnm: String(producto?.altitudMsnm ?? ''),
-    cosecha: producto?.cosecha ?? '',
-    notasSabor: producto?.notasSabor?.join(', ') ?? '',
-    descripcion: producto?.descripcion ?? '',
-    puntajeReferencial: String(producto?.puntajeReferencial ?? ''),
-    precioBaseKgSoles: producto ? String(Math.round(producto.precioBaseKgCents / 100)) : '',
-    kgDisponibles: String(producto?.kgDisponibles ?? ''),
-    fotos: producto?.fotos?.length ? producto.fotos : (producto?.foto ? [producto.foto] : ['']),
-    pricingMode: ((producto as any)?.pricingMode ?? 'FIXED') as 'FIXED' | 'NEGOTIABLE',
-    formatosDisponibles: ((producto as any)?.formatosDisponibles as FormatoONE[]) ?? ['250g', '500g', '1kg'],
-    reposicionActiva: !!(producto as any)?.reposicion?.activa,
-    kgMinReserva: String((producto as any)?.reposicion?.kgMin ?? ''),
-    frecuenciaReposicion: (producto as any)?.reposicion?.frecuenciaDias ?? null,
-    prioridadTueste: !!(producto as any)?.reposicion?.prioridadTueste,
-    humedad: String((producto as any)?.humedad ?? ''),
-    densidad: String((producto as any)?.densidad ?? ''),
-    criba: (producto as any)?.criba ?? '',
-    kgMinPedido: String((producto as any)?.kgMinPedido ?? ''),
-  })
-  const [guardando, setGuardando] = useState(false)
-  const [notaInput, setNotaInput] = useState('')
-  const [estadoProducto, setEstadoProducto] = useState<'activo' | 'pausado' | 'agotado'>(producto?.status as 'activo' | 'pausado' | 'agotado' ?? 'activo')
-
-  function set(field: keyof ProductoFormData, value: string) {
-    setForm(prev => ({ ...prev, [field]: value }))
-  }
-
-  async function guardar() {
-    if (!form.nombre.trim() || !form.variedad.trim() || !form.precioBaseKgSoles) {
-      onToast('Nombre, variedad y precio base son obligatorios', 'error')
-      return
-    }
-    // G-07: PR-04 — NEGOTIABLE solo se puede seleccionar con TYPE_A (café verde)
-    if (form.pricingMode === 'NEGOTIABLE' && form.tipoCafe !== 'verde') {
-      onToast('El precio negociable (NEGOTIABLE) solo está permitido para café verde (TYPE_A). Cambia el tipo de café o selecciona precio fijo.', 'error')
-      return
-    }
-    // TRIB-01 INVARIANTE: solo DNI no puede publicar TYPE_B / TYPE_C (no puede emitir comprobante)
-    if (soloDni && form.tipoCafe !== 'verde') {
-      onToast('Con registro solo DNI únicamente puedes publicar café verde (TYPE_A). Para vender tostado o molido necesitas RUC propio o de tu cooperativa — escríbenos a tunaywasi@gmail.com.', 'error')
-      return
-    }
-    // G-04: Validar mínimo 4 fotos al publicar lote
-    const fotosValidas = form.fotos.map(f => f.trim()).filter(Boolean)
-    if (fotosValidas.length < 4) {
-      onToast('Debes subir al menos 4 fotos del producto', 'error')
-      return
-    }
-    const precioBaseSoles = parseFloat(form.precioBaseKgSoles)
-    const precioBaseCents = Math.round(precioBaseSoles * 100)
-    const kg = parseInt(form.kgDisponibles) || 0
-    if (isNaN(precioBaseCents) || precioBaseCents <= 0) { onToast('Precio base inválido', 'error'); return }
-    // LOT-04: stock debe ser > 0 para publicar con estado activo
-    if (kg <= 0 && estadoProducto === 'activo') { onToast('El stock debe ser mayor a 0 para publicar el lote como activo', 'error'); return }
-
-    setGuardando(true)
-    try {
-      const notasSabor = form.notasSabor.split(',').map(s => s.trim()).filter(Boolean)
-      const fotosPrincipal = fotosValidas[0] ?? 'https://res.cloudinary.com/dtc9meqbc/image/upload/v1/tunaywasi/placeholder-cafe.jpg'
-      const data: Omit<ProductoONE, 'id' | 'createdAt' | 'updatedAt'> = {
-        caficultorId, caficultorNombre,
-        nombre: form.nombre.trim(),
-        variedad: form.variedad.trim(),
-        proceso: form.proceso as ProductoONE['proceso'],
-        tipoCafe: form.tipoCafe,
-        presentacion: (producto?.presentacion ?? 'tostado_grano') as ProductoONE['presentacion'],
-        nivelTueste: (producto?.nivelTueste ?? 'medio') as ProductoONE['nivelTueste'],
-        costos: producto?.costos ?? { precioVerdeKgCents: precioBaseCents, costoTuesteKgCents: 0, costoBolsaUndCents: 0, margenPct: 0 },
-        altitudMsnm: parseInt(form.altitudMsnm) || 0,
-        cosecha: form.cosecha.trim(),
-        notasSabor,
-        descripcion: form.descripcion.trim(),
-        puntajeReferencial: form.puntajeReferencial ? parseInt(form.puntajeReferencial) : null,
-        notaReferencial: 'Puntaje referencial declarado por el caficultor',
-        precioBaseKgCents: precioBaseCents,
-        kgDisponibles: kg,
-        kgReservados: producto?.kgReservados ?? 0,
-        status: estadoProducto,
-        foto: fotosPrincipal,
-        fotos: fotosValidas,
-        pricingMode: form.pricingMode,
-        ...(form.tipoCafe !== 'verde' ? { formatosDisponibles: form.formatosDisponibles } : {}),
-        reposicion: form.reposicionActiva ? {
-          activa: true,
-          kgMin: parseInt(form.kgMinReserva) || 10,
-          frecuenciaDias: form.frecuenciaReposicion,
-          prioridadTueste: form.prioridadTueste,
-        } : { activa: false, kgMin: 0, frecuenciaDias: null, prioridadTueste: false },
-        ...(form.tipoCafe === 'verde' ? {
-          humedad: parseFloat(form.humedad) || null,
-          densidad: parseInt(form.densidad) || null,
-          criba: form.criba || null,
-          kgMinPedido: parseInt(form.kgMinPedido) || null,
-        } : {}),
-      } as any
-
-      if (esEdicion && producto) {
-        if (isDemo) await demoUpdateProducto(producto.id, data)
-        else await updateProducto(producto.id, data)
-        onGuardado({ ...data, id: producto.id, createdAt: producto.createdAt, updatedAt: new Date().toISOString() })
-        onToast('Producto actualizado', 'ok')
-      } else {
-        const id = isDemo ? await demoCrearProducto(data) : await crearProducto(data)
-        onGuardado({ ...data, id, createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() })
-        onToast('Producto creado', 'ok')
-      }
-      onClose()
-    } catch (e) {
-      onToast('Error al guardar el producto', 'error')
-    } finally {
-      setGuardando(false)
-    }
-  }
-
-  const inputStyle: React.CSSProperties = {
-    width: '100%', padding: '10px 12px', borderRadius: 8,
-    border: `1px solid var(--tw-border)`, background: '#0f0f0f',
-    fontSize: 13, fontFamily: 'Montserrat, sans-serif', color: 'var(--tw-text)',
-    outline: 'none', boxSizing: 'border-box', marginBottom: 12,
-  }
-  const labelStyle: React.CSSProperties = { fontSize: 11, color: 'var(--tw-text-muted)', display: 'block', marginBottom: 4 }
-
-  const precioBaseSoles = parseFloat(form.precioBaseKgSoles) || 0
-
-  return (
-    <div style={{ position: 'fixed', inset: 0, zIndex: 300, background: 'var(--tw-bg)', overflowY: 'auto', fontFamily: 'Montserrat, sans-serif' }}>
-      <style>{`
-        @media (max-width: 720px) { .modal-producto-sidebar { display: none !important; } }
-        @media (max-width: 640px) {
-          .modal-producto-layout {
-            grid-template-columns: 1fr !important;
-            padding: 20px 16px 60px !important;
-            gap: 0 !important;
-          }
-          .modal-prod-grid-2 { grid-template-columns: 1fr !important; }
-          .modal-prod-grid-3 { grid-template-columns: 1fr 1fr !important; }
-          .modal-prod-grid-4 { grid-template-columns: repeat(2,1fr) !important; }
-        }
-      `}</style>
-
-      {/* Header sticky */}
-      <header style={{ position: 'sticky', top: 0, zIndex: 10, background: 'var(--tw-bg)', borderBottom: `1px solid var(--tw-border)`, padding: '14px 24px', display: 'flex', alignItems: 'center', gap: 12 }}>
-        <button onClick={onClose} style={{ background: 'none', border: 'none', color: 'var(--tw-text-muted)', fontSize: 13, cursor: 'pointer', padding: 0 }}>← Volver</button>
-        <span style={{ color: 'var(--tw-border)' }}>|</span>
-        <p style={{ margin: 0, fontSize: 14, fontWeight: 700, color: 'var(--tw-text)', fontFamily: 'Cormorant Garamond, serif' }}>
-          {esEdicion ? 'Editar producto' : 'Nuevo producto'}
-        </p>
-      </header>
-
-      {/* Layout dos columnas */}
-      <div className="modal-producto-layout" style={{ maxWidth: 1100, margin: '0 auto', padding: '24px 16px 80px', display: 'grid', gridTemplateColumns: '1fr 300px', gap: 32, alignItems: 'start' }}>
-
-        {/* ── Columna izquierda: formulario ── */}
-        <div>
-          <p style={{ margin: '0 0 4px', fontSize: 11, color: 'var(--tw-sage)', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.1em' }}>
-            {esEdicion ? 'Editar producto' : 'Nuevo producto'}
-          </p>
-          <h2 style={{ margin: '0 0 20px', fontSize: 26, color: 'var(--tw-text)', fontFamily: 'Cormorant Garamond, serif', fontWeight: 700 }}>
-            {form.nombre || 'Tu café'}
-          </h2>
-
-          {/* Fotos — primero */}
-          <div style={{ marginBottom: 20 }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 6 }}>
-              <label style={labelStyle}>Fotos del producto</label>
-              <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--tw-terra)' }}>{form.fotos.filter(Boolean).length} / 5</span>
-            </div>
-            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-              {form.fotos.map((url, idx) => (
-                <div key={idx} style={{ position: 'relative', width: 80, height: 80 }}>
-                  <UploadFoto
-                    url={url}
-                    onUrl={newUrl => setForm(prev => { const fotos = [...prev.fotos]; fotos[idx] = newUrl; return { ...prev, fotos } })}
-                    label={idx === 0 ? 'Foto principal' : `Foto ${idx + 1}`}
-                    ruta={`productos/${caficultorId}`}
-                    placeholder={idx === 0 ? 'Principal' : `Foto ${idx + 1}`}
-                    aspectRatio="1/1"
-                  />
-                  {form.fotos.length > 1 && (
-                    <button
-                      onClick={() => setForm(prev => ({ ...prev, fotos: prev.fotos.filter((_, i) => i !== idx) }))}
-                      style={{ position: 'absolute', top: 2, right: 2, width: 18, height: 18, borderRadius: '50%', border: 'none', background: 'rgba(0,0,0,0.75)', color: '#fff', fontSize: 11, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 0, lineHeight: 1 }}
-                    >×</button>
-                  )}
-                </div>
-              ))}
-              {form.fotos.length < 5 && (
-                <div
-                  onClick={() => setForm(prev => ({ ...prev, fotos: [...prev.fotos, ''] }))}
-                  style={{ width: 80, height: 80, border: `1.5px dashed var(--tw-border)`, borderRadius: 8, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', gap: 2 }}
-                >
-                  <span style={{ fontSize: 20, color: 'var(--tw-text-muted)' }}>＋</span>
-                </div>
-              )}
-            </div>
-            <p style={{ margin: '6px 0 0', fontSize: 10, color: 'var(--tw-text-muted)' }}>Mínimo 4 fotos · hasta 5 · JPG o PNG</p>
-          </div>
-
-          <label style={labelStyle}>Nombre del café *</label>
-          <input value={form.nombre} onChange={e => set('nombre', e.target.value)} style={inputStyle} placeholder="Bourbon Lavado — Finca La Coipa" maxLength={80} />
-
-          <div className="modal-prod-grid-2" style={{ marginBottom: 12 }}>
-            <div>
-              <label style={labelStyle}>Variedad *</label>
-              <input value={form.variedad} onChange={e => set('variedad', e.target.value)} style={{ ...inputStyle, marginBottom: 0 }} placeholder="Bourbon" />
-            </div>
-            <div>
-              <label style={labelStyle}>Proceso *</label>
-              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
-                {PROCESOS.map(p => {
-                  const sel = form.proceso === p.value
-                  const col = PROCESO_COLORS[p.value] ?? 'var(--tw-terra)'
-                  return (
-                    <button key={p.value} type="button" onClick={() => set('proceso', p.value)} style={{
-                      padding: '6px 12px', borderRadius: 20, fontSize: 12, fontWeight: 600, cursor: 'pointer',
-                      border: `1px solid ${sel ? col : 'var(--tw-border)'}`,
-                      background: sel ? col + '22' : 'transparent',
-                      color: sel ? col : 'var(--tw-text-muted)',
-                      fontFamily: 'Montserrat, sans-serif',
-                    }}>{p.label}</button>
-                  )
-                })}
-              </div>
-            </div>
-          </div>
-
-          {/* Tipo de café */}
-          <div style={{ marginBottom: 12 }}>
-            <label style={labelStyle}>Tipo de café *</label>
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
-              {TIPOS_CAFE.map(t => {
-                const sel = form.tipoCafe === t.value
-                const esVerde = t.value === 'verde'
-                const col = esVerde ? 'var(--tw-sage)' : 'var(--tw-terra)'
-                const bloqueado = soloDni && !esVerde   // TRIB-01
-                return (
-                  <button key={t.value} type="button" disabled={bloqueado}
-                    title={bloqueado ? 'Requiere RUC (TRIB-01) — tu registro es solo DNI' : undefined}
-                    onClick={() => setForm(prev => ({
-                    ...prev,
-                    tipoCafe: t.value,
-                    // TYPE_B y TYPE_C solo FIXED (PR-04) — resetear si venía de verde con NEGOTIABLE
-                    pricingMode: t.value !== 'verde' ? 'FIXED' : prev.pricingMode,
-                  }))} style={{
-                    padding: '6px 14px', borderRadius: 20, fontSize: 12, fontWeight: 600,
-                    border: `1px solid ${sel ? col : 'var(--tw-border)'}`,
-                    background: sel ? col + '22' : 'transparent',
-                    color: sel ? col : 'var(--tw-text-muted)',
-                    fontFamily: 'Montserrat, sans-serif',
-                    opacity: bloqueado ? 0.4 : 1,
-                    cursor: bloqueado ? 'not-allowed' : 'pointer',
-                  }}>{t.label}</button>
-                )
-              })}
-            </div>
-          </div>
-
-          {/* Campos condicionales — solo café verde */}
-          {form.tipoCafe === 'verde' && (
-            <div style={{ marginBottom: 16 }}>
-              <div style={{ background: 'rgba(100,149,237,0.07)', border: '1px solid rgba(100,149,237,0.2)', borderRadius: 9, padding: '9px 14px', marginBottom: 12, display: 'flex', alignItems: 'center', gap: 8 }}>
-                <span style={{ fontSize: 16 }}>🫘</span>
-                <span style={{ fontSize: 11, color: '#6495ED', fontWeight: 600 }}>Café verde requiere especificar humedad, densidad y tamaño de criba</span>
-              </div>
-              <label style={labelStyle}>Especificaciones del grano verde</label>
-              <div className="modal-prod-grid-2" style={{ marginBottom: 10 }}>
-                <div>
-                  <label style={{ ...labelStyle, marginBottom: 4 }}>Humedad (%)</label>
-                  <input type="number" step="0.1" min="9" max="13" value={form.humedad} onChange={e => set('humedad', e.target.value)} style={{ ...inputStyle, marginBottom: 0 }} placeholder="11.2" />
-                </div>
-                <div>
-                  <label style={{ ...labelStyle, marginBottom: 4 }}>Densidad (g/L)</label>
-                  <input type="number" step="1" value={form.densidad} onChange={e => set('densidad', e.target.value)} style={{ ...inputStyle, marginBottom: 0 }} placeholder="812" />
-                </div>
-              </div>
-              <div className="modal-prod-grid-2">
-                <div>
-                  <label style={{ ...labelStyle, marginBottom: 4 }}>Criba / Screen (mesh)</label>
-                  <select value={form.criba} onChange={e => set('criba', e.target.value)} style={{ ...inputStyle, marginBottom: 0, cursor: 'pointer' }}>
-                    <option value="">Seleccionar...</option>
-                    {CRIBA_OPTS.map(c => <option key={c} value={c}>{c}</option>)}
-                  </select>
-                </div>
-                <div>
-                  <label style={{ ...labelStyle, marginBottom: 4 }}>Pedido mínimo (kg)</label>
-                  <input type="number" min="1" value={form.kgMinPedido} onChange={e => set('kgMinPedido', e.target.value)} style={{ ...inputStyle, marginBottom: 0 }} placeholder="20" />
-                </div>
-              </div>
-            </div>
-          )}
-
-          <div className="modal-prod-grid-2" style={{ marginBottom: 12 }}>
-            <div>
-              <label style={labelStyle}>Altitud (msnm)</label>
-              <input type="number" value={form.altitudMsnm} onChange={e => set('altitudMsnm', e.target.value)} style={{ ...inputStyle, marginBottom: 0 }} placeholder="1800" />
-            </div>
-            <div>
-              <label style={labelStyle}>Cosecha</label>
-              <select value={form.cosecha} onChange={e => set('cosecha', e.target.value)} style={{ ...inputStyle, marginBottom: 0, cursor: 'pointer' }}>
-                {OPCIONES_COSECHA.map(op => <option key={op} value={op}>{op || 'Seleccionar...'}</option>)}
-              </select>
-            </div>
-          </div>
-
-          <label style={labelStyle}>Notas de sabor</label>
-          <div style={{ marginBottom: 12 }}>
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginBottom: 8 }}>
-              {form.notasSabor.split(',').map(s => s.trim()).filter(Boolean).map((nota, i) => (
-                <span key={i} style={{ display: 'inline-flex', alignItems: 'center', gap: 5, padding: '4px 10px', borderRadius: 20, background: 'rgba(201,110,75,0.12)', border: '1px solid rgba(201,110,75,0.25)', fontSize: 12, color: 'var(--tw-terra)' }}>
-                  {nota}
-                  <button type="button" onClick={() => {
-                    const notas = form.notasSabor.split(',').map(s => s.trim()).filter(Boolean)
-                    notas.splice(i, 1)
-                    set('notasSabor', notas.join(', '))
-                  }} style={{ background: 'none', border: 'none', color: 'var(--tw-terra)', cursor: 'pointer', padding: 0, fontSize: 14, lineHeight: 1, opacity: 0.7 }}>×</button>
-                </span>
-              ))}
-            </div>
-            <div style={{ display: 'flex', gap: 8 }}>
-              <input
-                value={notaInput}
-                onChange={e => setNotaInput(e.target.value)}
-                onKeyDown={e => {
-                  if (e.key === 'Enter' || e.key === ',') {
-                    e.preventDefault()
-                    const nueva = notaInput.trim()
-                    if (!nueva) return
-                    const notas = form.notasSabor.split(',').map(s => s.trim()).filter(Boolean)
-                    if (!notas.includes(nueva)) set('notasSabor', [...notas, nueva].join(', '))
-                    setNotaInput('')
-                  }
-                }}
-                style={{ ...inputStyle, marginBottom: 0, flex: 1 }}
-                placeholder="chocolate negro, Enter para agregar"
-              />
-              <button type="button" onClick={() => {
-                const nueva = notaInput.trim()
-                if (!nueva) return
-                const notas = form.notasSabor.split(',').map(s => s.trim()).filter(Boolean)
-                if (!notas.includes(nueva)) set('notasSabor', [...notas, nueva].join(', '))
-                setNotaInput('')
-              }} style={{ padding: '10px 14px', borderRadius: 8, border: '1px solid var(--tw-border)', background: 'transparent', color: 'var(--tw-text-muted)', cursor: 'pointer', fontSize: 13, whiteSpace: 'nowrap' }}>
-                + Agregar
-              </button>
-            </div>
-          </div>
-
-          <label style={labelStyle}>Descripción breve</label>
-          <textarea value={form.descripcion} onChange={e => set('descripcion', e.target.value)} maxLength={200} style={{ ...inputStyle, minHeight: 72, resize: 'vertical' }} placeholder="Perfil del café, origen, proceso..." />
-        </div>
-
-        {/* ── Columna derecha: precio, estado, reposición, guardar ── */}
-        <div className="modal-producto-sidebar">
-          <div style={{ position: 'sticky', top: 76 }}>
-
-            {/* Card: Precio y disponibilidad */}
-            <div style={{ background: 'var(--tw-card)', border: `1px solid var(--tw-border)`, borderRadius: 10, padding: 14, marginBottom: 14 }}>
-              <p style={{ margin: '0 0 10px', fontSize: 11, color: 'var(--tw-text-muted)', textTransform: 'uppercase', letterSpacing: '0.08em', fontWeight: 700 }}>Precio y disponibilidad</p>
-              {/* Toggle FIXED/NEGOTIABLE solo para café verde (PR-04) */}
-              {form.tipoCafe === 'verde' ? (
-                <div style={{ display: 'flex', gap: 0, borderRadius: 8, overflow: 'hidden', border: `1px solid var(--tw-border)`, marginBottom: 12 }}>
-                  {(['FIXED', 'NEGOTIABLE'] as const).map(mode => {
-                    const sel = form.pricingMode === mode
-                    return (
-                      <button key={mode} type="button"
-                        onClick={() => setForm(prev => ({
-                          ...prev,
-                          pricingMode: mode,
-                          formatosDisponibles: [],
-                        }))}
-                        style={{ flex: 1, padding: '7px 4px', fontSize: 10, fontWeight: 700, cursor: 'pointer', border: 'none', fontFamily: 'Montserrat, sans-serif', textAlign: 'center',
-                          background: sel ? (mode === 'FIXED' ? 'var(--tw-terra)' : 'var(--tw-sage)') : 'transparent',
-                          color: sel ? '#fff' : 'var(--tw-text-muted)',
-                        }}
-                      >{mode === 'FIXED' ? 'Precio fijo' : 'Negociable'}</button>
-                    )
-                  })}
-                </div>
-              ) : null}
-              {form.pricingMode === 'NEGOTIABLE' && (
-                <div style={{ background: 'rgba(201,110,75,0.06)', border: '1px solid rgba(201,110,75,0.2)', borderRadius: 7, padding: '7px 10px', marginBottom: 12 }}>
-                  <p style={{ margin: 0, fontSize: 10, color: 'var(--tw-text-muted)', lineHeight: 1.5 }}>
-                    Solo compradores B2B pueden hacer ofertas. El precio es de referencia.
-                  </p>
-                </div>
-              )}
-
-              {/* Presentaciones disponibles — solo para tostado/molido */}
-              {form.tipoCafe !== 'verde' && (
-                <div style={{ marginBottom: 12 }}>
-                  <label style={labelStyle}>
-                    {form.pricingMode === 'NEGOTIABLE' ? 'Volúmenes disponibles' : 'Presentaciones disponibles'}
-                  </label>
-                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
-                    {(form.pricingMode === 'NEGOTIABLE' ? FORMATOS_NEGOTIABLE : FORMATOS_FIXED).map(fmt => {
-                      const sel = form.formatosDisponibles.includes(fmt as FormatoONE)
-                      return (
-                        <button key={fmt} type="button"
-                          onClick={() => setForm(prev => ({
-                            ...prev,
-                            formatosDisponibles: sel
-                              ? prev.formatosDisponibles.filter(f => f !== fmt)
-                              : [...prev.formatosDisponibles, fmt as FormatoONE],
-                          }))}
-                          style={{
-                            padding: '5px 11px', borderRadius: 20, fontSize: 11, fontWeight: 600, cursor: 'pointer',
-                            border: `1px solid ${sel ? 'var(--tw-terra)' : 'var(--tw-border)'}`,
-                            background: sel ? 'rgba(201,110,75,0.15)' : 'transparent',
-                            color: sel ? 'var(--tw-terra)' : 'var(--tw-text-muted)',
-                            fontFamily: 'Montserrat, sans-serif',
-                          }}
-                        >{FORMATO_LABELS[fmt] ?? fmt}</button>
-                      )
-                    })}
-                  </div>
-                  {/* Formato personalizado adicional */}
-                  <div style={{ display: 'flex', gap: 6, marginTop: 8 }}>
-                    <input
-                      type="text"
-                      placeholder="Otro formato, ej. 2kg, 1 saco 69kg…"
-                      onKeyDown={e => {
-                        if (e.key === 'Enter') {
-                          e.preventDefault()
-                          const val = (e.target as HTMLInputElement).value.trim()
-                          if (val && !form.formatosDisponibles.includes(val as FormatoONE)) {
-                            setForm(prev => ({ ...prev, formatosDisponibles: [...prev.formatosDisponibles, val as FormatoONE] }));
-                            (e.target as HTMLInputElement).value = ''
-                          }
-                        }
-                      }}
-                      style={{ ...inputStyle, marginBottom: 0, flex: 1 }}
-                    />
-                    <button type="button"
-                      onClick={e => {
-                        const input = e.currentTarget.previousSibling as HTMLInputElement
-                        const val = input.value.trim()
-                        if (val && !form.formatosDisponibles.includes(val as FormatoONE)) {
-                          setForm(prev => ({ ...prev, formatosDisponibles: [...prev.formatosDisponibles, val as FormatoONE] }))
-                          input.value = ''
-                        }
-                      }}
-                      style={{ padding: '0 14px', borderRadius: 8, border: '1px solid var(--tw-border)', background: 'var(--tw-card)', color: 'var(--tw-cream)', fontSize: 13, cursor: 'pointer', whiteSpace: 'nowrap' }}
-                    >+ Agregar</button>
-                  </div>
-                  {/* Chips de formatos personalizados agregados */}
-                  {form.formatosDisponibles.some(f => ![...FORMATOS_FIXED, ...FORMATOS_NEGOTIABLE].includes(f)) && (
-                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 6 }}>
-                      {form.formatosDisponibles
-                        .filter(f => ![...FORMATOS_FIXED, ...FORMATOS_NEGOTIABLE].includes(f))
-                        .map(fmt => (
-                          <span key={fmt} style={{
-                            display: 'inline-flex', alignItems: 'center', gap: 5,
-                            padding: '4px 10px', borderRadius: 20, fontSize: 11, fontWeight: 600,
-                            border: '1px solid var(--tw-terra)',
-                            background: 'rgba(201,110,75,0.15)',
-                            color: 'var(--tw-terra)',
-                          }}>
-                            {fmt}
-                            <button type="button"
-                              onClick={() => setForm(prev => ({ ...prev, formatosDisponibles: prev.formatosDisponibles.filter(f => f !== fmt) }))}
-                              style={{ background: 'none', border: 'none', color: 'var(--tw-terra)', cursor: 'pointer', fontSize: 13, padding: 0, lineHeight: 1 }}
-                            >✕</button>
-                          </span>
-                        ))}
-                    </div>
-                  )}
-                  {form.formatosDisponibles.length === 0 && (
-                    <p style={{ margin: '6px 0 0', fontSize: 10, color: 'var(--tw-terra)' }}>Selecciona al menos una presentación</p>
-                  )}
-                </div>
-              )}
-
-              <label style={labelStyle}>Precio por kg (S/)</label>
-              <div style={{ position: 'relative', marginBottom: 10 }}>
-                <span style={{ position: 'absolute', left: 10, top: '50%', transform: 'translateY(-50%)', fontSize: 13, color: 'var(--tw-text-muted)', pointerEvents: 'none' }}>S/</span>
-                <input type="number" min="1" step="0.5" value={form.precioBaseKgSoles} onChange={e => set('precioBaseKgSoles', e.target.value)} style={{ ...inputStyle, marginBottom: 0, paddingLeft: 28 }} placeholder="66" />
-              </div>
-              <label style={labelStyle}>Stock disponible (kg)</label>
-              <input type="number" value={form.kgDisponibles} onChange={e => set('kgDisponibles', e.target.value)} style={{ ...inputStyle, marginBottom: 10 }} placeholder="100" />
-              <label style={labelStyle}>Puntaje ref. (SCA)</label>
-              <input type="number" value={form.puntajeReferencial} onChange={e => set('puntajeReferencial', e.target.value)} style={{ ...inputStyle, marginBottom: 0 }} placeholder="85" min="0" max="100" />
-              {precioBaseSoles > 0 && (parseInt(form.kgDisponibles) || 0) > 0 && (
-                <div style={{ marginTop: 10, padding: '8px 12px', background: 'rgba(143,175,138,0.08)', border: '1px solid rgba(143,175,138,0.2)', borderRadius: 7 }}>
-                  <p style={{ margin: '0 0 2px', fontSize: 10, color: 'var(--tw-text-muted)' }}>Valor del lote estimado</p>
-                  <p style={{ margin: 0, fontSize: 18, fontWeight: 800, color: 'var(--tw-sage)' }}>
-                    S/ {((parseInt(form.kgDisponibles) || 0) * precioBaseSoles).toLocaleString('es-PE', { minimumFractionDigits: 0, maximumFractionDigits: 0 })}
-                  </p>
-                  <p style={{ margin: '2px 0 0', fontSize: 9, color: 'var(--tw-text-muted)' }}>{form.kgDisponibles} kg × S/ {precioBaseSoles.toFixed(2)}</p>
-                </div>
-              )}
-              {precioBaseSoles > 0 && form.formatosDisponibles.length > 0 && form.tipoCafe !== 'verde' && (
-                <div style={{ marginTop: 10 }}>
-                  <p style={{ margin: '0 0 6px', fontSize: 10, color: 'var(--tw-text-muted)' }}>Precios por formato:</p>
-                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 5 }}>
-                    {form.formatosDisponibles.map(fmt => {
-                      const kgs: Record<string, number> = { '250g': 0.25, '500g': 0.5, '1kg': 1, '5kg': 5, '10kg': 10, '20kg': 20, '1quintal': 46, '1saco': 60 }
-                      const val = Math.round(precioBaseSoles * (kgs[fmt] ?? 1) * 100)
-                      return (
-                        <div key={fmt} style={{ background: 'var(--tw-bg)', borderRadius: 8, padding: '6px 4px', textAlign: 'center', border: `1px solid var(--tw-border)` }}>
-                          <p style={{ margin: 0, fontSize: 9, color: 'var(--tw-text-muted)' }}>{FORMATO_LABELS[fmt] ?? fmt}</p>
-                          <p style={{ margin: '2px 0 0', fontSize: 12, fontWeight: 700, color: 'var(--tw-terra)' }}>S/ {(val/100).toFixed(0)}</p>
-                        </div>
-                      )
-                    })}
-                  </div>
-                </div>
-              )}
-            </div>
-
-            {/* Card: Estado del lote */}
-            <div style={{ background: 'var(--tw-card)', border: `1px solid var(--tw-border)`, borderRadius: 10, padding: 14, marginBottom: 14 }}>
-              <p style={{ margin: '0 0 10px', fontSize: 11, color: 'var(--tw-text-muted)', textTransform: 'uppercase', letterSpacing: '0.08em', fontWeight: 700 }}>Estado del lote</p>
-              <div style={{ display: 'flex', gap: 6 }}>
-                {(['activo', 'pausado', 'agotado'] as const).map(e => {
-                  const sel = estadoProducto === e
-                  const col = e === 'activo' ? 'var(--tw-sage)' : e === 'pausado' ? '#f59e0b' : '#ef4444'
-                  const labels = { activo: 'Activo', pausado: 'Pausado', agotado: 'Agotado' }
-                  return (
-                    <button key={e} type="button" onClick={() => setEstadoProducto(e)} style={{
-                      flex: 1, padding: '7px 0', borderRadius: 8, fontSize: 11, fontWeight: 700, cursor: 'pointer', textAlign: 'center',
-                      border: `1px solid ${sel ? col : 'var(--tw-border)'}`,
-                      background: sel ? col + '22' : 'transparent',
-                      color: sel ? col : 'var(--tw-text-muted)',
-                      fontFamily: 'Montserrat, sans-serif',
-                    }}>{labels[e]}</button>
-                  )
-                })}
-              </div>
-            </div>
-
-            {/* Card: Reposición programada */}
-            <div style={{ background: 'var(--tw-card)', border: `1px solid var(--tw-border)`, borderRadius: 10, padding: 14, marginBottom: 14 }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 4 }}>
-                <p style={{ margin: 0, fontSize: 11, color: 'var(--tw-text-muted)', textTransform: 'uppercase', letterSpacing: '0.08em', fontWeight: 700 }}>Reposición programada</p>
-                <span style={{ fontSize: 9, fontWeight: 700, color: 'var(--tw-sage)', background: 'rgba(143,175,138,0.12)', border: '1px solid rgba(143,175,138,0.25)', padding: '1px 6px', borderRadius: 4, whiteSpace: 'nowrap' }}>Solo para negocios</span>
-              </div>
-              <p style={{ margin: '0 0 10px', fontSize: 10, color: 'var(--tw-text-muted)', lineHeight: 1.5 }}>
-                Permite que negocios compradores reciban este lote automáticamente en un ciclo fijo.
-              </p>
-              <label style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer', marginBottom: 10 }}>
-                <input type="checkbox" checked={form.reposicionActiva}
-                  onChange={e => setForm(prev => ({ ...prev, reposicionActiva: e.target.checked }))}
-                  style={{ width: 14, height: 14, accentColor: 'var(--tw-sage)', cursor: 'pointer' }} />
-                <span style={{ fontSize: 11, fontWeight: 600, color: 'var(--tw-text)' }}>Acepto pedidos de reposición</span>
-              </label>
-              {form.reposicionActiva && (
-                <div>
-                  <label style={labelStyle}>Stock mínimo reservado (kg)</label>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 10 }}>
-                    <input type="number" min="1" value={form.kgMinReserva}
-                      onChange={e => setForm(prev => ({ ...prev, kgMinReserva: e.target.value }))}
-                      style={{ ...inputStyle, marginBottom: 0, width: 70 }} placeholder="10" />
-                    <span style={{ fontSize: 10, color: 'var(--tw-text-muted)' }}>kg reservados para reposiciones activas</span>
-                  </div>
-                  <label style={labelStyle}>Frecuencias permitidas</label>
-                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: 5, marginBottom: 10 }}>
-                    {([15, 30, 45, 60] as const).map(dias => {
-                      const sel = form.frecuenciaReposicion === dias
-                      return (
-                        <button key={dias} type="button"
-                          onClick={() => setForm(prev => ({ ...prev, frecuenciaReposicion: sel ? null : dias }))}
-                          style={{ padding: '4px 9px', borderRadius: 20, fontSize: 10, fontWeight: 600, cursor: 'pointer', border: `1px solid ${sel ? 'var(--tw-sage)' : 'var(--tw-border)'}`, background: sel ? 'var(--tw-sage)22' : 'transparent', color: sel ? 'var(--tw-sage)' : 'var(--tw-text-muted)', fontFamily: 'Montserrat, sans-serif' }}
-                        >Cada {dias} días</button>
-                      )
-                    })}
-                  </div>
-                  <label style={{ display: 'flex', alignItems: 'center', gap: 6, cursor: 'pointer', padding: '7px 9px', background: 'rgba(143,175,138,0.06)', border: '1px solid rgba(143,175,138,0.2)', borderRadius: 7 }}>
-                    <input type="checkbox" checked={form.prioridadTueste}
-                      onChange={e => setForm(prev => ({ ...prev, prioridadTueste: e.target.checked }))}
-                      style={{ width: 12, height: 12, accentColor: 'var(--tw-sage)', cursor: 'pointer' }} />
-                    <span style={{ fontSize: 10, color: 'var(--tw-text-muted)' }}>Prioridad de tueste — reservo este lote antes que pedidos nuevos</span>
-                  </label>
-                </div>
-              )}
-            </div>
-
-            {/* Guardar */}
-            <button onClick={guardar} disabled={guardando} style={{ width: '100%', padding: '13px 0', borderRadius: 10, border: 'none', background: 'var(--tw-terra)', fontSize: 13, fontWeight: 800, color: '#fff', cursor: guardando ? 'not-allowed' : 'pointer', opacity: guardando ? 0.7 : 1, fontFamily: 'Montserrat, sans-serif', letterSpacing: '0.03em' }}>
-              {guardando ? 'Guardando...' : esEdicion ? 'Guardar cambios' : 'Publicar lote'}
-            </button>
-            <p style={{ margin: '8px 0 10px', fontSize: 10, color: 'var(--tw-text-muted)', textAlign: 'center' }}>
-              El lote será visible en el catálogo inmediatamente
-            </p>
-            <button onClick={onClose} style={{ width: '100%', padding: '10px 0', borderRadius: 10, border: `1px solid var(--tw-border)`, background: 'none', fontSize: 12, fontWeight: 600, color: 'var(--tw-text-muted)', cursor: 'pointer' }}>Cancelar</button>
-          </div>
-        </div>
-
-      </div>
-    </div>
-  )
-}
 
 // ─── Formulario editar perfil caficultor ──────────────────────────────────────
 
@@ -978,9 +322,6 @@ const PortalCaficultor: React.FC<Props> = ({ usuarioId: _usuarioId, caficultorId
   const [despachoAgencia, setDespachoAgencia] = useState('')
   const [loading, setLoading] = useState(true)
   const [accionando, setAccionando] = useState<string | null>(null)
-  const [stockEditando, setStockEditando] = useState<string | null>(null)
-  const [stockValor, setStockValor] = useState<Record<string, string>>({})
-  const [modalProducto, setModalProducto] = useState<{ abierto: boolean; editar?: ProductoONE }>({ abierto: false })
   const [editandoPerfil, setEditandoPerfil] = useState(false)
   const [settingsTab, setSettingsTab] = useState<SettingsTab>(null)
   const [notifState, setNotifState] = useState({
@@ -1001,11 +342,6 @@ const PortalCaficultor: React.FC<Props> = ({ usuarioId: _usuarioId, caficultorId
   const [dirFormRef, setDirFormRef] = useState('')
   const [dirFormTel, setDirFormTel] = useState('')
   const [dirFormPrincipal, setDirFormPrincipal] = useState(false)
-
-  // Filtros productos
-  const [filtroProceso, setFiltroProceso] = useState<string>('todos')
-  const [filtroStock, setFiltroStock] = useState<'todos' | 'bajo' | 'ok'>('todos')
-  const [busquedaProducto, setBusquedaProducto] = useState('')
 
   // Filtros pedidos
   const [filtroPedidoEstado, setFiltroPedidoEstado] = useState<'todos' | 'preparando' | 'en_agencia'>('todos')
@@ -1337,34 +673,6 @@ const PortalCaficultor: React.FC<Props> = ({ usuarioId: _usuarioId, caficultorId
     } finally { setAccionando(null) }
   }
 
-  async function guardarStock(productoId: string) {
-    const val = parseInt(stockValor[productoId] ?? '')
-    if (isNaN(val) || val < 0) { toast('Valor de stock inválido', 'error'); return }
-    setAccionando(productoId)
-    try {
-      if (isDemo) await demoUpdateStock(productoId, val)
-      else await updateStock(productoId, val)
-      setProductos(prev => prev.map(p => p.id === productoId ? { ...p, kgDisponibles: val } : p))
-      setStockEditando(null)
-      toast('Stock actualizado', 'ok')
-    } catch {
-      toast('Error al actualizar stock', 'error')
-    } finally { setAccionando(null) }
-  }
-
-  async function toggleStatus(producto: ProductoONE) {
-    const nuevoStatus = producto.status === 'activo' ? 'pausado' : 'activo'
-    setAccionando(producto.id)
-    try {
-      if (isDemo) await demoUpdateProducto(producto.id, { status: nuevoStatus })
-      else await updateProducto(producto.id, { status: nuevoStatus })
-      setProductos(prev => prev.map(p => p.id === producto.id ? { ...p, status: nuevoStatus } : p))
-      toast(`Producto ${nuevoStatus === 'activo' ? 'activado' : 'pausado'}`, 'info')
-    } catch {
-      toast('Error al cambiar estado', 'error')
-    } finally { setAccionando(null) }
-  }
-
   if (loading) {
     return (
       <div style={{ minHeight: '100vh', background: 'var(--tw-bg)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
@@ -1392,8 +700,6 @@ const PortalCaficultor: React.FC<Props> = ({ usuarioId: _usuarioId, caficultorId
       </div>
     )
   }
-
-  const nombreCaficultor = caficultor?.nombre ?? 'Mi portal'
 
   // ─── Tabs ─────────────────────────────────────────────────────────────────
 
@@ -2057,165 +1363,6 @@ const PortalCaficultor: React.FC<Props> = ({ usuarioId: _usuarioId, caficultorId
           </div>
           <PrecioPergaminoWidget />
         </div>
-      </div>
-    )
-  }
-
-  function renderProductos() {
-    const procesosUsados = Array.from(new Set(productos.map(p => p.proceso)))
-    const filtrados = productos.filter(p => {
-      if (filtroProceso !== 'todos' && p.proceso !== filtroProceso) return false
-      if (filtroStock === 'bajo' && p.kgDisponibles > 10) return false
-      if (filtroStock === 'ok' && p.kgDisponibles <= 10) return false
-      if (busquedaProducto && !p.nombre.toLowerCase().includes(busquedaProducto.toLowerCase()) && !p.variedad.toLowerCase().includes(busquedaProducto.toLowerCase())) return false
-      return true
-    })
-    const activos = filtrados.filter(p => p.status !== 'pausado')
-    const pausados = filtrados.filter(p => p.status === 'pausado')
-    const ordenados = [...activos, ...pausados]
-
-    return (
-      <div>
-        <PrecioPergaminoWidget />
-        {/* Header con contador y botón */}
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 }}>
-          <p style={{ margin: 0, fontSize: 13, color: 'var(--tw-text-muted)' }}>
-            <span style={{ color: 'var(--tw-text)', fontWeight: 700 }}>{productos.length}</span> productos
-            {filtrados.length < productos.length && <span> · <span style={{ color: 'var(--tw-terra)' }}>{filtrados.length} mostrados</span></span>}
-          </p>
-          <button onClick={() => setModalProducto({ abierto: true })} style={{ fontSize: 13, color: '#fff', background: 'var(--tw-sage)', border: 'none', borderRadius: 8, padding: '8px 16px', cursor: 'pointer', fontWeight: 700, fontFamily: 'Montserrat, sans-serif' }}>+ Agregar café</button>
-        </div>
-
-        {/* Filtros */}
-        <FilterBar>
-          <SearchInput value={busquedaProducto} onChange={setBusquedaProducto} placeholder="Buscar por nombre o variedad..." />
-          <FilterChip label="Todos" active={filtroProceso === 'todos'} onClick={() => setFiltroProceso('todos')} />
-          {procesosUsados.map(pr => (
-            <FilterChip key={pr} label={PROCESO_LABELS[pr] ?? pr} color={PROCESO_COLORS[pr]} active={filtroProceso === pr} onClick={() => setFiltroProceso(pr)} />
-          ))}
-          <span style={{ width: 1, height: 20, background: 'var(--tw-border)', flexShrink: 0 }} />
-          <FilterChip label="Stock bajo" color={'#e74c3c'} active={filtroStock === 'bajo'} onClick={() => setFiltroStock(filtroStock === 'bajo' ? 'todos' : 'bajo')} />
-          <FilterChip label="Stock ok" color={'var(--tw-sage)'} active={filtroStock === 'ok'} onClick={() => setFiltroStock(filtroStock === 'ok' ? 'todos' : 'ok')} />
-        </FilterBar>
-
-        {/* Empty state */}
-        {productos.length === 0 ? (
-          <div style={{ textAlign: 'center', padding: '60px 20px' }}>
-            <p style={{ fontSize: 48, marginBottom: 12 }}>🌱</p>
-            <p style={{ fontSize: 18, color: 'var(--tw-text)', fontFamily: 'Cormorant Garamond, serif', fontWeight: 700, marginBottom: 8 }}>Aún no tienes productos</p>
-            <p style={{ fontSize: 13, color: 'var(--tw-text-muted)', marginBottom: 20 }}>Agrega tu primer café para que las cafeterías puedan comprarlo</p>
-            <button onClick={() => setModalProducto({ abierto: true })} style={{ padding: '12px 28px', borderRadius: 10, border: 'none', background: 'var(--tw-sage)', color: '#fff', fontSize: 14, fontWeight: 700, cursor: 'pointer' }}>
-              Agregar primer café
-            </button>
-          </div>
-        ) : ordenados.length === 0 ? (
-          <p style={{ textAlign: 'center', color: 'var(--tw-text-muted)', fontSize: 13, padding: '30px 0' }}>Sin resultados para estos filtros</p>
-        ) : (
-          /* Netflix grid */
-          <div className="grid-productos">
-            {ordenados.map(p => {
-              const editando = stockEditando === p.id
-              const stockColor = colorStock(p.kgDisponibles)
-              const pct = Math.min(100, (p.kgDisponibles / Math.max(p.kgDisponibles + p.kgReservados, 1)) * 100)
-              const isPaused = p.status === 'pausado'
-              const procesoColor = PROCESO_COLORS[p.proceso] ?? 'var(--tw-terra)'
-
-              return (
-                <div key={p.id} style={{
-                  background: 'var(--tw-card)', borderRadius: 14, overflow: 'hidden',
-                  border: `1px solid ${isPaused ? 'var(--tw-text-muted)' + '44' : 'var(--tw-border)'}`,
-                  opacity: isPaused ? 0.65 : 1,
-                  display: 'flex', flexDirection: 'column',
-                }}>
-                  {/* Thumbnail */}
-                  <div style={{ position: 'relative', height: 130, background: '#0a0a0a', overflow: 'hidden' }}>
-                    {p.foto ? (
-                      <img src={p.foto} alt={p.nombre} style={{ width: '100%', height: '100%', objectFit: 'cover', opacity: isPaused ? 0.4 : 0.8 }} onError={e => { (e.target as HTMLImageElement).style.display = 'none' }} />
-                    ) : (
-                      <div style={{ width: '100%', height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 40, opacity: isPaused ? 0.25 : 0.4 }}>☕</div>
-                    )}
-                    {/* Proceso badge (top-left) */}
-                    <span style={{ position: 'absolute', top: 8, left: 8, padding: '3px 8px', borderRadius: 5, background: procesoColor + 'dd', color: '#fff', fontSize: 9, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.06em' }}>
-                      {PROCESO_LABELS[p.proceso] ?? p.proceso}
-                    </span>
-                    {/* Status badge (top-right): Activo / Agotado / Pausado */}
-                    {isPaused ? (
-                      <span style={{ position: 'absolute', top: 8, right: 8, padding: '2px 8px', borderRadius: 4, background: '#f39c12', color: '#000', fontSize: 8, fontWeight: 700 }}>Agotado</span>
-                    ) : p.kgDisponibles <= 10 ? (
-                      <span style={{ position: 'absolute', top: 8, right: 8, padding: '2px 8px', borderRadius: 4, background: '#e74c3cdd', color: '#fff', fontSize: 8, fontWeight: 700 }}>Stock bajo</span>
-                    ) : (
-                      <span style={{ position: 'absolute', top: 8, right: 8, padding: '2px 8px', borderRadius: 4, background: 'var(--tw-sage)', color: '#fff', fontSize: 8, fontWeight: 700 }}>Activo</span>
-                    )}
-                  </div>
-
-                  {/* Contenido */}
-                  <div style={{ padding: '12px 14px', flex: 1, display: 'flex', flexDirection: 'column', gap: 6 }}>
-                    <div>
-                      <p style={{ margin: '0 0 2px', fontSize: 14, fontWeight: 700, color: 'var(--tw-text)', fontFamily: 'Cormorant Garamond, serif', lineHeight: 1.2 }}>{p.nombre}</p>
-                      <p style={{ margin: '0 0 3px', fontSize: 11, color: 'var(--tw-text-muted)' }}>
-                        {p.variedad}{p.puntajeReferencial ? ` · ~${p.puntajeReferencial} pts` : ''}
-                      </p>
-                      {p.notasSabor && p.notasSabor.length > 0 && (
-                        <p style={{ margin: 0, fontSize: 10, color: 'var(--tw-text-faint)', fontStyle: 'italic' }}>
-                          {p.notasSabor.slice(0, 3).join(', ')}
-                        </p>
-                      )}
-                    </div>
-
-                    {/* Precios 4 formatos */}
-                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4,1fr)', gap: 4 }}>
-                      {(['1kg', '5kg', '10kg', '20kg'] as const).map(fmt => (
-                        <div key={fmt} style={{ background: 'var(--tw-bg)', borderRadius: 6, padding: '4px', textAlign: 'center' }}>
-                          <p style={{ margin: 0, fontSize: 9, color: 'var(--tw-text-muted)' }}>{fmt}</p>
-                          <p style={{ margin: 0, fontSize: 11, fontWeight: 700, color: 'var(--tw-terra)' }}>{formatCents(calcularPrecioFinal(p.precioBaseKgCents, fmt))}</p>
-                        </div>
-                      ))}
-                    </div>
-
-                    {/* Stock bar */}
-                    {editando ? (
-                      <div style={{ display: 'flex', gap: 4, alignItems: 'center' }}>
-                        <input type="number" value={stockValor[p.id] ?? String(p.kgDisponibles)}
-                          onChange={e => setStockValor(prev => ({ ...prev, [p.id]: e.target.value }))}
-                          style={{ width: 56, padding: '4px 8px', borderRadius: 6, border: `1px solid var(--tw-border)`, background: 'var(--tw-card)', color: 'var(--tw-text)', fontSize: 12, textAlign: 'right' }}
-                        />
-                        <span style={{ fontSize: 10, color: 'var(--tw-text-muted)' }}>kg</span>
-                        <button onClick={() => guardarStock(p.id)} disabled={accionando === p.id} style={{ padding: '4px 8px', borderRadius: 5, border: 'none', background: 'var(--tw-sage)', color: '#000', fontSize: 10, fontWeight: 700, cursor: 'pointer' }}>
-                          {accionando === p.id ? '...' : '✓'}
-                        </button>
-                        <button onClick={() => setStockEditando(null)} style={{ padding: '4px 6px', borderRadius: 5, border: 'none', background: 'var(--tw-border)', color: 'var(--tw-text-muted)', fontSize: 10, cursor: 'pointer' }}>✕</button>
-                      </div>
-                    ) : (
-                      <div>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 4 }}>
-                          <div style={{ flex: 1, height: 3, borderRadius: 2, background: 'var(--tw-border)', overflow: 'hidden' }}>
-                            <div style={{ height: '100%', width: `${pct}%`, background: stockColor, borderRadius: 2 }} />
-                          </div>
-                          <span style={{ fontSize: 10, color: stockColor, fontWeight: 700, flexShrink: 0 }}>{p.kgDisponibles} kg</span>
-                        </div>
-                      </div>
-                    )}
-
-                    {/* Acciones */}
-                    <div style={{ display: 'flex', gap: 6, marginTop: 'auto', flexWrap: 'wrap' }}>
-                      <button onClick={() => setModalProducto({ abierto: true, editar: p })} style={{ flex: 1, minWidth: 48, padding: '6px', borderRadius: 6, border: `1px solid var(--tw-border)`, background: 'none', color: 'var(--tw-text-muted)', fontSize: 11, cursor: 'pointer' }}>Editar</button>
-                      <button onClick={() => { setStockEditando(p.id); setStockValor(prev => ({ ...prev, [p.id]: String(p.kgDisponibles) })) }}
-                        style={{ flex: 1, minWidth: 48, padding: '6px', borderRadius: 6, border: `1px solid var(--tw-border)`, background: 'none', color: 'var(--tw-text-muted)', fontSize: 11, cursor: 'pointer' }}>
-                        Stock
-                      </button>
-                      <button onClick={() => toggleStatus(p)} disabled={accionando === p.id} style={{ flex: 1, minWidth: 48, padding: '6px', borderRadius: 6, border: `1px solid ${isPaused ? 'var(--tw-sage)' + '44' : 'var(--tw-text-muted)' + '44'}`, background: 'none', color: isPaused ? 'var(--tw-sage)' : 'var(--tw-text-muted)', fontSize: 11, cursor: 'pointer' }}>
-                        {isPaused ? 'Activar' : 'Pausar'}
-                      </button>
-                      <button onClick={() => setFichaLoteId(p.id)} style={{ flex: 1, minWidth: 48, padding: '6px', borderRadius: 6, border: `1px solid var(--tw-terra)44`, background: 'none', color: 'var(--tw-terra)', fontSize: 11, cursor: 'pointer' }}>
-                        Evidencias
-                      </button>
-                    </div>
-                  </div>
-                </div>
-              )
-            })}
-          </div>
-        )}
       </div>
     )
   }
@@ -3192,20 +2339,20 @@ const PortalCaficultor: React.FC<Props> = ({ usuarioId: _usuarioId, caficultorId
         {/* Mobile: menú lista → abre sección (oculto en desktop via CSS) */}
         <div className={`perfil-menu-mobile${settingsTab !== null ? ' perfil-menu-hidden' : ''}`}>
           {([
-            { id: 'perfil',         emoji: '👤', label: 'Perfil' },
-            { id: 'finca',          emoji: '🌄', label: 'Finca' },
-            { id: 'cobros',         emoji: '💳', label: 'Cobros' },
-            { id: 'envio',          emoji: '🚚', label: 'Formas de envío' },
-            { id: 'direcciones',    emoji: '📍', label: 'Mis direcciones' },
-            { id: 'notificaciones', emoji: '🔔', label: 'Notificaciones' },
-            { id: 'seguridad',      emoji: '🔒', label: 'Seguridad' },
-          ] as { id: SettingsTab; emoji: string; label: string }[]).map(item => (
+            { id: 'perfil',         icon: <NavIcon name="person" size={18} />,   label: 'Perfil' },
+            { id: 'finca',          icon: <NavIcon name="mountain" size={18} />, label: 'Finca' },
+            { id: 'cobros',         icon: <NavIcon name="card" size={18} />,     label: 'Cobros' },
+            { id: 'envio',          icon: <NavIcon name="truck" size={18} />,    label: 'Formas de envío' },
+            { id: 'direcciones',    icon: <NavIcon name="pin" size={18} />,      label: 'Mis direcciones' },
+            { id: 'notificaciones', icon: <NavIcon name="bell" size={18} />,     label: 'Notificaciones' },
+            { id: 'seguridad',      icon: <NavIcon name="lock" size={18} />,     label: 'Seguridad' },
+          ] as { id: SettingsTab; icon: ReactNode; label: string }[]).map(item => (
             <button
               key={item.id}
               onClick={() => setSettingsTab(item.id)}
-              style={{ width: '100%', display: 'flex', alignItems: 'center', gap: 14, padding: '14px 16px', background: 'var(--tw-card)', border: '1px solid var(--tw-border)', borderRadius: 12, marginBottom: 8, cursor: 'pointer', fontFamily: 'Montserrat, sans-serif' }}
+              style={{ width: '100%', display: 'flex', alignItems: 'center', gap: 14, padding: '14px 16px', background: 'var(--tw-card)', border: '1px solid var(--tw-border)', borderRadius: 12, marginBottom: 8, cursor: 'pointer', fontFamily: 'Montserrat, sans-serif', color: 'var(--tw-text)' }}
             >
-              <span style={{ fontSize: 22, width: 32, textAlign: 'center', flexShrink: 0 }}>{item.emoji}</span>
+              <span style={{ width: 32, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>{item.icon}</span>
               <span style={{ flex: 1, fontSize: 13, fontWeight: 600, color: 'var(--tw-text)', textAlign: 'left' }}>{item.label}</span>
               <span style={{ fontSize: 16, color: 'var(--tw-text-muted)' }}>›</span>
             </button>
@@ -3224,12 +2371,12 @@ const PortalCaficultor: React.FC<Props> = ({ usuarioId: _usuarioId, caficultorId
         {/* Tabs horizontales: siempre renderizados, visibles en desktop, ocultos en mobile cuando settingsTab===null */}
         <div className="settings-tabs settings-tabs-desktop" style={{ borderBottom: '1px solid var(--tw-border)', marginBottom: 20 }}>
           {(['perfil', 'finca', 'cobros', 'envio', 'direcciones', 'notificaciones', 'seguridad'] as NonNullable<SettingsTab>[]).map(id => {
-            const emojis: Record<NonNullable<SettingsTab>, string> = { perfil: '👤', finca: '🌄', cobros: '💳', envio: '🚚', direcciones: '📍', notificaciones: '🔔', seguridad: '🔒' }
+            const tabIcons: Record<NonNullable<SettingsTab>, ReactNode> = { perfil: <NavIcon name="person" size={13} />, finca: <NavIcon name="mountain" size={13} />, cobros: <NavIcon name="card" size={13} />, envio: <NavIcon name="truck" size={13} />, direcciones: <NavIcon name="pin" size={13} />, notificaciones: <NavIcon name="bell" size={13} />, seguridad: <NavIcon name="lock" size={13} /> }
             const labels: Record<NonNullable<SettingsTab>, string> = { perfil: 'Perfil', finca: 'Finca', cobros: 'Cobros', envio: 'Envío', direcciones: 'Direcciones', notificaciones: 'Notific.', seguridad: 'Seguridad' }
             const isActive = (settingsTab ?? 'perfil') === id
             return (
-              <button key={id} onClick={() => setSettingsTab(id)} style={{ padding: '8px 12px', fontSize: 11, fontWeight: 600, cursor: 'pointer', color: isActive ? 'var(--tw-sage)' : 'var(--tw-text-muted)', background: 'none', border: 'none', borderBottom: isActive ? '2px solid var(--tw-sage)' : '2px solid transparent', fontFamily: 'Montserrat, sans-serif', whiteSpace: 'nowrap', flexShrink: 0 }}>
-                {emojis[id]} {labels[id]}
+              <button key={id} onClick={() => setSettingsTab(id)} style={{ display: 'flex', alignItems: 'center', gap: 5, padding: '8px 12px', fontSize: 11, fontWeight: 600, cursor: 'pointer', color: isActive ? 'var(--tw-sage)' : 'var(--tw-text-muted)', background: 'none', border: 'none', borderBottom: isActive ? '2px solid var(--tw-sage)' : '2px solid transparent', fontFamily: 'Montserrat, sans-serif', whiteSpace: 'nowrap', flexShrink: 0 }}>
+                {tabIcons[id]} {labels[id]}
               </button>
             )
           })}
@@ -3733,7 +2880,14 @@ const PortalCaficultor: React.FC<Props> = ({ usuarioId: _usuarioId, caficultorId
                   <input style={inputStyle} type="password" placeholder="Repetir nueva" />
                 </div>
               </div>
-              <button onClick={() => toast('Próximamente: cambiar contraseña', 'info')} style={{ padding: '6px 14px', borderRadius: 8, border: 'none', background: 'var(--tw-sage)', color: '#fff', fontSize: 10, fontWeight: 700, cursor: 'pointer', fontFamily: 'Montserrat, sans-serif' }}>Cambiar contraseña</button>
+              <button
+                onClick={() => {
+                  const email = (caficultor as any).email as string | undefined
+                  if (!email) { toast('No hay email registrado', 'error'); return }
+                  void resetPassword(email).then(() => toast('Correo de restablecimiento enviado a ' + email, 'ok')).catch(() => toast('Error al enviar correo', 'error'))
+                }}
+                style={{ padding: '6px 14px', borderRadius: 8, border: 'none', background: 'var(--tw-sage)', color: '#fff', fontSize: 10, fontWeight: 700, cursor: 'pointer', fontFamily: 'Montserrat, sans-serif' }}
+              >Cambiar contraseña</button>
             </div>
 
             <div style={{ marginBottom: 20 }}>
@@ -3775,12 +2929,8 @@ const PortalCaficultor: React.FC<Props> = ({ usuarioId: _usuarioId, caficultorId
 
         /* ── Sidebar caficultor ── */
         .caf-sidebar {
-          width: 220px; flex-shrink: 0;
-          background: var(--tw-card); border-right: 1px solid var(--tw-border);
-          display: flex; flex-direction: column; overflow-y: auto;
-          position: sticky; top: 52px; height: calc(100vh - 52px);
+          display: none !important;
         }
-        @media (max-width: 899px) { .caf-sidebar { display: none; } }
 
         .caf-user-mini { padding: 16px; border-bottom: 1px solid var(--tw-border); }
         .caf-user-name { font-size: 12px; font-weight: 700; color: var(--tw-text); margin-bottom: 1px; }
@@ -3925,10 +3075,10 @@ const PortalCaficultor: React.FC<Props> = ({ usuarioId: _usuarioId, caficultorId
 
         {/* PRINCIPAL */}
         <div className="caf-nav-section">Principal</div>
-        <a className={`caf-nav-item${tab === 'inicio' ? ' active' : ''}`} href="/inicio">
+        <a className={`caf-nav-item${tab === 'inicio' ? ' active' : ''}`} href="/inicio" onClick={(e) => { e.preventDefault(); navigate('/inicio') }}>
           <span className="caf-ico">🏠</span>Inicio
         </a>
-        <a className={`caf-nav-item${tab === 'productos' ? ' active' : ''}`} href="/mis-lotes">
+        <a className={`caf-nav-item${tab === 'productos' ? ' active' : ''}`} href="/mis-lotes" onClick={(e) => { e.preventDefault(); navigate('/mis-lotes') }}>
           <span className="caf-ico">☕</span>Mis Lotes
           {badgeLotes > 0 && <span className="caf-badge">{badgeLotes}</span>}
         </a>
@@ -3937,46 +3087,46 @@ const PortalCaficultor: React.FC<Props> = ({ usuarioId: _usuarioId, caficultorId
         </span>
         {/* Sub-items Mis Ventas */}
         <a className={`caf-nav-item${tab === 'pedidos' ? ' active' : ''}`}
-          style={{ paddingLeft: 38, fontSize: 11 }} href="/mis-ventas">
+          style={{ paddingLeft: 38, fontSize: 11 }} href="/mis-pedidos" onClick={(e) => { e.preventDefault(); navigate('/mis-pedidos') }}>
           <span className="caf-ico" style={{ fontSize: 13 }}>📦</span>Pedidos
           {badgeVentas > 0 && <span className="caf-badge-red">{badgeVentas}</span>}
         </a>
         <a className={`caf-nav-item${tab === 'pedidos' ? ' active' : ''}`}
-          style={{ paddingLeft: 38, fontSize: 11 }} href="/mis-ventas">
+          style={{ paddingLeft: 38, fontSize: 11 }} href="/mis-ofertas" onClick={(e) => { e.preventDefault(); navigate('/mis-ofertas') }}>
           <span className="caf-ico" style={{ fontSize: 13 }}>🤝</span>Ofertas B2B
         </a>
         <a className={`caf-nav-item${tab === 'muestras' ? ' active' : ''}`}
-          style={{ paddingLeft: 38, fontSize: 11 }} href="/mis-muestras">
+          style={{ paddingLeft: 38, fontSize: 11 }} href="/mis-muestras" onClick={(e) => { e.preventDefault(); navigate('/mis-muestras') }}>
           <span className="caf-ico" style={{ fontSize: 13 }}>🧪</span>Muestras
         </a>
 
         {/* MI PERFIL */}
         <div className="caf-nav-section">Mi Perfil</div>
-        <a className={`caf-nav-item${tab === 'perfil' ? ' active' : ''}`} href="/mi-finca">
+        <a className={`caf-nav-item${tab === 'perfil' ? ' active' : ''}`} href="/mi-finca" onClick={(e) => { e.preventDefault(); navigate('/mi-finca') }}>
           <span className="caf-ico">🌾</span>Mi Finca
         </a>
-        <a className={`caf-nav-item${tab === 'mi_cuenta' ? ' active' : ''}`} href="/mi-cuenta">
+        <a className={`caf-nav-item${tab === 'mi_cuenta' ? ' active' : ''}`} href="/mi-cuenta" onClick={(e) => { e.preventDefault(); navigate('/mi-cuenta') }}>
           <span className="caf-ico">👤</span>Mi Cuenta
         </a>
-        <a className={`caf-nav-item${tab === 'configuracion' ? ' active' : ''}`} href="/mi-configuracion">
+        <a className={`caf-nav-item${tab === 'configuracion' ? ' active' : ''}`} href="/mi-configuracion" onClick={(e) => { e.preventDefault(); navigate('/mi-configuracion') }}>
           <span className="caf-ico">⚙️</span>Configuración
         </a>
 
         {/* EXPLORAR */}
         <div className="caf-nav-section">Explorar</div>
-        <a className="caf-nav-item" href="/">
+        <a className="caf-nav-item" href="/" onClick={(e) => { e.preventDefault(); navigate('/') }}>
           <span className="caf-ico">☕</span>Catálogo
         </a>
-        <a className="caf-nav-item" href="/caficultores">
+        <a className="caf-nav-item" href="/caficultores" onClick={(e) => { e.preventDefault(); navigate('/caficultores') }}>
           <span className="caf-ico">🌱</span>Caficultores
         </a>
 
         {/* SOPORTE */}
         <div className="caf-nav-section">Soporte</div>
-        <a className="caf-nav-item" href="/soporte">
+        <a className="caf-nav-item" href="/soporte" onClick={(e) => { e.preventDefault(); navigate('/soporte') }}>
           <span className="caf-ico">💬</span>Asesor
         </a>
-        <a className="caf-nav-item" href="/docs">
+        <a className="caf-nav-item" href="/docs" onClick={(e) => { e.preventDefault(); navigate('/docs') }}>
           <span className="caf-ico">📖</span>Guías y Docs
         </a>
 
@@ -3993,7 +3143,7 @@ const PortalCaficultor: React.FC<Props> = ({ usuarioId: _usuarioId, caficultorId
 
       {/* Main content */}
       <div style={{ flex: 1, minHeight: '100vh', minWidth: 0, overflowX: 'hidden' }}>
-        <div style={{ padding: '16px 16px 40px' }}>
+        <div style={{ maxWidth: 1380, margin: '0 auto', width: '100%', padding: '16px 18px 40px', boxSizing: 'border-box' }}>
           {/* Banner de revisión para tabs distintas de inicio */}
           {estadoKyc === 'PENDING_REVIEW' && tab !== 'inicio' && (
             <div style={{
@@ -4015,11 +3165,10 @@ const PortalCaficultor: React.FC<Props> = ({ usuarioId: _usuarioId, caficultorId
             </div>
           )}
           {tab === 'pedidos' && renderPedidosTab()}
-          {tab === 'productos' && renderProductos()}
           {tab === 'historial' && renderHistorial()}
           {tab === 'pagos' && renderPagos()}
           {tab === 'perfil' && renderPerfil()}
-          {tab === 'inicio' && (estadoKyc === 'PENDING_REVIEW' ? renderInicioRevision() : renderProductos())}
+          {tab === 'inicio' && renderInicioRevision()}
           {tab === 'mi_cuenta' && renderPerfil()}
           {tab === 'configuracion' && renderPerfil()}
 
@@ -4413,26 +3562,6 @@ const PortalCaficultor: React.FC<Props> = ({ usuarioId: _usuarioId, caficultorId
             </div>
           </div>
         </div>
-      )}
-
-      {/* Modal producto */}
-      {modalProducto.abierto && (
-        <ModalProducto
-          caficultorId={caficultorId}
-          caficultorNombre={nombreCaficultor}
-          producto={modalProducto.editar}
-          isDemo={isDemo}
-          soloDni={perfilFiscal?.tipoRegistroCaficultor === 'SOLO_DNI'}
-          onClose={() => setModalProducto({ abierto: false })}
-          onToast={toast}
-          onGuardado={(p) => {
-            setProductos(prev => {
-              const idx = prev.findIndex(x => x.id === p.id)
-              if (idx >= 0) return prev.map(x => x.id === p.id ? p : x)
-              return [p, ...prev]
-            })
-          }}
-        />
       )}
 
       {/* Ficha lote evidencias (US-27) */}

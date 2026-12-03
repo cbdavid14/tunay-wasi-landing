@@ -38,7 +38,7 @@ import {
   demoSubirVoucherGrupo,
   demoFetchProducto,
 } from '../demoService'
-import { cerrarSesion } from '../authService'
+import { cerrarSesion, resetPassword } from '../authService'
 import { ONE_CONFIG, calcularPrecioFinal } from '../config'
 import type { PedidoONE, UsuarioONE, FormatoONE, CotizacionONE, ReclamoONE, TipoReclamo, DireccionEnvioONE } from '../types'
 import CatalogoPublico from './CatalogoPublico'
@@ -4981,7 +4981,7 @@ const PortalEmprendedor: React.FC<Props> = ({ usuarioId, nombreUsuario, isDemo =
             <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--tw-terra)' }}>¿Tienes una cafetería o restaurante?</div>
             <div style={{ fontSize: 11, color: 'var(--tw-text-muted)', marginTop: 2 }}>Accede a precios mayoristas y cotizaciones directas con caficultores</div>
           </div>
-          <button onClick={() => toast('Próximamente: registro B2B', 'info')} style={{ padding: '7px 14px', borderRadius: 8, border: 'none', background: 'var(--tw-terra)', color: '#fff', fontSize: 11, fontWeight: 700, cursor: 'pointer', fontFamily: 'Montserrat, sans-serif', flexShrink: 0 }}>
+          <button onClick={() => navigate('/registro')} style={{ padding: '7px 14px', borderRadius: 8, border: 'none', background: 'var(--tw-terra)', color: '#fff', fontSize: 11, fontWeight: 700, cursor: 'pointer', fontFamily: 'Montserrat, sans-serif', flexShrink: 0 }}>
             Registrar mi empresa →
           </button>
         </div>
@@ -5165,7 +5165,7 @@ const PortalEmprendedor: React.FC<Props> = ({ usuarioId, nombreUsuario, isDemo =
                 <div><div style={fLabel}>Nueva contraseña</div><input style={inputSt} type="password" placeholder="Mínimo 8 caracteres" /></div>
                 <div><div style={fLabel}>Confirmar</div><input style={inputSt} type="password" placeholder="Repetir" /></div>
               </div>
-              <button onClick={() => toast('Próximamente: cambiar contraseña', 'info')} style={{ padding: '6px 14px', borderRadius: 8, border: 'none', background: 'var(--tw-terra)', color: '#fff', fontSize: 10, fontWeight: 700, cursor: 'pointer', fontFamily: 'Montserrat, sans-serif' }}>Cambiar contraseña</button>
+              <button onClick={() => { const email = usuario?.email; if (!email) { toast('Sin email', 'error'); return } void resetPassword(email).then(() => toast('Correo enviado a ' + email, 'ok')).catch(() => toast('Error al enviar', 'error')) }} style={{ padding: '6px 14px', borderRadius: 8, border: 'none', background: 'var(--tw-terra)', color: '#fff', fontSize: 10, fontWeight: 700, cursor: 'pointer', fontFamily: 'Montserrat, sans-serif' }}>Cambiar contraseña</button>
             </div>
             <div style={{ marginTop: 24 }}>
               <button onClick={() => { void cerrarSesion() }} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '10px 14px', borderRadius: 10, border: '1px solid rgba(239,68,68,.2)', background: 'rgba(239,68,68,.04)', color: '#e74c3c', cursor: 'pointer', fontFamily: 'Montserrat, sans-serif', fontSize: 12, fontWeight: 600 }}>
@@ -5512,7 +5512,7 @@ const PortalEmprendedor: React.FC<Props> = ({ usuarioId, nombreUsuario, isDemo =
                 <div><div style={fLabel}>Nueva contraseña</div><input style={inputSt} type="password" placeholder="Mínimo 8 caracteres" /></div>
                 <div><div style={fLabel}>Confirmar</div><input style={inputSt} type="password" placeholder="Repetir nueva" /></div>
               </div>
-              <button onClick={() => toast('Próximamente: cambiar contraseña', 'info')} style={{ padding: '6px 14px', borderRadius: 8, border: 'none', background: 'var(--tw-terra)', color: '#fff', fontSize: 10, fontWeight: 700, cursor: 'pointer', fontFamily: 'Montserrat, sans-serif' }}>Cambiar contraseña</button>
+              <button onClick={() => { const email = usuario?.email; if (!email) { toast('Sin email', 'error'); return } void resetPassword(email).then(() => toast('Correo enviado a ' + email, 'ok')).catch(() => toast('Error al enviar', 'error')) }} style={{ padding: '6px 14px', borderRadius: 8, border: 'none', background: 'var(--tw-terra)', color: '#fff', fontSize: 10, fontWeight: 700, cursor: 'pointer', fontFamily: 'Montserrat, sans-serif' }}>Cambiar contraseña</button>
             </div>
             <div style={{ marginBottom: 20 }}>
               <div style={sTitle}>Sesiones activas</div>
@@ -5683,7 +5683,7 @@ const PortalEmprendedor: React.FC<Props> = ({ usuarioId, nombreUsuario, isDemo =
                   <div style={{ width: 48, height: 48, borderRadius: '50%', background: 'var(--tw-terra)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 18, fontWeight: 700, color: '#fff', flexShrink: 0 }}>
                     {nombreUsuario.charAt(0).toUpperCase()}
                   </div>
-                  <button onClick={() => toast('Próximamente: cambiar foto', 'info')} style={{ padding: '5px 12px', borderRadius: 8, border: '1px solid var(--tw-border)', background: 'transparent', color: 'var(--tw-text-muted)', fontSize: 10, fontWeight: 600, cursor: 'pointer', fontFamily: 'Montserrat, sans-serif' }}>Cambiar foto</button>
+                  <button onClick={() => toast('Para cambiar tu foto, edita tu perfil desde la app móvil', 'info')} style={{ padding: '5px 12px', borderRadius: 8, border: '1px solid var(--tw-border)', background: 'transparent', color: 'var(--tw-text-muted)', fontSize: 10, fontWeight: 600, cursor: 'pointer', fontFamily: 'Montserrat, sans-serif' }}>Cambiar foto</button>
                 </div>
                 <div className="grid-empresa-form" style={{ marginBottom: 10 }}>
                   <div>
@@ -5990,7 +5990,7 @@ const PortalEmprendedor: React.FC<Props> = ({ usuarioId, nombreUsuario, isDemo =
                   <input style={inputStyle} type="password" placeholder="Repetir nueva" />
                 </div>
               </div>
-              <button onClick={() => toast('Próximamente: cambiar contraseña', 'info')} style={{ padding: '6px 14px', borderRadius: 8, border: 'none', background: 'var(--tw-terra)', color: '#fff', fontSize: 10, fontWeight: 700, cursor: 'pointer', fontFamily: 'Montserrat, sans-serif' }}>Cambiar contraseña</button>
+              <button onClick={() => { const email = usuario?.email; if (!email) { toast('Sin email', 'error'); return } void resetPassword(email).then(() => toast('Correo enviado a ' + email, 'ok')).catch(() => toast('Error al enviar', 'error')) }} style={{ padding: '6px 14px', borderRadius: 8, border: 'none', background: 'var(--tw-terra)', color: '#fff', fontSize: 10, fontWeight: 700, cursor: 'pointer', fontFamily: 'Montserrat, sans-serif' }}>Cambiar contraseña</button>
             </div>
             <div style={{ marginBottom: 20 }}>
               <div style={sectionTitle}>Sesiones activas</div>

@@ -6,16 +6,16 @@ import React, { useState, useEffect, useRef } from 'react'
 import { navigate } from '@/router'
 import { loginConGoogle } from '../authService'
 import { fetchUsuario } from '../service'
-import type { RolONE, TipoRegistroCaficultor } from '../types'
+import type { RolONE } from '../types'
 import { track, setAnalyticsUser } from '../analytics'
-import { completarOnboarding, EVENTO_PERFIL_ACTUALIZADO, useOnboardingTracking, type FlujoOnboarding, type PasoOnboarding } from '../onboarding'
-import { irTrasAcceso, limpiarConfirmacion, marcarConfirmacionPendiente, textoBotonTrasRegistro } from '../retorno'
-import { claveDniB2C, claveRuc, errorFormatoRuc, esDocumentoDuplicado, reservarDocumentos } from '../documentos'
+import { completarOnboarding, useOnboardingTracking, type FlujoOnboarding, type PasoOnboarding } from '../onboarding'
+import { irTrasAcceso, limpiarConfirmacion, marcarConfirmacionPendiente } from '../retorno'
+import { claveRuc, errorFormatoRuc, esDocumentoDuplicado, reservarDocumentos } from '../documentos'
 
 // iter.26: Solo Google y WhatsApp — sin email/contraseña en la UI.
 // 'email_login', 'email_registro', 'reset', 'seleccion_rol', 'seleccion_tipo_cliente' eliminados del tipo (AUTH-01, AUTH-06).
 // 'registro_caficultor_identidad' eliminado del tipo (AUTH-03): KYC se captura al publicar primer lote, no en el alta.
-type Paso = 'inicio' | 'wa_login' | 'wa_otp' | 'wa_verificado' | 'seleccion_rol_registro' | 'cuenta_email' | 'datos_persona' | 'datos_negocio' | 'registro_caficultor' | 'registro_caficultor_finca' | 'verifica_correo' | 'cargando' | 'cargando_cuenta' | 'abriendo_google' | 'google_loading'
+type Paso = 'inicio' | 'wa_login' | 'wa_otp' | 'wa_verificado' | 'seleccion_rol_registro' | 'cuenta_email' | 'datos_persona' | 'datos_negocio' | 'verifica_correo' | 'cargando' | 'cargando_cuenta' | 'abriendo_google' | 'google_loading'
 
 interface Props {
   onSuccess?: () => void
@@ -72,9 +72,11 @@ const AuthScreen: React.FC<Props> = ({ mensajePrevia, pasoInicial = 'inicio', co
   // restauramos automáticamente el paso de selección de rol
   const googlePendingGuardado = leerGooglePending()
   const waOtpPendingGuardado = leerWaOtpPending()
-  // AUTH-11 fix: leer query param ?rol=negocio para pre-seleccionar B2B desde RegistroEmprendedor shim
+  // AUTH-11 fix: leer query param ?rol=negocio para pre-seleccionar B2B desde Footer/LandingCafeVerde
   const rolParamB2B = new URLSearchParams(window.location.search).get('rol') === 'negocio'
-  const pasoRestaurado: Paso = completarSeller ? 'registro_caficultor_finca'
+  // AUTH-11b: ?rol=seller pre-selecciona caficultor desde Footer
+  const rolParamSeller = new URLSearchParams(window.location.search).get('rol') === 'seller'
+  const pasoRestaurado: Paso = completarSeller ? 'wa_verificado'
     : googlePendingGuardado ? 'seleccion_rol_registro'
     : waOtpPendingGuardado ? 'wa_otp'
     : (pasoInicial ?? 'inicio')
@@ -93,8 +95,8 @@ const AuthScreen: React.FC<Props> = ({ mensajePrevia, pasoInicial = 'inicio', co
   const [pendingNombre, setPendingNombre] = useState(googlePendingGuardado?.nombre ?? '')
   const [pendingEmail, setPendingEmail] = useState(googlePendingGuardado?.email ?? '')
 
-  // AUTH-11 fix: pre-seleccionar buyer_b2b si llega de /registro-emprendedor con ?rol=negocio
-  const [rolRegistro, setRolRegistro] = useState<RolONE>(waOtpPendingGuardado?.rol ?? (rolParamB2B ? 'buyer_b2b' : 'buyer_b2c'))
+  // AUTH-11 fix: pre-seleccionar buyer_b2b si llega con ?rol=negocio, o seller si llega con ?rol=seller
+  const [rolRegistro, setRolRegistro] = useState<RolONE>(waOtpPendingGuardado?.rol ?? (rolParamB2B ? 'buyer_b2b' : rolParamSeller ? 'seller' : 'buyer_b2c'))
   const [uidRegistrado, setUidRegistrado] = useState<string | null>(waOtpPendingGuardado?.uid ?? null)
   // AUTH-01: distinguir login (usuario existente) de registro (usuario nuevo)
   const [esLoginExistente, setEsLoginExistente] = useState(false)
@@ -127,8 +129,8 @@ const AuthScreen: React.FC<Props> = ({ mensajePrevia, pasoInicial = 'inicio', co
   useEffect(() => {
     if (!completarSeller) return
     setRolRegistro('seller')
-    // AUTH-03: identidad eliminada del flujo de alta — finca es el último paso de registro.
-    setPaso(p => (p === 'registro_caficultor_finca' || p === 'cargando_cuenta') ? p : 'registro_caficultor_finca')
+    // AUTH-03: identidad eliminada del flujo de alta — el seller completa su perfil desde el portal.
+    setPaso(p => (p === 'cargando_cuenta') ? p : 'wa_verificado')
   }, [completarSeller])
 
   // ── Embudo de onboarding (iter.26) — antes de cualquier return (rules of hooks) ──
@@ -137,7 +139,6 @@ const AuthScreen: React.FC<Props> = ({ mensajePrevia, pasoInicial = 'inicio', co
     wa_login: 'bienvenida', wa_otp: 'cuenta',
     seleccion_rol_registro: 'quien_eres',
     cuenta_email: 'cuenta', datos_persona: 'identidad', datos_negocio: 'empresa',
-    registro_caficultor: 'cuenta', registro_caficultor_finca: 'finca',
     verifica_correo: 'confirmacion',
   }
   const flujoDeRol = (r: RolONE): FlujoOnboarding => r === 'buyer_b2b' ? 'b2b' : r === 'seller' ? 'caficultor' : 'b2c'
@@ -145,7 +146,6 @@ const AuthScreen: React.FC<Props> = ({ mensajePrevia, pasoInicial = 'inicio', co
     paso === 'datos_persona' ? 'b2c'
     : paso === 'datos_negocio' ? 'b2b'
     : paso === 'wa_otp' ? flujoDeRol(rolRegistro)
-    : paso.startsWith('registro_caficultor') ? 'caficultor'
     : (paso === 'cuenta_email' || paso === 'verifica_correo') ? flujoDeRol(rolRegistro)
     : 'desconocido'
   // iter.26: sin flujo email, el método es siempre google o whatsapp
@@ -219,26 +219,11 @@ const AuthScreen: React.FC<Props> = ({ mensajePrevia, pasoInicial = 'inicio', co
   }
 
   // Datos adicionales post-registro
-  const [dni, setDni] = useState('')
-  const [dniEstado, setDniEstado] = useState<'idle' | 'ok'>('idle')
   const [telefono, setTelefono] = useState('')
-  const [dirEntrega, setDirEntrega] = useState('')
   const [ruc, setRuc] = useState('')
   const [rucEstado, setRucEstado] = useState<'idle' | 'checking' | 'ok' | 'err'>('idle')
   const [razonSocial, setRazonSocial] = useState('')
-
-  // Datos finca caficultor
-  const [fincaRegion, setFincaRegion] = useState('')
-  const [fincaDistrito, setFincaDistrito] = useState('')
-  const [fincaAltitud, setFincaAltitud] = useState('')
-  const [fincaKg, setFincaKg] = useState('')
-  const [fincaVariedad, setFincaVariedad] = useState('')
-  const [fincaProceso, setFincaProceso] = useState('')
-  // AUTH-03: cafDni, cafDniEstado, cafYape, cafCci, cafFoto* eliminados (KYC movido al portal, al publicar lote).
-  // AUTH-07 fix: cafWhatsapp eliminado — era dead state (nunca se llenaba). El teléfono del caficultor es `telefono`.
-  // GAP-19: modalidad tributaria TRIB-04 en paso finca
-  const [fincaTipoRegistro, setFincaTipoRegistro] = useState<TipoRegistroCaficultor>('SOLO_DNI')
-  const [fincaRuc, setFincaRuc] = useState('')
+  // AUTH-03: datos finca eliminados del alta — se capturan en /mi-finca tras registro.
 
   const inputStyle: React.CSSProperties = {
     width: '100%', boxSizing: 'border-box',
@@ -364,10 +349,6 @@ const AuthScreen: React.FC<Props> = ({ mensajePrevia, pasoInicial = 'inicio', co
     return () => unsub?.()
   }, [paso, uidRegistrado, esLoginExistente, isDemo, rolRegistro, telefono])
 
-  function simDNI(valor: string) {
-    setDni(valor)
-    setDniEstado(valor.length === 8 ? 'ok' : 'idle')
-  }
 
   function simRUC(valor: string) {
     setRuc(valor)
@@ -404,16 +385,6 @@ const AuthScreen: React.FC<Props> = ({ mensajePrevia, pasoInicial = 'inicio', co
     }
   }
 
-  async function guardarDatosPersona(uid: string) {
-    const { db } = await import('@/shared/firebase')
-    const { doc, setDoc, serverTimestamp } = await import('firebase/firestore')
-    await setDoc(doc(db, 'one_usuarios', uid), {
-      telefono: telefono.trim(),
-      consumidor: { dni, dirEntrega: dirEntrega.trim() || null },
-      updatedAt: serverTimestamp(),
-    }, { merge: true })
-  }
-
   async function guardarDatosEmpresa(uid: string) {
     // GAP-NEW-01: validar teléfono antes de guardar
     if (!telefono.trim()) { setError('Ingresa tu teléfono.'); throw new Error('telefono_requerido') }
@@ -429,55 +400,6 @@ const AuthScreen: React.FC<Props> = ({ mensajePrevia, pasoInicial = 'inicio', co
       },
       updatedAt: serverTimestamp(),
     }, { merge: true })
-  }
-
-  async function completarConDatosPersona() {
-    // AUTH-02 iter.26: datos_persona ya no forma parte del flujo de registro B2C.
-    // El DNI se solicita opcionalmente durante el primer checkout.
-    if (!telefono.trim()) { setError('Ingresa tu teléfono.'); setPaso('cuenta_email'); return }
-    setError(null)
-    marcarConfirmacionPendiente()   // antes de crear la cuenta: AppONE no redirige
-    setPaso('cargando_cuenta')
-    try {
-      if (googlePendingTipo && pendingUid) {
-        // Google B2C: DNI ahora es opcional — se pide en checkout
-        if (dni && dniEstado === 'ok') {
-          await reservarDocumentos(pendingUid, 'buyer_b2c', [claveDniB2C(dni)])
-        }
-        const { completarRegistroGoogle } = await import('../authService')
-        await completarRegistroGoogle(pendingUid, pendingNombre, pendingEmail, 'buyer_b2c')
-        await guardarDatosPersona(pendingUid)
-        limpiarGooglePending()
-        setAnalyticsUser(pendingUid, 'buyer_b2c')
-        completarOnboarding(pendingUid, 'buyer_b2c', 'b2c', 'google')
-        try { localStorage.setItem('one_portal_badge', '1') } catch { /* ok */ }
-        setRolRegistro('buyer_b2c')
-        marcarConfirmacionPendiente()
-        setPaso('wa_verificado')
-      } else {
-        // WhatsApp B2C: wa_verificado ya maneja el alta — este bloque es fallback legacy
-        const { auth } = await import('@/shared/firebase')
-        const uid = auth.currentUser?.uid
-        // AUTH-10 fix: si no hay sesión activa, no continuar — uid vacío corrompe Firestore y analytics.
-        if (!uid) { limpiarConfirmacion(); setError('Sesión expirada. Vuelve a iniciar sesión.'); setPaso('inicio'); return }
-        if (uid) {
-          await guardarDatosPersona(uid)
-          if (dni && dniEstado === 'ok') {
-            await reservarDocumentos(uid, 'buyer_b2c', [claveDniB2C(dni)])
-          }
-          setAnalyticsUser(uid, 'buyer_b2c')
-        }
-        completarOnboarding(uid, 'buyer_b2c', 'b2c', 'whatsapp')
-        marcarConfirmacionPendiente()
-        setPaso('wa_verificado')
-      }
-    } catch (e: unknown) {
-      limpiarConfirmacion()
-      setError(esDocumentoDuplicado(e) ? e.message : traducirError((e as { code?: string }).code ?? ''))
-      setPaso('cuenta_email')
-    } finally {
-      setCargando(false)
-    }
   }
 
   async function completarConDatosNegocio() {
@@ -579,7 +501,27 @@ const AuthScreen: React.FC<Props> = ({ mensajePrevia, pasoInicial = 'inicio', co
     }
   }
 
-  // ── Helpers ──────────────────────────────────────────────────────────────────
+  // Registro Seller con Google — datos de finca se completan después en /mi-finca.
+  async function completarRegistroSellerGoogle(uid: string, nombre: string, emailGoogle: string) {
+    setRolRegistro('seller')
+    setPaso('cargando_cuenta')
+    marcarConfirmacionPendiente()
+    try {
+      const { completarRegistroGoogle } = await import('../authService')
+      await completarRegistroGoogle(uid, nombre, emailGoogle, 'seller')
+      limpiarGooglePending()
+      setAnalyticsUser(uid, 'seller')
+      completarOnboarding(uid, 'seller', 'caficultor', 'google')
+      try { localStorage.setItem('one_portal_badge', '1') } catch { /* ok */ }
+      setPaso('wa_verificado')
+    } catch (e: unknown) {
+      limpiarConfirmacion()
+      setError(esDocumentoDuplicado(e) ? (e as Error).message : traducirError((e as { code?: string }).code ?? ''))
+      setPaso('seleccion_rol_registro')
+    }
+  }
+
+
 
   const heroBg = 'linear-gradient(160deg, #1a0f0a 0%, #2d1408 40%, #1a1208 80%, #0d1a0d 100%)'
   const heroBgLogin = 'linear-gradient(160deg, #1a0f0a 0%, #2d1408 40%, #1a1208 80%, #0d1a0d 100%)'
@@ -651,17 +593,6 @@ const AuthScreen: React.FC<Props> = ({ mensajePrevia, pasoInicial = 'inicio', co
         { icon: '⚡', title: 'Acceso inmediato', desc: 'En segundos podrás configurar tu perfil.' },
       ],
     },
-    registro_caficultor: {
-      emoji: '🌱',
-      title: 'Tu café,\ntu precio.',
-      sub: 'Conectamos tu lote directamente con cafeterías peruanas que buscan café de especialidad.',
-      bg: 'linear-gradient(160deg, #1f3028 0%, #0f1a14 100%)',
-      features: [
-        { icon: '💰', title: 'Tú fijas el precio', desc: 'Ingresa tus costos y elige tu margen.', accentSage: true },
-        { icon: '🌿', title: 'Sin comisión en fase 1', desc: 'Mientras validamos el modelo, el 100% es tuyo.', accentSage: true },
-        { icon: '📊', title: 'Dashboard de pedidos', desc: 'Gestiona stock, despachos y pagos.', accentSage: true },
-      ],
-    },
     selector_tipo: {
       emoji: '☕',
       title: '¿Cómo\ncompras?',
@@ -678,11 +609,9 @@ const AuthScreen: React.FC<Props> = ({ mensajePrevia, pasoInicial = 'inicio', co
     if (paso === 'wa_login' || paso === 'wa_otp') return 'login'
     if (paso === 'seleccion_rol_registro' || paso === 'cuenta_email') return 'quien_eres'
     if (paso === 'datos_persona' || paso === 'datos_negocio') return 'selector_tipo'
-    if (paso === 'registro_caficultor' || paso === 'registro_caficultor_finca') return 'registro_caficultor'
     if (paso === 'abriendo_google') return 'abriendo_google'
     if (paso === 'google_loading') return 'google_loading'
     if (paso === 'cargando_cuenta') return 'cargando'
-    if (paso === 'inicio' && new URLSearchParams(window.location.search).get('rol') === 'seller') return 'registro_caficultor'
     return 'inicio'
   }
 
@@ -937,7 +866,12 @@ const AuthScreen: React.FC<Props> = ({ mensajePrevia, pasoInicial = 'inicio', co
                 onClick={() => {
                   setError(null)
                   setRolRegistro('seller')
-                  setPaso('registro_caficultor')
+                  if (googlePendingTipo && pendingUid) {
+                    void completarRegistroSellerGoogle(pendingUid, pendingNombre, pendingEmail)
+                  } else {
+                    // WhatsApp: uid ya autenticado → guardar como seller → wa_verificado
+                    setPaso('wa_verificado')
+                  }
                 }}
                 style={{ display: 'flex', alignItems: 'flex-start', gap: 14, padding: 16, borderRadius: 12, border: '1px solid rgba(143,175,138,.4)', background: 'rgba(143,175,138,.06)', cursor: 'pointer', textAlign: 'left', fontFamily: 'Montserrat, sans-serif', width: '100%', transition: 'background .15s' }}
               >
@@ -1270,238 +1204,9 @@ const AuthScreen: React.FC<Props> = ({ mensajePrevia, pasoInicial = 'inicio', co
             Solo Google y WhatsApp. Para cuentas con email, el usuario puede autenticarse
             con Google usando el mismo email (Firebase account linking). */}
 
-        {/* ── Registro Caficultor — Paso 1: Tu cuenta ── */}
-        {paso === 'registro_caficultor' && (
-          <div style={{ width: '100%', maxWidth: 360, display: 'flex', flexDirection: 'column' }}>
-            <button onClick={() => { setError(null); setPaso('seleccion_rol_registro') }} style={{ background: 'none', border: 'none', color: 'var(--tw-text-muted)', cursor: 'pointer', fontSize: 11, marginBottom: 24, padding: 0, fontFamily: 'Montserrat, sans-serif', alignSelf: 'flex-start' }}>← Volver</button>
-            <div style={{ fontSize: 10, fontWeight: 700, color: '#8faf8a', textTransform: 'uppercase', letterSpacing: '0.1em', marginBottom: 6 }}>Registro — 1 paso</div>
-            <h2 style={{ margin: '0 0 4px', fontSize: 22, fontFamily: 'Cormorant Garamond, serif', color: 'var(--tw-text)', fontWeight: 700 }}>Crea tu cuenta</h2>
-            <div style={{ fontSize: 11, color: '#888', marginBottom: 22 }}>Listo en ~60 seg. Identidad y finca las completas en el portal.</div>
-            {error && <p style={{ color: '#f87171', fontSize: 12, marginBottom: 14, padding: '10px 14px', background: 'rgba(248,113,113,0.1)', borderRadius: 8 }}>{error}</p>}
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 13 }}>
-              <div>
-                <label style={{ display: 'block', fontSize: 9, fontWeight: 700, color: '#888', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: 4 }}>Nombre completo <span style={{ color: 'var(--tw-terra)' }}>*</span></label>
-                <input type="text" placeholder="María Quispe Condori" value={nombre} onChange={e => setNombre(e.target.value)} autoComplete="name" style={inputStyle} />
-              </div>
-              <div>
-                <label style={{ display: 'block', fontSize: 9, fontWeight: 700, color: '#888', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: 4 }}>Número de celular (WhatsApp) <span style={{ color: 'var(--tw-terra)' }}>*</span></label>
-                <input type="tel" placeholder="+51 987 654 321" value={telefono} onChange={e => setTelefono(e.target.value)} autoComplete="tel" style={inputStyle} />
-                <div style={{ fontSize: 9, color: 'var(--tw-text-faint)', marginTop: 3 }}>9 dígitos · de preferencia con WhatsApp</div>
-              </div>
-              <div>
-                <label style={{ display: 'block', fontSize: 9, fontWeight: 700, color: '#888', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: 7 }}>Tipo de registro <span style={{ color: 'var(--tw-terra)' }}>*</span></label>
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 7 }}>
-                  {([['SOLO_DNI', 'Solo DNI', 'Vende café. Cobro vía transferencia bancaria.'], ['RUC_PROPIO', 'RUC propio', 'Emites facturas. Todos los tipos de café.']] as [TipoRegistroCaficultor, string, string][]).map(([val, label, desc]) => (
-                    <label key={val} onClick={() => setFincaTipoRegistro(val)} style={{ display: 'flex', alignItems: 'flex-start', gap: 9, padding: '9px 11px', borderRadius: 8, border: `1px solid ${fincaTipoRegistro === val ? '#4a7c59' : 'var(--tw-border)'}`, background: fincaTipoRegistro === val ? 'rgba(74,124,89,0.06)' : 'transparent', cursor: 'pointer' }}>
-                      <input type="radio" readOnly checked={fincaTipoRegistro === val} style={{ accentColor: '#4a7c59', flexShrink: 0, marginTop: 2 }} />
-                      <div>
-                        <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--tw-text)', marginBottom: 1 }}>{label}</div>
-                        <div style={{ fontSize: 9, color: '#888', lineHeight: 1.4 }}>{desc}</div>
-                      </div>
-                    </label>
-                  ))}
-                </div>
-              </div>
-              {googlePendingTipo ? (
-                <>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '10px 12px', borderRadius: 8, background: 'rgba(66,133,244,0.08)', border: '1px solid rgba(66,133,244,0.2)' }}>
-                    <span style={{ fontSize: 14 }}>🔒</span>
-                    <span style={{ fontSize: 10, color: '#4285F4' }}>Cuenta verificada con Google. No necesitas código adicional.</span>
-                  </div>
-                  {/* AUTH-03 fix: eliminar validación de cafWhatsapp (siempre vacío). Solo validar nombre. */}
-                  <button onClick={() => { if (!pendingNombre.trim()) { setError('Ingresa tu nombre.'); return }; setError(null); setPaso('registro_caficultor_finca') }} style={{ width: '100%', padding: '14px', borderRadius: 10, border: 'none', background: '#4a7c59', color: '#fff', fontSize: 13, fontWeight: 700, fontFamily: 'Montserrat, sans-serif', cursor: 'pointer' }}>Siguiente →</button>
-                </>
-              ) : (
-                <button onClick={() => { if (!nombre.trim()) { setError('Ingresa tu nombre.'); return }; if (!telefono.trim()) { setError('Ingresa tu número de celular.'); return }; setError(null); triggerWaOtp(nombre.trim(), telefono.trim(), 'seller', { modalidadCaficultor: fincaTipoRegistro }) }} disabled={cargando} style={{ width: '100%', padding: '14px', borderRadius: 10, border: 'none', background: '#4a7c59', color: '#fff', fontSize: 13, fontWeight: 700, fontFamily: 'Montserrat, sans-serif', cursor: cargando ? 'not-allowed' : 'pointer', opacity: cargando ? 0.6 : 1 }}>{cargando ? 'Verificando...' : 'Registrarme →'}</button>
-              )}
-            </div>
-          </div>
-        )}
-
-        {/* ── Registro Caficultor — Paso 2: Tu finca ── */}
-        {paso === 'registro_caficultor_finca' && (
-          <div style={{ width: '100%', maxWidth: 360, display: 'flex', flexDirection: 'column' }}>
-            {completarSeller ? (
-              // Cuenta ya creada (alta a medias): no se vuelve al paso 1; se puede salir.
-              <button data-testid="onboarding-cerrar-sesion" onClick={async () => { const { cerrarSesion } = await import('../authService'); await cerrarSesion() }} style={{ background: 'none', border: 'none', color: 'var(--tw-text-muted)', cursor: 'pointer', fontSize: 11, marginBottom: 24, padding: 0, fontFamily: 'Montserrat, sans-serif', alignSelf: 'flex-start' }}>🚪 Cerrar sesión</button>
-            ) : (
-              <button onClick={() => { setError(null); setPaso(googlePendingTipo ? 'seleccion_rol_registro' : 'registro_caficultor') }} style={{ background: 'none', border: 'none', color: 'var(--tw-text-muted)', cursor: 'pointer', fontSize: 11, marginBottom: 24, padding: 0, fontFamily: 'Montserrat, sans-serif', alignSelf: 'flex-start' }}>← Volver</button>
-            )}
-            {completarSeller && <div style={{ fontSize: 11, color: 'var(--tw-text-muted)', marginBottom: 14, lineHeight: 1.5 }}>Tu cuenta ya está creada. Completa tu finca e identidad para entrar a tu portal.</div>}
-            {/* AUTH-12 fix: Google tiene 1 paso visible (finca), WhatsApp tiene 2 (cuenta + finca). KYC eliminado en iter.26. */}
-            <div style={{ display: 'flex', gap: 6, marginBottom: 24 }}>
-              <div style={{ flex: 1, height: 3, borderRadius: 2, background: 'var(--tw-terra)' }} />
-              <div style={{ flex: 1, height: 3, borderRadius: 2, background: googlePendingTipo ? '#2a2a2a' : 'var(--tw-terra)' }} />
-            </div>
-            <div style={{ fontSize: 10, fontWeight: 700, color: '#8faf8a', textTransform: 'uppercase', letterSpacing: '0.1em', marginBottom: 6 }}>{googlePendingTipo ? 'Paso 1 de 1' : 'Paso 2 de 2'}</div>
-            <h2 style={{ margin: '0 0 4px', fontSize: 22, fontFamily: 'Cormorant Garamond, serif', color: 'var(--tw-text)', fontWeight: 700 }}>Tu finca</h2>
-            <div style={{ fontSize: 11, color: '#888', marginBottom: 22 }}>Cuéntanos sobre tu producción. Puedes actualizar esto después.</div>
-            {error && <p style={{ color: '#f87171', fontSize: 12, marginBottom: 14, padding: '10px 14px', background: 'rgba(248,113,113,0.1)', borderRadius: 8 }}>{error}</p>}
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, marginBottom: 13 }}>
-              <div>
-                <label style={{ display: 'block', fontSize: 9, fontWeight: 700, color: '#888', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: 4 }}>Región <span style={{ color: 'var(--tw-terra)' }}>*</span></label>
-                <select value={fincaRegion} onChange={e => setFincaRegion(e.target.value)} style={{ ...inputStyle, marginBottom: 0 }}>
-                  <option value="">Seleccionar...</option>
-                  {['Cajamarca','Amazonas','San Martín','Cusco','Puno','Junín','Pasco','Huánuco','Ayacucho'].map(r => <option key={r}>{r}</option>)}
-                </select>
-              </div>
-              <div>
-                <label style={{ display: 'block', fontSize: 9, fontWeight: 700, color: '#888', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: 4 }}>Distrito <span style={{ color: 'var(--tw-terra)' }}>*</span></label>
-                <input type="text" placeholder="Ej. San Ignacio" value={fincaDistrito} onChange={e => setFincaDistrito(e.target.value)} style={{ ...inputStyle, marginBottom: 0 }} />
-              </div>
-            </div>
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, marginBottom: 13 }}>
-              <div>
-                <label style={{ display: 'block', fontSize: 9, fontWeight: 700, color: '#888', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: 4 }}>Altitud (msnm)</label>
-                <input type="number" placeholder="1800" value={fincaAltitud} onChange={e => setFincaAltitud(e.target.value)} style={{ ...inputStyle, marginBottom: 0 }} />
-              </div>
-              <div>
-                <label style={{ display: 'block', fontSize: 9, fontWeight: 700, color: '#888', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: 4 }}>Kg disponibles</label>
-                <input type="number" placeholder="100" value={fincaKg} onChange={e => setFincaKg(e.target.value)} style={{ ...inputStyle, marginBottom: 0 }} />
-              </div>
-            </div>
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, marginBottom: 20 }}>
-              <div>
-                <label style={{ display: 'block', fontSize: 9, fontWeight: 700, color: '#888', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: 4 }}>Variedad <span style={{ color: 'var(--tw-terra)' }}>*</span></label>
-                <select value={fincaVariedad} onChange={e => setFincaVariedad(e.target.value)} style={{ ...inputStyle, marginBottom: 0 }}>
-                  <option value="">Seleccionar...</option>
-                  {['Bourbon','Caturra','Typica','Geisha','Catimor','Pache'].map(v => <option key={v}>{v}</option>)}
-                </select>
-              </div>
-              <div>
-                <label style={{ display: 'block', fontSize: 9, fontWeight: 700, color: '#888', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: 4 }}>Proceso <span style={{ color: 'var(--tw-terra)' }}>*</span></label>
-                <select value={fincaProceso} onChange={e => setFincaProceso(e.target.value)} style={{ ...inputStyle, marginBottom: 0 }}>
-                  <option value="">Seleccionar...</option>
-                  {['Natural (seco)','Washed (lavado)','Honey','Anaerobic'].map(p => <option key={p}>{p}</option>)}
-                </select>
-              </div>
-            </div>
-            {/* GAP-19: Modalidad tributaria TRIB-04 */}
-            <div style={{ marginBottom: 16 }}>
-              <label style={{ display: 'block', fontSize: 9, fontWeight: 700, color: '#888', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: 10 }}>Modalidad tributaria <span style={{ color: 'var(--tw-terra)' }}>*</span></label>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-                {([
-                  { value: 'SOLO_DNI' as TipoRegistroCaficultor, label: 'Solo DNI', desc: 'Persona natural sin negocio. Emite solo Liquidación de Compra. Cobro vía transferencia bancaria.' },
-                  { value: 'RUC_PROPIO' as TipoRegistroCaficultor, label: 'RUC propio', desc: 'Emites facturas. Puedes vender todos los tipos.' },
-                  { value: 'COOPERATIVA' as TipoRegistroCaficultor, label: 'Cooperativa', desc: 'Tu cooperativa emite los comprobantes por ti.' },
-                ] as { value: TipoRegistroCaficultor; label: string; desc: string }[]).map(opt => (
-                  <div
-                    key={opt.value}
-                    onClick={() => { setFincaTipoRegistro(opt.value); setFincaRuc('') }}
-                    style={{ display: 'flex', alignItems: 'flex-start', gap: 10, padding: '10px 12px', borderRadius: 9, border: `1.5px solid ${fincaTipoRegistro === opt.value ? '#4a7c59' : '#2a2a2a'}`, background: fincaTipoRegistro === opt.value ? 'rgba(74,124,89,0.1)' : '#1a1a1a', cursor: 'pointer' }}
-                  >
-                    <div style={{ width: 16, height: 16, borderRadius: '50%', border: `2px solid ${fincaTipoRegistro === opt.value ? '#4a7c59' : '#555'}`, background: fincaTipoRegistro === opt.value ? '#4a7c59' : 'transparent', flexShrink: 0, marginTop: 1, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                      {fincaTipoRegistro === opt.value && <div style={{ width: 7, height: 7, borderRadius: '50%', background: '#fff' }} />}
-                    </div>
-                    <div>
-                      <div style={{ fontSize: 12, fontWeight: 700, color: '#f2e0cc', marginBottom: 1 }}>{opt.label}</div>
-                      <div style={{ fontSize: 10, color: '#888', lineHeight: 1.4 }}>{opt.desc}</div>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-            {/* GAP-19: Campo RUC condicional */}
-            {fincaTipoRegistro !== 'SOLO_DNI' && (
-              <div style={{ marginBottom: 16 }}>
-                <label style={{ display: 'block', fontSize: 9, fontWeight: 700, color: '#888', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: 4 }}>
-                  {fincaTipoRegistro === 'RUC_PROPIO' ? 'Tu RUC' : 'RUC de la cooperativa'} <span style={{ color: 'var(--tw-terra)' }}>*</span>
-                </label>
-                <input
-                  type="text" placeholder={fincaTipoRegistro === 'RUC_PROPIO' ? '10XXXXXXXXX o 20XXXXXXXXX' : '20XXXXXXXXX'}
-                  maxLength={11}
-                  value={fincaRuc}
-                  onChange={e => setFincaRuc(e.target.value.replace(/\D/g, ''))}
-                  style={{ ...inputStyle, marginBottom: 4 }}
-                />
-                {fincaTipoRegistro === 'RUC_PROPIO' && (
-                  <div style={{ fontSize: 9, color: '#888', lineHeight: 1.4 }}>RUC 10 (persona natural) o RUC 20 (empresa).</div>
-                )}
-                {fincaTipoRegistro === 'COOPERATIVA' && (
-                  <div style={{ fontSize: 9, color: '#888', lineHeight: 1.4 }}>RUC 20 de tu cooperativa. No tiene que ser único: varios socios lo comparten.</div>
-                )}
-              </div>
-            )}
-            {/* AUTH-03 iter.26: el registro caficultor termina aquí (finca → wa_verificado).
-                La captura de foto DNI + selfie se mueve al portal, desencadenada solo cuando
-                el caficultor intenta publicar su primer lote. */}
-            <button
-              onClick={async () => {
-                if (!fincaRegion || !fincaDistrito || !fincaVariedad || !fincaProceso) { setError('Completa los campos obligatorios.'); return }
-                // GAP-19: validar RUC si modalidad lo requiere
-                if (fincaTipoRegistro !== 'SOLO_DNI') {
-                  const prefijos = fincaTipoRegistro === 'RUC_PROPIO' ? ['10', '20'] : ['20']
-                  const errRuc = errorFormatoRuc(fincaRuc, prefijos)
-                  if (errRuc) { setError(fincaTipoRegistro === 'COOPERATIVA' ? `RUC de la cooperativa: ${errRuc}` : errRuc); return }
-                }
-                setError(null)
-                setPaso('cargando_cuenta')
-                try {
-                  let uidSeller: string | undefined
-                  if (googlePendingTipo && pendingUid) {
-                    // Google: cuenta ya existe — solo completar perfil
-                    const { completarRegistroGoogle } = await import('../authService')
-                    await completarRegistroGoogle(pendingUid, pendingNombre, pendingEmail, 'seller')
-                    limpiarGooglePending()
-                    setAnalyticsUser(pendingUid, 'seller')
-                    try { localStorage.setItem('one_portal_badge', '1') } catch { /* ok */ }
-                    uidSeller = pendingUid
-                  } else if (completarSeller) {
-                    // Alta a medias: la cuenta y el perfil seller ya existen
-                    const { auth } = await import('@/shared/firebase')
-                    uidSeller = auth.currentUser?.uid
-                    if (!uidSeller) throw new Error('sin-sesion')
-                  } else if (uidRegistrado) {
-                    // WhatsApp OTP path — usuario ya autenticado como anónimo
-                    uidSeller = uidRegistrado
-                  } else {
-                    // AUTH-01: sin email/contraseña en la UI — este caso es inalcanzable.
-                    setError('No se encontró sesión activa. Intenta de nuevo.')
-                    setPaso('registro_caficultor')
-                    return
-                  }
-                  // Guardar datos de finca (sin KYC — AUTH-03: identidad lazy al publicar lote)
-                  if (uidSeller) {
-                    const { db } = await import('@/shared/firebase')
-                    const { doc, setDoc, serverTimestamp } = await import('firebase/firestore')
-                    await setDoc(doc(db, 'one_usuarios', uidSeller), {
-                      caficultor: {
-                        region: fincaRegion.trim(),
-                        distrito: fincaDistrito.trim(),
-                        altitudMsnm: parseInt(fincaAltitud) || 0,
-                        historia: '',
-                        foto: '',
-                        activo: false,
-                        // kycEstado: 'PENDING' — se establece cuando el caficultor sube su primer lote
-                        variedades: fincaVariedad.trim(),
-                        proceso: fincaProceso.trim(),
-                        kgDisponibles: parseInt(fincaKg) || 0,
-                        tipoRegistroCaficultor: fincaTipoRegistro,
-                        ...(fincaTipoRegistro === 'RUC_PROPIO' ? { ruc: fincaRuc.trim() } : {}),
-                        ...(fincaTipoRegistro === 'COOPERATIVA' ? { rucCooperativa: fincaRuc.trim() } : {}),
-                      },
-                      updatedAt: serverTimestamp(),
-                    }, { merge: true })
-                  }
-                  completarOnboarding(uidSeller ?? '', 'seller', 'caficultor', metodoOnb)
-                  marcarConfirmacionPendiente()
-                  window.dispatchEvent(new Event(EVENTO_PERFIL_ACTUALIZADO))
-                  setPaso('wa_verificado')
-                } catch (e: unknown) {
-                  setError('Error al guardar tu perfil. Intenta de nuevo.')
-                  setPaso('registro_caficultor_finca')
-                }
-              }}
-              style={{ width: '100%', padding: '14px', borderRadius: 10, border: 'none', background: '#4a7c59', color: '#fff', fontSize: 13, fontWeight: 700, fontFamily: 'Montserrat, sans-serif', cursor: 'pointer', marginTop: 4 }}
-            >Crear cuenta →</button>
-          </div>
-        )}
-
-        {/* ── Registro Caficultor — Paso 3: Identidad (KYC) ── */}
-        {/* AUTH-03 iter.26: registro_caficultor_identidad eliminado del flujo de alta.
-            El registro caficultor termina en 'registro_caficultor_finca' → wa_verificado.
-            La captura de foto DNI + selfie se activa en el portal solo cuando el caficultor
-            intenta publicar su primer lote (guardar estado 'borrador' sin bloquear el alta). */}
+        {/* ── Registro Caficultor — Finca ── */}
+        {/* AUTH-03: flujo de registro de finca eliminado. Los datos de finca se capturan
+            desde el portal en /mi-finca después del alta. */}
 
         {/* ── Creando Cuenta ── */}
         {paso === 'cargando_cuenta' && (
@@ -1544,30 +1249,46 @@ const AuthScreen: React.FC<Props> = ({ mensajePrevia, pasoInicial = 'inicio', co
           return (
             <div style={{ width: '100%', maxWidth: 360, textAlign: 'center' }}>
               <div style={{ width: 68, height: 68, borderRadius: '50%', background: 'rgba(37,211,102,.15)', border: '2.5px solid #25D366', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 16px', fontSize: 28, color: '#25D366', fontWeight: 800 }}>✓</div>
-              {!esSeller && (
-                <div style={{ display: 'inline-flex', alignItems: 'center', gap: 5, padding: '3px 10px', borderRadius: 14, background: 'rgba(143,175,138,.12)', border: '1px solid rgba(143,175,138,.3)', fontSize: 10, fontWeight: 700, color: '#8faf8a', marginBottom: 12 }}>
-                  {esB2B ? 'Negocio · Cuenta activa' : 'Comprador · Boleta electrónica'}
-                </div>
-              )}
+              <div style={{ display: 'inline-flex', alignItems: 'center', gap: 5, padding: '3px 10px', borderRadius: 14, background: 'rgba(143,175,138,.12)', border: '1px solid rgba(143,175,138,.3)', fontSize: 10, fontWeight: 700, color: '#8faf8a', marginBottom: 12 }}>
+                {esSeller ? 'Caficultor · Cuenta activa' : esB2B ? 'Negocio · Cuenta activa' : 'Comprador · Boleta electrónica'}
+              </div>
               <h2 style={{ margin: '0 0 8px', fontSize: 24, fontFamily: 'Cormorant Garamond, serif', fontWeight: 700, color: 'var(--tw-text)' }}>
                 {esSeller ? '¡Número verificado!' : '¡Bienvenido/a!'}
               </h2>
               <p style={{ fontSize: 12, color: 'var(--tw-text-muted)', marginBottom: esSeller || esB2B ? 20 : 24, lineHeight: 1.6 }}>
                 {esSeller
-                  ? 'Tu cuenta está activa. Puedes explorar el portal desde ya.'
+                  ? 'Puedes explorar el portal desde ya. Para publicar lotes, completa identidad y finca.'
                   : esB2B
                     ? 'Tu cuenta está activa. Puedes explorar el catálogo desde ya.'
                     : 'Tu cuenta está lista. DNI y dirección los completas en tu primera compra.'}
               </p>
               {esSeller && (
-                <div style={{ background: 'rgba(232,184,75,.07)', border: '1px solid rgba(232,184,75,.22)', borderRadius: 12, padding: '14px 16px', textAlign: 'left', marginBottom: 16 }}>
-                  <div style={{ fontSize: 11, fontWeight: 700, color: '#e8b84b', marginBottom: 10 }}>📋 Para habilitar ventas, completa en el portal</div>
-                  {[['✓', 'Registro completado — ¡listo!'], ['2', 'Identidad: foto DNI anverso + reverso + selfie. Requerido para aprobar.'], ['3', 'Finca: nombre, ubicación, hectáreas y variedades. Requerido para publicar lotes.']].map(([num, text], i) => (
-                    <div key={i} style={{ display: 'flex', gap: 9, marginBottom: i < 2 ? 7 : 0, alignItems: 'flex-start' }}>
-                      <div style={{ width: 17, height: 17, borderRadius: '50%', background: i === 0 ? '#e8b84b' : 'transparent', border: i === 0 ? 'none' : '1.5px solid #e8b84b', color: i === 0 ? '#000' : '#e8b84b', fontSize: 8, fontWeight: 800, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, marginTop: 1 }}>{num}</div>
-                      <span style={{ fontSize: 11, color: i === 0 ? '#aaa' : '#aaa' }}>{i === 0 ? <span style={{ color: '#ccc' }}>Registro completado — ¡listo!</span> : text}</span>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginBottom: 20 }}>
+                  <div style={{ fontSize: 9, fontWeight: 700, color: 'var(--tw-text-muted)', textTransform: 'uppercase', letterSpacing: '.1em', marginBottom: 4 }}>📋 Para publicar en el catálogo</div>
+                  {/* ✓ completado */}
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '11px 14px', borderRadius: 9, background: 'rgba(37,211,102,.06)', border: '1px solid rgba(37,211,102,.2)' }}>
+                    <div style={{ width: 22, height: 22, borderRadius: '50%', background: '#25D366', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 11, color: '#fff', fontWeight: 800, flexShrink: 0 }}>✓</div>
+                    <div>
+                      <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--tw-text)' }}>Registro completado</div>
+                      <div style={{ fontSize: 9, color: 'var(--tw-text-muted)' }}>Número verificado por WhatsApp</div>
                     </div>
-                  ))}
+                  </div>
+                  {/* 2 identidad */}
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '11px 14px', borderRadius: 9, background: 'var(--tw-card)', border: '1px solid var(--tw-border)' }}>
+                    <div style={{ width: 22, height: 22, borderRadius: '50%', background: 'var(--tw-border)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 10, fontWeight: 800, color: 'var(--tw-text-muted)', flexShrink: 0 }}>2</div>
+                    <div>
+                      <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--tw-text)' }}>Identidad</div>
+                      <div style={{ fontSize: 9, color: 'var(--tw-text-muted)' }}>DNI anverso · reverso · selfie</div>
+                    </div>
+                  </div>
+                  {/* 3 finca */}
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '11px 14px', borderRadius: 9, background: 'var(--tw-card)', border: '1px solid var(--tw-border)' }}>
+                    <div style={{ width: 22, height: 22, borderRadius: '50%', background: 'var(--tw-border)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 10, fontWeight: 800, color: 'var(--tw-text-muted)', flexShrink: 0 }}>3</div>
+                    <div>
+                      <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--tw-text)' }}>Finca</div>
+                      <div style={{ fontSize: 9, color: 'var(--tw-text-muted)' }}>Nombre, ubicación, variedades</div>
+                    </div>
+                  </div>
                 </div>
               )}
               {esB2B && (
@@ -1582,9 +1303,9 @@ const AuthScreen: React.FC<Props> = ({ mensajePrevia, pasoInicial = 'inicio', co
                 </div>
               )}
               {esSeller ? (
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
-                  <button onClick={() => { limpiarConfirmacion(); irTrasAcceso('seller', true) }} style={{ padding: '14px', borderRadius: 10, border: 'none', background: '#4a7c59', color: '#fff', fontSize: 12, fontWeight: 700, fontFamily: 'Montserrat, sans-serif', cursor: 'pointer' }}>Ir a mi portal →</button>
-                  <button onClick={() => { limpiarConfirmacion(); navigate('/') }} style={{ padding: '14px', borderRadius: 10, border: '1px solid var(--tw-border)', background: 'transparent', color: 'var(--tw-text-muted)', fontSize: 12, fontWeight: 700, fontFamily: 'Montserrat, sans-serif', cursor: 'pointer' }}>Ver catálogo</button>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                  <button onClick={() => { limpiarConfirmacion(); irTrasAcceso('seller', true) }} style={{ width: '100%', padding: '14px', borderRadius: 10, border: 'none', background: 'var(--tw-terra)', color: '#fff', fontSize: 13, fontWeight: 700, fontFamily: 'Montserrat, sans-serif', cursor: 'pointer' }}>Ir a mi portal →</button>
+                  <button onClick={() => { limpiarConfirmacion(); navigate('/') }} style={{ width: '100%', padding: '11px', borderRadius: 10, border: '1px solid var(--tw-border)', background: 'transparent', color: 'var(--tw-text-muted)', fontSize: 12, fontWeight: 600, fontFamily: 'Montserrat, sans-serif', cursor: 'pointer' }}>Ver catálogo</button>
                 </div>
               ) : (
                 <button onClick={() => { limpiarConfirmacion(); irTrasAcceso(rolRegistro, true) }} style={{ width: '100%', padding: '14px', borderRadius: 10, border: 'none', background: 'var(--tw-terra)', color: '#fff', fontSize: 13, fontWeight: 700, fontFamily: 'Montserrat, sans-serif', cursor: 'pointer' }}>

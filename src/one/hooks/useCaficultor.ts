@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react'
 import { db } from '@/shared/firebase'
 import { doc, getDoc } from 'firebase/firestore'
 import {
-  fetchPedidosByCaficultor, fetchProductos, fetchCaficultor,
+  fetchPedidosByCaficultor, fetchProductosByCaficultor, fetchCaficultor,
   fetchCalificacionesByCaficultor,
   fetchUsuario, getMuestrasByCaficultor,
 } from '../service'
@@ -41,7 +41,7 @@ export interface CaficultorContextValue {
   isDemo: boolean
 }
 
-export function useCaficultor(caficultorId: string, isDemo = false): CaficultorContextValue {
+export function useCaficultor(caficultorId: string, isDemo = false, slim = false): CaficultorContextValue {
   const [caficultor, setCaficultor] = useState<CaficultorONE | null>(null)
   const [perfilFiscal, setPerfilFiscal] = useState<Pick<NonNullable<UsuarioONE['caficultor']>, 'dni' | 'tipoRegistroCaficultor' | 'ruc' | 'rucCooperativa'> | null>(null)
   const [estadoKyc, setEstadoKyc] = useState<'PENDING_REVIEW' | 'ACTIVO' | 'RECHAZADO' | null>(null)
@@ -63,6 +63,26 @@ export function useCaficultor(caficultorId: string, isDemo = false): CaficultorC
   useEffect(() => {
     async function cargar() {
       try {
+        if (slim && !isDemo) {
+          // Modo ligero: solo caficultor + usuario (para formularios que no necesitan pedidos/productos)
+          const [cafic, usuario] = await Promise.all([
+            fetchCaficultor(caficultorId).catch(() => null),
+            fetchUsuario(caficultorId).catch(() => null),
+          ])
+          setCaficultor(cafic)
+          if (usuario) {
+            const kyc = usuario.estadoKyc
+              ?? (usuario.caficultor && !usuario.caficultor.activo ? 'PENDING_REVIEW' : null)
+            setEstadoKyc(kyc)
+            setPerfilFiscal({
+              dni: usuario.caficultor?.dni,
+              tipoRegistroCaficultor: usuario.caficultor?.tipoRegistroCaficultor,
+              ruc: usuario.caficultor?.ruc,
+              rucCooperativa: usuario.caficultor?.rucCooperativa,
+            })
+          }
+          return
+        }
         const [cafic, peds, prods, usuario, cals, mues] = await Promise.all([
           isDemo ? demoFetchCaficultor(caficultorId) : fetchCaficultor(caficultorId).catch(() => null),
           isDemo ? demoFetchPedidosByCaficultor(caficultorId) : fetchPedidosByCaficultor(caficultorId).catch((e) => {
@@ -70,7 +90,7 @@ export function useCaficultor(caficultorId: string, isDemo = false): CaficultorC
             toast('No se pudieron cargar tus ventas', 'error')
             return [] as Awaited<ReturnType<typeof fetchPedidosByCaficultor>>
           }),
-          isDemo ? demoFetchProductosByCaficultorLive(caficultorId) : fetchProductos().then(all => all.filter(p => p.caficultorId === caficultorId)),
+          isDemo ? demoFetchProductosByCaficultorLive(caficultorId) : fetchProductosByCaficultor(caficultorId),
           isDemo ? Promise.resolve(null) : fetchUsuario(caficultorId).catch(() => null),
           isDemo ? Promise.resolve([]) : fetchCalificacionesByCaficultor(caficultorId).catch(() => []),
           isDemo ? Promise.resolve([]) : getMuestrasByCaficultor(caficultorId).catch(() => []),
@@ -81,7 +101,10 @@ export function useCaficultor(caficultorId: string, isDemo = false): CaficultorC
         setCalificaciones(cals as Awaited<ReturnType<typeof fetchCalificacionesByCaficultor>>)
         setMuestras(mues as Muestra[])
         if (!isDemo && usuario) {
-          setEstadoKyc(usuario.estadoKyc ?? null)
+          // Si el seller no tiene estadoKyc explícito y caficultor.activo=false → PENDING_REVIEW
+          const kyc = usuario.estadoKyc
+            ?? (usuario.caficultor && !usuario.caficultor.activo ? 'PENDING_REVIEW' : null)
+          setEstadoKyc(kyc)
           setPerfilFiscal({
             dni: usuario.caficultor?.dni,
             tipoRegistroCaficultor: usuario.caficultor?.tipoRegistroCaficultor,
@@ -97,7 +120,7 @@ export function useCaficultor(caficultorId: string, isDemo = false): CaficultorC
       }
     }
     cargar()
-  }, [caficultorId, isDemo]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [caficultorId, isDemo, slim]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // Precio del día para el sidebar
   useEffect(() => {

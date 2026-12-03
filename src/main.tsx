@@ -11,6 +11,18 @@ if (!root) throw new Error('Missing #root element');
 const target = import.meta.env.VITE_APP_TARGET as string | undefined;
 
 async function bootstrap() {
+  if (import.meta.env.VITE_COMING_SOON === 'true') {
+    const { default: AppProximamente } = await import('./AppProximamente');
+    createRoot(root!).render(
+      <StrictMode>
+        <HelmetProvider>
+          <AppProximamente />
+        </HelmetProvider>
+      </StrictMode>,
+    );
+    return;
+  }
+
   if (target === 'caficultores') {
     const { default: AppCaficultores } = await import('./AppCaficultores');
     createRoot(root!).render(

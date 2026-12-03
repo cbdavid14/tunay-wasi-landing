@@ -15,7 +15,7 @@ import { db } from '@/shared/firebase'
 import { track } from './analytics'
 
 export type FlujoOnboarding = 'b2c' | 'b2b' | 'caficultor' | 'desconocido'
-/** P1 bienvenida (/login) · P2 ¿Quién eres? (/login?registro=1) · P3 registro persona (/registro) · directo = /registro-emprendedor o /registro-caficultor */
+/** P1 bienvenida (/login) · P2 ¿Quién eres? (/login?registro=1) · P3 registro persona (/registro) */
 export type PuertaOnboarding = 'P1' | 'P2' | 'P3' | 'directo'
 export type PasoOnboarding =
   | 'bienvenida' | 'email_login' | 'quien_eres' | 'selector_tipo'
@@ -35,13 +35,11 @@ function ss(): Storage | null {
 
 /** Rutas que forman parte del onboarding */
 export function esRutaOnboarding(pathname: string): boolean {
-  return pathname === '/login' || pathname.startsWith('/login/') ||
-    pathname === '/registro' || pathname === '/registro-emprendedor' || pathname === '/registro-caficultor'
+  return pathname === '/login' || pathname.startsWith('/login/')
 }
 
 export function puertaDeRuta(pathname: string, search: string): PuertaOnboarding {
   if (pathname === '/registro') return 'P3'
-  if (pathname === '/registro-emprendedor' || pathname === '/registro-caficultor') return 'directo'
   return new URLSearchParams(search).get('registro') ? 'P2' : 'P1'
 }
 

@@ -1,5 +1,6 @@
 import { navigate } from '@/router'
 import { marcarOrigenOnboarding } from '@/one/onboarding'
+import { NavIcon } from '@/shared/NavIcon'
 
 const CHECK_SVG = (
   <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="#8faf8a" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
@@ -103,13 +104,13 @@ export default function Footer() {
               <div className="tw-footer-cta-label" style={{ color: 'var(--tw-sage)' }}>Para empresas</div>
               <div className="tw-footer-cta-title">Verde · tostado · molido a granel</div>
               <div className="tw-footer-cta-sub">Precio S/kg + escalas de volumen. Factura electrónica. RUC requerido.</div>
-              <button className="tw-footer-btn tw-footer-btn--outline-sage" onClick={() => { marcarOrigenOnboarding('footer'); navigate('/registro-emprendedor?tipo=negocio'); window.scrollTo({ top: 0 }); }}>Solicitar aprobación →</button>
+              <button className="tw-footer-btn tw-footer-btn--outline-sage" onClick={() => { marcarOrigenOnboarding('footer'); navigate('/login?rol=negocio'); window.scrollTo({ top: 0 }); }}>Solicitar aprobación →</button>
             </div>
             <div className="tw-footer-cta-card">
               <div className="tw-footer-cta-label">Para caficultores</div>
               <div className="tw-footer-cta-title">Vende directo. 0% comisión beta</div>
               <div className="tw-footer-cta-sub">Fija tu precio, publica tus lotes y recibe el pago en 24h tras entrega.</div>
-              <button className="tw-footer-btn tw-footer-btn--outline" onClick={() => { marcarOrigenOnboarding('footer'); navigate('/registro-caficultor'); window.scrollTo({ top: 0 }); }}>Publicar mi lote →</button>
+              <button className="tw-footer-btn tw-footer-btn--outline" onClick={() => { marcarOrigenOnboarding('footer'); navigate('/login?rol=seller'); window.scrollTo({ top: 0 }); }}>Publicar mi lote →</button>
             </div>
           </div>
         </div>
@@ -153,17 +154,17 @@ export default function Footer() {
               <div className="tw-footer-col-title">Plataforma</div>
               <div className="tw-footer-col-links">
                 {[
-                  { icon: '☕', label: 'Catálogo público',   href: '/',                    hover: 'var(--tw-terra)' },
-                  { icon: '🌱', label: 'Para caficultores',  href: '/para-caficultores',   hover: 'var(--tw-sage)'  },
-                  { icon: '🏪', label: 'Para compradores',   href: '/para-cafeterias',     hover: 'var(--tw-terra)' },
-                  { icon: '💬', label: 'Soporte y FAQ',      href: '/soporte',             hover: null              },
-                  { icon: '📖', label: 'Documentación',      href: '/docs',                hover: null              },
+                  { icon: <NavIcon name="coffee" size={12} />, label: 'Catálogo público',   href: '/',                  hover: 'var(--tw-terra)' },
+                  { icon: <NavIcon name="plant" size={12} />,  label: 'Para caficultores',  href: '/para-caficultores', hover: 'var(--tw-sage)'  },
+                  { icon: <NavIcon name="store" size={12} />,  label: 'Para compradores',   href: '/para-cafeterias',   hover: 'var(--tw-terra)' },
+                  { icon: <NavIcon name="chat" size={12} />,   label: 'Soporte y FAQ',      href: '/soporte',           hover: null              },
+                  { icon: <NavIcon name="book" size={12} />,   label: 'Documentación',      href: '/docs',              hover: null              },
                 ].map(({ icon, label, href, hover }) => (
                   <a key={label} href={href} className="tw-footer-link"
                     onClick={(e) => { e.preventDefault(); navigate(href); window.scrollTo({ top: 0 }); }}
                     onMouseEnter={(e) => { (e.currentTarget as HTMLAnchorElement).style.color = hover ?? 'var(--tw-footer-text)'; }}
                     onMouseLeave={(e) => { (e.currentTarget as HTMLAnchorElement).style.color = 'var(--tw-footer-text-muted)'; }}>
-                    <span style={{ fontSize: 11 }}>{icon}</span>{label}
+                    <span style={{ display: 'inline-flex', alignItems: 'center', verticalAlign: 'middle', marginRight: 4 }}>{icon}</span>{label}
                   </a>
                 ))}
               </div>
@@ -218,7 +219,6 @@ export default function Footer() {
                     {[
                       { icon: '📸', href: 'https://www.instagram.com/tunay_wasi/', title: 'Instagram' },
                       { icon: '🎵', href: 'https://www.tiktok.com/@tunaywasi7',   title: 'TikTok'    },
-                      { icon: '💼', href: '#',                                     title: 'LinkedIn'  },
                     ].map(({ icon, href, title }) => (
                       <a key={title} href={href} target="_blank" rel="noopener noreferrer"
                         className="tw-footer-social-btn" title={title}>{icon}</a>

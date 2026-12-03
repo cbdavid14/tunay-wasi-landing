@@ -1,28 +1,567 @@
-import React from 'react'
-import PortalCaficultor from '../../components/PortalCaficultor'
-import { navigate } from '@/router'
+import React, { useState, type ReactNode } from 'react'
+import { NavIcon } from '@/shared/NavIcon'
+import { CafLayout, useCaficultorContext } from './_shared/CafLayout'
+import type { PedidoONE, LogisticaStatusONE } from '../../types'
+import { db } from '../../../shared/firebase'
+import { doc, updateDoc } from 'firebase/firestore'
 
+// ─── Tipos ────────────────────────────────────────────────────────────────────
+type FiltroEstado = 'todos' | 'despachar' | 'transito' | 'entregado'
+
+// ─── Helpers ─────────────────────────────────────────────────────────────────
+function logisticaParaFiltro(p: PedidoONE): FiltroEstado {
+  if (p.logisticaStatus === 'entregado') return 'entregado'
+  if (p.logisticaStatus === 'en_agencia') return 'transito'
+  return 'despachar'
+}
+
+function estadoPill(p: PedidoONE): { label: string; cls: string } {
+  const f = logisticaParaFiltro(p)
+  if (f === 'transito')  return { label: '🚚 En tránsito',   cls: 'blue' }
+  if (f === 'entregado') return { label: '✅ Entregado',      cls: 'green' }
+  return                        { label: '📦 Por despachar', cls: 'orange' }
+}
+
+function pillStyle(cls: string): React.CSSProperties {
+  if (cls === 'blue')   return { background: 'rgba(112,144,192,.1)', color: '#7090c0',          border: '1px solid rgba(112,144,192,.2)' }
+  if (cls === 'green')  return { background: 'rgba(143,175,138,.1)', color: 'var(--tw-sage)',   border: '1px solid rgba(143,175,138,.2)' }
+  return                       { background: 'rgba(201,110,75,.1)',  color: 'var(--tw-terra)',  border: '1px solid rgba(201,110,75,.2)' }
+}
+
+function fmtMonto(cents: number) {
+  return `S/. ${(cents / 100).toFixed(2)}`
+}
+
+function fmtFecha(ts: unknown): string {
+  if (!ts) return ''
+  let d: Date
+  if (ts && typeof (ts as { toDate?: unknown }).toDate === 'function') {
+    d = (ts as { toDate: () => Date }).toDate()
+  } else {
+    d = new Date(ts as string | number)
+  }
+  if (isNaN(d.getTime())) return ''
+  const hoy = new Date()
+  if (d.toDateString() === hoy.toDateString()) return 'Hoy'
+  return d.toLocaleDateString('es-PE', { day: 'numeric', month: 'short' })
+}
+
+// ─── Stepper ─────────────────────────────────────────────────────────────────
+const STEPS = [
+  { id: 'nuevo',      label: 'Pedido recibido' },
+  { id: 'confirmado', label: 'Pago confirmado' },
+  { id: 'despachado', label: 'En tránsito' },
+  { id: 'entregado',  label: 'Entregado' },
+]
+
+function stepIndexFor(p: PedidoONE): number {
+  if (p.logisticaStatus === 'entregado') return 3
+  if (p.logisticaStatus === 'en_agencia') return 2
+  if (p.pagoStatus === 'verificado') return 1
+  return 0
+}
+
+const Stepper: React.FC<{ pedido: PedidoONE }> = ({ pedido }) => {
+  const idx = stepIndexFor(pedido)
+  return (
+    <div style={{ display: 'flex', alignItems: 'center', marginTop: 16 }}>
+      {STEPS.map((s, i) => {
+        const done    = i < idx
+        const current = i === idx
+        return (
+          <div key={s.id} style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', position: 'relative' }}>
+            {i < STEPS.length - 1 && (
+              <div style={{
+                position: 'absolute', top: 5, left: '50%', right: '-50%', height: 2,
+                background: done ? 'var(--tw-sage)' : 'var(--tw-border)',
+              }} />
+            )}
+            <div style={{
+              width: 10, height: 10, borderRadius: '50%', position: 'relative', zIndex: 1, flexShrink: 0,
+              background: done ? 'var(--tw-sage)' : current ? 'var(--tw-terra)' : 'var(--tw-border)',
+              boxShadow: current ? '0 0 0 3px rgba(201,110,75,.2)' : undefined,
+            }} />
+            <div style={{
+              fontSize: 8, marginTop: 5, textAlign: 'center', whiteSpace: 'nowrap',
+              color: done ? 'var(--tw-sage)' : current ? 'var(--tw-terra)' : 'var(--tw-text-muted)',
+              fontWeight: (done || current) ? 700 : 400,
+            }}>
+              {s.label}
+            </div>
+          </div>
+        )
+      })}
+    </div>
+  )
+}
+
+// ─── Tarjeta de pedido (lista) ────────────────────────────────────────────────
+const PedidoCard: React.FC<{ pedido: PedidoONE; onClick: () => void }> = ({ pedido, onClick }) => {
+  const [hovered, setHovered] = useState(false)
+  const pill = estadoPill(pedido)
+  const filtro = logisticaParaFiltro(pedido)
+  const primerItem = pedido.items[0]
+  const qty = pedido.items.reduce((s, i) => s + i.qty, 0)
+  const qtyLabel = `${qty} ${qty === 1 ? 'unidad' : 'unid.'}`
+  const agenciaLabel = pedido.agencia ?? '—'
+  const trackingLabel = pedido.codigoAgencia ? ` · ${pedido.codigoAgencia}` : ''
+  const subLabel = `${qtyLabel} · ${agenciaLabel}${trackingLabel}`
+  const estaEnDisputa = !!pedido.disputaId
+
+  function handleAccionClick(e: React.MouseEvent) {
+    e.stopPropagation()
+    onClick()
+  }
+
+  const accionBtn = filtro === 'despachar'
+    ? (
+      <button onClick={handleAccionClick} style={{
+        padding: '7px 14px', borderRadius: 9, border: 'none',
+        background: 'var(--tw-terra)', color: '#fff',
+        fontSize: 10, fontWeight: 700, cursor: 'pointer', fontFamily: 'Montserrat, sans-serif',
+      }}>
+        Ingresar tracking →
+      </button>
+    )
+    : estaEnDisputa
+    ? (
+      <button onClick={handleAccionClick} style={{
+        padding: '7px 14px', borderRadius: 9,
+        background: 'rgba(239,68,68,.08)', color: '#ef4444',
+        border: '1px solid rgba(239,68,68,.25)',
+        fontSize: 10, fontWeight: 700, cursor: 'pointer', fontFamily: 'Montserrat, sans-serif',
+      }}>
+        ⚠️ Ver Reclamo
+      </button>
+    )
+    : (
+      <button onClick={handleAccionClick} style={{
+        padding: '7px 14px', borderRadius: 9,
+        border: '1px solid var(--tw-border)', background: 'transparent',
+        color: 'var(--tw-text-muted)', fontSize: 10, fontWeight: 600,
+        cursor: 'pointer', fontFamily: 'Montserrat, sans-serif',
+      }}>
+        Ver detalle
+      </button>
+    )
+
+  return (
+    <div
+      onClick={onClick}
+      onMouseEnter={() => setHovered(true)}
+      onMouseLeave={() => setHovered(false)}
+      style={{
+        background: 'var(--tw-card)', border: `1px solid ${hovered ? 'var(--tw-terra)' : 'var(--tw-border)'}`,
+        borderRadius: 14, padding: '14px 16px', marginBottom: 10, cursor: 'pointer',
+        transition: 'border-color .15s, box-shadow .15s',
+        boxShadow: hovered ? '0 2px 12px rgba(201,110,75,.1)' : undefined,
+      }}
+    >
+      <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 8 }}>
+        <span style={{ fontSize: 12, fontWeight: 800, color: 'var(--tw-text)' }}>{pedido.id}</span>
+        <span style={{ fontSize: 11, color: 'var(--tw-text-muted)', marginLeft: 4 }}>· {pedido.negocioNombre}</span>
+        <span style={{
+          display: 'inline-flex', alignItems: 'center', gap: 4,
+          padding: '3px 9px', borderRadius: 10, fontSize: 9, fontWeight: 700,
+          ...pillStyle(pill.cls),
+        }}>
+          {pill.label}
+        </span>
+        <span style={{ fontSize: 9, color: 'var(--tw-text-muted)', marginLeft: 'auto' }}>
+          {fmtFecha((pedido as unknown as Record<string, unknown>).creadoEn)}
+        </span>
+      </div>
+
+      <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 10 }}>
+        <div style={{
+          width: 34, height: 34, borderRadius: 9, background: 'rgba(201,110,75,.08)',
+          display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 16, flexShrink: 0,
+        }}>☕</div>
+        <div>
+          <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--tw-text)' }}>
+            {primerItem?.productoNombre ?? '—'}
+            {pedido.items.length > 1 ? ` +${pedido.items.length - 1} más` : ''}
+          </div>
+          <div style={{ fontSize: 10, color: 'var(--tw-text-muted)', marginTop: 1 }}>{subLabel}</div>
+        </div>
+      </div>
+
+      <div style={{
+        display: 'flex', alignItems: 'center', justifyContent: 'space-between',
+        borderTop: '1px solid var(--tw-border)', paddingTop: 10,
+      }}>
+        <span style={{ fontSize: 15, fontWeight: 800, color: 'var(--tw-terra)' }}>
+          {fmtMonto(pedido.totalCents)}
+        </span>
+        {accionBtn}
+      </div>
+    </div>
+  )
+}
+
+// ─── Vista detalle ────────────────────────────────────────────────────────────
+interface DetalleProps {
+  pedido: PedidoONE
+  caficultorId: string
+  onVolver: () => void
+}
+
+const DetallePedido: React.FC<DetalleProps> = ({ pedido, onVolver }) => {
+  const [agencia, setAgencia] = useState<string>(pedido.agencia ?? 'olva')
+  const [tracking, setTracking] = useState(pedido.codigoAgencia ?? '')
+  const [guardando, setGuardando] = useState(false)
+
+  const filtro = logisticaParaFiltro(pedido)
+  const neto  = Math.round(pedido.totalCents * 0.95)
+  const com   = pedido.totalCents - neto
+  const stepIdx = stepIndexFor(pedido)
+  const stateObj = STEPS[stepIdx]
+
+  async function despacharPedido() {
+    if (!tracking.trim()) return
+    setGuardando(true)
+    try {
+      await updateDoc(doc(db, 'one_pedidos', pedido.id), {
+        logisticaStatus: 'en_agencia' as LogisticaStatusONE,
+        agencia,
+        codigoAgencia: tracking.trim(),
+      })
+    } finally {
+      setGuardando(false)
+    }
+  }
+
+  const detRow = (label: string, val: React.ReactNode) => (
+    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: 6 }}>
+      <div style={{ fontSize: 10, color: 'var(--tw-text-muted)' }}>{label}</div>
+      <div style={{ fontSize: 11, fontWeight: 600, color: 'var(--tw-text)', textAlign: 'right', maxWidth: '65%' }}>{val}</div>
+    </div>
+  )
+
+  const detCard = (children: React.ReactNode, extraStyle?: React.CSSProperties) => (
+    <div style={{
+      background: 'var(--tw-card)', border: '1px solid var(--tw-border)',
+      borderRadius: 14, padding: 18, marginBottom: 14, ...extraStyle,
+    }}>
+      {children}
+    </div>
+  )
+
+  const secTitle = (text: string) => (
+    <div style={{
+      fontSize: 13, fontWeight: 700, color: 'var(--tw-text)',
+      fontFamily: 'Cormorant Garamond, serif', marginBottom: 12,
+      paddingBottom: 10, borderBottom: '1px solid var(--tw-border)',
+    }}>
+      {text}
+    </div>
+  )
+
+  const btnPrimary: React.CSSProperties = {
+    padding: '10px 18px', borderRadius: 10, border: 'none',
+    background: 'var(--tw-terra)', color: '#fff',
+    fontSize: 12, fontWeight: 700, cursor: 'pointer',
+    fontFamily: 'Montserrat, sans-serif', width: '100%',
+  }
+  const btnSecondary: React.CSSProperties = {
+    padding: '10px 18px', borderRadius: 10,
+    border: '1px solid var(--tw-border)', background: 'transparent',
+    color: 'var(--tw-text-muted)', fontSize: 12, fontWeight: 600,
+    cursor: 'pointer', fontFamily: 'Montserrat, sans-serif', width: '100%', marginTop: 8,
+  }
+  const inpStyle: React.CSSProperties = {
+    width: '100%', padding: '9px 12px', borderRadius: 9,
+    border: '1px solid var(--tw-border)', background: 'var(--tw-bg)',
+    color: 'var(--tw-text)', fontSize: 12, fontFamily: 'Montserrat, sans-serif',
+    boxSizing: 'border-box', outline: 'none', marginBottom: 10,
+  }
+  const inpLabel: React.CSSProperties = {
+    fontSize: 9, fontWeight: 700, color: 'var(--tw-text-muted)',
+    textTransform: 'uppercase', letterSpacing: '.07em', display: 'block', marginBottom: 4,
+  }
+
+  const ganadoCard = (
+    <div style={{
+      background: 'rgba(143,175,138,.08)', border: '1.5px solid rgba(143,175,138,.25)',
+      borderRadius: 14, padding: 16, marginTop: 14,
+    }}>
+      {detRow('Total pedido', fmtMonto(pedido.totalCents))}
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: 8 }}>
+        <div style={{ fontSize: 10, color: 'var(--tw-text-muted)' }}>Comisión TunayWasi (5%)</div>
+        <div style={{ fontSize: 11, fontWeight: 600, color: '#e95c5c' }}>− {fmtMonto(com)}</div>
+      </div>
+      <div style={{ height: 1, background: 'rgba(143,175,138,.25)', margin: '8px 0' }} />
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+        <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--tw-text)' }}>Tu ganancia neta</div>
+        <div style={{ fontSize: 20, fontWeight: 800, color: 'var(--tw-sage)' }}>{fmtMonto(neto)}</div>
+      </div>
+    </div>
+  )
+
+  function rightPanel() {
+    if (filtro === 'despachar' && pedido.pagoStatus !== 'verificado') {
+      return <>{detCard(<>
+        {secTitle('🕐 Esperando pago')}
+        <p style={{ fontSize: 11, color: 'var(--tw-text-muted)', lineHeight: 1.6, marginBottom: 14 }}>
+          El comprador aún no ha enviado el pago. TunayWasi notificará cuando el admin verifique el Yape.
+        </p>
+        <button style={btnSecondary}>Enviar recordatorio</button>
+      </>)}{ganadoCard}</>
+    }
+
+    if (filtro === 'despachar') {
+      return <>{detCard(<>
+        {secTitle('🚚 Ingresar tracking')}
+        <label style={inpLabel}>Agencia de envío</label>
+        <select value={agencia} onChange={e => setAgencia(e.target.value)} style={{ ...inpStyle, cursor: 'pointer' }}>
+          <option value="olva">Olva Courier</option>
+          <option value="shalom">Shalom</option>
+          <option value="servientrega">Cruz del Sur Cargo</option>
+          <option value="otra">Entrega directa</option>
+        </select>
+        <label style={inpLabel}>Código de seguimiento</label>
+        <input
+          style={inpStyle}
+          placeholder="Ej: 2026112800345"
+          value={tracking}
+          onChange={e => setTracking(e.target.value)}
+        />
+        <button
+          style={{ ...btnPrimary, opacity: guardando ? .6 : 1 }}
+          disabled={guardando}
+          onClick={despacharPedido}
+        >
+          {guardando ? 'Guardando...' : 'Despachar pedido →'}
+        </button>
+        <button style={btnSecondary}>Coordinar recojo directo</button>
+      </>)}{ganadoCard}</>
+    }
+
+    if (filtro === 'transito') {
+      return <>{detCard(<>
+        {secTitle('🚚 En tránsito')}
+        {detRow('Agencia', pedido.agencia ?? '—')}
+        {detRow('Tracking', <span style={{ fontFamily: 'monospace' }}>{pedido.codigoAgencia ?? '—'}</span>)}
+        <div style={{
+          marginTop: 12, padding: 10,
+          background: 'rgba(112,144,192,.06)', border: '1px solid rgba(112,144,192,.2)',
+          borderRadius: 9, fontSize: 10, color: 'var(--tw-text-muted)',
+        }}>
+          📦 El comprador puede seguir su envío en tiempo real desde su portal.
+        </div>
+      </>)}{ganadoCard}</>
+    }
+
+    return <>{detCard(<>
+      {secTitle('✅ Pedido entregado')}
+      <p style={{ fontSize: 11, color: 'var(--tw-text-muted)', lineHeight: 1.6, marginBottom: 14 }}>
+        El comprador confirmó la recepción. TunayWasi procesará tu pago en las próximas <strong>24h</strong>.
+      </p>
+      <div style={{
+        padding: '10px 12px', background: 'rgba(143,175,138,.08)',
+        border: '1px solid rgba(143,175,138,.2)', borderRadius: 9,
+        fontSize: 10, color: 'var(--tw-sage)', marginBottom: 12,
+      }}>
+        🏦 Pago en tránsito a tu cuenta
+      </div>
+    </>)}{ganadoCard}</>
+  }
+
+  const statusIcon = stepIdx === 0 ? '🕐' : stepIdx === 1 ? '💳' : stepIdx === 2 ? '🚚' : '✅'
+
+  return (
+    <div>
+      <div style={{ marginBottom: 14, display: 'flex', alignItems: 'center', gap: 10 }}>
+        <button
+          onClick={onVolver}
+          style={{ background: 'none', border: 'none', fontSize: 14, color: 'var(--tw-text-muted)', cursor: 'pointer', padding: 0, fontFamily: 'Montserrat, sans-serif' }}
+        >
+          ← Mis Ventas
+        </button>
+        <span style={{ color: 'var(--tw-border)' }}>/</span>
+        <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--tw-text)' }}>Pedido {pedido.id}</span>
+      </div>
+
+      <div style={{ display: 'flex', gap: 18, alignItems: 'flex-start', flexWrap: 'wrap' }}>
+        {/* Columna izquierda */}
+        <div style={{ flex: 1, minWidth: 0 }}>
+          <div style={{
+            display: 'flex', alignItems: 'center', gap: 14, padding: '14px 18px',
+            background: 'var(--tw-card)', border: '1px solid var(--tw-border)',
+            borderRadius: 14, marginBottom: 16,
+          }}>
+            <div style={{ fontSize: 26, flexShrink: 0 }}>{statusIcon}</div>
+            <div style={{ flex: 1 }}>
+              <div style={{ fontSize: 14, fontWeight: 800, color: 'var(--tw-text)', fontFamily: 'Cormorant Garamond, serif' }}>
+                {stateObj.label}
+              </div>
+              <div style={{ fontSize: 10, color: 'var(--tw-text-muted)', marginTop: 2 }}>
+                {pedido.id} · {pedido.negocioNombre} · {fmtFecha((pedido as unknown as Record<string, unknown>).creadoEn)}
+              </div>
+              <Stepper pedido={pedido} />
+            </div>
+            <div style={{ textAlign: 'right' }}>
+              <div style={{ fontSize: 20, fontWeight: 800, color: 'var(--tw-sage)' }}>{fmtMonto(neto)}</div>
+              <div style={{ fontSize: 9, color: 'var(--tw-text-muted)', marginTop: 1 }}>neto caficultor (95%)</div>
+            </div>
+          </div>
+
+          {detCard(<>
+            {secTitle('Productos del pedido')}
+            {pedido.items.map((item, i) => (
+              <div key={i} style={{
+                display: 'flex', alignItems: 'center', gap: 12,
+                padding: '11px 0', borderBottom: i < pedido.items.length - 1 ? '1px solid var(--tw-border)' : 'none',
+              }}>
+                <div style={{
+                  width: 38, height: 38, borderRadius: 9, background: 'rgba(201,110,75,.1)',
+                  display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 18, flexShrink: 0,
+                }}>☕</div>
+                <div style={{ flex: 1 }}>
+                  <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--tw-text)' }}>{item.productoNombre}</div>
+                  <div style={{ fontSize: 10, color: 'var(--tw-text-muted)', marginTop: 1 }}>
+                    {item.presentacion} × {item.qty}
+                  </div>
+                </div>
+                <div style={{ fontSize: 13, fontWeight: 800, color: 'var(--tw-terra)', flexShrink: 0 }}>
+                  {fmtMonto(item.subtotalCents)}
+                </div>
+              </div>
+            ))}
+          </>)}
+
+          {detCard(<>
+            {secTitle('Datos del comprador')}
+            {detRow('Empresa', pedido.negocioNombre)}
+            {detRow('Contacto', pedido.negocioTelefono)}
+            {pedido.negocioRazonSocial && detRow('Razón social', pedido.negocioRazonSocial)}
+            {detRow('Dirección de entrega', pedido.direccionEntrega ?? '—')}
+          </>)}
+
+          {detCard(<>
+            {secTitle('💳 Medio de pago')}
+            {detRow('Método', pedido.metodoPago === 'yape' ? '📲 Yape' : '🏦 Transferencia')}
+            {detRow('Estado', (
+              <span style={{
+                display: 'inline-flex', alignItems: 'center', gap: 4,
+                padding: '3px 9px', borderRadius: 10, fontSize: 9, fontWeight: 700,
+                ...(pedido.pagoStatus === 'verificado'
+                  ? { background: 'rgba(143,175,138,.1)', color: 'var(--tw-sage)', border: '1px solid rgba(143,175,138,.2)' }
+                  : { background: 'rgba(201,110,75,.1)', color: 'var(--tw-terra)', border: '1px solid rgba(201,110,75,.2)' }),
+              }}>
+                {pedido.pagoStatus === 'verificado' ? '✅ Verificado' : '⏳ Pendiente'}
+              </span>
+            ))}
+            {pedido.voucherUrl && detRow('Voucher', (
+              <a href={pedido.voucherUrl} target="_blank" rel="noreferrer" style={{ color: 'var(--tw-terra)', fontSize: 11 }}>
+                Ver comprobante →
+              </a>
+            ))}
+          </>)}
+
+          {detCard(<>
+            {secTitle('🚚 Configuración de envío')}
+            {detRow('Agencia', pedido.agencia ?? 'Por confirmar')}
+            {pedido.codigoAgencia && detRow('Tracking', <span style={{ fontFamily: 'monospace' }}>{pedido.codigoAgencia}</span>)}
+            {detRow('Dirección destino', pedido.direccionEntrega ?? '—')}
+            {pedido.notasEntrega && detRow('Referencia', pedido.notasEntrega)}
+          </>)}
+        </div>
+
+        {/* Columna derecha */}
+        <div style={{ width: 300, flexShrink: 0 }}>
+          {rightPanel()}
+        </div>
+      </div>
+    </div>
+  )
+}
+
+// ─── Vista lista ──────────────────────────────────────────────────────────────
+const ListaPedidos: React.FC<{ onVerDetalle: (p: PedidoONE) => void }> = ({ onVerDetalle }) => {
+  const { pedidos } = useCaficultorContext()
+  const [filtro, setFiltro] = useState<FiltroEstado>('todos')
+
+  const filtrados = filtro === 'todos'
+    ? pedidos
+    : pedidos.filter(p => logisticaParaFiltro(p) === filtro)
+
+  const chips: { id: FiltroEstado; icon?: ReactNode; label: string }[] = [
+    { id: 'todos',     label: 'Todos' },
+    { id: 'despachar', icon: <NavIcon name="package" size={11} />, label: 'Por despachar' },
+    { id: 'transito',  icon: <NavIcon name="truck" size={11} />,   label: 'En tránsito' },
+    { id: 'entregado', icon: <NavIcon name="star" size={11} />,    label: 'Entregados' },
+  ]
+
+  return (
+    <div>
+      <h1 style={{
+        fontFamily: 'Cormorant Garamond, serif', fontSize: 22, fontWeight: 700,
+        color: 'var(--tw-text)', marginBottom: 20, marginTop: 0,
+      }}>
+        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8, verticalAlign: 'middle' }}><NavIcon name="package" size={20} /></span> Pedidos
+      </h1>
+
+      <div style={{ display: 'flex', gap: 7, flexWrap: 'wrap', marginBottom: 16 }}>
+        {chips.map(c => (
+          <button
+            key={c.id}
+            onClick={() => setFiltro(c.id)}
+            style={{
+              display: 'inline-flex', alignItems: 'center', gap: 4,
+              padding: '5px 12px', borderRadius: 20, fontSize: 10, fontWeight: 600,
+              cursor: 'pointer', userSelect: 'none', transition: 'all .15s',
+              fontFamily: 'Montserrat, sans-serif',
+              background: filtro === c.id ? 'var(--tw-terra)' : 'transparent',
+              color: filtro === c.id ? '#fff' : 'var(--tw-text-muted)',
+              border: filtro === c.id ? '1px solid var(--tw-terra)' : '1px solid var(--tw-border)',
+            }}
+          >
+            {c.icon}{c.label}
+          </button>
+        ))}
+      </div>
+
+      {filtrados.length === 0 ? (
+        <div style={{ textAlign: 'center', padding: 30, color: 'var(--tw-text-muted)' }}>
+          <div style={{ fontSize: 11 }}>Sin pedidos en este estado</div>
+        </div>
+      ) : (
+        filtrados.map(p => (
+          <PedidoCard key={p.id} pedido={p} onClick={() => onVerDetalle(p)} />
+        ))
+      )}
+    </div>
+  )
+}
+
+// ─── Componente principal ─────────────────────────────────────────────────────
 interface Props {
   caficultorId: string
   isDemo?: boolean
 }
 
-const rutaPorTab: Record<string, string> = {
-  inicio: '/inicio', productos: '/mis-lotes',
-  pedidos: '/mis-pedidos', ofertas: '/mis-ofertas',
-  muestras: '/mis-muestras', perfil: '/mi-finca',
-  mi_cuenta: '/mi-cuenta', configuracion: '/mi-configuracion',
+const CafMisPedidosInner: React.FC<{ caficultorId: string }> = ({ caficultorId }) => {
+  const [pedidoDetalle, setPedidoDetalle] = useState<PedidoONE | null>(null)
+
+  if (pedidoDetalle) {
+    return (
+      <DetallePedido
+        pedido={pedidoDetalle}
+        caficultorId={caficultorId}
+        onVolver={() => setPedidoDetalle(null)}
+      />
+    )
+  }
+
+  return <ListaPedidos onVerDetalle={setPedidoDetalle} />
 }
 
 const CafMisPedidos: React.FC<Props> = ({ caficultorId, isDemo = false }) => {
   return (
-    <PortalCaficultor
-      usuarioId={caficultorId}
-      caficultorId={caficultorId}
-      isDemo={isDemo}
-      tab="pedidos"
-      onTabChange={(t) => navigate(rutaPorTab[t] ?? '/inicio')}
-    />
+    <CafLayout caficultorId={caficultorId} isDemo={isDemo} activeTab="pedidos">
+      <CafMisPedidosInner caficultorId={caficultorId} />
+    </CafLayout>
   )
 }
 

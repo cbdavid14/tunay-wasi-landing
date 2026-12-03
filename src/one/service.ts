@@ -160,6 +160,24 @@ export async function fetchProductos(): Promise<ProductoONE[]> {
   })
 }
 
+export async function fetchProductosByCaficultor(caficultorId: string): Promise<ProductoONE[]> {
+  const snap = await getDocs(
+    query(
+      collection(db, ONE_COLLECTIONS.PRODUCTOS),
+      where('caficultorId', '==', caficultorId)
+    )
+  )
+  return snap.docs.map((d) => {
+    const data = d.data()
+    return {
+      id: d.id,
+      ...data,
+      createdAt: normalizeDate(data.createdAt),
+      updatedAt: normalizeDate(data.updatedAt),
+    } as ProductoONE
+  })
+}
+
 export async function fetchProducto(id: string): Promise<ProductoONE> {
   const snap = await getDoc(doc(db, ONE_COLLECTIONS.PRODUCTOS, id))
   if (!snap.exists()) throw new Error(`Producto ${id} no encontrado`)
@@ -170,6 +188,12 @@ export async function fetchProducto(id: string): Promise<ProductoONE> {
     createdAt: normalizeDate(data.createdAt),
     updatedAt: normalizeDate(data.updatedAt),
   } as ProductoONE
+}
+
+export async function fetchProductosByIds(ids: string[]): Promise<ProductoONE[]> {
+  if (!ids.length) return []
+  const results = await Promise.allSettled(ids.map(id => fetchProducto(id)))
+  return results.filter((r): r is PromiseFulfilledResult<ProductoONE> => r.status === 'fulfilled').map(r => r.value)
 }
 
 // ─── PEDIDOS ─────────────────────────────────────────────────────────────────
@@ -649,6 +673,14 @@ export async function updateDireccionesNegocio(
 ): Promise<void> {
   await updateDoc(doc(db, ONE_COLLECTIONS.USUARIOS, uid), {
     'negocio.direcciones': direcciones,
+    updatedAt: serverTimestamp(),
+  })
+}
+
+export async function toggleFavoritoConsumidor(uid: string, productoId: string, agregar: boolean): Promise<void> {
+  const { arrayUnion, arrayRemove } = await import('firebase/firestore')
+  await updateDoc(doc(db, ONE_COLLECTIONS.USUARIOS, uid), {
+    'consumidor.favoritosIds': agregar ? arrayUnion(productoId) : arrayRemove(productoId),
     updatedAt: serverTimestamp(),
   })
 }

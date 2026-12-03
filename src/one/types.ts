@@ -230,6 +230,7 @@ export interface ConsumidorB2C {
   dni?: string
   dirEntrega?: string | null
   referencia?: string | null
+  favoritosIds?: string[]
 }
 
 export interface DireccionEnvioONE {

@@ -1,5 +1,7 @@
 import React from 'react'
 import type { CaficultorONE } from '../../../types'
+import { navigate } from '@/router'
+import { NavIcon } from '@/shared/NavIcon'
 
 export type CafTab = 'inicio' | 'productos' | 'pedidos' | 'ofertas' | 'muestras' | 'perfil' | 'mi_cuenta' | 'configuracion'
 
@@ -39,7 +41,7 @@ export const CAF_SIDEBAR_CSS = `
   }
   .caf-nav-item:hover { background: rgba(201,110,75,.06); color: var(--tw-text); }
   .caf-nav-item.active { background: rgba(201,110,75,.1); color: var(--tw-terra); border-left-color: var(--tw-terra); }
-  .caf-nav-item .caf-ico { font-size: 15px; width: 18px; text-align: center; flex-shrink: 0; }
+  .caf-nav-item .caf-ico { width: 18px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
   .caf-badge {
     margin-left: auto; padding: 1px 6px; border-radius: 8px;
     background: rgba(201,110,75,.15); color: var(--tw-terra);
@@ -66,64 +68,64 @@ const CafSidebar: React.FC<Props> = ({ tab, caficultor, badgeLotes = 0, badgeVen
 
       {/* PRINCIPAL */}
       <div className="caf-nav-section">Principal</div>
-      <a className={`caf-nav-item${tab === 'inicio' ? ' active' : ''}`} href="/inicio">
-        <span className="caf-ico">🏠</span>Inicio
+      <a className={`caf-nav-item${tab === 'inicio' ? ' active' : ''}`} href="/inicio" onClick={(e) => { e.preventDefault(); navigate('/inicio') }}>
+        <span className="caf-ico"><NavIcon name="home" size={15} /></span>Inicio
       </a>
-      <a className={`caf-nav-item${tab === 'productos' ? ' active' : ''}`} href="/mis-lotes">
-        <span className="caf-ico">☕</span>Mis Lotes
+      <a className={`caf-nav-item${tab === 'productos' ? ' active' : ''}`} href="/mis-lotes" onClick={(e) => { e.preventDefault(); navigate('/mis-lotes') }}>
+        <span className="caf-ico"><NavIcon name="coffee" size={15} /></span>Mis Lotes
         {badgeLotes > 0 && <span className="caf-badge">{badgeLotes}</span>}
       </a>
       <span className="caf-nav-item" style={{ cursor: 'default', pointerEvents: 'none' }}>
-        <span className="caf-ico">📦</span>Mis Ventas
+        <span className="caf-ico"><NavIcon name="package" size={15} /></span>Mis Ventas
       </span>
       {/* Sub-items Mis Ventas */}
       <a className={`caf-nav-item${tab === 'pedidos' ? ' active' : ''}`}
-        style={{ paddingLeft: 38, fontSize: 11 }} href="/mis-pedidos">
-        <span className="caf-ico" style={{ fontSize: 13 }}>📦</span>Pedidos
+        style={{ paddingLeft: 38, fontSize: 11 }} href="/mis-pedidos" onClick={(e) => { e.preventDefault(); navigate('/mis-pedidos') }}>
+        <span className="caf-ico"><NavIcon name="package" size={13} /></span>Pedidos
         {badgeVentas > 0 && <span className="caf-badge-red">{badgeVentas}</span>}
       </a>
       <a className={`caf-nav-item${tab === 'ofertas' ? ' active' : ''}`}
-        style={{ paddingLeft: 38, fontSize: 11 }} href="/mis-ofertas">
-        <span className="caf-ico" style={{ fontSize: 13 }}>🤝</span>Ofertas B2B
+        style={{ paddingLeft: 38, fontSize: 11 }} href="/mis-ofertas" onClick={(e) => { e.preventDefault(); navigate('/mis-ofertas') }}>
+        <span className="caf-ico"><NavIcon name="handshake" size={13} /></span>Ofertas B2B
       </a>
       <a className={`caf-nav-item${tab === 'muestras' ? ' active' : ''}`}
-        style={{ paddingLeft: 38, fontSize: 11 }} href="/mis-muestras">
-        <span className="caf-ico" style={{ fontSize: 13 }}>🧪</span>Muestras
+        style={{ paddingLeft: 38, fontSize: 11 }} href="/mis-muestras" onClick={(e) => { e.preventDefault(); navigate('/mis-muestras') }}>
+        <span className="caf-ico"><NavIcon name="lab" size={13} /></span>Muestras
       </a>
 
       {/* MI PERFIL */}
       <div className="caf-nav-section">Mi Perfil</div>
-      <a className={`caf-nav-item${tab === 'perfil' ? ' active' : ''}`} href="/mi-finca">
-        <span className="caf-ico">🌾</span>Mi Finca
+      <a className={`caf-nav-item${tab === 'perfil' ? ' active' : ''}`} href="/mi-finca" onClick={(e) => { e.preventDefault(); navigate('/mi-finca') }}>
+        <span className="caf-ico"><NavIcon name="wheat" size={15} /></span>Mi Finca
       </a>
-      <a className={`caf-nav-item${tab === 'mi_cuenta' ? ' active' : ''}`} href="/mi-cuenta">
-        <span className="caf-ico">👤</span>Mi Cuenta
+      <a className={`caf-nav-item${tab === 'mi_cuenta' ? ' active' : ''}`} href="/mi-cuenta" onClick={(e) => { e.preventDefault(); navigate('/mi-cuenta') }}>
+        <span className="caf-ico"><NavIcon name="person" size={15} /></span>Mi Cuenta
       </a>
-      <a className={`caf-nav-item${tab === 'configuracion' ? ' active' : ''}`} href="/mi-configuracion">
-        <span className="caf-ico">⚙️</span>Configuración
+      <a className={`caf-nav-item${tab === 'configuracion' ? ' active' : ''}`} href="/mi-configuracion" onClick={(e) => { e.preventDefault(); navigate('/mi-configuracion') }}>
+        <span className="caf-ico"><NavIcon name="settings" size={15} /></span>Configuración
       </a>
 
       {/* EXPLORAR */}
       <div className="caf-nav-section">Explorar</div>
-      <a className="caf-nav-item" href="/">
-        <span className="caf-ico">☕</span>Catálogo
+      <a className="caf-nav-item" href="/" onClick={(e) => { e.preventDefault(); navigate('/') }}>
+        <span className="caf-ico"><NavIcon name="coffee" size={15} /></span>Catálogo
       </a>
-      <a className="caf-nav-item" href="/caficultores">
-        <span className="caf-ico">🌱</span>Caficultores
+      <a className="caf-nav-item" href="/caficultores" onClick={(e) => { e.preventDefault(); navigate('/caficultores') }}>
+        <span className="caf-ico"><NavIcon name="plant" size={15} /></span>Caficultores
       </a>
 
       {/* SOPORTE */}
       <div className="caf-nav-section">Soporte</div>
-      <a className="caf-nav-item" href="/soporte">
-        <span className="caf-ico">💬</span>Asesor
+      <a className="caf-nav-item" href="/soporte" onClick={(e) => { e.preventDefault(); navigate('/soporte') }}>
+        <span className="caf-ico"><NavIcon name="chat" size={15} /></span>Asesor
       </a>
-      <a className="caf-nav-item" href="/docs">
-        <span className="caf-ico">📖</span>Guías y Docs
+      <a className="caf-nav-item" href="/docs" onClick={(e) => { e.preventDefault(); navigate('/docs') }}>
+        <span className="caf-ico"><NavIcon name="book" size={15} /></span>Guías y Docs
       </a>
 
       {/* Precio del día */}
       <div className="caf-sidebar-price">
-        <div style={{ fontSize: 8, color: 'var(--tw-text-muted)', textTransform: 'uppercase', letterSpacing: '.08em', marginBottom: 6 }}>📈 Precio hoy</div>
+        <div style={{ fontSize: 8, color: 'var(--tw-text-muted)', textTransform: 'uppercase', letterSpacing: '.08em', marginBottom: 6 }}>Precio hoy</div>
         <div style={{ fontSize: 14, fontWeight: 800, color: 'var(--tw-text)' }}>
           S/. {((preciosPergamino?.pergaminoSolKg ?? 8.5) * 46).toFixed(0)}{' '}
           <span style={{ fontSize: 10, fontWeight: 400, color: 'var(--tw-text-muted)' }}>/ qq</span>

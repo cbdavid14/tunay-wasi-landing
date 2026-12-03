@@ -4,6 +4,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "dev:local": "VITE_USE_EMULATOR=true VITE_E2E_EMULATOR=true VITE_E2E_FIRESTORE_PORT=8181 VITE_E2E_AUTH_PORT=9099 vite --mode e2e",
     "dev:qa": "vite --mode qa",
     "build": "tsc --noEmit && vite build",
     "build:clientes": "VITE_APP_TARGET=clientes vite build --outDir dist/clientes",

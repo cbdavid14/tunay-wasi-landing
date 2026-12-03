@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react'
 import { navigate } from '@/router'
 import { ConsumoLayout, useConsumoContext } from './_shared/ConsumoLayout'
 import { updateDireccionesNegocio } from '../../service'
-import { cerrarSesion } from '../../authService'
+import { cerrarSesion, resetPassword } from '../../authService'
 import NotificacionesNegocio from '../../components/NotificacionesNegocio'
 import type { DireccionEnvioONE } from '../../types'
 
@@ -104,7 +104,7 @@ const ConsumoMiCuentaContent: React.FC<{ currentPath: string }> = ({ currentPath
           <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--tw-terra)' }}>¿Tienes una cafetería o restaurante?</div>
           <div style={{ fontSize: 11, color: 'var(--tw-text-muted)', marginTop: 2 }}>Accede a precios mayoristas y cotizaciones directas con caficultores</div>
         </div>
-        <button onClick={() => toast('Próximamente: registro B2B', 'info')} style={{ padding: '7px 14px', borderRadius: 8, border: 'none', background: 'var(--tw-terra)', color: '#fff', fontSize: 11, fontWeight: 700, cursor: 'pointer', fontFamily: 'Montserrat, sans-serif', flexShrink: 0 }}>
+        <button onClick={() => navigate('/registro')} style={{ padding: '7px 14px', borderRadius: 8, border: 'none', background: 'var(--tw-terra)', color: '#fff', fontSize: 11, fontWeight: 700, cursor: 'pointer', fontFamily: 'Montserrat, sans-serif', flexShrink: 0 }}>
           Registrar mi empresa →
         </button>
       </div>
@@ -290,7 +290,14 @@ const ConsumoMiCuentaContent: React.FC<{ currentPath: string }> = ({ currentPath
               <div><div style={fLabel}>Nueva contraseña</div><input style={inputSt} type="password" placeholder="Mínimo 8 caracteres" /></div>
               <div><div style={fLabel}>Confirmar</div><input style={inputSt} type="password" placeholder="Repetir" /></div>
             </div>
-            <button onClick={() => toast('Próximamente: cambiar contraseña', 'info')} style={{ padding: '6px 14px', borderRadius: 8, border: 'none', background: 'var(--tw-terra)', color: '#fff', fontSize: 10, fontWeight: 700, cursor: 'pointer', fontFamily: 'Montserrat, sans-serif' }}>Cambiar contraseña</button>
+            <button
+              onClick={() => {
+                const email = usuario?.email
+                if (!email) { toast('No hay email registrado', 'error'); return }
+                void resetPassword(email).then(() => toast('Correo de restablecimiento enviado a ' + email, 'ok')).catch(() => toast('Error al enviar correo', 'error'))
+              }}
+              style={{ padding: '6px 14px', borderRadius: 8, border: 'none', background: 'var(--tw-terra)', color: '#fff', fontSize: 10, fontWeight: 700, cursor: 'pointer', fontFamily: 'Montserrat, sans-serif' }}
+            >Cambiar contraseña</button>
           </div>
           <div style={{ marginTop: 24 }}>
             <button onClick={() => { void cerrarSesion() }} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '10px 14px', borderRadius: 10, border: '1px solid rgba(239,68,68,.2)', background: 'rgba(239,68,68,.04)', color: '#e74c3c', cursor: 'pointer', fontFamily: 'Montserrat, sans-serif', fontSize: 12, fontWeight: 600 }}>

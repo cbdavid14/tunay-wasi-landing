@@ -7,7 +7,7 @@ import { navigate } from '@/router'
 import { irALogin } from '../retorno'
 import { marcarOrigenOnboarding } from '../onboarding'
 import type { ProductoONE, CaficultorONE, FormatoONE } from '../types'
-import { fetchProductos, fetchCaficultores, fetchPedidosByNegocio } from '../service'
+import { fetchProductos, fetchCaficultores, fetchPedidosByNegocio, toggleFavoritoConsumidor } from '../service'
 import type { PedidoONE } from '../types'
 import seedProductos from '../seed/one_productos.json'
 import seedCaficultores from '../seed/one_caficultores.json'
@@ -29,6 +29,8 @@ export const CatalogoPublico: React.FC<CatalogoProps> = ({
   onIrAlCheckout,
   carritoProductoIds,
   carritoLineas = [],
+  onQuitarDeCarrito,
+  carritoQtyPorId,
   isDemo = false,
   sidebarOffset = 0,
   embeddedMode = false,
@@ -43,12 +45,7 @@ export const CatalogoPublico: React.FC<CatalogoProps> = ({
   useTheme()
   void carritoLineas
   void sidebarOffset
-
-  const isEnCarrito = (m: MockCafe) => {
-    if (!carritoProductoIds) return false
-    const prod = productos.find(p => p.nombre === m.nombre)
-    return prod ? carritoProductoIds.has(prod.id) : false
-  }
+  void carritoProductoIds
 
   const [temaActual, setTemaActual] = useState<'cream' | 'dark' | 'white'>(getStoredTheme() || 'cream')
 
@@ -77,6 +74,7 @@ export const CatalogoPublico: React.FC<CatalogoProps> = ({
   const [detalleCantidad, setDetalleCantidad] = useState(1)
   const [toastMsg, setToastMsg] = useState<string | null>(null)
   const [caficultorModalId, setCaficultorModalId] = useState<number | null>(null)
+  const [favoritosIds, setFavoritosIds] = useState<Set<string>>(new Set())
 
   const lavadoRef = useRef<HTMLDivElement>(null)
   const naturalRef = useRef<HTMLDivElement>(null)
@@ -90,6 +88,30 @@ export const CatalogoPublico: React.FC<CatalogoProps> = ({
   const showToast = (msg: string) => {
     setToastMsg(msg)
     setTimeout(() => setToastMsg(null), 2500)
+  }
+
+  // Cargar favoritos del consumidor B2C
+  useEffect(() => {
+    if (!userUid || rolUsuario !== 'buyer_b2c') return
+    import('@/shared/firebase').then(({ db: fdb }) =>
+      import('firebase/firestore').then(({ doc: fDoc, getDoc: fGet }) =>
+        fGet(fDoc(fdb, 'one_usuarios', userUid)).then(snap => {
+          const ids: string[] = (snap.data() as any)?.consumidor?.favoritosIds ?? []
+          setFavoritosIds(new Set(ids))
+        })
+      )
+    )
+  }, [userUid, rolUsuario])
+
+  async function handleToggleFavorito(productoId: string, agregar: boolean) {
+    if (!userUid) { irALogin({}); return }
+    setFavoritosIds(prev => { const s = new Set(prev); agregar ? s.add(productoId) : s.delete(productoId); return s })
+    try {
+      await toggleFavoritoConsumidor(userUid, productoId, agregar)
+      showToast(agregar ? '❤️ Guardado en favoritos' : 'Quitado de favoritos')
+    } catch {
+      setFavoritosIds(prev => { const s = new Set(prev); agregar ? s.delete(productoId) : s.add(productoId); return s })
+    }
   }
 
   useEffect(() => {
@@ -253,7 +275,7 @@ export const CatalogoPublico: React.FC<CatalogoProps> = ({
         return (
           <button
             className="sc-add-btn"
-            onClick={ev => { ev.stopPropagation(); navigate('/registro-emprendedor?tipo=negocio') }}
+            onClick={ev => { ev.stopPropagation(); navigate('/login?rol=negocio') }}
             title="Solo disponible para empresas aprobadas"
             style={{ fontSize: 7, padding: '3px 5px', width: 'auto', minWidth: 36, background: 'var(--tw-sage)' }}
           >Negocio →</button>
@@ -283,12 +305,32 @@ export const CatalogoPublico: React.FC<CatalogoProps> = ({
       )
     }
     // Visitante y todos los roles con acceso: botón + normal (login se pide solo al checkout)
+    const prod = productos.find(p => p.nombre === m.nombre)
+    const qty = prod ? (carritoQtyPorId?.get(prod.id) ?? 0) : 0
+    if (qty > 0) {
+      return (
+        <div style={{ display: 'flex', alignItems: 'center', gap: 5 }} onClick={e => e.stopPropagation()}>
+          <button
+            className="sc-add-btn"
+            onClick={e => { e.stopPropagation(); prod && onQuitarDeCarrito?.(prod.id) }}
+            style={{ background: 'transparent', border: '1.5px solid var(--tw-terra)', color: 'var(--tw-terra)' }}
+            title="Quitar uno"
+          >−</button>
+          <span style={{ fontFamily: 'Montserrat, sans-serif', fontSize: 11, fontWeight: 800, color: 'var(--tw-text)', minWidth: 14, textAlign: 'center' }}>{qty}</span>
+          <button
+            className="sc-add-btn"
+            onClick={ev => handleAddClick(ev, m)}
+            title="Agregar uno más"
+          >+</button>
+        </div>
+      )
+    }
     return (
       <button
-        className={`sc-add-btn${isEnCarrito(m) ? ' in-cart' : ''}`}
+        className="sc-add-btn"
         onClick={ev => handleAddClick(ev, m)}
-        title={isEnCarrito(m) ? 'En carrito' : 'Agregar'}
-      >{isEnCarrito(m) ? '✓' : '+'}</button>
+        title="Agregar"
+      >+</button>
     )
   }
 
@@ -326,7 +368,9 @@ export const CatalogoPublico: React.FC<CatalogoProps> = ({
         estadoAprobacionB2B={estadoAprobacionB2B}
         userUid={userUid}
         onSolicitarCotizacion={(p) => { onSolicitarCotizacion?.(p) }}
-        onRegistrarNegocio={() => { navigate('/registro-emprendedor?tipo=negocio') }}
+        onRegistrarNegocio={() => { navigate('/login?rol=negocio') }}
+        esFavorito={favoritosIds.has(productoDetalle.id)}
+        onToggleFavorito={rolUsuario === 'buyer_b2c' ? handleToggleFavorito : undefined}
       />
     )
   }
@@ -1067,6 +1111,7 @@ export const CatalogoPublico: React.FC<CatalogoProps> = ({
                           <span>{c.emoji}</span>
                           <span className={`tipo-chip tipo-${c.productType === 'TYPE_A' ? 'verde' : c.productType === 'TYPE_B' ? 'tostado' : 'molido'}`}>{TIPO_LABEL[c.productType]}</span>
                           <span className={`proc-chip proc-${(c.proceso || '').toLowerCase().replace(/é/g,'e').replace(/ó/g,'o') || 'lavado'}`}>{c.proceso}</span>
+                          {(() => { const prod = productos.find(p => p.nombre === c.nombre); const qty = prod ? (carritoQtyPorId?.get(prod.id) ?? 0) : 0; return qty > 0 ? <div style={{ position: 'absolute', bottom: 0, left: 0, height: 3, background: 'var(--tw-terra)', borderRadius: '0 2px 0 0', width: `${Math.min(100, qty * 20)}%`, transition: 'width .3s ease' }} /> : null })()}
                         </div>
                         <div className="sc-info">
                           <div className="sc-name" title={c.nombre}>{c.nombre}</div>
@@ -1111,6 +1156,7 @@ export const CatalogoPublico: React.FC<CatalogoProps> = ({
                           <span>{c.emoji}</span>
                           <span className={`tipo-chip tipo-${c.productType === 'TYPE_A' ? 'verde' : c.productType === 'TYPE_B' ? 'tostado' : 'molido'}`}>{TIPO_LABEL[c.productType]}</span>
                           <span className={`proc-chip proc-${(c.proceso || '').toLowerCase().replace(/é/g,'e').replace(/ó/g,'o') || 'lavado'}`}>{c.proceso}</span>
+                          {(() => { const prod = productos.find(p => p.nombre === c.nombre); const qty = prod ? (carritoQtyPorId?.get(prod.id) ?? 0) : 0; return qty > 0 ? <div style={{ position: 'absolute', bottom: 0, left: 0, height: 3, background: 'var(--tw-terra)', borderRadius: '0 2px 0 0', width: `${Math.min(100, qty * 20)}%`, transition: 'width .3s ease' }} /> : null })()}
                         </div>
                         <div className="sc-info">
                           <div className="sc-name" title={c.nombre}>{c.nombre}</div>
@@ -1155,6 +1201,7 @@ export const CatalogoPublico: React.FC<CatalogoProps> = ({
                           <span>{c.emoji}</span>
                           <span className={`tipo-chip tipo-${c.productType === 'TYPE_A' ? 'verde' : c.productType === 'TYPE_B' ? 'tostado' : 'molido'}`}>{TIPO_LABEL[c.productType]}</span>
                           <span className={`proc-chip proc-${(c.proceso || '').toLowerCase().replace(/é/g,'e').replace(/ó/g,'o') || 'lavado'}`}>{c.proceso}</span>
+                          {(() => { const prod = productos.find(p => p.nombre === c.nombre); const qty = prod ? (carritoQtyPorId?.get(prod.id) ?? 0) : 0; return qty > 0 ? <div style={{ position: 'absolute', bottom: 0, left: 0, height: 3, background: 'var(--tw-terra)', borderRadius: '0 2px 0 0', width: `${Math.min(100, qty * 20)}%`, transition: 'width .3s ease' }} /> : null })()}
                         </div>
                         <div className="sc-info">
                           <div className="sc-name" title={c.nombre}>{c.nombre}</div>

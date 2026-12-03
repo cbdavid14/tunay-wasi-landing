@@ -29,6 +29,8 @@ export interface CatalogoProps {
   onIrAlCheckout?: () => void
   carritoProductoIds?: Set<string>
   carritoLineas?: ItemCarritoMin[]
+  onQuitarDeCarrito?: (productoId: string) => void
+  carritoQtyPorId?: Map<string, number>
   isDemo?: boolean
   sidebarOffset?: number
   embeddedMode?: boolean

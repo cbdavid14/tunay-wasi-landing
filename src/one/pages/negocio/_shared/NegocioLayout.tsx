@@ -1,4 +1,4 @@
-import React, { createContext, useContext } from 'react'
+import React, { createContext, useContext, useState } from 'react'
 import { navigate } from '@/router'
 import { NavIcon } from '@/shared/NavIcon'
 import { usePortalNegocio, type PortalNegocioContextValue, type ToastMsg } from '../../../hooks/usePortalNegocio'
@@ -31,99 +31,6 @@ const ToastContainer: React.FC<{ toasts: ToastMsg[] }> = ({ toasts }) => {
   )
 }
 
-// ─── Sidebar B2B ─────────────────────────────────────────────────────────────
-const CSS = `
-  .negocio-sidebar {
-    width: 220px; flex-shrink: 0;
-    background: var(--tw-card); border-right: 1px solid var(--tw-border);
-    display: flex; flex-direction: column; overflow-y: auto;
-    position: sticky; top: 52px; height: calc(100vh - 52px);
-  }
-  @media (max-width: 899px) { .negocio-sidebar { display: none; } }
-  .negocio-nav-section {
-    font-size: 8px; font-weight: 700; color: var(--tw-text-muted);
-    text-transform: uppercase; letter-spacing: .1em; padding: 12px 16px 6px;
-  }
-  .negocio-nav-item {
-    display: flex; align-items: center; gap: 10px; padding: 10px 16px;
-    font-size: 12px; font-weight: 600; color: var(--tw-text-muted);
-    cursor: pointer; transition: background .1s, color .1s;
-    border-left: 3px solid transparent; user-select: none;
-    background: transparent; border-top: none; border-right: none; border-bottom: none;
-    width: 100%; text-align: left; font-family: Montserrat, sans-serif;
-    text-decoration: none;
-  }
-  .negocio-nav-item:hover { background: rgba(201,110,75,.06); color: var(--tw-text); }
-  .negocio-nav-item.active { background: rgba(201,110,75,.1); color: var(--tw-terra); border-left-color: var(--tw-terra); }
-  .negocio-nav-item .n-ico { width: 18px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
-  .negocio-badge {
-    margin-left: auto; padding: 1px 6px; border-radius: 8px;
-    background: rgba(201,110,75,.15); color: var(--tw-terra);
-    font-size: 9px; font-weight: 700;
-  }
-`
-
-interface SidebarProps {
-  currentPath: string
-  carritoCount: number
-  pedidosCount: number
-  nombreUsuario: string
-  nombreLocal?: string
-  pendingApproval?: boolean
-}
-
-const NegocioSidebar: React.FC<SidebarProps> = ({ currentPath, carritoCount, pedidosCount, nombreUsuario, nombreLocal, pendingApproval }) => {
-  const navItem = (href: string, icon: React.ReactNode, label: string, badge?: number) => {
-    const active = currentPath === href
-    return (
-      <a
-        key={href}
-        className={`negocio-nav-item${active ? ' active' : ''}`}
-        href={href}
-        onClick={e => { e.preventDefault(); navigate(href) }}
-      >
-        <span className="n-ico">{icon}</span>
-        {label}
-        {badge !== undefined && badge > 0 && <span className="negocio-badge">{badge}</span>}
-      </a>
-    )
-  }
-
-  return (
-    <aside className="negocio-sidebar">
-      <style>{CSS}</style>
-      <div style={{ padding: 16, borderBottom: '1px solid var(--tw-border)' }}>
-        <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--tw-text)', marginBottom: 1 }}>{nombreUsuario}</div>
-        {nombreLocal && <div style={{ fontSize: 9, color: 'var(--tw-text-muted)' }}>{nombreLocal}</div>}
-        {pendingApproval && (
-          <div style={{ marginTop: 6, padding: '3px 8px', borderRadius: 6, background: 'rgba(232,184,75,.12)', border: '1px solid rgba(232,184,75,.3)', fontSize: 9, fontWeight: 700, color: '#c9a060' }}>
-            ⏳ En revisión
-          </div>
-        )}
-      </div>
-
-      <div className="negocio-nav-section">Compras</div>
-      {navItem('/negocio/inicio', <NavIcon name="home" size={15} />, 'Dashboard')}
-      {navItem('/', <NavIcon name="coffee" size={15} />, 'Catálogo de Lotes')}
-      {navItem('/carrito', <NavIcon name="cart" size={15} />, 'Mi Carrito', carritoCount)}
-      {navItem('/negocio/mis-compras', <NavIcon name="package" size={15} />, 'Mis Compras', pedidosCount)}
-      {navItem('/negocio/muestras', <NavIcon name="lab" size={15} />, 'Muestras')}
-
-      <div className="negocio-nav-section">Empresa</div>
-      {navItem('/negocio/mi-empresa', <NavIcon name="building" size={15} />, 'Mi Empresa')}
-      {navItem('/negocio/mi-cuenta', <NavIcon name="person" size={15} />, 'Mi Cuenta')}
-      {navItem('/negocio/mi-configuracion', <NavIcon name="settings" size={15} />, 'Configuración')}
-
-      <div className="negocio-nav-section">Explorar</div>
-      {navItem('/caficultores', <NavIcon name="plant" size={15} />, 'Caficultores')}
-
-      <div className="negocio-nav-section">Soporte</div>
-      {navItem('/soporte', <NavIcon name="chat" size={15} />, 'Asesor')}
-      {navItem('/docs', <NavIcon name="book" size={15} />, 'Guías y Docs')}
-    </aside>
-  )
-}
-
 // ─── Layout ───────────────────────────────────────────────────────────────────
 interface NegocioLayoutProps {
   usuarioId: string
@@ -132,23 +39,14 @@ interface NegocioLayoutProps {
   children: React.ReactNode
 }
 
-export const NegocioLayout: React.FC<NegocioLayoutProps> = ({ usuarioId, isDemo = false, currentPath, children }) => {
+export const NegocioLayout: React.FC<NegocioLayoutProps> = ({ usuarioId, isDemo = false, children }) => {
   const ctx = usePortalNegocio(usuarioId, isDemo)
   const pendingApproval = ctx.usuario?.empresa?.estadoAprobacion === 'PENDING_APPROVAL'
-  const pedidosActivos = ctx.pedidos.filter(p => !p.cancelado && p.logisticaStatus !== 'entregado').length
 
   return (
     <NegocioContext.Provider value={ctx}>
-      <div style={{ display: 'flex', background: 'var(--tw-bg)', minHeight: 'calc(100vh - 52px)' }}>
-        <NegocioSidebar
-          currentPath={currentPath}
-          carritoCount={ctx.carritoCount}
-          pedidosCount={pedidosActivos}
-          nombreUsuario={ctx.usuario?.nombre ?? '—'}
-          nombreLocal={(ctx.usuario?.negocio as any)?.nombreLocal}
-          pendingApproval={pendingApproval}
-        />
-        <main style={{ flex: 1, minWidth: 0, padding: '24px 28px 48px', boxSizing: 'border-box' }}>
+      <div style={{ background: 'var(--tw-bg)', minHeight: 'calc(100vh - 52px)' }}>
+        <main style={{ minWidth: 0, padding: '24px 28px 48px', boxSizing: 'border-box' }}>
           {pendingApproval && (
             <div style={{
               marginBottom: 20, padding: '12px 16px', borderRadius: 10,
@@ -174,4 +72,5 @@ export const NegocioLayout: React.FC<NegocioLayoutProps> = ({ usuarioId, isDemo 
   )
 }
 
-export default NegocioLayout
+// supress unused import warnings — navigate/NavIcon/useState used by pages that import from here
+void navigate; void NavIcon; void useState

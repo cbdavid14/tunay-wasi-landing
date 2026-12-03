@@ -1,8 +1,9 @@
-import React, { createContext, useContext } from 'react'
+import React, { createContext, useContext, useState, useCallback } from 'react'
 import { useCaficultor, type CaficultorContextValue, type ToastMsg } from '../../../hooks/useCaficultor'
-import CafSidebar, { CAF_SIDEBAR_CSS, type CafTab } from './CafSidebar'
+import type { CafTab } from './CafSidebar'
+import { navigate } from '@/router'
 
-// ─── Contexto compartido ──────────────────────────────────────────────────────
+// ─── Contexto caficultor ──────────────────────────────────────────────────────
 const CaficultorContext = createContext<CaficultorContextValue | null>(null)
 
 export function useCaficultorContext(): CaficultorContextValue {
@@ -10,6 +11,14 @@ export function useCaficultorContext(): CaficultorContextValue {
   if (!ctx) throw new Error('useCaficultorContext debe usarse dentro de CafLayout')
   return ctx
 }
+
+// ─── Contexto drawer ─────────────────────────────────────────────────────────
+interface DrawerCtx {
+  openDrawer: (content: React.ReactNode, title: string, subtitle?: string) => void
+  closeDrawer: () => void
+}
+const DrawerContext = createContext<DrawerCtx>({ openDrawer: () => {}, closeDrawer: () => {} })
+export function useDrawer() { return useContext(DrawerContext) }
 
 // ─── Toast UI ─────────────────────────────────────────────────────────────────
 const ToastContainer: React.FC<{ toasts: ToastMsg[] }> = ({ toasts }) => {
@@ -35,52 +44,96 @@ interface CafLayoutProps {
   caficultorId: string
   isDemo?: boolean
   activeTab: CafTab
+  slim?: boolean
   children: React.ReactNode
 }
 
-export const CafLayout: React.FC<CafLayoutProps> = ({ caficultorId, isDemo = false, activeTab, children }) => {
-  const ctx = useCaficultor(caficultorId, isDemo)
+export const CafLayout: React.FC<CafLayoutProps> = ({ caficultorId, isDemo = false, activeTab, slim = false, children }) => {
+  const ctx = useCaficultor(caficultorId, isDemo, slim)
+  const [drawerOpen, setDrawerOpen] = useState(false)
+  const [drawerTitle, setDrawerTitle] = useState('')
+  const [drawerSub, setDrawerSub] = useState('')
+  const [drawerContent, setDrawerContent] = useState<React.ReactNode>(null)
 
-  const badgeLotes = ctx.productos.length
-  const badgeVentas = ctx.pedidos.filter(p => (p.pagoStatus as string) === 'voucher_subido').length
+  const openDrawer = useCallback((content: React.ReactNode, title: string, subtitle = '') => {
+    setDrawerContent(content)
+    setDrawerTitle(title)
+    setDrawerSub(subtitle)
+    setDrawerOpen(true)
+  }, [])
+
+  const closeDrawer = useCallback(() => {
+    setDrawerOpen(false)
+  }, [])
 
   return (
     <CaficultorContext.Provider value={ctx}>
-      <style>{CAF_SIDEBAR_CSS}</style>
-      <div style={{ display: 'flex', minHeight: 'calc(100vh - 52px)', background: 'var(--tw-bg)' }}>
-        <CafSidebar
-          tab={activeTab}
-          caficultor={ctx.caficultor}
-          badgeLotes={badgeLotes}
-          badgeVentas={badgeVentas}
-          preciosPergamino={ctx.preciosPergamino}
-        />
-        <main style={{ flex: 1, minWidth: 0, overflowX: 'hidden' }}>
-          {ctx.estadoKyc === 'PENDING_REVIEW' && activeTab !== 'inicio' && (
-            <div style={{
-              display: 'flex', alignItems: 'center', gap: 10,
-              padding: '10px 14px', borderRadius: 10,
-              background: 'rgba(232,184,75,.08)', border: '1px solid rgba(232,184,75,.3)',
-              margin: '16px 16px 0', fontSize: 12,
-            }}>
-              <span style={{ fontSize: 16, flexShrink: 0 }}>⏳</span>
-              <span style={{ color: 'var(--tw-text-muted)', flex: 1 }}>
-                Cuenta en revisión — el botón "Publicar" queda bloqueado hasta aprobación.
-              </span>
-              <a
-                href="/inicio"
-                style={{ padding: '4px 10px', borderRadius: 6, border: 'none', background: 'rgba(232,184,75,.2)', color: '#c9a060', fontSize: 11, fontWeight: 700, cursor: 'pointer', fontFamily: 'Montserrat, sans-serif', whiteSpace: 'nowrap', textDecoration: 'none' }}
-              >
-                Ver pasos →
-              </a>
+      <DrawerContext.Provider value={{ openDrawer, closeDrawer }}>
+        <div style={{ display: 'flex', background: 'var(--tw-bg)', minHeight: 'calc(100vh - 52px)', position: 'relative', overflow: 'hidden' }}>
+          {/* Contenido principal */}
+          <div style={{ flex: 1, minWidth: 0, overflow: 'hidden' }}>
+            {ctx.estadoKyc === 'PENDING_REVIEW' && activeTab !== 'inicio' && activeTab !== 'mi_cuenta' && (
+              <div style={{
+                display: 'flex', alignItems: 'center', gap: 10,
+                padding: '10px 14px', borderRadius: 10,
+                background: 'rgba(232,184,75,.08)', border: '1px solid rgba(232,184,75,.3)',
+                margin: '16px 16px 0', fontSize: 12,
+              }}>
+                <span style={{ fontSize: 16, flexShrink: 0 }}>⏳</span>
+                <span style={{ color: 'var(--tw-text-muted)', flex: 1 }}>
+                  Cuenta en revisión — el botón "Publicar" queda bloqueado hasta aprobación.
+                </span>
+                <a
+                  href="/inicio"
+                  onClick={(e) => { e.preventDefault(); navigate('/inicio') }}
+                  style={{ padding: '4px 10px', borderRadius: 6, border: 'none', background: 'rgba(232,184,75,.2)', color: '#c9a060', fontSize: 11, fontWeight: 700, cursor: 'pointer', fontFamily: 'Montserrat, sans-serif', whiteSpace: 'nowrap', textDecoration: 'none' }}
+                >
+                  Ver pasos →
+                </a>
+              </div>
+            )}
+            <div style={{ maxWidth: 1380, margin: '0 auto', width: '100%', padding: '16px 18px 40px', boxSizing: 'border-box' }}>
+              {children}
             </div>
-          )}
-          <div style={{ padding: '16px 16px 40px' }}>
-            {children}
           </div>
-        </main>
+
+          {/* Drawer derecho */}
+          <div style={{
+            width: drawerOpen ? 380 : 0,
+            overflow: 'hidden',
+            borderLeft: drawerOpen ? '1px solid var(--tw-border)' : '1px solid transparent',
+            background: 'var(--tw-card)',
+            transition: 'width .22s cubic-bezier(.4,0,.2,1)',
+            flexShrink: 0,
+            display: 'flex',
+            flexDirection: 'column',
+            height: 'calc(100vh - 52px)',
+            position: 'sticky',
+            top: 0,
+          }}>
+            <div style={{ width: 380, display: 'flex', flexDirection: 'column', height: '100%', overflow: 'hidden' }}>
+              {/* Head */}
+              <div style={{ display: 'flex', alignItems: 'center', padding: '16px 20px', borderBottom: '1px solid var(--tw-border)', flexShrink: 0 }}>
+                <div style={{ flex: 1 }}>
+                  <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--tw-text)' }}>{drawerTitle}</div>
+                  {drawerSub && <div style={{ fontSize: 10, color: 'var(--tw-text-muted)', marginTop: 1 }}>{drawerSub}</div>}
+                </div>
+                <div
+                  onClick={closeDrawer}
+                  style={{ cursor: 'pointer', fontSize: 18, color: 'var(--tw-text-muted)', lineHeight: 1, padding: 2 }}
+                >
+                  ✕
+                </div>
+              </div>
+              {/* Body */}
+              <div style={{ flex: 1, overflowY: 'auto', padding: '20px' }}>
+                {drawerContent}
+              </div>
+            </div>
+          </div>
+        </div>
         <ToastContainer toasts={ctx.toasts} />
-      </div>
+      </DrawerContext.Provider>
     </CaficultorContext.Provider>
   )
 }

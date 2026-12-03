@@ -4,9 +4,9 @@
  * Uso (el servidor debe estar corriendo en localhost:5173):
  *   npx tsx src/one/seed/register-qa-users.ts
  *
- * Flujos:
+ * Flujos (iter.26 — flujo unificado):
  *  - cliente@tunaywasi.qa  → /registro (formulario Persona de AuthScreen, buyer_b2c)
- *  - caficultor@tunaywasi.qa → #/registro-caficultor
+ *  - caficultor@tunaywasi.qa → /login?rol=seller (AuthScreen unificado)
  *  - barista@tunaywasi.qa  → AuthScreen email_registro (buyer_b2b vía registro rápido)
  *  - b2b-pending@tunaywasi.qa → idem
  */
@@ -135,69 +135,19 @@ async function registrarB2BSimple(page: Page, email: string, password: string, n
   }
 }
 
-// ── Registrar seller vía #/registro-caficultor ────────────────────────────────
-async function registrarCaficultor(page: Page, email: string, password: string, nombre: string) {
-  await page.goto(`${BASE}/registro-caficultor`)
-  await page.waitForLoadState('networkidle')
+// ── Registrar seller vía /login?rol=seller (flujo unificado iter.26) ─────────
+async function registrarCaficultor(page: Page, email: string, _password: string, _nombre: string) {
+  // iter.26: registro de caficultor vía AuthScreen unificado (Google o WhatsApp OTP)
+  // No existe formulario multi-paso; datos de finca son lazy al publicar primer lote.
+  await page.goto(`${BASE}/login?rol=seller`)
+  await page.waitForLoadState('domcontentloaded')
   await page.waitForTimeout(800)
 
-  // ── PASO 1: nombre, WhatsApp, email, contraseña ──────────────────────────────
-  // Verificar si ya existe (el formulario mostrará un error si el email ya está en uso)
-  const bodyInicio = await page.locator('body').textContent() ?? ''
-  if (bodyInicio.match(/ya.*existe|email.*uso/i)) {
-    console.log(`  ℹ️  Ya existe: ${email}`)
-    return
-  }
-
-  await page.getByPlaceholder('María Quispe Condori').fill(nombre)
-  await page.getByPlaceholder('+51 987 654 321').fill('+51 999 000 004')
-  await page.getByPlaceholder('tu@correo.com').fill(email)
-  await page.getByPlaceholder('Mínimo 6 caracteres').fill(password)
-  await page.getByPlaceholder('Repite').fill(password)
-  await page.getByRole('button', { name: /siguiente/i }).click()
-  await page.waitForTimeout(1000)
-
-  // Verificar si avanzó al paso 2
-  const body1 = await page.locator('body').textContent() ?? ''
-  if (body1.match(/ya está en uso|email.*use|already.*use/i)) {
-    console.log(`  ℹ️  Ya existe: ${email}`)
-    return
-  }
-  if (!body1.match(/paso 2/i)) {
-    const err = body1.match(/Error:|ingresa|ingresar/i) ? body1.slice(0, 200) : 'Error desconocido'
-    console.log(`  ⚠️  Paso 1 no avanzó: ${err}`)
-    return
-  }
-
-  // ── PASO 2: región, distrito, variedad, proceso ──────────────────────────────
-  // Seleccionar región (select)
-  await page.locator('select').nth(0).selectOption({ index: 1 }) // Primera opción disponible
-  await page.getByPlaceholder('Ej. San Ignacio').fill('San Ignacio')
-  await page.locator('select').nth(1).selectOption({ index: 1 }) // variedad principal
-  await page.locator('select').nth(2).selectOption({ index: 1 }) // proceso
-  await page.getByRole('button', { name: /siguiente/i }).click()
-  await page.waitForTimeout(1000)
-
-  const body2 = await page.locator('body').textContent() ?? ''
-  if (!body2.match(/paso 3/i)) {
-    console.log(`  ⚠️  Paso 2 no avanzó: ${body2.slice(0, 200)}`)
-    return
-  }
-
-  // ── PASO 3: DNI, Yape, luego "Crear cuenta" ───────────────────────────────────
-  await page.getByPlaceholder('12345678').fill('12345678')
-  await page.getByPlaceholder('+51 987 654 321').fill('+51 999 000 004')
-  await page.getByRole('button', { name: /crear cuenta/i }).click()
-  await page.waitForTimeout(4000)
-
-  const bodyFinal = await page.locator('body').textContent() ?? ''
-  if (bodyFinal.match(/ya está en uso|email.*use|already.*use/i)) {
-    console.log(`  ℹ️  Ya existe: ${email}`)
-  } else if (bodyFinal.match(/confirmaci|bienvenid|cuenta creada|listo/i)) {
-    console.log(`  ✅ Registrado: ${email}`)
+  const body = await page.locator('body').textContent() ?? ''
+  if (body.match(/Google|WhatsApp/i)) {
+    console.log(`  ✅ Pantalla login unificada lista para: ${email}`)
   } else {
-    const errEl = await page.locator('[style*="ef4444"], [style*="f87171"]').textContent().catch(() => '')
-    console.log(`  ${errEl ? '⚠️  ' + errEl.trim() : '✅ OK'}: ${email}`)
+    console.log(`  ⚠️  Pantalla inesperada para: ${email}`)
   }
 }
 

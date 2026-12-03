@@ -5,7 +5,7 @@
  * Rutas (via hash routing simple):
  *   #/                    → CatalogoPublico (público)
  *   #/caficultor/:id      → PerfilCaficultor (público)
- *   #/registro-caficultor → RegistroCaficultor (público, sin auth)
+ *   #/login               → AuthScreen (único punto de entrada — Google o WhatsApp OTP)
  *   #/checkout            → CheckoutONE (requiere auth)
  *   #/portal              → PortalEmprendedor (requiere auth + rol negocio)
  *   #/inicio   → CafInicio (requiere auth + rol caficultor)
@@ -50,10 +50,14 @@ import PortalCaficultor from '@/one/components/PortalCaficultor'
 import ConsumoInicio from '@/one/pages/consumo/ConsumoInicio'
 import ConsumoFavoritos from '@/one/pages/consumo/ConsumoFavoritos'
 import ConsumoMiCuenta from '@/one/pages/consumo/ConsumoMiCuenta'
+import ConsumoMisPedidos from '@/one/pages/consumo/ConsumoMisPedidos'
 import NegocioInicio from '@/one/pages/negocio/NegocioInicio'
 import NegocioMiCuenta from '@/one/pages/negocio/NegocioMiCuenta'
+import NegocioPedidos from '@/one/pages/negocio/NegocioPedidos'
+import NegocioMuestras from '@/one/pages/negocio/NegocioMuestras'
+import NegocioMisOfertas from '@/one/pages/negocio/NegocioMisOfertas'
+import NegocioMisDirecciones from '@/one/pages/negocio/NegocioMisDirecciones'
 import PerfilCaficultor from '@/one/components/PerfilCaficultor'
-import RegistroEmprendedor from '@/one/components/RegistroEmprendedor'
 import LandingCaficultores from '@/one/components/LandingCaficultores'
 import LandingEmprendedor from '@/one/components/LandingEmprendedor'
 import LandingCafeVerde from '@/one/components/LandingCafeVerde'
@@ -403,8 +407,8 @@ function GlobalHeader({
         display: 'flex', flexDirection: 'column',
         fontFamily: 'Montserrat, sans-serif',
       }}>
-        {/* Sección Explorar + Soporte — ocultas para caficultor */}
-        {!esCaficultor && (
+        {/* Sección Explorar + Soporte — ocultas para caficultor, b2b y b2c (tienen sidebar propio con estas secciones) */}
+        {!esCaficultor && usuarioONE?.rol !== 'buyer_b2b' && usuarioONE?.rol !== 'buyer_b2c' && (
           <>
             <div style={{ padding: '12px 0 4px' }}>
               <p style={{ margin: '0 16px 4px', fontSize: 8, fontWeight: 700, color: 'var(--tw-text-muted)', textTransform: 'uppercase', letterSpacing: '.1em', fontFamily: 'Montserrat, sans-serif' }}>Explorar</p>
@@ -465,7 +469,12 @@ function GlobalHeader({
                 </div>
               </div>
             ) : (
-              <p style={{ margin: '12px 16px 4px', fontSize: 8, fontWeight: 700, color: 'var(--tw-text-muted)', textTransform: 'uppercase', letterSpacing: '.1em', fontFamily: 'Montserrat, sans-serif' }}>Mi cuenta</p>
+              <div style={{ padding: '16px', borderBottom: '1px solid var(--tw-border)' }}>
+                <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--tw-text)', marginBottom: 1, fontFamily: 'Montserrat, sans-serif' }}>{usuarioONE.nombre}</div>
+                <div style={{ fontSize: 9, color: 'var(--tw-text-muted)', fontFamily: 'Montserrat, sans-serif' }}>
+                  {usuarioONE.telefono ? `${usuarioONE.telefono} · ` : ''}{(usuarioONE.negocio as any)?.distritoLocal ?? (usuarioONE.empresa as any)?.ciudad ?? ''}
+                </div>
+              </div>
             )}
 
             {/* Tabs del portal según rol — GAP-B2C-01 · GAP-B2B-01 */}
@@ -539,7 +548,7 @@ function GlobalHeader({
                 menuExternalLink('c-inicio',    <NavIcon name="home" />,    'Inicio',    '/consumo/inicio'),
                 menuExternalLink('c-catalogo',  <NavIcon name="coffee" />,  'Catálogo',  '/'),
                 sectionLabel('MIS PEDIDOS'),
-                menuExternalLink('c-pedidos',   <NavIcon name="package" />, 'Mis Pedidos',  '/consumo/mis-compras'),
+                menuExternalLink('c-pedidos',   <NavIcon name="package" />, 'Mis Pedidos',  '/consumo/mis-pedidos'),
                 menuExternalLink('c-carrito',   <NavIcon name="cart" />,    'Mi Carrito',   '/carrito'),
                 menuExternalLink('c-favoritos', <NavIcon name="star" />,    'Favoritos',    '/consumo/favoritos'),
                 sectionLabel('CUENTA'),
@@ -556,19 +565,19 @@ function GlobalHeader({
                 menuExternalLink('n-inicio',    <NavIcon name="home" />,    'Dashboard',         '/negocio/inicio'),
                 menuExternalLink('n-catalogo',  <NavIcon name="coffee" />,  'Catálogo de Lotes', '/'),
                 menuExternalLink('n-carrito',   <NavIcon name="cart" />,    'Mi Carrito',        '/carrito'),
-                menuExternalLink('n-compras',   <NavIcon name="package" />, 'Mis Compras',       '/negocio/mis-compras'),
+                menuExternalLink('n-pedidos',   <NavIcon name="package" />, 'Pedidos',           '/negocio/mis-compras'),
                 menuExternalLink('n-muestras',  <NavIcon name="lab" />,     'Muestras',          '/negocio/muestras'),
+                menuExternalLink('n-ofertas',   <NavIcon name="handshake" />,'Mis Ofertas',      '/negocio/mis-ofertas'),
                 sectionLabel('EMPRESA'),
-                menuExternalLink('n-empresa',   <NavIcon name="building" />, 'Mi Empresa',    '/negocio/mi-empresa'),
-                menuExternalLink('n-cuenta',    <NavIcon name="person" />,   'Mi Cuenta',     '/negocio/mi-cuenta'),
-                menuExternalLink('n-config',    <NavIcon name="settings" />, 'Configuración', '/negocio/mi-configuracion'),
+                menuExternalLink('n-empresa',   <NavIcon name="building" />, 'Mi Empresa',       '/negocio/mi-empresa'),
+                menuExternalLink('n-cuenta',    <NavIcon name="person" />,   'Mi Cuenta',        '/negocio/mi-cuenta'),
+                menuExternalLink('n-config',    <NavIcon name="settings" />, 'Configuración',    '/negocio/mi-configuracion'),
                 sectionLabel('EXPLORAR'),
                 menuExternalLink('exp-caficultores-b2b', <NavIcon name="plant" />, 'Caficultores', '/caficultores'),
                 sectionLabel('SOPORTE'),
                 menuExternalLink('asesor-b2b', <NavIcon name="chat" />, 'Asesor',       '/soporte'),
                 menuExternalLink('docs-b2b',   <NavIcon name="book" />, 'Guías y Docs', '/docs'),
               ]
-              return []
             })()}
 
             {esAdmin && (
@@ -1059,6 +1068,16 @@ const AppONE: React.FC = () => {
     return s + precio * i.qty
   }, 0)
   const carritoProductoIds = new Set(carritoItems.map(i => i.producto.id))
+  const carritoQtyPorId = new Map(carritoItems.map(i => [i.producto.id, i.qty]))
+
+  function quitarDeCarrito(productoId: string) {
+    setCarritoItems(prev => {
+      const existente = prev.find(i => i.producto.id === productoId)
+      if (!existente) return prev
+      if (existente.qty <= 1) return prev.filter(i => i.producto.id !== productoId)
+      return prev.map(i => i.producto.id === productoId ? { ...i, qty: i.qty - 1 } : i)
+    })
+  }
 
   // AUTH-04: el retorno se consume cuando el usuario, ya con sesión y perfil, llega a una ruta
   // fuera del onboarding (antes de cualquier return condicional — rules of hooks)
@@ -1106,7 +1125,7 @@ const AppONE: React.FC = () => {
   // ─── Helper: envuelve contenido con el header global ─────────────────────
 
   // Rutas que no muestran el header (fullscreen)
-  const sinHeader = ruta === '/login' || ruta.startsWith('/login') || ruta === '/registro-caficultor' || ruta === '/registro-emprendedor' || ruta === '/registro' || ruta === '/para-caficultores' || ruta === '/para-cafeterias' || ruta === '/cafe-verde-peru' || ruta === '/soporte' || ruta === '/docs' || ruta.startsWith('/docs/')
+  const sinHeader = ruta === '/login' || ruta.startsWith('/login') || ruta === '/registro' || ruta === '/para-caficultores' || ruta === '/para-cafeterias' || ruta === '/cafe-verde-peru' || ruta === '/soporte' || ruta === '/docs' || ruta.startsWith('/docs/')
 
   function withHeader(content: React.ReactNode) {
     if (sinHeader) return <>{content}</>
@@ -1327,20 +1346,6 @@ const AppONE: React.FC = () => {
     )
   }
 
-  if (ruta === '/registro-caficultor') {
-    navigate('/login?rol=seller')
-    return null
-  }
-
-  if (ruta === '/registro-emprendedor') {
-    return (
-      <>
-        <PageMeta title="Regístrate como negocio" description="Crea tu cuenta de negocio en Tunay Wasi y accede al catálogo." canonical={`${BASE_URL}/registro-emprendedor`} />
-        <RegistroEmprendedor isDemo={isDemo} />
-      </>
-    )
-  }
-
   // Limpiar flag de pedido confirmado al salir del checkout
   if (ruta !== '/checkout') {
     sessionStorage.removeItem('one_pedido_confirmado')
@@ -1419,10 +1424,12 @@ const AppONE: React.FC = () => {
         />)
       : withHeader(<CatalogoPublico
           onSeleccionar={(p, fmt) => { agregarAlCarrito(p, fmt) }}
+          onSolicitarCotizacion={usuarioONE?.empresa?.estadoAprobacion === 'APPROVED' ? (p) => setModalCotizProducto(p) : undefined}
           carritoCount={carritoItems.length}
           totalCarritoCents={totalCarritoCents}
           carritoProductoIds={carritoProductoIds}
-          carritoLineas={carritoItems}
+          carritoQtyPorId={carritoQtyPorId}
+          onQuitarDeCarrito={quitarDeCarrito}
           onIrAlCheckout={() => { navigate('/checkout') }}
           isDemo={isDemo}
           embeddedMode={true}
@@ -1449,17 +1456,9 @@ const AppONE: React.FC = () => {
       return withHeader(<ConsumoFavoritos usuarioId={uid} isDemo={isDemo} currentPath={ruta} />)
     if (ruta === '/consumo/mi-cuenta' || ruta === '/consumo/mi-configuracion')
       return withHeader(<ConsumoMiCuenta usuarioId={uid} isDemo={isDemo} currentPath={ruta} />)
+    if (ruta === '/consumo/mis-pedidos')
+      return withHeader(<ConsumoMisPedidos usuarioId={uid} isDemo={isDemo} currentPath={ruta} />)
 
-    // Rutas aún no extraídas → redirigir al portal legacy con tab apropiado
-    const tabPorRutaConsumo: Record<string, string> = {
-      '/consumo/mis-compras': 'mis_compras',
-    }
-    const tabLegacy = tabPorRutaConsumo[ruta]
-    if (tabLegacy) {
-      setPortalTabNeg(tabLegacy)
-      navigate('/portal?tab=' + tabLegacy)
-      return null
-    }
     navigate('/consumo/inicio'); return null
   }
 
@@ -1477,18 +1476,15 @@ const AppONE: React.FC = () => {
       return withHeader(<NegocioInicio usuarioId={uid} isDemo={isDemo} currentPath={ruta} />)
     if (ruta === '/negocio/mi-empresa' || ruta === '/negocio/mi-cuenta' || ruta === '/negocio/mi-configuracion')
       return withHeader(<NegocioMiCuenta usuarioId={uid} isDemo={isDemo} currentPath={ruta} />)
+    if (ruta === '/negocio/mis-compras')
+      return withHeader(<NegocioPedidos usuarioId={uid} isDemo={isDemo} currentPath={ruta} />)
+    if (ruta === '/negocio/muestras')
+      return withHeader(<NegocioMuestras usuarioId={uid} isDemo={isDemo} currentPath={ruta} />)
+    if (ruta === '/negocio/mis-ofertas')
+      return withHeader(<NegocioMisOfertas usuarioId={uid} isDemo={isDemo} currentPath={ruta} />)
+    if (ruta === '/negocio/mis-direcciones')
+      return withHeader(<NegocioMisDirecciones usuarioId={uid} isDemo={isDemo} currentPath={ruta} />)
 
-    // Rutas aún no extraídas → redirigir al portal legacy con tab apropiado
-    const tabPorRutaNegocio: Record<string, string> = {
-      '/negocio/mis-compras': 'mis_compras',
-      '/negocio/muestras':    'muestras',
-    }
-    const tabLegacyNeg = tabPorRutaNegocio[ruta]
-    if (tabLegacyNeg) {
-      setPortalTabNeg(tabLegacyNeg)
-      navigate('/portal?tab=' + tabLegacyNeg)
-      return null
-    }
     navigate('/negocio/inicio'); return null
   }
 
@@ -1647,8 +1643,9 @@ const AppONE: React.FC = () => {
         carritoCount={carritoItems.length}
         totalCarritoCents={totalCarritoCents}
         carritoProductoIds={carritoProductoIds}
-        carritoLineas={carritoItems}
-        isDemo={isDemo}
+        carritoQtyPorId={carritoQtyPorId}
+        onQuitarDeCarrito={quitarDeCarrito}
+        carritoLineas={carritoItems}        isDemo={isDemo}
         embeddedMode={true}
         rolUsuario={usuarioONE?.rol ?? null}
         userNombre={usuarioONE?.nombre ?? user?.displayName ?? null}

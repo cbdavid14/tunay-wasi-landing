@@ -14,7 +14,7 @@ function formatCents(cents: number): string {
 }
 
 const NegocioInicioContent: React.FC = () => {
-  const { usuario, pedidos, carritoCount } = useNegocioContext()
+  const { usuario, pedidos, carritoCount, muestrasCount } = useNegocioContext()
   const nombre = usuario?.nombre?.split(' ')[0] ?? 'bienvenido'
   const nombreLocal = (usuario?.negocio as any)?.nombreLocal ?? ''
 
@@ -76,7 +76,7 @@ const NegocioInicioContent: React.FC = () => {
           { emoji: '📦', label: 'Mis Compras',   value: pedidos.length.toString(),         sub: 'pedidos realizados',    href: '/negocio/mis-compras' },
           { emoji: '💰', label: 'Total gastado',  value: formatCents(totalGastadoCents),    sub: 'pedidos entregados',    href: '/negocio/mis-compras' },
           { emoji: '🛒', label: 'Mi Carrito',     value: carritoCount.toString(),           sub: 'ítems en carrito',      href: '/carrito' },
-          { emoji: '🧪', label: 'Muestras',       value: '—',                               sub: 'solicitar muestras',    href: '/negocio/muestras' },
+          { emoji: '🧪', label: 'Muestras',       value: muestrasCount > 0 ? muestrasCount.toString() : '—', sub: muestrasCount > 0 ? 'activas' : 'solicitar muestras', href: '/negocio/muestras' },
         ].map(k => (
           <div
             key={k.label}
@@ -89,6 +89,7 @@ const NegocioInicioContent: React.FC = () => {
             onMouseLeave={e => (e.currentTarget.style.borderColor = 'var(--tw-border)')}
           >
             <div style={{ fontSize: 20, marginBottom: 6 }}>{k.emoji}</div>
+            <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--tw-text-muted)', textTransform: 'uppercase', letterSpacing: '.04em', fontFamily: 'Montserrat, sans-serif', marginBottom: 2 }}>{k.label}</div>
             <div style={{ fontSize: 16, fontWeight: 800, color: 'var(--tw-text)', fontFamily: 'Montserrat, sans-serif' }}>{k.value}</div>
             <div style={{ fontSize: 10, color: 'var(--tw-text-muted)', fontFamily: 'Montserrat, sans-serif', marginTop: 2 }}>{k.sub}</div>
           </div>

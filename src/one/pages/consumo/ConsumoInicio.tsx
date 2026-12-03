@@ -11,6 +11,7 @@ interface Props {
 const ConsumoInicioContent: React.FC = () => {
   const { usuario, pedidos, carritoCount } = useConsumoContext()
   const nombre = usuario?.nombre?.split(' ')[0] ?? 'bienvenido'
+  const favCount = (usuario?.consumidor as any)?.favoritosIds?.length ?? 0
 
   return (
     <div style={{ maxWidth: 800 }}>
@@ -34,9 +35,9 @@ const ConsumoInicioContent: React.FC = () => {
       {/* KPIs */}
       <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', marginBottom: 24 }}>
         {[
-          { emoji: '📦', label: 'Mis Pedidos',  value: pedidos.length.toString(),  sub: 'pedidos realizados',   href: '/consumo/mis-compras' },
+          { emoji: '📦', label: 'Mis Pedidos',  value: pedidos.length.toString(),  sub: 'pedidos realizados',   href: '/consumo/mis-pedidos' },
           { emoji: '🛒', label: 'Mi Carrito',   value: carritoCount.toString(),    sub: 'productos en carrito', href: '/carrito' },
-          { emoji: '❤️', label: 'Favoritos',    value: '—',                        sub: 'próximamente',         href: '/consumo/favoritos' },
+          { emoji: '❤️', label: 'Favoritos',    value: favCount > 0 ? favCount.toString() : '—', sub: favCount > 0 ? 'cafés guardados' : 'guarda tus preferidos', href: '/consumo/favoritos' },
         ].map(k => (
           <div
             key={k.label}
@@ -49,6 +50,7 @@ const ConsumoInicioContent: React.FC = () => {
             onMouseLeave={e => (e.currentTarget.style.borderColor = 'var(--tw-border)')}
           >
             <div style={{ fontSize: 20, marginBottom: 6 }}>{k.emoji}</div>
+            <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--tw-text-muted)', textTransform: 'uppercase', letterSpacing: '.04em', fontFamily: 'Montserrat, sans-serif', marginBottom: 2 }}>{k.label}</div>
             <div style={{ fontSize: 18, fontWeight: 800, color: 'var(--tw-text)', fontFamily: 'Montserrat, sans-serif' }}>{k.value}</div>
             <div style={{ fontSize: 10, color: 'var(--tw-text-muted)', fontFamily: 'Montserrat, sans-serif', marginTop: 2 }}>{k.sub}</div>
           </div>

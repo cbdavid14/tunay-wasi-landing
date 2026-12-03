@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef, useCallback } from 'react'
-import { fetchPedidosByNegocio, fetchUsuario } from '../service'
+import { fetchPedidosByNegocio, fetchUsuario, getMuestrasByNegocio } from '../service'
 import { demoFetchPedidosByNegocio, demoFetchUsuario } from '../demoService'
 import type { PedidoONE, UsuarioONE } from '../types'
 
@@ -10,6 +10,7 @@ export interface PortalNegocioContextValue {
   pedidos: PedidoONE[]
   setPedidos: React.Dispatch<React.SetStateAction<PedidoONE[]>>
   carritoCount: number
+  muestrasCount: number
   loading: boolean
   toasts: ToastMsg[]
   toast: (text: string, tipo?: 'ok' | 'error' | 'info') => void
@@ -32,6 +33,7 @@ export function usePortalNegocio(usuarioId: string, isDemo = false): PortalNegoc
   const [usuario, setUsuario] = useState<UsuarioONE | null>(null)
   const [pedidos, setPedidos] = useState<PedidoONE[]>([])
   const [carritoCount, setCarritoCount] = useState(leerCarritoCount)
+  const [muestrasCount, setMuestrasCount] = useState(0)
   const [loading, setLoading] = useState(true)
   const [toasts, setToasts] = useState<ToastMsg[]>([])
   const toastCounter = useRef(0)
@@ -51,6 +53,11 @@ export function usePortalNegocio(usuarioId: string, isDemo = false): PortalNegoc
       ])
       setPedidos(data)
       if (u) setUsuario(u)
+      if (!isDemo) {
+        getMuestrasByNegocio(usuarioId)
+          .then(ms => setMuestrasCount(ms.filter(m => ['solicitada', 'preparando', 'enviada', 'recibida'].includes((m as any).estado)).length))
+          .catch(() => {})
+      }
     } catch (e) {
       console.error('[usePortalNegocio] Error al cargar:', e)
       toast('No se pudo cargar el portal.', 'error')
@@ -72,5 +79,5 @@ export function usePortalNegocio(usuarioId: string, isDemo = false): PortalNegoc
     }
   }, [])
 
-  return { usuario, pedidos, setPedidos, carritoCount, loading, toasts, toast, usuarioId, isDemo, recargar: cargar }
+  return { usuario, pedidos, setPedidos, carritoCount, muestrasCount, loading, toasts, toast, usuarioId, isDemo, recargar: cargar }
 }

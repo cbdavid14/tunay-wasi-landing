@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react'
 import { navigate } from '@/router'
 import { NegocioLayout, useNegocioContext } from './_shared/NegocioLayout'
 import { updateDireccionesNegocio, updateUsuario } from '../../service'
-import { cerrarSesion } from '../../authService'
+import { cerrarSesion, resetPassword } from '../../authService'
 import NotificacionesNegocio from '../../components/NotificacionesNegocio'
 import type { DireccionEnvioONE } from '../../types'
 
@@ -419,7 +419,14 @@ const NegocioMiCuentaContent: React.FC<{ currentPath: string }> = ({ currentPath
               <div><div style={fLabel}>Nueva contraseña</div><input style={inputSt} type="password" placeholder="Mínimo 8 caracteres" /></div>
               <div><div style={fLabel}>Confirmar</div><input style={inputSt} type="password" placeholder="Repetir nueva" /></div>
             </div>
-            <button onClick={() => toast('Próximamente: cambiar contraseña', 'info')} style={{ padding: '6px 14px', borderRadius: 8, border: 'none', background: 'var(--tw-terra)', color: '#fff', fontSize: 10, fontWeight: 700, cursor: 'pointer', fontFamily: 'Montserrat, sans-serif' }}>Cambiar contraseña</button>
+            <button
+              onClick={() => {
+                const email = usuario?.email
+                if (!email) { toast('No hay email registrado', 'error'); return }
+                void resetPassword(email).then(() => toast('Correo de restablecimiento enviado a ' + email, 'ok')).catch(() => toast('Error al enviar correo', 'error'))
+              }}
+              style={{ padding: '6px 14px', borderRadius: 8, border: 'none', background: 'var(--tw-terra)', color: '#fff', fontSize: 10, fontWeight: 700, cursor: 'pointer', fontFamily: 'Montserrat, sans-serif' }}
+            >Cambiar contraseña</button>
           </div>
           <div style={{ marginBottom: 20 }}>
             <div style={sTitle}>Sesiones activas</div>

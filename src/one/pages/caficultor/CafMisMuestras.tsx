@@ -1,4 +1,5 @@
 import React, { useState } from 'react'
+import { NavIcon } from '@/shared/NavIcon'
 import { CafLayout, useCaficultorContext } from './_shared/CafLayout'
 import { getMuestrasByCaficultor, responderMuestra, rechazarMuestra } from '../../service'
 
@@ -49,7 +50,7 @@ const MuestrasView: React.FC = () => {
   return (
     <div>
       <h2 style={{ fontSize: 18, fontWeight: 700, color: 'var(--tw-text)', marginBottom: 16, fontFamily: 'Montserrat, sans-serif' }}>
-        🧪 Solicitudes de Muestras
+        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}><NavIcon name="lab" size={18} /> Solicitudes de Muestras</span>
       </h2>
 
       {muestras.length === 0 ? (
@@ -116,7 +117,7 @@ const MuestrasView: React.FC = () => {
                       disabled={!despachoTracking.trim() || !despachoAgencia.trim()}
                       style={{ flex: 2, padding: '7px 0', borderRadius: 8, background: despachoTracking.trim() && despachoAgencia.trim() ? 'var(--tw-terra)' : '#444', color: '#fff', border: 'none', fontSize: 12, fontWeight: 700, cursor: despachoTracking.trim() && despachoAgencia.trim() ? 'pointer' : 'not-allowed' }}
                     >
-                      📦 Confirmar despacho
+                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}><NavIcon name="package" size={12} />Confirmar despacho</span>
                     </button>
                     <button
                       onClick={() => { setDespachoMuestraId(null); setDespachoTracking(''); setDespachoAgencia('') }}
@@ -131,7 +132,7 @@ const MuestrasView: React.FC = () => {
                   onClick={() => { setDespachoMuestraId(m.id); setDespachoTracking(''); setDespachoAgencia('') }}
                   style={{ width: '100%', padding: '7px 0', borderRadius: 8, background: 'var(--tw-terra)', color: '#fff', border: 'none', fontSize: 12, fontWeight: 700, cursor: 'pointer' }}
                 >
-                  📦 Registrar despacho
+                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}><NavIcon name="package" size={12} />Registrar despacho</span>
                 </button>
               )}
             </div>
