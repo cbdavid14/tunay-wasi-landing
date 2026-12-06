@@ -79,7 +79,7 @@ export default function PoliciesModal({ onClose }: Props) {
       }}
     >
       <div style={{
-        width: 'min(620px, 100%)', background: '#f2e0cc',
+        width: 'min(620px, 100%)', background: '#f4ece1',
         borderRadius: 24, border: '1px solid #c96e4b33',
         boxShadow: '0 60px 120px -40px #000000cc',
         overflow: 'hidden',

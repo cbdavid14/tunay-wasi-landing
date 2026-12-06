@@ -13,8 +13,8 @@ function applyTheme(theme: Theme) {
   document.documentElement.setAttribute('data-theme', theme);
   // Also update body background immediately (avoids FOUC on hard reload)
   const bgMap: Record<Theme, string> = {
-    cream: '#f2e0cc',
-    dark:  '#0d0b09',
+    cream: '#f4ece1',
+    dark:  '#1d3228',
     white: '#f5f5f5',
   };
   document.body.style.backgroundColor = bgMap[theme];

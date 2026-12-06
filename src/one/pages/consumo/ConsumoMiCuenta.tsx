@@ -1,9 +1,7 @@
 import React, { useEffect, useState } from 'react'
-import { navigate } from '@/router'
 import { ConsumoLayout, useConsumoContext } from './_shared/ConsumoLayout'
 import { updateDireccionesNegocio } from '../../service'
 import { cerrarSesion, resetPassword } from '../../authService'
-import NotificacionesNegocio from '../../components/NotificacionesNegocio'
 import type { DireccionEnvioONE } from '../../types'
 
 interface Props {
@@ -25,16 +23,11 @@ const sTitle: React.CSSProperties = {
 }
 const fLabel: React.CSSProperties = { fontSize: 10, fontWeight: 700, color: 'var(--tw-text-muted)', marginBottom: 3 }
 
-const ConsumoMiCuentaContent: React.FC<{ currentPath: string }> = ({ currentPath }) => {
+const ConsumoMiCuentaContent: React.FC<{ currentPath: string }> = ({ currentPath: _currentPath }) => {
   const ctx = useConsumoContext()
-  const { usuario, pedidos, toast, usuarioId, isDemo } = ctx
+  const { usuario, pedidos: _pedidos, toast, usuarioId, isDemo } = ctx
 
-  const nombreUsuario = usuario?.nombre ?? '—'
-  const cons = (usuario as any)?.consumidor as { nombre?: string; dni?: string; telefono?: string } | undefined
-
-  const [perfilB2CTab, setPerfilB2CTab] = useState<'personal' | 'direcciones' | 'notificaciones' | 'seguridad'>(
-    currentPath === '/consumo/mi-configuracion' ? 'notificaciones' : 'personal',
-  )
+  const [perfilB2CTab, setPerfilB2CTab] = useState<'direcciones' | 'notificaciones' | 'seguridad'>('notificaciones')
   const [notifNeg, setNotifNeg] = useState({
     pagoConfirmado: true, pedidoEnCamino: true, pedidoEntregado: true,
     recordatorioVoucher: true, nuevosCafes: false, ofertasPromos: false,
@@ -83,80 +76,16 @@ const ConsumoMiCuentaContent: React.FC<{ currentPath: string }> = ({ currentPath
 
   return (
     <div style={{ maxWidth: 600 }}>
-      {/* Hero B2C */}
-      <div style={{ background: 'var(--tw-card)', borderRadius: 14, padding: '20px', marginBottom: 16, border: '1px solid var(--tw-border)', display: 'flex', alignItems: 'center', gap: 16 }}>
-        <div style={{ width: 56, height: 56, borderRadius: '50%', background: 'var(--tw-terra)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 22, fontWeight: 700, color: '#fff', flexShrink: 0 }}>
-          {nombreUsuario.charAt(0).toUpperCase()}
-        </div>
-        <div style={{ flex: 1 }}>
-          <h2 style={{ margin: '0 0 2px', fontSize: 18, fontWeight: 700, fontFamily: 'Cormorant Garamond, serif', color: 'var(--tw-text)' }}>{cons?.nombre ?? nombreUsuario}</h2>
-          <p style={{ margin: 0, fontSize: 12, color: 'var(--tw-text-muted)' }}>Cliente consumidor · TunayWasi</p>
-        </div>
-        <div style={{ textAlign: 'right' }}>
-          <div style={{ fontSize: 20, fontWeight: 800, color: 'var(--tw-terra)', fontFamily: 'Cormorant Garamond, serif' }}>{pedidos.length}</div>
-          <div style={{ fontSize: 10, color: 'var(--tw-text-muted)' }}>pedidos</div>
-        </div>
-      </div>
-
-      {/* Panel ¿Eres negocio? */}
-      <div style={{ background: 'rgba(201,110,75,.05)', border: '1px solid rgba(201,110,75,.2)', borderRadius: 10, padding: '12px 16px', marginBottom: 16, display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10 }}>
-        <div>
-          <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--tw-terra)' }}>¿Tienes una cafetería o restaurante?</div>
-          <div style={{ fontSize: 11, color: 'var(--tw-text-muted)', marginTop: 2 }}>Accede a precios mayoristas y cotizaciones directas con caficultores</div>
-        </div>
-        <button onClick={() => navigate('/registro')} style={{ padding: '7px 14px', borderRadius: 8, border: 'none', background: 'var(--tw-terra)', color: '#fff', fontSize: 11, fontWeight: 700, cursor: 'pointer', fontFamily: 'Montserrat, sans-serif', flexShrink: 0 }}>
-          Registrar mi empresa →
-        </button>
-      </div>
+      {/* Título */}
+      <div style={{ fontFamily: 'Cormorant Garamond, serif', fontSize: 20, fontWeight: 700, color: 'var(--tw-text)', marginBottom: 20 }}>⚙️ Configuración</div>
 
       {/* Tabs */}
       <div className="settings-tabs" style={{ marginBottom: 20 }}>
-        {(['personal', 'direcciones', 'notificaciones', 'seguridad'] as const).map(id => {
-          const labels: Record<string, string> = { personal: '👤 Personal', direcciones: '📍 Direcciones', notificaciones: '🔔 Notificaciones', seguridad: '🔒 Seguridad' }
+        {(['direcciones', 'notificaciones', 'seguridad'] as const).map(id => {
+          const labels: Record<string, string> = { direcciones: '📍 Direcciones', notificaciones: '🔔 Notificaciones', seguridad: '🔒 Seguridad' }
           return <button key={id} style={{ ...tabsSt(id), flexShrink: 0 }} onClick={() => setPerfilB2CTab(id)}>{labels[id]}</button>
         })}
       </div>
-
-      {/* ── Personal ── */}
-      {perfilB2CTab === 'personal' && (
-        <div style={{ maxWidth: 480 }}>
-          <div style={{ marginBottom: 20 }}>
-            <div style={sTitle}>Datos personales</div>
-            <div style={{ marginBottom: 10 }}>
-              <div style={fLabel}>Nombre completo</div>
-              <input style={inputSt} defaultValue={cons?.nombre ?? nombreUsuario} placeholder="Tu nombre" />
-            </div>
-            <div style={{ marginBottom: 10 }}>
-              <div style={fLabel}>DNI <span style={{ marginLeft: 6, padding: '1px 7px', borderRadius: 4, background: 'rgba(143,175,138,.15)', color: 'var(--tw-sage)', fontSize: 9, fontWeight: 700 }}>✓ Verificado</span></div>
-              <input style={{ ...inputSt, opacity: 0.6 }} defaultValue={cons?.dni ?? ''} placeholder="12345678" disabled />
-              <div style={{ fontSize: 9, color: 'var(--tw-text-muted)', marginTop: 3 }}>El DNI no se puede modificar una vez verificado.</div>
-            </div>
-            <div style={{ marginBottom: 10 }}>
-              <div style={fLabel}>Teléfono / WhatsApp</div>
-              <input style={inputSt} type="tel" defaultValue={cons?.telefono ?? ''} placeholder="+51 987 654 321" />
-            </div>
-            <div>
-              <div style={fLabel}>Email</div>
-              <input style={{ ...inputSt, opacity: 0.6 }} defaultValue={(usuario as any)?.email ?? ''} placeholder="correo@gmail.com" disabled />
-              <div style={{ fontSize: 9, color: 'var(--tw-text-muted)', marginTop: 3 }}>Para cambiar el email ve a Seguridad.</div>
-            </div>
-          </div>
-          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
-            <button style={{ padding: '7px 14px', borderRadius: 8, border: '1px solid var(--tw-border)', background: 'transparent', color: 'var(--tw-text-muted)', fontSize: 11, cursor: 'pointer', fontFamily: 'Montserrat, sans-serif' }}>Cancelar</button>
-            <button onClick={() => toast('Perfil actualizado', 'ok')} style={{ padding: '7px 14px', borderRadius: 8, border: 'none', background: 'var(--tw-terra)', color: '#fff', fontSize: 11, fontWeight: 700, cursor: 'pointer', fontFamily: 'Montserrat, sans-serif' }}>Guardar cambios</button>
-          </div>
-          <div style={{ marginTop: 20, paddingTop: 16, borderTop: '1px solid var(--tw-border)' }}>
-            <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--tw-text)', fontFamily: 'Montserrat, sans-serif', marginBottom: 4 }}>
-              Datos fiscales <span style={{ fontSize: 9, color: 'var(--tw-text-muted)', fontWeight: 400 }}>(opcional)</span>
-            </div>
-            <div style={{ fontSize: 10, color: 'var(--tw-text-muted)', marginBottom: 12 }}>Para facturas a nombre de tu empresa</div>
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
-              <div><div style={fLabel}>RUC</div><input type="text" maxLength={11} placeholder="20XXXXXXXXX" style={inputSt} /></div>
-              <div><div style={fLabel}>Razón social</div><input type="text" placeholder="Mi Empresa SAC" style={inputSt} /></div>
-            </div>
-          </div>
-        </div>
-      )}
 
       {/* ── Direcciones ── */}
       {perfilB2CTab === 'direcciones' && (
@@ -251,15 +180,7 @@ const ConsumoMiCuentaContent: React.FC<{ currentPath: string }> = ({ currentPath
       {/* ── Notificaciones ── */}
       {perfilB2CTab === 'notificaciones' && (
         <div>
-          <NotificacionesNegocio
-            negocioId={usuarioId}
-            demo={isDemo}
-            inline={true}
-            onNavigatePedido={_id => navigate('/consumo/mis-compras')}
-            onNavigateCotizacion={() => navigate('/consumo/mis-compras')}
-            onNavigateProducto={() => navigate('/')}
-          />
-          <div style={{ maxWidth: 540, marginTop: 24 }}>
+          <div style={{ maxWidth: 540 }}>
             <div style={sTitle}>Preferencias de canal</div>
             <div style={{ marginBottom: 20 }}>
               {notifToggle('pagoConfirmado', 'Pago confirmado', 'Cuando el caficultor verifica tu voucher')}

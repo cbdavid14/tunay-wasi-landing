@@ -53,7 +53,7 @@ export default function Hero() {
           font-size: clamp(48px, 7vw, 100px);
           line-height: 0.92;
           letter-spacing: -0.025em;
-          color: #f2e0cc;
+          color: #f4ece1;
           margin: 0;
           opacity: 0; transform: translateY(20px);
           transition: all 1s cubic-bezier(.2,.7,.2,1) 0.25s;
@@ -65,7 +65,7 @@ export default function Hero() {
           font-size: clamp(14px, 1.4vw, 17px);
           font-weight: 400;
           line-height: 1.65;
-          color: rgba(242,224,204,0.75);
+          color: rgba(244,236,225,0.75);
           max-width: 480px;
           margin: 0 auto;
           opacity: 0; transform: translateY(16px);
@@ -78,13 +78,13 @@ export default function Hero() {
           font-weight: 600;
           font-size: 14px;
           letter-spacing: 0.06em;
-          color: #f2e0cc;
+          color: #f4ece1;
           background: var(--tw-terra);
           padding: 18px 36px;
           border-radius: var(--tw-radius-pill);
           text-decoration: none;
           display: inline-flex; align-items: center; gap: 10px;
-          border: 1px solid rgba(242,224,204,0.15);
+          border: 1px solid rgba(244,236,225,0.15);
           box-shadow: 0 20px 48px -16px rgba(201,110,75,0.6);
           transition: all 0.3s cubic-bezier(.2,.7,.2,1);
           opacity: 0; transform: translateY(14px);
@@ -187,14 +187,14 @@ export default function Hero() {
                   fontFamily: 'var(--tw-font-display)',
                   fontSize: 'clamp(26px, 3vw, 38px)',
                   fontWeight: 600,
-                  color: '#f2e0cc',
+                  color: '#f4ece1',
                   lineHeight: 1,
                 }}>{n}</div>
                 <div style={{
                   fontFamily: 'var(--tw-font-data)',
                   fontSize: 10,
                   fontWeight: 500,
-                  color: 'rgba(242,224,204,0.55)',
+                  color: 'rgba(244,236,225,0.55)',
                   letterSpacing: '0.2em',
                   textTransform: 'uppercase',
                   marginTop: 6,
@@ -210,12 +210,12 @@ export default function Hero() {
             fontFamily: 'var(--tw-font-data)',
             fontSize: 10,
             letterSpacing: '0.32em',
-            color: 'rgba(242,224,204,0.45)',
+            color: 'rgba(244,236,225,0.45)',
             textTransform: 'uppercase',
           }}>Desliza</span>
           <span style={{
             width: 1, height: 36,
-            background: 'rgba(242,224,204,0.35)',
+            background: 'rgba(244,236,225,0.35)',
             display: 'block',
             animation: 'tw-scroll 2.2s ease-in-out infinite',
           }} />

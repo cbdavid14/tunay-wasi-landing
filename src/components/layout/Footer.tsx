@@ -73,8 +73,8 @@ export default function Footer() {
         <div className="tw-footer-inner">
           <div className="tw-footer-grid4">
             {[
-              { svg: LOCK_SVG,  bg: 'rgba(201,110,75,.12)',  border: 'rgba(201,110,75,.25)',  title: 'Pago 100% en escrow',           sub: 'Tu dinero queda retenido en custodia hasta confirmar la entrega. Nunca va directo al productor.' },
-              { svg: DOC_SVG,   bg: 'rgba(143,175,138,.1)',  border: 'rgba(143,175,138,.25)', title: 'Evidencia documental verificada', sub: 'Cada lote tiene nivel N1, N2 o N3 según documentos revisados por nuestro equipo.' },
+              { svg: LOCK_SVG,  bg: 'rgba(201,110,75,.12)',  border: 'rgba(201,110,75,.25)',  title: 'Pago 100% seguro',           sub: 'Tu dinero queda retenido hasta confirmar la entrega. Nunca va directo al productor.' },
+              { svg: DOC_SVG,   bg: 'rgba(143,175,138,.1)',  border: 'rgba(143,175,138,.25)', title: 'Evidencia documental verificada', sub: 'Cada lote tiene nivel Sin verificar · Verificado · Verificado+ según documentos revisados por nuestro equipo.' },
               { svg: TRUCK_SVG, bg: 'rgba(59,130,246,.1)',   border: 'rgba(59,130,246,.22)',  title: 'Envío rastreado con guía',        sub: 'Despacho en ≤48h. Courier registrado en plataforma. Shalom · Olva · Hub Lima.' },
               { svg: SHIELD_SVG,bg: 'rgba(192,128,48,.1)',   border: 'rgba(192,128,48,.22)',  title: 'Reclamo en 48h · Libro digital',  sub: '72h (negocios) · 48h (persona) desde la entrega. Libro de Reclamaciones digital (Ley 32495).' },
             ].map(({ svg, bg, border, title, sub }) => (
@@ -97,20 +97,20 @@ export default function Footer() {
             <div className="tw-footer-cta-card tw-footer-cta-card--persona">
               <div className="tw-footer-cta-label" style={{ color: 'var(--tw-terra)' }}>Para consumidores</div>
               <div className="tw-footer-cta-title">Café tostado y molido</div>
-              <div className="tw-footer-cta-sub">Por presentación (250 g · 500 g · 1 kg). Boleta electrónica.</div>
-              <button className="tw-footer-btn tw-footer-btn--primary" onClick={() => { marcarOrigenOnboarding('footer'); navigate('/registro'); window.scrollTo({ top: 0 }); }}>Registrarme gratis →</button>
+              <div className="tw-footer-cta-sub">Por presentación (250 g · 500 g · 1 kg). Pago protegido.</div>
+              <button className="tw-footer-btn tw-footer-btn--primary" onClick={() => { marcarOrigenOnboarding('footer'); navigate('/login'); window.scrollTo({ top: 0 }); }}>Registrarme gratis →</button>
             </div>
             <div className="tw-footer-cta-card tw-footer-cta-card--empresa">
               <div className="tw-footer-cta-label" style={{ color: 'var(--tw-sage)' }}>Para empresas</div>
               <div className="tw-footer-cta-title">Verde · tostado · molido a granel</div>
-              <div className="tw-footer-cta-sub">Precio S/kg + escalas de volumen. Factura electrónica. RUC requerido.</div>
-              <button className="tw-footer-btn tw-footer-btn--outline-sage" onClick={() => { marcarOrigenOnboarding('footer'); navigate('/login?rol=negocio'); window.scrollTo({ top: 0 }); }}>Solicitar aprobación →</button>
+              <div className="tw-footer-cta-sub">Precio S/kg + escalas de volumen. RUC requerido.</div>
+              <button className="tw-footer-btn tw-footer-btn--outline-sage" onClick={() => { marcarOrigenOnboarding('footer'); navigate('/login'); window.scrollTo({ top: 0 }); }}>Crear cuenta empresa →</button>
             </div>
             <div className="tw-footer-cta-card">
               <div className="tw-footer-cta-label">Para caficultores</div>
               <div className="tw-footer-cta-title">Vende directo. 0% comisión beta</div>
-              <div className="tw-footer-cta-sub">Fija tu precio, publica tus lotes y recibe el pago en 24h tras entrega.</div>
-              <button className="tw-footer-btn tw-footer-btn--outline" onClick={() => { marcarOrigenOnboarding('footer'); navigate('/login?rol=seller'); window.scrollTo({ top: 0 }); }}>Publicar mi lote →</button>
+              <div className="tw-footer-cta-sub">Fija tu precio, publica tus lotes y recibe el pago al confirmar la entrega.</div>
+              <button className="tw-footer-btn tw-footer-btn--outline" onClick={() => { marcarOrigenOnboarding('footer'); navigate('/login?rol=productor'); window.scrollTo({ top: 0 }); }}>Publicar mi lote →</button>
             </div>
           </div>
         </div>
@@ -156,7 +156,7 @@ export default function Footer() {
                 {[
                   { icon: <NavIcon name="coffee" size={12} />, label: 'Catálogo público',   href: '/',                  hover: 'var(--tw-terra)' },
                   { icon: <NavIcon name="plant" size={12} />,  label: 'Para caficultores',  href: '/para-caficultores', hover: 'var(--tw-sage)'  },
-                  { icon: <NavIcon name="store" size={12} />,  label: 'Para compradores',   href: '/para-cafeterias',   hover: 'var(--tw-terra)' },
+                  { icon: <NavIcon name="store" size={12} />,  label: 'Para compradores',   href: '/para-compradores',   hover: 'var(--tw-terra)' },
                   { icon: <NavIcon name="chat" size={12} />,   label: 'Soporte y FAQ',      href: '/soporte',           hover: null              },
                   { icon: <NavIcon name="book" size={12} />,   label: 'Documentación',      href: '/docs',              hover: null              },
                 ].map(({ icon, label, href, hover }) => (
@@ -259,24 +259,33 @@ export default function Footer() {
 
       <style>{`
         /* ── Footer design-token bridge ──────────────────────────────── */
-        /* Cream + White themes: footer light */
+        /* Cream theme: footer warm */
         :root,
-        [data-theme="cream"],
-        [data-theme="white"] {
-          --tw-footer-bg:          #f5f0e8;
-          --tw-footer-bg2:         #ede5d8;
-          --tw-footer-border:      #d4c8b4;
+        [data-theme="cream"] {
+          --tw-footer-bg:          #f4ece1;
+          --tw-footer-bg2:         #ede1d1;
+          --tw-footer-border:      #dfd2c1;
           --tw-footer-text:        #1a1208;
           --tw-footer-text-muted:  #6b5a3e;
-          --tw-footer-card:        #fff;
-          --tw-footer-card-border: #d8ccba;
+          --tw-footer-card:        #fbf7f1;
+          --tw-footer-card-border: #dfd2c1;
+        }
+        /* White theme: footer efectivamente blanco */
+        [data-theme="white"] {
+          --tw-footer-bg:          #ffffff;
+          --tw-footer-bg2:         #f8f8f8;
+          --tw-footer-border:      #e8e8e8;
+          --tw-footer-text:        #1a1208;
+          --tw-footer-text-muted:  #6b5a3e;
+          --tw-footer-card:        #ffffff;
+          --tw-footer-card-border: #e8e8e8;
         }
         /* Dark theme: footer dark */
         [data-theme="dark"] {
           --tw-footer-bg:          #1a1a1a;
           --tw-footer-bg2:         #111;
           --tw-footer-border:      #2a2a2a;
-          --tw-footer-text:        #f2e0cc;
+          --tw-footer-text:        #f4ece1;
           --tw-footer-text-muted:  #888;
           --tw-footer-card:        #222;
           --tw-footer-card-border: #333;

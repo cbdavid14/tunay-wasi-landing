@@ -129,7 +129,7 @@ export default function Contacto() {
             </div>
           ) : (
             <>
-              <style>{`.tw-form-dark input, .tw-form-dark textarea { color: var(--tw-text-inverse) !important; border-bottom-color: #f2e0cc44 !important; } .tw-form-dark input:focus, .tw-form-dark textarea:focus { border-bottom-color: var(--tw-terra) !important; } .tw-form-dark label { color: var(--tw-text-faint) !important; }`}</style>
+              <style>{`.tw-form-dark input, .tw-form-dark textarea { color: var(--tw-text-inverse) !important; border-bottom-color: #f4ece144 !important; } .tw-form-dark input:focus, .tw-form-dark textarea:focus { border-bottom-color: var(--tw-terra) !important; } .tw-form-dark label { color: var(--tw-text-faint) !important; }`}</style>
               <div className="tw-form-dark" style={{ display: 'flex', flexDirection: 'column', gap: 28, position: 'relative' }}>
                 {(['nombre', 'email'] as const).map((k) => (
                   <div key={k} style={{ position: 'relative' }}>

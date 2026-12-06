@@ -20,7 +20,7 @@ interface Props {
 
 function FilterChip({ active, onClick, children }: { active: boolean; onClick: () => void; children: React.ReactNode }) {
   return (
-    <button onClick={onClick} style={{ fontFamily: 'Montserrat, sans-serif', fontSize: 13, fontWeight: 500, padding: '10px 18px', borderRadius: 999, cursor: 'pointer', background: active ? '#1f3028' : '#f2e0cc', color: active ? '#f2e0cc' : '#1f3028', border: `1px solid ${active ? '#1f3028' : '#1f302833'}`, transition: 'all .25s ease', letterSpacing: '0.02em' }}
+    <button onClick={onClick} style={{ fontFamily: 'Montserrat, sans-serif', fontSize: 13, fontWeight: 500, padding: '10px 18px', borderRadius: 999, cursor: 'pointer', background: active ? '#1f3028' : '#f4ece1', color: active ? '#f4ece1' : '#1f3028', border: `1px solid ${active ? '#1f3028' : '#1f302833'}`, transition: 'all .25s ease', letterSpacing: '0.02em' }}
       onMouseEnter={(e) => { if (!active) { (e.currentTarget as HTMLElement).style.borderColor = '#c96e4b'; (e.currentTarget as HTMLElement).style.color = '#c96e4b'; } }}
       onMouseLeave={(e) => { if (!active) { (e.currentTarget as HTMLElement).style.borderColor = '#1f302833'; (e.currentTarget as HTMLElement).style.color = '#1f3028'; } }}>
       {children}

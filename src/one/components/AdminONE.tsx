@@ -528,7 +528,7 @@ const TabPagos: React.FC<{
                         placeholder="Ej. LC-2026-001234 (opcional pero recomendado)"
                         value={numeroComprobante[pago.id] ?? ''}
                         onChange={e => setNumeroComprobante(prev => ({ ...prev, [pago.id]: e.target.value }))}
-                        style={{ width: '100%', padding: '8px 10px', borderRadius: 7, border: '1px solid rgba(232,184,75,0.4)', background: 'rgba(232,184,75,0.05)', color: '#f2e0cc', fontSize: 12, fontFamily: 'Montserrat, sans-serif', boxSizing: 'border-box' }}
+                        style={{ width: '100%', padding: '8px 10px', borderRadius: 7, border: '1px solid rgba(232,184,75,0.4)', background: 'rgba(232,184,75,0.05)', color: '#f4ece1', fontSize: 12, fontFamily: 'Montserrat, sans-serif', boxSizing: 'border-box' }}
                       />
                     </div>
                   )}

@@ -10,11 +10,11 @@ interface Props {
 }
 
 const PALETTES: Record<ToneOption, { bg: string; stripe: string; text: string }> = {
-  green: { bg: '#8faf8a', stripe: '#1f3028', text: '#f2e0cc' },
+  green: { bg: '#8faf8a', stripe: '#1f3028', text: '#f4ece1' },
   tan:   { bg: '#c4b297', stripe: '#533b22', text: '#1f3028' },
-  terra: { bg: '#c96e4b', stripe: '#533b22', text: '#f2e0cc' },
+  terra: { bg: '#c96e4b', stripe: '#533b22', text: '#f4ece1' },
   cream: { bg: '#e8d2b6', stripe: '#533b22', text: '#1f3028' },
-  deep:  { bg: '#1f3028', stripe: '#8faf8a', text: '#f2e0cc' },
+  deep:  { bg: '#1f3028', stripe: '#8faf8a', text: '#f4ece1' },
 };
 
 export default function ImageSlot({ label, ratio = '4 / 5', tone = 'green', className = '', src, alt }: Props) {

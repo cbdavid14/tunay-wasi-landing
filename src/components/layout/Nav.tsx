@@ -29,13 +29,13 @@ export default function Nav() {
         .tw-navlink-dark {
           font-family: var(--tw-font-body);
           font-size: 13px; font-weight: 500;
-          color: rgba(242,224,204,0.8);
+          color: rgba(244,236,225,0.8);
           text-decoration: none;
           letter-spacing: 0.04em;
           position: relative; padding: 6px 0;
           transition: color 0.25s ease;
         }
-        .tw-navlink-dark:hover { color: #f2e0cc; }
+        .tw-navlink-dark:hover { color: #f4ece1; }
         .tw-navlink-dark::after {
           content: ''; position: absolute;
           left: 0; right: 100%; bottom: 0;
@@ -56,7 +56,7 @@ export default function Nav() {
         background: bg,
         backdropFilter: 'blur(14px)',
         borderBottom: scrolled || menuOpen
-          ? '1px solid rgba(242,224,204,0.08)'
+          ? '1px solid rgba(244,236,225,0.08)'
           : '1px solid transparent',
         transition: 'background 0.4s ease, border-color 0.4s ease',
       }}>
@@ -82,14 +82,14 @@ export default function Nav() {
               <div style={{
                 fontFamily: 'var(--tw-font-brand)',
                 fontWeight: 700, fontSize: 17,
-                color: '#f2e0cc',
+                color: '#f4ece1',
                 letterSpacing: '0.01em',
                 lineHeight: 1,
               }}>TUNAY WASI</div>
               <div style={{
                 fontFamily: 'var(--tw-font-data)',
                 fontSize: 9, letterSpacing: '0.3em',
-                color: 'rgba(242,224,204,0.45)',
+                color: 'rgba(244,236,225,0.45)',
                 textTransform: 'uppercase', marginTop: 3,
               }}>Café peruano</div>
             </div>
@@ -109,15 +109,15 @@ export default function Nav() {
             <a href="#contacto" style={{
               fontFamily: 'var(--tw-font-body)',
               fontSize: 13, fontWeight: 500,
-              color: 'rgba(242,224,204,0.8)',
+              color: 'rgba(244,236,225,0.8)',
               textDecoration: 'none',
               padding: '9px 18px',
               borderRadius: 'var(--tw-radius-pill)',
-              border: '1px solid rgba(242,224,204,0.2)',
+              border: '1px solid rgba(244,236,225,0.2)',
               transition: 'all 0.25s ease',
             }}
-            onMouseEnter={e => { const el = e.currentTarget as HTMLElement; el.style.background = 'rgba(242,224,204,0.08)'; el.style.color = '#f2e0cc'; }}
-            onMouseLeave={e => { const el = e.currentTarget as HTMLElement; el.style.background = 'transparent'; el.style.color = 'rgba(242,224,204,0.8)'; }}
+            onMouseEnter={e => { const el = e.currentTarget as HTMLElement; el.style.background = 'rgba(244,236,225,0.08)'; el.style.color = '#f4ece1'; }}
+            onMouseLeave={e => { const el = e.currentTarget as HTMLElement; el.style.background = 'transparent'; el.style.color = 'rgba(244,236,225,0.8)'; }}
             >
               Registrarse
             </a>
@@ -125,7 +125,7 @@ export default function Nav() {
             <a href="#preventa" style={{
               fontFamily: 'var(--tw-font-body)',
               fontSize: 13, fontWeight: 600,
-              color: '#f2e0cc',
+              color: '#f4ece1',
               background: 'var(--tw-terra)',
               textDecoration: 'none',
               padding: '9px 20px',
@@ -136,7 +136,7 @@ export default function Nav() {
             onMouseEnter={e => { (e.currentTarget as HTMLElement).style.background = '#b85d3a'; }}
             onMouseLeave={e => { (e.currentTarget as HTMLElement).style.background = 'var(--tw-terra)'; }}
             >
-              <span style={{ width: 6, height: 6, borderRadius: '50%', background: '#f2e0cc', animation: 'tw-pulse-dot 2s ease-in-out infinite' }} />
+              <span style={{ width: 6, height: 6, borderRadius: '50%', background: '#f4ece1', animation: 'tw-pulse-dot 2s ease-in-out infinite' }} />
               Mi portal
             </a>
 
@@ -153,7 +153,7 @@ export default function Nav() {
               {[0,1,2].map(i => (
                 <span key={i} style={{
                   display: 'block', width: 22, height: 2,
-                  background: '#f2e0cc', borderRadius: 2,
+                  background: '#f4ece1', borderRadius: 2,
                   transition: 'all .3s ease',
                   transform: i === 0 && menuOpen ? 'translateY(7px) rotate(45deg)'
                            : i === 2 && menuOpen ? 'translateY(-7px) rotate(-45deg)'
@@ -169,16 +169,16 @@ export default function Nav() {
         {menuOpen && (
           <div className="tw-mobile-nav-panel" style={{
             padding: '20px 24px 28px',
-            borderTop: '1px solid rgba(242,224,204,0.08)',
+            borderTop: '1px solid rgba(244,236,225,0.08)',
             background: 'rgba(13,11,9,0.97)',
           }}>
             {NAV_LINKS.map(([label, href]) => (
               <a key={href} href={href} onClick={closeMenu} style={{
                 fontFamily: 'var(--tw-font-display)',
                 fontSize: 24, fontWeight: 600,
-                color: '#f2e0cc', textDecoration: 'none',
+                color: '#f4ece1', textDecoration: 'none',
                 padding: '12px 0',
-                borderBottom: '1px solid rgba(242,224,204,0.08)',
+                borderBottom: '1px solid rgba(244,236,225,0.08)',
                 display: 'block',
               }}>{label}</a>
             ))}
@@ -186,21 +186,21 @@ export default function Nav() {
               <a href="#contacto" onClick={closeMenu} style={{
                 fontFamily: 'var(--tw-font-body)',
                 fontSize: 14, fontWeight: 500,
-                color: 'rgba(242,224,204,0.8)',
+                color: 'rgba(244,236,225,0.8)',
                 textDecoration: 'none', padding: '13px 20px',
                 borderRadius: 'var(--tw-radius-pill)',
-                border: '1px solid rgba(242,224,204,0.2)',
+                border: '1px solid rgba(244,236,225,0.2)',
               }}>Registrarse</a>
               <a href="#preventa" onClick={closeMenu} style={{
                 fontFamily: 'var(--tw-font-body)',
                 fontSize: 14, fontWeight: 600,
-                color: '#f2e0cc', background: 'var(--tw-terra)',
+                color: '#f4ece1', background: 'var(--tw-terra)',
                 textDecoration: 'none', padding: '13px 20px',
                 borderRadius: 'var(--tw-radius-pill)',
               }}>Mi portal</a>
             </div>
-            <div style={{ marginTop: 20, paddingTop: 16, borderTop: '1px solid rgba(242,224,204,0.08)' }}>
-              <div style={{ fontFamily: 'var(--tw-font-data)', fontSize: 10, letterSpacing: '0.22em', color: 'rgba(242,224,204,0.35)', textTransform: 'uppercase', marginBottom: 10 }}>Tema</div>
+            <div style={{ marginTop: 20, paddingTop: 16, borderTop: '1px solid rgba(244,236,225,0.08)' }}>
+              <div style={{ fontFamily: 'var(--tw-font-data)', fontSize: 10, letterSpacing: '0.22em', color: 'rgba(244,236,225,0.35)', textTransform: 'uppercase', marginBottom: 10 }}>Tema</div>
               <ThemeSelector variant="dots" />
             </div>
           </div>

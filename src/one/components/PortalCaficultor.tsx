@@ -427,7 +427,7 @@ const PortalCaficultor: React.FC<Props> = ({ usuarioId: _usuarioId, caficultorId
     async function cargar() {
       try {
         const [cafic, peds, prods, usuario, cals] = await Promise.all([
-          isDemo ? demoFetchCaficultor(caficultorId) : fetchCaficultor(caficultorId).catch(() => null),
+          isDemo ? demoFetchCaficultor(caficultorId) : fetchCaficultor(caficultorId),
           // Si los pedidos fallan (p.ej. índice compuesto ausente) no deben arrastrar a los productos:
           // antes Promise.all rechazaba entero y el caficultor veía "0 productos".
           isDemo ? demoFetchPedidosByCaficultor(caficultorId) : fetchPedidosByCaficultor(caficultorId).catch((e) => {
@@ -477,7 +477,7 @@ const PortalCaficultor: React.FC<Props> = ({ usuarioId: _usuarioId, caficultorId
   useEffect(() => {
     getDoc(doc(db, 'configuration', 'precios'))
       .then(snap => { if (snap.exists()) setPreciosPergamino(snap.data() as { pergaminoSolKg: number }) })
-      .catch(() => {})
+      .catch((e) => { console.error('[PortalCaficultor] No se pudo cargar precio del día', e) })
   }, [])
 
   useEffect(() => {
@@ -495,7 +495,7 @@ const PortalCaficultor: React.FC<Props> = ({ usuarioId: _usuarioId, caficultorId
     setReclamosCafLoading(true)
     fetchReclamosByCaficultor(caficultorId)
       .then(data => setReclamosCaf(data))
-      .catch(() => console.warn('[PortalCaficultor] No se pudieron cargar reclamos del caficultor'))
+      .catch((e) => { console.error('[PortalCaficultor] No se pudieron cargar reclamos', e); toast('No se pudieron cargar los reclamos', 'error') })
       .finally(() => setReclamosCafLoading(false))
   }, [tab, caficultorId, isDemo]) // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -576,7 +576,7 @@ const PortalCaficultor: React.FC<Props> = ({ usuarioId: _usuarioId, caficultorId
     setFichaEvidenciasLoading(true)
     fetchEvidenciasByProducto(fichaLoteId)
       .then(evs => setFichaEvidencias(evs))
-      .catch(() => {/* silencio — UI muestra lista vacía */})
+      .catch((e) => { console.error('[PortalCaficultor] No se pudieron cargar evidencias del lote', e); toast('No se pudieron cargar las evidencias del lote', 'error') })
       .finally(() => setFichaEvidenciasLoading(false))
   }, [fichaLoteId, isDemo])
 
@@ -584,7 +584,7 @@ const PortalCaficultor: React.FC<Props> = ({ usuarioId: _usuarioId, caficultorId
     if (tab !== 'muestras' || isDemo) return
     getMuestrasByCaficultor(caficultorId)
       .then(ms => setMuestras(ms))
-      .catch(() => {/* lista vacía */})
+      .catch((e) => { console.error('[PortalCaficultor] No se pudieron cargar muestras', e); toast('No se pudieron cargar las muestras', 'error') })
   }, [tab, caficultorId, isDemo])
 
   function misItems(pedido: PedidoONE) {

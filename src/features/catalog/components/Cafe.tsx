@@ -663,8 +663,8 @@ export default function Cafe() {
             <div key={title} style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
               <span style={{ fontSize: 20 }}>{icon}</span>
               <div>
-                <div style={{ fontFamily: 'var(--tw-font-body)', fontSize: 12, fontWeight: 700, color: '#f2e0cc' }}>{title}</div>
-                <div style={{ fontFamily: 'var(--tw-font-body)', fontSize: 11, color: 'rgba(242,224,204,0.55)' }}>{sub}</div>
+                <div style={{ fontFamily: 'var(--tw-font-body)', fontSize: 12, fontWeight: 700, color: '#f4ece1' }}>{title}</div>
+                <div style={{ fontFamily: 'var(--tw-font-body)', fontSize: 11, color: 'rgba(244,236,225,0.55)' }}>{sub}</div>
               </div>
             </div>
           ))}

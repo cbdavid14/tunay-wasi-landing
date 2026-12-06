@@ -25,7 +25,7 @@ export default function CafiBeneficios() {
       position: 'relative',
       padding: '100px 36px',
       background: 'linear-gradient(180deg, #1f3028 0%, #182520 100%)',
-      color: '#f2e0cc',
+      color: '#f4ece1',
       overflow: 'hidden',
     }}>
       <div style={{ maxWidth: 1200, margin: '0 auto', position: 'relative' }}>
@@ -37,7 +37,7 @@ export default function CafiBeneficios() {
           <h2 style={{
             fontFamily: 'Cormorant Garamond, serif', fontWeight: 700,
             fontSize: 'clamp(38px, 5vw, 68px)', lineHeight: 1.02,
-            margin: '20px 0 0', color: '#f2e0cc', letterSpacing: '-0.01em',
+            margin: '20px 0 0', color: '#f4ece1', letterSpacing: '-0.01em',
           }}>
             ¿Por qué vender
             <br />
@@ -76,7 +76,7 @@ export default function CafiBeneficios() {
 
               <h3 style={{
                 fontFamily: 'Cormorant Garamond, serif', fontWeight: 600,
-                fontSize: 28, lineHeight: 1.1, margin: 0, color: '#f2e0cc',
+                fontSize: 28, lineHeight: 1.1, margin: 0, color: '#f4ece1',
                 letterSpacing: '-0.005em',
               }}>{b.title}</h3>
 
@@ -97,7 +97,7 @@ export default function CafiBeneficios() {
       </div>
 
       <style>{`
-        .tw-cafi-card:hover { transform: translateY(-6px); border-color: #f2e0cc44 !important; }
+        .tw-cafi-card:hover { transform: translateY(-6px); border-color: #f4ece144 !important; }
         .tw-cafi-card:hover .tw-cafi-underline { transform: scaleX(1) !important; }
         @media (max-width: 1000px) { .tw-cafi-benefits { grid-template-columns: 1fr !important; } }
       `}</style>

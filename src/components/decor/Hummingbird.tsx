@@ -34,8 +34,8 @@ export default function Hummingbird({ size = 96, stroke = '#1f3028', accent = '#
           <g className="tw-bird-body">
             <path d="M86 70 L112 56 L108 64 L114 72 L106 74 L110 84 L100 80 L96 90 L92 80 Z"
               fill={accent} stroke={stroke} strokeWidth="1.4" strokeLinejoin="round" />
-            <ellipse cx="68" cy="68" rx="22" ry="14" fill="#f2e0cc" stroke={stroke} strokeWidth="1.8" />
-            <circle cx="44" cy="58" r="11" fill="#f2e0cc" stroke={stroke} strokeWidth="1.8" />
+            <ellipse cx="68" cy="68" rx="22" ry="14" fill="#f4ece1" stroke={stroke} strokeWidth="1.8" />
+            <circle cx="44" cy="58" r="11" fill="#f4ece1" stroke={stroke} strokeWidth="1.8" />
             <circle cx="40" cy="56" r="1.6" fill={stroke} />
             <path d="M34 60 L8 62" stroke={stroke} strokeWidth="2.2" strokeLinecap="round" />
             <path d="M34 60 L8 62" stroke={accent} strokeWidth="0.8" strokeLinecap="round" />

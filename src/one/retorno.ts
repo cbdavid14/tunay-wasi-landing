@@ -11,11 +11,16 @@ import { esRutaOnboarding } from './onboarding'
 import type { RolONE } from './types'
 
 const K_RETURN = 'tw_return_to'
+const K_CHECKOUT_MAYORISTA = 'tw_checkout_mayorista'
 const CARRITO_KEY = 'one_carrito_items'
 
 function ss(): Storage | null {
   try { return window.sessionStorage } catch { return null }
 }
+
+export function guardarCheckoutMayorista(): void { ss()?.setItem(K_CHECKOUT_MAYORISTA, '1') }
+export function leerCheckoutMayorista(): boolean { return ss()?.getItem(K_CHECKOUT_MAYORISTA) === '1' }
+export function limpiarCheckoutMayorista(): void { ss()?.removeItem(K_CHECKOUT_MAYORISTA) }
 
 /** Solo rutas internas ("/x"), nunca "//host" ni URLs absolutas (evita open redirect). */
 export function esRutaInternaSegura(ruta: string | null | undefined): ruta is string {
@@ -62,20 +67,30 @@ export function hayCarrito(): boolean {
 function portalDeRol(rol: RolONE | null | undefined): string {
   if (rol === 'seller') return '/inicio'
   if (rol === 'admin') return '/admin'
-  return '/portal'
+  if (rol === 'buyer_b2c') return '/consumo/inicio'
+  if (rol === 'buyer_b2b') return '/negocio/inicio'
+  return '/consumo/inicio'
 }
 
 /** ¿Puede este rol ver la ruta de retorno? Si no, se usa su portal. */
 function rutaPermitida(ruta: string, rol: RolONE | null | undefined): boolean {
   const p = ruta.split('?')[0]
   if (p === '/admin' || p.startsWith('/admin/')) return rol === 'admin'
-  if (p === '/inicio' || p === '/portal-caficultores') return rol === 'seller'
-  if (p === '/portal' || p === '/checkout') return rol !== 'seller'
+  if (p === '/inicio' || p === '/portal-caficultores' || p === '/caficultor-portal' || p.startsWith('/mis-lotes') || p.startsWith('/mis-ventas') || p.startsWith('/mis-muestras') || p === '/mi-finca') return rol === 'seller'
+  if (p === '/negocio/inicio' || p.startsWith('/negocio/')) return rol === 'buyer_b2b'
+  if (p === '/consumo/inicio' || p.startsWith('/consumo/')) return rol === 'buyer_b2c'
+  if (p === '/portal' || p === '/checkout') return rol !== 'seller' && rol !== 'buyer_b2b'
   return true
 }
 
 export function destinoTrasAcceso(rol: RolONE | null | undefined, esCuentaNueva: boolean): string {
-  if (hayCarrito() && rol !== 'seller') return '/checkout'
+  const conMayorista = leerCheckoutMayorista()
+  if (hayCarrito()) {
+    if (rol === 'seller') { /* sellers no compran */ }
+    else if (rol === 'buyer_b2b') return '/carrito'           // B2B siempre al carrito (con o sin mayorista)
+    else if (conMayorista && rol === 'buyer_b2c') return '/carrito'  // B2C con mayorista: /carrito muestra el aviso
+    else if (rol === 'buyer_b2c' || rol === 'admin') return '/checkout'
+  }
   const r = leerRetorno()
   if (r && rutaPermitida(r, rol)) return r
   return (esCuentaNueva && rol !== 'seller' && rol !== 'buyer_b2b') ? '/' : portalDeRol(rol)
@@ -95,7 +110,7 @@ export function limpiarConfirmacion(): void { ss()?.removeItem(K_CONFIRMANDO) }
 
 /** Texto del botón de la confirmación según adónde llevará destinoTrasAcceso(). */
 export function textoBotonTrasRegistro(rol: RolONE | null | undefined): string {
-  if (hayCarrito() && rol !== 'seller') return 'Continuar con tu pedido →'
+  if (hayCarrito() && rol !== 'seller' && rol !== 'buyer_b2b') return 'Continuar con tu pedido →'
   const r = leerRetorno()
   if (r && rutaPermitida(r, rol)) return 'Continuar →'
   return 'Ver cafés →'

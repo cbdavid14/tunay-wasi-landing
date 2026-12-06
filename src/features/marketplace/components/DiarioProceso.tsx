@@ -8,7 +8,7 @@ import { fetchProcesoLote, upsertProcesoLote } from '@/features/marketplace/proc
 import type { LoteDoc, ProcesoLoteDoc } from '@/shared/types/marketplace';
 
 const C = {
-  green: '#1f3028', cream: '#f2e0cc', terra: '#c96e4b',
+  green: '#1f3028', cream: '#f4ece1', terra: '#c96e4b',
   sage: '#8faf8a', tan: '#c4b297', brown: '#533b22',
 };
 

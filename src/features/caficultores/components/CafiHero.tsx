@@ -17,7 +17,7 @@ export default function CafiHero() {
       paddingTop: 100,
       paddingBottom: 100,
       background: 'linear-gradient(180deg, #182520 0%, #1f3028 100%)',
-      color: '#f2e0cc',
+      color: '#f4ece1',
       overflow: 'hidden',
     }}>
       <div style={{
@@ -70,7 +70,7 @@ export default function CafiHero() {
             }} />
             <span style={{
               fontFamily: 'Bowlby One SC, sans-serif', fontSize: 11, letterSpacing: '0.28em',
-              color: '#f2e0cc', textTransform: 'uppercase',
+              color: '#f4ece1', textTransform: 'uppercase',
             }}>Lista de espera · Caficultores</span>
           </span>
         </div>
@@ -79,7 +79,7 @@ export default function CafiHero() {
           fontFamily: 'Cormorant Garamond, serif', fontWeight: 700,
           fontSize: 'clamp(40px, 6.5vw, 92px)',
           lineHeight: 0.98, letterSpacing: '-0.015em',
-          margin: 0, color: '#f2e0cc',
+          margin: 0, color: '#f4ece1',
           ...fade(0.15),
         }}>
           Vende tu <span style={{ fontStyle: 'italic', fontWeight: 500, color: '#c96e4b' }}>Café</span>
@@ -96,7 +96,7 @@ export default function CafiHero() {
           ...fade(0.3),
         }}>
           Publica tu lote — café verde, tostado o molido — en el marketplace y conecta directamente
-          con cafeterías y negocios. <strong style={{ color: '#f2e0cc' }}>Tú fijas el precio</strong>.
+          con cafeterías y negocios. <strong style={{ color: '#f4ece1' }}>Tú fijas el precio</strong>.
           Cuando el comprador confirma la entrega, el pago llega a tu cuenta.
           Sin intermediarios. Sin acopiadores.
         </p>
@@ -108,21 +108,21 @@ export default function CafiHero() {
           <a href="#lista" className="tw-cafi-cta" style={{
             fontFamily: 'Montserrat, sans-serif', fontWeight: 600, fontSize: 14,
             letterSpacing: '0.08em', textTransform: 'uppercase',
-            color: '#f2e0cc',
+            color: '#f4ece1',
             background: 'linear-gradient(135deg, #c96e4b 0%, #b85a3a 100%)',
             padding: '20px 32px', borderRadius: 999, textDecoration: 'none',
             boxShadow: '0 18px 40px -16px #c96e4baa, inset 0 1px 0 #ffffff33',
             display: 'inline-flex', alignItems: 'center', gap: 12,
-            border: '1px solid #f2e0cc22',
+            border: '1px solid #f4ece122',
             transition: 'all .3s ease',
           }}>
             Registrar mi Finca <span className="tw-cafi-cta-arrow">→</span>
           </a>
           <a href="#lista" style={{
             fontFamily: 'Montserrat, sans-serif', fontWeight: 500, fontSize: 14,
-            letterSpacing: '0.04em', color: '#f2e0cc',
+            letterSpacing: '0.04em', color: '#f4ece1',
             textDecoration: 'none', padding: '20px 8px',
-            borderBottom: '1px solid #f2e0cc55',
+            borderBottom: '1px solid #f4ece155',
             transition: 'all .3s ease',
           }}>
             Lista de espera abierta

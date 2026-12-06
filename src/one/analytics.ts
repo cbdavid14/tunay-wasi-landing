@@ -26,6 +26,10 @@ export type EventoAnalytics =
   | 'checkout_inicio'          // llegó al paso 1 con sesión activa
   | 'checkout_paso2'           // avanzó a pago
   | 'checkout_confirmado'      // pedido creado en Firestore
+  | 'begin_checkout'           // avanzó de carrito al paso de envío
+  | 'add_shipping_info'        // confirmó modalidad de envío por caficultor
+  | 'add_payment_info'         // seleccionó método de pago en paso 3
+  | 'purchase'                 // pedido confirmado exitosamente
   | 'portal_negocio_visto'     // entró al portal del negocio
   | 'portal_caficultor_visto'  // entró al portal del caficultor
   | 'error_capturado'          // error JS no manejado

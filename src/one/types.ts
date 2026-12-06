@@ -28,7 +28,7 @@ export interface CaficultorONE {
 // ─── PRODUCTO ────────────────────────────────────────────────────────────────
 
 export type ProcesoONE = 'lavado' | 'natural' | 'honey' | 'anaerobico'
-export type StatusProductoONE = 'activo' | 'agotado' | 'pausado'
+export type StatusProductoONE = 'activo' | 'agotado' | 'pausado' | 'en_revision' | 'rechazado' | 'borrador'
 export type PresentacionONE = 'tostado_grano' | 'tostado_molido'
 export type NivelTuesteONE = 'claro' | 'medio' | 'oscuro'
 // tipoCafe — campo Firestore para distinguir café verde (sin tostar) de tostado/molido
@@ -81,6 +81,7 @@ export interface ProductoONE {
   kgReservados: number
 
   status: StatusProductoONE
+  rejectionReason?: string        // Solo presente cuando status === 'rechazado' y fraud:false
   pricingMode?: 'FIXED' | 'NEGOTIABLE'  // NEGOTIABLE habilita flujo de cotización B2B
   formatosDisponibles?: FormatoONE[]    // Presentaciones que ofrece (solo tostado/molido)
   fotos: string[]                 // URLs Firebase Storage (hasta 5)
@@ -136,7 +137,7 @@ export interface PedidoONE {
   subPedidoLetra?: string         // 'A' | 'B' | 'C' | ... — orden dentro del grupo
 
   // Comprador (negocio)
-  negocioId: string               // FK → one_usuarios (rol=negocio)
+  negocioId: string               // FK → one_usuarios (rol=buyer_b2b | buyer_b2c)
   negocioNombre: string
   negocioEmail: string
   negocioTelefono: string
@@ -155,7 +156,7 @@ export interface PedidoONE {
   totalCents: number
 
   // Pago
-  metodoPago: 'yape' | 'transferencia'
+  metodoPago: 'yape' | 'transferencia' | 'niubiz'
   pagoStatus: PagoStatusONE
   voucherUrl?: string
 
@@ -260,6 +261,22 @@ export interface NegocioB2B {
   direcciones?: DireccionEnvioONE[]
 }
 
+export interface CuentaBancariaB2B {
+  banco: string
+  tipoCuenta: 'corriente' | 'ahorros'
+  numeroCuenta: string
+  cci: string
+  titular: string
+  guardadoAt: string
+}
+
+export interface DocsB2B {
+  fichaSunatUrl?: string
+  poderNotarialUrl?: string
+  contratoEscaneadoUrl?: string
+  enviadoAt?: string
+}
+
 export interface EmpresaB2B {
   ruc: string                        // 11 dígitos, validado SUNAT · único en el sistema (REG-02) · fuente única del RUC B2B (no usar negocio.ruc)
   razonSocial: string                // Auto-completado SUNAT
@@ -270,6 +287,9 @@ export interface EmpresaB2B {
   aprobadoAt?: string
   motivoRechazo?: string
   solicitudAt: string                // Fecha de envío de la solicitud
+  cuentaBancaria?: CuentaBancariaB2B
+  docs?: DocsB2B
+  contratoFirmadoAt?: string         // ISO — firma digital del comprador
 }
 
 export interface UsuarioONE {
@@ -371,7 +391,7 @@ export interface CreatePedidoInput {
   nombreLocal: string
   distritoLocal: string
   items: Omit<ItemPedidoONE, 'subtotalCents'>[]
-  metodoPago: 'yape' | 'transferencia'
+  metodoPago: 'yape' | 'transferencia' | 'niubiz'
   direccionEntrega?: string
   agencia?: AgenciaONE
   esKitProveedor: boolean
@@ -407,7 +427,7 @@ export interface CalificacionCaficultor {
   id: string
   pedidoId: string                // FK → one_pedidos (1 calificación por pedido)
   caficultorId: string            // FK → one_usuarios (rol=caficultor)
-  negocioId: string               // FK → one_usuarios (rol=negocio)
+  negocioId: string               // FK → one_usuarios (rol=buyer_b2b | buyer_b2c)
   negocioNombre: string           // Desnormalizado
   nombreLocal: string             // Negocio que califica
   estrellas: 1 | 2 | 3 | 4 | 5
@@ -548,7 +568,7 @@ export interface PreparacionMenu {
 
 export interface MenuONE {
   id: string
-  negocioId: string               // FK → one_usuarios (rol=negocio)
+  negocioId: string               // FK → one_usuarios (rol=buyer_b2b | buyer_b2c)
   nombre: string
   descripcion?: string
   cafesIds: string[]

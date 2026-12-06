@@ -24,7 +24,7 @@ export default function CafiNav() {
       transition: 'all .35s ease',
       background: scrolled || menuOpen ? 'rgba(24, 37, 32, 0.97)' : 'transparent',
       backdropFilter: scrolled || menuOpen ? 'blur(14px)' : 'none',
-      borderBottom: scrolled || menuOpen ? '1px solid #f2e0cc11' : '1px solid transparent',
+      borderBottom: scrolled || menuOpen ? '1px solid #f4ece111' : '1px solid transparent',
     }}>
       <div style={{
         maxWidth: 1320, margin: '0 auto',
@@ -41,7 +41,7 @@ export default function CafiNav() {
           <div style={{ lineHeight: 1 }}>
             <div style={{
               fontFamily: 'Mulish, sans-serif', fontWeight: 700, letterSpacing: '0.06em',
-              color: '#f2e0cc', fontSize: 18,
+              color: '#f4ece1', fontSize: 18,
             }}>Tunay · Wasi</div>
             <div style={{
               fontFamily: 'JetBrains Mono, monospace', fontSize: 9, letterSpacing: '0.28em',
@@ -62,7 +62,7 @@ export default function CafiNav() {
 
           <a href="#lista" onClick={() => setMenuOpen(false)} className="tw-cafi-register-btn" style={{
             fontFamily: 'Montserrat, sans-serif', fontSize: 13, fontWeight: 600,
-            color: '#f2e0cc', textDecoration: 'none', letterSpacing: '0.06em',
+            color: '#f4ece1', textDecoration: 'none', letterSpacing: '0.06em',
             display: 'inline-flex', alignItems: 'center', gap: 10,
             background: 'linear-gradient(135deg, #c96e4b 0%, #b85a3a 100%)',
             padding: '11px 22px', borderRadius: 999,
@@ -70,7 +70,7 @@ export default function CafiNav() {
             transition: 'all .25s ease',
           }}>
             <span style={{
-              width: 6, height: 6, borderRadius: '50%', background: '#f2e0cc',
+              width: 6, height: 6, borderRadius: '50%', background: '#f4ece1',
               animation: 'tw-pulse-dot 2s ease-in-out infinite', flexShrink: 0,
             }} />
             Registrar mi Finca <span className="tw-cafi-register-arrow">→</span>
@@ -83,9 +83,9 @@ export default function CafiNav() {
             aria-label={menuOpen ? 'Cerrar menú' : 'Abrir menú'}
             style={{ background: 'none', border: 'none', cursor: 'pointer', padding: 8, display: 'none', flexDirection: 'column', gap: 5 }}
           >
-            <span style={{ display: 'block', width: 22, height: 2, background: '#f2e0cc', borderRadius: 2, transition: 'all .3s ease', transform: menuOpen ? 'translateY(7px) rotate(45deg)' : 'none' }} />
-            <span style={{ display: 'block', width: 22, height: 2, background: '#f2e0cc', borderRadius: 2, transition: 'all .3s ease', opacity: menuOpen ? 0 : 1 }} />
-            <span style={{ display: 'block', width: 22, height: 2, background: '#f2e0cc', borderRadius: 2, transition: 'all .3s ease', transform: menuOpen ? 'translateY(-7px) rotate(-45deg)' : 'none' }} />
+            <span style={{ display: 'block', width: 22, height: 2, background: '#f4ece1', borderRadius: 2, transition: 'all .3s ease', transform: menuOpen ? 'translateY(7px) rotate(45deg)' : 'none' }} />
+            <span style={{ display: 'block', width: 22, height: 2, background: '#f4ece1', borderRadius: 2, transition: 'all .3s ease', opacity: menuOpen ? 0 : 1 }} />
+            <span style={{ display: 'block', width: 22, height: 2, background: '#f4ece1', borderRadius: 2, transition: 'all .3s ease', transform: menuOpen ? 'translateY(-7px) rotate(-45deg)' : 'none' }} />
           </button>
         </nav>
       </div>
@@ -94,26 +94,26 @@ export default function CafiNav() {
       {menuOpen && (
         <div className="tw-cafi-mobile-panel" style={{
           padding: '20px 36px 28px',
-          borderTop: '1px solid #f2e0cc11',
+          borderTop: '1px solid #f4ece111',
           background: 'rgba(24, 37, 32, 0.97)',
         }}>
           {LINKS.map(([label, href]) => (
             <a key={href} href={href} onClick={() => setMenuOpen(false)} style={{
               fontFamily: 'Cormorant Garamond, serif', fontSize: 22, fontWeight: 600,
-              color: '#f2e0cc', textDecoration: 'none', letterSpacing: '-0.005em',
-              padding: '10px 0', borderBottom: '1px solid #f2e0cc11', display: 'block',
+              color: '#f4ece1', textDecoration: 'none', letterSpacing: '-0.005em',
+              padding: '10px 0', borderBottom: '1px solid #f4ece111', display: 'block',
             }}>{label}</a>
           ))}
           <a href="#lista" onClick={() => setMenuOpen(false)} style={{
             fontFamily: 'Montserrat, sans-serif', fontSize: 14, fontWeight: 700,
-            color: '#f2e0cc', textDecoration: 'none', letterSpacing: '0.06em',
+            color: '#f4ece1', textDecoration: 'none', letterSpacing: '0.06em',
             display: 'inline-flex', alignItems: 'center', gap: 10, marginTop: 20,
             background: 'linear-gradient(135deg, #c96e4b 0%, #b85a3a 100%)',
             padding: '16px 28px', borderRadius: 999,
             boxShadow: '0 8px 24px -8px #c96e4baa',
           }}>
             <span style={{
-              width: 6, height: 6, borderRadius: '50%', background: '#f2e0cc',
+              width: 6, height: 6, borderRadius: '50%', background: '#f4ece1',
               animation: 'tw-pulse-dot 2s ease-in-out infinite', flexShrink: 0,
             }} />
             Registrar mi Finca →
@@ -128,7 +128,7 @@ export default function CafiNav() {
         .tw-logo-hover { animation: tw-logo-hover 4.2s ease-in-out infinite; }
         .tw-logo-hover img { animation: tw-logo-breathe 2.4s ease-in-out infinite; }
         .tw-cafi-navlink::after { content: ''; position: absolute; left: 0; right: 100%; bottom: 0; height: 1px; background: #c96e4b; transition: right .35s ease; }
-        .tw-cafi-navlink:hover { color: #f2e0cc !important; }
+        .tw-cafi-navlink:hover { color: #f4ece1 !important; }
         .tw-cafi-navlink:hover::after { right: 0; }
         .tw-cafi-register-btn:hover { transform: translateY(-2px); box-shadow: 0 14px 32px -10px #c96e4bcc !important; }
         .tw-cafi-register-arrow { display: inline-block; transition: transform .25s ease; }

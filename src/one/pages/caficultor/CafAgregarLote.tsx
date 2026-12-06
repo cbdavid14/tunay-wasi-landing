@@ -1,9 +1,8 @@
 import React, { useState, useRef } from 'react'
 import { CafLayout, useCaficultorContext } from './_shared/CafLayout'
 import { navigate } from '@/router'
-import { db, storage } from '@/shared/firebase'
+import { db } from '@/shared/firebase'
 import { collection, addDoc, serverTimestamp } from 'firebase/firestore'
-import { ref as storageRef, uploadBytes, getDownloadURL } from 'firebase/storage'
 import type { ProcesoONE, StatusProductoONE, TipoCafeONE } from '../../types'
 
 // ─── Constantes ───────────────────────────────────────────────────────────────
@@ -174,15 +173,20 @@ const AgregarLoteForm: React.FC = () => {
 
     setGuardando(true)
     try {
-      // Subir fotos a Storage
+      // Subir fotos a Cloudinary
+      const cloudName = import.meta.env.VITE_CLOUDINARY_CLOUD_NAME as string
+      const uploadPreset = import.meta.env.VITE_CLOUDINARY_UPLOAD_PRESET as string
       const urlsFotos: string[] = []
       for (let i = 0; i < fotos.length; i++) {
         setSubiendo(i + 1)
-        const f = fotos[i]
-        const path = `one_productos/${caficultorId}/${Date.now()}_${i}_${f.file.name}`
-        const snap = await uploadBytes(storageRef(storage, path), f.file)
-        const url = await getDownloadURL(snap.ref)
-        urlsFotos.push(url)
+        const fd = new FormData()
+        fd.append('file', fotos[i].file)
+        fd.append('upload_preset', uploadPreset)
+        fd.append('folder', `one_productos/${caficultorId}`)
+        const res = await fetch(`https://api.cloudinary.com/v1_1/${cloudName}/image/upload`, { method: 'POST', body: fd })
+        if (!res.ok) throw new Error(`Error subiendo foto ${i + 1}`)
+        const data = await res.json() as { secure_url: string }
+        urlsFotos.push(data.secure_url)
       }
       setSubiendo(0)
 
@@ -714,7 +718,7 @@ const AgregarLoteForm: React.FC = () => {
                   opacity: guardando ? .7 : 1,
                 }}
               >
-                {guardando ? (subiendo > 0 ? `Subiendo foto ${subiendo}/${fotosCount}...` : 'Publicando...') : '📦 Publicar lote'}
+                {guardando ? (subiendo > 0 ? `Subiendo foto ${subiendo}/${fotosCount}...` : 'Enviando a revisión...') : '📋 Enviar a revisión'}
               </button>
               {fotosCount < 2
                 ? <div style={{ fontSize: 10, color: 'var(--tw-terra)', textAlign: 'center' }}>⚠ Faltan {2 - fotosCount} fotos obligatorias</div>

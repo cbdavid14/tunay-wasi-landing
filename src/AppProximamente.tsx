@@ -21,13 +21,13 @@ export default function AppProximamente() {
     }}>
       <GrainOverlay />
 
-      <Hummingbird size={120} stroke="#f2e0cc" accent="#c96e4b" />
+      <Hummingbird size={120} stroke="#f4ece1" accent="#c96e4b" />
 
       <h1 style={{
         fontFamily: '"Cormorant Garamond", serif',
         fontSize: 'clamp(2.8rem, 8vw, 5rem)',
         fontWeight: 600,
-        color: '#f2e0cc',
+        color: '#f4ece1',
         margin: '1.5rem 0 0.5rem',
         letterSpacing: '0.04em',
         lineHeight: 1.1,
@@ -65,7 +65,7 @@ export default function AppProximamente() {
           alignItems: 'center',
           gap: '0.6rem',
           background: '#c96e4b',
-          color: '#f2e0cc',
+          color: '#f4ece1',
           fontFamily: 'Montserrat, sans-serif',
           fontWeight: 600,
           fontSize: '0.9rem',

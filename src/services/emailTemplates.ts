@@ -2,7 +2,7 @@
 // Email templates — Tunay Wasi
 //
 // Design tokens (matches landing):
-//   cream    #f2e0cc   card background
+//   cream    #f4ece1   card background
 //   green    #1f3028   outer bg, headings, deep text
 //   terra    #c96e4b   CTAs, accents, borders
 //   sage     #8faf8a   secondary, success states
@@ -28,7 +28,7 @@ function ctaButton(text: string, url: string): string {
   <table width="100%" cellpadding="0" cellspacing="0" border="0" style="margin-top:32px;">
     <tr>
       <td align="center">
-        <a href="${url}" style="display:inline-block;background:#c96e4b;color:#f2e0cc;font-family:'Montserrat',Arial,sans-serif;font-size:12px;font-weight:700;letter-spacing:2px;text-transform:uppercase;text-decoration:none;padding:14px 36px;border-radius:999px;">${text}</a>
+        <a href="${url}" style="display:inline-block;background:#c96e4b;color:#f4ece1;font-family:'Montserrat',Arial,sans-serif;font-size:12px;font-weight:700;letter-spacing:2px;text-transform:uppercase;text-decoration:none;padding:14px 36px;border-radius:999px;">${text}</a>
       </td>
     </tr>
   </table>`
@@ -90,7 +90,7 @@ ${preheader ? `<div style="display:none;font-size:1px;color:#1f3028;line-height:
               </tr>
             </table>
 
-            <h1 style="font-family:'Cormorant Garamond',Georgia,serif;font-size:28px;font-weight:300;letter-spacing:10px;color:#f2e0cc;margin:0 0 8px;text-transform:uppercase;line-height:1;">TUNAY WASI</h1>
+            <h1 style="font-family:'Cormorant Garamond',Georgia,serif;font-size:28px;font-weight:300;letter-spacing:10px;color:#f4ece1;margin:0 0 8px;text-transform:uppercase;line-height:1;">TUNAY WASI</h1>
             <p style="font-family:'Montserrat',Arial,sans-serif;font-size:9px;color:#8faf8a;letter-spacing:3px;margin:0;text-transform:uppercase;">Café de especialidad &middot; Desde el origen</p>
 
             <!-- Bottom ornament -->
@@ -105,7 +105,7 @@ ${preheader ? `<div style="display:none;font-size:1px;color:#1f3028;line-height:
 
         <!-- ── Card ──────────────────────────────────────────── -->
         <tr>
-          <td style="background:#f2e0cc;border-radius:16px;overflow:hidden;">
+          <td style="background:#f4ece1;border-radius:16px;overflow:hidden;">
 
             <!-- Terra accent bar -->
             <table width="100%" cellpadding="0" cellspacing="0" border="0">
@@ -393,7 +393,7 @@ export function emailBienvenidaCaficultorWaitlist(data: {
       <table width="100%" cellpadding="0" cellspacing="0" border="0">
         <tr>
           <td style="padding:0 12px 12px 0;vertical-align:top;width:24px;">
-            <div style="width:22px;height:22px;border-radius:50%;background:#c96e4b;color:#f2e0cc;font-family:'Montserrat',Arial,sans-serif;font-size:10px;font-weight:700;text-align:center;line-height:22px;">1</div>
+            <div style="width:22px;height:22px;border-radius:50%;background:#c96e4b;color:#f4ece1;font-family:'Montserrat',Arial,sans-serif;font-size:10px;font-weight:700;text-align:center;line-height:22px;">1</div>
           </td>
           <td style="padding-bottom:12px;">
             <p style="margin:0;font-family:'Montserrat',Arial,sans-serif;font-size:12px;color:#533b22;line-height:1.6;">Te contactamos para coordinar el <strong style="color:#1f3028;">envío de tu muestra</strong> a Lima</p>
@@ -549,7 +549,7 @@ export function emailPedidoRecibido(data: {
       <table width="100%" cellpadding="0" cellspacing="0" border="0">
         <tr>
           <td style="padding:0 12px 12px 0;vertical-align:top;width:20px;">
-            <div style="width:20px;height:20px;border-radius:50%;background:#c96e4b;color:#f2e0cc;font-family:'Montserrat',Arial,sans-serif;font-size:10px;font-weight:700;text-align:center;line-height:20px;">1</div>
+            <div style="width:20px;height:20px;border-radius:50%;background:#c96e4b;color:#f4ece1;font-family:'Montserrat',Arial,sans-serif;font-size:10px;font-weight:700;text-align:center;line-height:20px;">1</div>
           </td>
           <td style="padding-bottom:12px;">
             <p style="margin:0;font-family:'Montserrat',Arial,sans-serif;font-size:12px;color:#533b22;line-height:1.6;">Verificamos tu comprobante de pago <strong style="color:#1f3028;">(máx. 24 h)</strong></p>

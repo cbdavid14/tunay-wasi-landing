@@ -2,21 +2,24 @@
 /**
  * AppONE.tsx — App principal TunayWasi ONE
  *
- * Rutas (via hash routing simple):
- *   #/                    → CatalogoPublico (público)
- *   #/caficultor/:id      → PerfilCaficultor (público)
- *   #/login               → AuthScreen (único punto de entrada — Google o WhatsApp OTP)
- *   #/checkout            → CheckoutONE (requiere auth)
- *   #/portal              → PortalEmprendedor (requiere auth + rol negocio)
- *   #/inicio   → CafInicio (requiere auth + rol caficultor)
- *   #/mis-lotes           → CafMisLotes
- *   #/mis-pedidos         → CafMisPedidos
- *   #/mis-ofertas         → CafMisOfertas
- *   #/mis-muestras        → CafMisMuestras
- *   #/mi-finca            → CafMiFinca
- *   #/mi-cuenta           → CafMiCuenta
- *   #/mi-configuracion    → CafMiConfiguracion
- *   #/admin               → AdminONE (requiere auth + admin)
+ * Rutas (History API — ver estructura-proyecto.md para lista completa):
+ *   /                     → CatalogoPublicoV2 (público)
+ *   /caficultor/:id       → PerfilCaficultor (público)
+ *   /login                → AuthScreen (único punto de entrada — Google o WhatsApp OTP)
+ *   /carrito              → CheckoutONEv2 paso 1 (carrito — visible a visitantes)
+ *   /checkout             → CheckoutONEv2 pasos 2-4 (requiere auth)
+ *   /portal               → PortalEmprendedor (requiere auth + rol negocio)
+ *   /consumo/*            → PortalEmprendedor B2C (inicio, favoritos, mi-cuenta, mis-pedidos…)
+ *   /negocio/*            → PortalEmprendedor B2B (inicio, mi-empresa, muestras, mis-compras…)
+ *   /inicio               → PortalEmprendedor caficultor (requiere auth + rol seller)
+ *   /mis-lotes            → CafMisLotes
+ *   /mis-pedidos          → CafMisPedidos
+ *   /mis-ofertas          → CafMisOfertas
+ *   /mis-muestras         → CafMisMuestras
+ *   /mi-finca             → CafMiFinca
+ *   /mi-cuenta            → CafMiCuenta
+ *   /mi-configuracion     → CafMiConfiguracion
+ *   /admin                → AdminONE (requiere auth + admin)
  */
 import React, { useState, useEffect, useRef } from 'react'
 import { NavIcon } from '@/shared/NavIcon'
@@ -30,10 +33,10 @@ import type { UsuarioONE, ProductoONE, FormatoONE } from '@/one/types'
 import { calcularPrecioFinal } from '@/one/config'
 import { track, setAnalyticsUser, initAnalytics, setupErrorTracking } from '@/one/analytics'
 import { esRutaOnboarding, EVENTO_PERFIL_ACTUALIZADO, iniciarOnboarding, puertaDeRuta, sellerIncompleto } from '@/one/onboarding'
-import { confirmacionPendiente, destinoTrasAcceso, guardarRetorno, irALogin, limpiarConfirmacion, limpiarRetorno } from '@/one/retorno'
+import { confirmacionPendiente, destinoTrasAcceso, guardarCheckoutMayorista, guardarRetorno, irALogin, limpiarCheckoutMayorista, limpiarConfirmacion, limpiarRetorno } from '@/one/retorno'
 
-import CatalogoPublico from '@/one/components/CatalogoPublico'
-import CheckoutONE from '@/one/components/CheckoutONE'
+import CatalogoPublicoV2 from '@/one/components/CatalogoPublicoV2'
+import CheckoutONEv2, { limpiarCheckoutState } from '@/one/components/CheckoutONEv2'
 import AuthScreen from '@/one/components/AuthScreen'
 import AdminONE from '@/one/components/AdminONE'
 import PortalEmprendedor from '@/one/components/PortalEmprendedor'
@@ -46,13 +49,19 @@ import CafMiFinca from '@/one/pages/caficultor/CafMiFinca'
 import CafMiCuenta from '@/one/pages/caficultor/CafMiCuenta'
 import CafMiConfiguracion from '@/one/pages/caficultor/CafMiConfiguracion'
 import CafAgregarLote from '@/one/pages/caficultor/CafAgregarLote'
+import CafLoteDetalle from '@/one/pages/caficultor/CafLoteDetalle'
 import PortalCaficultor from '@/one/components/PortalCaficultor'
 import ConsumoInicio from '@/one/pages/consumo/ConsumoInicio'
 import ConsumoFavoritos from '@/one/pages/consumo/ConsumoFavoritos'
 import ConsumoMiCuenta from '@/one/pages/consumo/ConsumoMiCuenta'
+import ConsumoPerfilB2C from '@/one/pages/consumo/ConsumoPerfilB2C'
 import ConsumoMisPedidos from '@/one/pages/consumo/ConsumoMisPedidos'
 import NegocioInicio from '@/one/pages/negocio/NegocioInicio'
 import NegocioMiCuenta from '@/one/pages/negocio/NegocioMiCuenta'
+import NegocioMiConfiguracion from '@/one/pages/negocio/NegocioMiConfiguracion'
+import NegocioBellNotificaciones from '@/one/pages/negocio/_shared/NegocioBellNotificaciones'
+import NegocioCuentaDropdown from '@/one/pages/negocio/_shared/NegocioCuentaDropdown'
+import CuentaDropdownGenerico from '@/one/pages/negocio/_shared/CuentaDropdownGenerico'
 import NegocioPedidos from '@/one/pages/negocio/NegocioPedidos'
 import NegocioMuestras from '@/one/pages/negocio/NegocioMuestras'
 import NegocioMisOfertas from '@/one/pages/negocio/NegocioMisOfertas'
@@ -94,7 +103,7 @@ function ModalCaficultor({ id, onClose, onNav }: { id: number; onClose: () => vo
   const idx = CAFICULTORES_DATA.findIndex(x => x.id === id)
   const num = String(idx + 1).padStart(2, '0')
   const total = String(CAFICULTORES_DATA.length).padStart(2, '0')
-  const chipVar: React.CSSProperties = { display: 'inline-block', padding: '3px 10px', borderRadius: 20, fontSize: 11, fontWeight: 700, background: 'rgba(242,224,204,.1)', color: '#f2e0cc', border: '1px solid rgba(242,224,204,.2)' }
+  const chipVar: React.CSSProperties = { display: 'inline-block', padding: '3px 10px', borderRadius: 20, fontSize: 11, fontWeight: 700, background: 'rgba(244,236,225,.1)', color: '#f4ece1', border: '1px solid rgba(244,236,225,.2)' }
   React.useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onClose()
@@ -118,7 +127,7 @@ function ModalCaficultor({ id, onClose, onNav }: { id: number; onClose: () => vo
         </div>
         <div style={{ padding: '24px 20px 36px' }}>
           <div style={{ fontSize: 10, fontWeight: 700, color: '#8faf8a', textTransform: 'uppercase', letterSpacing: '0.12em', marginBottom: 5 }}>{c.region.toUpperCase()} · {c.distrito.toUpperCase()}</div>
-          <div style={{ fontFamily: 'Cormorant Garamond, serif', fontSize: 28, fontWeight: 700, color: '#f2e0cc', lineHeight: 1.1, marginBottom: 7 }}>{c.nombre}</div>
+          <div style={{ fontFamily: 'Cormorant Garamond, serif', fontSize: 28, fontWeight: 700, color: '#f4ece1', lineHeight: 1.1, marginBottom: 7 }}>{c.nombre}</div>
           <div style={{ fontSize: 12, marginBottom: 16, display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' as const }}>
             <em style={{ color: '#c96e4b', fontStyle: 'italic' }}>{c.finca}</em>
             <span style={{ color: '#444' }}>·</span>
@@ -137,7 +146,7 @@ function ModalCaficultor({ id, onClose, onNav }: { id: number; onClose: () => vo
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', border: '1px solid #2a2a2a', borderRadius: 12, overflow: 'hidden', marginBottom: 20 }}>
             {[{ num: c.años, label: 'Años de exp.' }, { num: c.ha, label: 'Ha de cafetal' }].map((s, i) => (
               <div key={i} style={{ padding: '14px 10px', textAlign: 'center', borderRight: '1px solid #2a2a2a' }}>
-                <div style={{ fontFamily: 'Cormorant Garamond, serif', fontSize: 34, fontWeight: 700, color: '#f2e0cc', lineHeight: 1 }}>{s.num}</div>
+                <div style={{ fontFamily: 'Cormorant Garamond, serif', fontSize: 34, fontWeight: 700, color: '#f4ece1', lineHeight: 1 }}>{s.num}</div>
                 <div style={{ fontSize: 8, color: '#888', textTransform: 'uppercase', letterSpacing: '0.1em', marginTop: 3 }}>{s.label}</div>
               </div>
             ))}
@@ -197,7 +206,7 @@ function PaginaCaficultores() {
                 <div style={{ fontSize: 11, color: 'var(--tw-terra)', fontStyle: 'italic', marginBottom: 2 }}>{c.finca}</div>
                 <div style={{ fontSize: 10, color: 'var(--tw-text-muted)', marginBottom: 6 }}>📍 {c.distrito}, {c.region} · {c.altitud} msnm</div>
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>
-                  {c.variedades.map(v => <span key={v} style={{ padding: '2px 8px', borderRadius: 20, fontSize: 9, fontWeight: 700, background: 'rgba(242,224,204,.1)', color: 'var(--tw-text)', border: '1px solid rgba(242,224,204,.2)' }}>{v}</span>)}
+                  {c.variedades.map(v => <span key={v} style={{ padding: '2px 8px', borderRadius: 20, fontSize: 9, fontWeight: 700, background: 'rgba(244,236,225,.1)', color: 'var(--tw-text)', border: '1px solid rgba(244,236,225,.2)' }}>{v}</span>)}
                   {c.procesos.map(p => {
                     const s = PROC_CHIP_STYLE[p] ?? { bg: 'rgba(255,255,255,.1)', color: '#fff', border: '1px solid rgba(255,255,255,.2)' }
                     return <span key={p} style={{ padding: '2px 8px', borderRadius: 20, fontSize: 9, fontWeight: 700, background: s.bg, color: s.color, border: s.border }}>{p}</span>
@@ -253,6 +262,7 @@ function GlobalHeader({
   const inicial = usuarioONE?.nombre ? usuarioONE.nombre[0].toUpperCase() : (usuarioONE ? 'U' : null)
   const esCaficultor = usuarioONE?.rol === 'seller'
   const esAdmin = usuarioONE?.rol === 'admin'
+  const esNegocio = usuarioONE?.rol === 'buyer_b2b'
 
   const navExplorar = [
     { href: '/',             label: 'Catálogo',    icon: <NavIcon name="coffee" /> },
@@ -267,11 +277,11 @@ function GlobalHeader({
     <>
       <header style={{
         position: 'fixed', top: 0, left: 0, right: 0, zIndex: 200,
-        background: 'var(--tw-bg)', borderBottom: '1px solid var(--tw-border)',
+        background: 'var(--tw-header-bg, var(--tw-bg))', borderBottom: '1px solid var(--tw-border)',
         fontFamily: 'Montserrat, sans-serif',
       }}>
         {/* ── Fila principal ── */}
-        <div style={{ height: 52, display: 'flex', alignItems: 'center', padding: '0 12px', gap: 8, minWidth: 0, position: 'relative' }}>
+        <div style={{ height: 52, display: 'flex', alignItems: 'center', padding: '0 12px', gap: 8, minWidth: 0, position: 'relative', maxWidth: 1380, margin: '0 auto', width: '100%', boxSizing: 'border-box' }}>
           {/* Hamburguesa */}
           <button
             onClick={() => setMenuAbierto(o => !o)}
@@ -295,13 +305,12 @@ function GlobalHeader({
             </span>
           </a>
 
-          {/* Barra de búsqueda — solo desktop, posicionada para alinearse con el body del catálogo */}
+          {/* Barca de búsqueda — flex: 1, alineada con maxWidth del catálogo */}
           <input
             className="header-search-catalog"
             placeholder="🔎  Buscar café, variedad, región..."
             style={{
-              position: 'absolute',
-              left: 174, right: 372,
+              flex: 1, minWidth: 0,
               background: 'var(--tw-card)',
               border: '1px solid var(--tw-border)', borderRadius: 8,
               padding: '6px 14px', fontSize: 11, fontFamily: 'Montserrat, sans-serif',
@@ -322,7 +331,7 @@ function GlobalHeader({
                 <div key={t} onClick={() => cambiarTema(t)} style={{
                   width: 14, height: 14, borderRadius: '50%', cursor: 'pointer',
                   border: tema === t ? '2px solid var(--tw-terra)' : '1px solid var(--tw-border)',
-                  background: t === 'cream' ? '#f2e0cc' : t === 'dark' ? '#141414' : '#f5f5f5',
+                  background: t === 'cream' ? '#f4ece1' : t === 'dark' ? '#141414' : '#f5f5f5',
                 }} />
               ))}
             </div>
@@ -339,11 +348,24 @@ function GlobalHeader({
               </div>
             )}
 
-            {/* Avatar */}
+            {/* Bell — todos los roles logueados excepto admin */}
+            {inicial && !esAdmin && <NegocioBellNotificaciones usuarioId={usuarioONE?.uid} />}
+
+            {/* Avatar — B2B: dropdown negocio | caficultor/B2C: dropdown genérico | admin: link */}
             {inicial ? (
+              esNegocio && usuarioONE?.uid ? (
+                <NegocioCuentaDropdown usuarioId={usuarioONE.uid} inicial={inicial} avatarBadge={avatarBadge} />
+              ) : (esCaficultor || usuarioONE?.rol === 'buyer_b2c') && usuarioONE?.uid ? (
+                <CuentaDropdownGenerico
+                  usuarioId={usuarioONE.uid}
+                  inicial={inicial}
+                  rol={esCaficultor ? 'seller' : 'buyer_b2c'}
+                  avatarBadge={avatarBadge}
+                />
+              ) : (
               <a
-                href={esCaficultor ? '/inicio' : esAdmin ? '/admin' : (usuarioONE?.rol === 'buyer_b2c' ? '/consumo/inicio' : '/negocio/inicio')}
-                onClick={(e) => { e.preventDefault(); navigate(esCaficultor ? '/inicio' : esAdmin ? '/admin' : (usuarioONE?.rol === 'buyer_b2c' ? '/consumo/inicio' : '/negocio/inicio')) }}
+                href={esAdmin ? '/admin' : '/'}
+                onClick={(e) => { e.preventDefault(); navigate(esAdmin ? '/admin' : '/') }}
                 style={{ display: 'flex', alignItems: 'center', textDecoration: 'none', position: 'relative' }}
               >
                 <div style={{ width: 28, height: 28, borderRadius: '50%', background: 'var(--tw-terra)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 12, fontWeight: 700, color: '#fff', flexShrink: 0 }}>
@@ -355,9 +377,10 @@ function GlobalHeader({
                   </span>
                 )}
               </a>
+              )
             ) : (
               <>
-                <a href="/login?rol=seller" onClick={e => { e.preventDefault(); irALogin({ rol: 'seller' }) }} className="header-producer-btn" style={{ padding: '5px 8px', borderRadius: 7, border: '1px dashed var(--tw-sage)', background: 'transparent', color: 'var(--tw-sage)', fontSize: 10, fontWeight: 600, textDecoration: 'none', whiteSpace: 'nowrap' }}>
+                <a href="/login?rol=productor" onClick={e => { e.preventDefault(); irALogin({ rol: 'productor' }) }} className="header-producer-btn" style={{ padding: '5px 8px', borderRadius: 7, border: '1px dashed var(--tw-sage)', background: 'transparent', color: 'var(--tw-sage)', fontSize: 10, fontWeight: 600, textDecoration: 'none', whiteSpace: 'nowrap' }}>
                   <span className="header-producer-full">🌱 Soy productor</span>
                   <span className="header-producer-short">🌱 Soy Productor</span>
                 </a>
@@ -399,7 +422,7 @@ function GlobalHeader({
       <nav style={{
         position: 'fixed', top: 'var(--header-h)', left: 0, bottom: 0, zIndex: 199,
         width: 220,
-        background: 'var(--tw-card)',
+        background: 'var(--tw-header-bg, var(--tw-card))',
         borderRight: '1px solid var(--tw-border)',
         transform: menuAbierto ? 'translateX(0)' : 'translateX(-100%)',
         transition: 'transform 0.25s ease',
@@ -604,7 +627,7 @@ function GlobalHeader({
         {/* Footer guest — solo visible cuando no hay sesión */}
         {!usuarioONE && (
           <div style={{ padding: '8px 12px 10px', display: 'flex', flexDirection: 'column', gap: 6, borderTop: '1px solid var(--tw-border)' }}>
-            <a href="/login?rol=seller" onClick={e => { e.preventDefault(); irALogin({ rol: 'seller' }); cerrarMenu() }}
+            <a href="/login?rol=productor" onClick={e => { e.preventDefault(); irALogin({ rol: 'productor' }); cerrarMenu() }}
               style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '8px 10px', borderRadius: 8, border: '1px solid var(--tw-sage)', background: 'rgba(143,175,138,.07)', textDecoration: 'none' }}>
               <div style={{ width: 24, height: 24, borderRadius: 6, background: 'rgba(143,175,138,.2)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 13, flexShrink: 0 }}>🌱</div>
               <div style={{ flex: 1 }}>
@@ -634,7 +657,7 @@ function GlobalHeader({
               <div key={t} onClick={() => { cambiarTema(t); cerrarMenu() }} style={{
                 width: 20, height: 20, borderRadius: '50%', cursor: 'pointer',
                 border: tema === t ? '2px solid var(--tw-terra)' : '1px solid var(--tw-border)',
-                background: t === 'cream' ? '#f2e0cc' : t === 'dark' ? '#141414' : '#f5f5f5',
+                background: t === 'cream' ? '#f4ece1' : t === 'dark' ? '#141414' : '#f5f5f5',
               }} />
             ))}
           </div>
@@ -1028,8 +1051,8 @@ const AppONE: React.FC = () => {
 
   function irAlCarritoPortal() {
     if (esCaficultor) return  // TIPO-02: seller no tiene carrito
-    setPortalTabNeg('carrito')
-    navigate('/portal?tab=carrito')
+    sessionStorage.setItem('tw_carrito_origen', window.location.pathname + window.location.search)
+    navigate('/carrito')
   }
 
   // Persistir carrito en localStorage en cada cambio
@@ -1063,6 +1086,7 @@ const AppONE: React.FC = () => {
   }
 
   const hayCarrito = carritoItems.length > 0
+  const carritoConMayorista = carritoItems.some(i => (i.producto as unknown as { mayorista?: boolean }).mayorista === true)
   const totalCarritoCents = carritoItems.reduce((s, i) => {
     const precio = calcularPrecioFinal(i.producto.precioBaseKgCents, i.formato)
     return s + precio * i.qty
@@ -1084,7 +1108,7 @@ const AppONE: React.FC = () => {
   // CHK-RETORNO-01: excluir /checkout para no limpiar el retorno mientras hay carrito activo
   useEffect(() => {
     const cleanPath = path.split('?')[0]
-    if (user && usuarioONE && !esRutaOnboarding(cleanPath) && cleanPath !== '/checkout') {
+    if (user && usuarioONE && !esRutaOnboarding(cleanPath) && cleanPath !== '/checkout' && cleanPath !== '/carrito') {
       limpiarRetorno(); limpiarConfirmacion()
     }
   }, [path, user, usuarioONE])
@@ -1102,8 +1126,8 @@ const AppONE: React.FC = () => {
         {/* Logo block */}
         <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 0, position: 'relative', zIndex: 1 }}>
           <div style={{ fontSize: 64, marginBottom: 18, lineHeight: 1 }}>☕</div>
-          <div style={{ fontSize: 38, fontFamily: 'Cormorant Garamond, serif', fontWeight: 700, color: '#f2e0cc', letterSpacing: '-0.01em', marginBottom: 8 }}>
-            Tunay <span style={{ color: '#f2e0cc' }}>·</span> <span style={{ color: '#c96e4b' }}>Wasi</span>
+          <div style={{ fontSize: 38, fontFamily: 'Cormorant Garamond, serif', fontWeight: 700, color: '#f4ece1', letterSpacing: '-0.01em', marginBottom: 8 }}>
+            Tunay <span style={{ color: '#f4ece1' }}>·</span> <span style={{ color: '#c96e4b' }}>Wasi</span>
           </div>
           <div style={{ fontSize: 12, color: '#6b6b6b', fontFamily: 'Montserrat, sans-serif', letterSpacing: '0.12em', textTransform: 'uppercase', marginBottom: 48 }}>Del campo a tu negocio</div>
           {/* Dots pulsantes */}
@@ -1125,7 +1149,7 @@ const AppONE: React.FC = () => {
   // ─── Helper: envuelve contenido con el header global ─────────────────────
 
   // Rutas que no muestran el header (fullscreen)
-  const sinHeader = ruta === '/login' || ruta.startsWith('/login') || ruta === '/registro' || ruta === '/para-caficultores' || ruta === '/para-cafeterias' || ruta === '/cafe-verde-peru' || ruta === '/soporte' || ruta === '/docs' || ruta.startsWith('/docs/')
+  const sinHeader = ruta === '/login' || ruta.startsWith('/login') || ruta === '/registro' || ruta === '/para-caficultores' || ruta === '/para-compradores' || ruta === '/cafe-verde-peru' || ruta === '/soporte' || ruta === '/docs' || ruta.startsWith('/docs/')
 
   function withHeader(content: React.ReactNode) {
     if (sinHeader) return <>{content}</>
@@ -1134,12 +1158,7 @@ const AppONE: React.FC = () => {
         <GlobalHeader
           carritoCount={carritoItems.length}
           onIrAlCheckout={() => {
-            if (!user && !isDemo) {
-              // AUTH-06 fix: guardar returnTo='/checkout' igual que el flujo directo de /checkout
-              guardarRetorno('/checkout')
-              navigate('/checkout')
-            }
-            else { irAlCarritoPortal() }
+            navigate('/carrito')
           }}
           usuarioONE={usuarioONE}
           hash={path}
@@ -1181,8 +1200,10 @@ const AppONE: React.FC = () => {
             .header-logo { position: absolute; left: 50%; transform: translateX(-50%); }
           }
         `}</style>
-        <div style={{ paddingTop: 'var(--header-h)' }}>
-          {content}
+        <div style={{ paddingTop: 'var(--header-h)', background: 'var(--tw-bg)', minHeight: '100vh' }}>
+          <div className="tw-page">
+            {content}
+          </div>
           <Footer />
         </div>
       </>
@@ -1229,10 +1250,10 @@ const AppONE: React.FC = () => {
     )
   }
 
-  if (ruta === '/para-cafeterias') {
+  if (ruta === '/para-compradores') {
     return withHeader(
       <>
-        <PageMeta title="Compra café de especialidad al por mayor en Perú — Para cafeterías y negocios" description="Marketplace de café de especialidad peruano para cafeterías, restaurantes y negocios. Compra café verde sin tostar, tostado en grano o molido directamente del caficultor. Envío a Lima y provincias." canonical={`${BASE_URL}/para-cafeterias`} breadcrumb={[{ name: 'Inicio', url: BASE_URL }, { name: 'Para cafeterías', url: `${BASE_URL}/para-cafeterias` }]} />
+        <PageMeta title="Compra café de especialidad al por mayor en Perú — Para compradores y negocios" description="Marketplace de café de especialidad peruano para cafeterías, restaurantes y negocios. Compra café verde sin tostar, tostado en grano o molido directamente del caficultor. Envío a Lima y provincias." canonical={`${BASE_URL}/para-compradores`} breadcrumb={[{ name: 'Inicio', url: BASE_URL }, { name: 'Para compradores', url: `${BASE_URL}/para-compradores` }]} />
         <LandingEmprendedor />
       </>
     )
@@ -1319,7 +1340,7 @@ const AppONE: React.FC = () => {
     }
 
     return withHeader(
-      <CatalogoPublico
+      <CatalogoPublicoV2
         onSeleccionar={(producto, fmt) => agregarAlCarrito(producto, fmt ?? '1kg')}
         isDemo={isDemo}
         embeddedMode={true}
@@ -1347,72 +1368,112 @@ const AppONE: React.FC = () => {
   }
 
   // Limpiar flag de pedido confirmado al salir del checkout
-  if (ruta !== '/checkout') {
+  if (ruta !== '/checkout' && ruta !== '/carrito') {
     sessionStorage.removeItem('one_pedido_confirmado')
   }
 
-  if (ruta === '/checkout') {
-    // CHK-VISITANTE-01: visitante sin ítems → catálogo (no tiene sentido mostrar checkout vacío)
-    if (!user && !isDemo && carritoItems.length === 0) {
-      navigate('/')
-      return null
-    }
-    if (!user && !isDemo) {
-      trackCarritoMeta('login_requerido', { itemCount: carritoItems.length })
-      track('login_requerido', { itemCount: carritoItems.length, pasoDesde: 'checkout' })
-      // CHK-01: guardar /checkout explícitamente antes de redirigir a login
-      guardarRetorno('/checkout')
+  // /carrito — CheckoutONEv2 en paso 1 (carrito visible a visitas también)
+  if (ruta === '/carrito') {
+    // B2C autenticado con lotes mayoristas → no puede comprar, debe crear cuenta B2B
+    if (user && usuarioONE?.rol === 'buyer_b2c' && carritoConMayorista) {
       return withHeader(
-        <div style={{ maxWidth: 420, margin: '40px auto', padding: '0 16px' }}>
-          <div style={{ background: 'var(--tw-card)', border: '1px solid var(--tw-border)', borderRadius: 14, padding: 24 }}>
-            <div style={{ fontSize: 24, marginBottom: 10, textAlign: 'center' }}>🛒</div>
-            <h2 style={{ margin: '0 0 6px', fontSize: 16, fontWeight: 700, color: 'var(--tw-text)', textAlign: 'center', fontFamily: 'Montserrat, sans-serif' }}>Tu carrito ({carritoItems.length})</h2>
-            <p style={{ margin: '0 0 18px', fontSize: 11, color: 'var(--tw-text-muted)', textAlign: 'center' }}>Inicia sesión para completar tu compra. Tu carrito se conserva.</p>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginBottom: 20 }}>
-              {carritoItems.map((linea, i) => (
-                <div key={i} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '8px 12px', borderRadius: 8, background: 'var(--tw-bg)', border: '1px solid var(--tw-border)', fontSize: 11 }}>
-                  <div>
-                    <div style={{ fontWeight: 700, color: 'var(--tw-text)' }}>{linea.producto.nombre}</div>
-                    <div style={{ fontSize: 9, color: 'var(--tw-text-muted)' }}>{linea.formato} · {linea.qty} ud.</div>
-                  </div>
-                  <div style={{ fontWeight: 700, color: 'var(--tw-terra)' }}>S/ {((linea.producto.precioBaseKgCents / 100) * linea.qty).toFixed(2)}</div>
-                </div>
-              ))}
-            </div>
-            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13, fontWeight: 700, color: 'var(--tw-text)', marginBottom: 16, padding: '0 4px' }}>
-              <span>Total</span>
-              <span style={{ color: 'var(--tw-terra)' }}>S/ {(totalCarritoCents / 100).toFixed(2)}</span>
-            </div>
-            <button onClick={() => irALogin()} style={{ width: '100%', padding: 13, borderRadius: 10, border: 'none', background: 'var(--tw-terra)', color: '#fff', fontSize: 13, fontWeight: 700, cursor: 'pointer', fontFamily: 'Montserrat, sans-serif', marginBottom: 8 }}>
-              Iniciar sesión para pagar →
-            </button>
-            <button onClick={() => navigate('/')} style={{ width: '100%', padding: 10, borderRadius: 10, border: '1px solid var(--tw-border)', background: 'transparent', color: 'var(--tw-text-muted)', fontSize: 11, fontWeight: 600, cursor: 'pointer', fontFamily: 'Montserrat, sans-serif' }}>
-              ← Seguir comprando
+        <div style={{ maxWidth: 440, margin: '48px auto', padding: '0 16px', fontFamily: 'Montserrat, sans-serif', textAlign: 'center' }}>
+          <div style={{ fontSize: 48, marginBottom: 12 }}>🌿</div>
+          <div style={{ fontSize: 16, fontWeight: 800, color: 'var(--tw-text)', marginBottom: 8 }}>Tu cuenta actual no permite esta compra</div>
+          <div style={{ fontSize: 11, color: 'var(--tw-text-muted)', lineHeight: 1.7, marginBottom: 16 }}>
+            Tu carrito incluye <strong>lotes mayoristas de café verde</strong>. Solo cuentas <strong>B2B verificadas</strong> pueden adquirirlos.
+          </div>
+          <div style={{ background: 'rgba(232,184,75,.08)', border: '1px solid rgba(232,184,75,.3)', borderRadius: 10, padding: '12px 16px', fontSize: 10, color: '#c9a060', lineHeight: 1.6, marginBottom: 20, textAlign: 'left' }}>
+            Tu sesión actual es <strong>Comprador B2C</strong> (persona). Para comprar lotes mayoristas necesitas una <strong>cuenta Negocio B2B</strong> con RUC y validación de empresa.
+          </div>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+            <a href="/negocio/inicio" style={{ display: 'block', padding: '12px 20px', borderRadius: 11, background: 'var(--tw-terra)', color: '#fff', fontSize: 12, fontWeight: 700, textDecoration: 'none' }}>
+              Crear cuenta B2B →
+            </a>
+            <button onClick={() => navigate('/')} style={{ padding: '10px 0', borderRadius: 9, border: '1px solid var(--tw-border)', background: 'transparent', color: 'var(--tw-text)', fontSize: 11, fontWeight: 600, cursor: 'pointer' }}>
+              Ver otros cafés
             </button>
           </div>
         </div>
       )
     }
+    return withHeader(<CheckoutONEv2
+      key="carrito"
+      items={carritoItems}
+      usuarioId={user?.uid ?? DEMO_USER.uid}
+      usuarioNombre={usuarioONE?.nombre ?? user?.displayName ?? 'Visitante'}
+      usuarioEmail={user?.email ?? ''}
+      usuarioTelefono={usuarioONE?.telefono ?? ''}
+      nombreLocalInicial={usuarioONE?.negocio?.nombreLocal ?? ''}
+      distritoLocalInicial={usuarioONE?.negocio?.distritoLocal ?? ''}
+      isDemo={isDemo}
+      rolUsuario={(usuarioONE?.rol === 'buyer_b2b' ? 'buyer_b2b' : usuarioONE?.rol === 'buyer_b2c' ? 'buyer_b2c' : usuarioONE?.rol === 'seller' ? 'seller' : null) ?? null}
+      estadoAprobacionB2B={usuarioONE?.empresa?.estadoAprobacion ?? null}
+      rucEmpresa={usuarioONE?.empresa?.ruc ?? null}
+      razonSocialEmpresa={usuarioONE?.empresa?.razonSocial ?? null}
+      pasoInicial={1}
+      esVisita={!user && !isDemo}
+      onPasoChange={(paso) => {
+        trackCarritoMeta(`paso${paso}`, { itemCount: carritoItems.length })
+      }}
+      onPedidoConfirmado={() => {
+        track('checkout_confirmado', { itemCount: carritoItems.length, totalCents: totalCarritoCents })
+        sessionStorage.setItem('one_pedido_confirmado', '1')
+        localStorage.removeItem(CARRITO_KEY)
+        localStorage.removeItem(CARRITO_META_KEY)
+        setCarritoItems([])
+        limpiarRetorno()
+        limpiarCheckoutMayorista()
+        limpiarCheckoutState()
+      }}
+      onAbrirLogin={() => {
+        guardarRetorno('/carrito')
+        if (carritoConMayorista) guardarCheckoutMayorista()
+        irALogin()
+      }}
+      onItemsChange={setCarritoItems}
+      onVerDetalle={(item) => {
+        window.history.pushState({ detalleProducto: item.producto }, '', `/?detalle=${encodeURIComponent(item.producto.id)}`)
+        window.dispatchEvent(new PopStateEvent('popstate', { state: { detalleProducto: item.producto } }))
+      }}
+    />)
+  }
+
+  if (ruta === '/checkout') {
+    // CHK-VISITANTE-01: visitante sin ítems → catálogo
+    if (!user && !isDemo && carritoItems.length === 0) {
+      navigate('/')
+      return null
+    }
     trackCarritoMeta('checkout', { itemCount: carritoItems.length })
     track('checkout_inicio', { itemCount: carritoItems.length, totalCents: totalCarritoCents })
     return (hayCarrito || sessionStorage.getItem('one_pedido_confirmado'))
-      ? withHeader(<CheckoutONE
+      ? withHeader(<CheckoutONEv2
+          key="checkout"
           items={carritoItems}
           usuarioId={user?.uid ?? DEMO_USER.uid}
-          usuarioNombre={usuarioONE?.nombre ?? user?.displayName ?? 'Negocio'}
+          usuarioNombre={usuarioONE?.nombre ?? user?.displayName ?? 'Visitante'}
           usuarioEmail={user?.email ?? ''}
           usuarioTelefono={usuarioONE?.telefono ?? ''}
           nombreLocalInicial={usuarioONE?.negocio?.nombreLocal ?? ''}
           distritoLocalInicial={usuarioONE?.negocio?.distritoLocal ?? ''}
           isDemo={isDemo}
-          rolUsuario={(usuarioONE?.rol === 'buyer_b2b' ? 'buyer_b2b' : usuarioONE?.rol === 'buyer_b2c' ? 'buyer_b2c' : null) ?? null}
+          rolUsuario={(usuarioONE?.rol === 'buyer_b2b' ? 'buyer_b2b' : usuarioONE?.rol === 'buyer_b2c' ? 'buyer_b2c' : usuarioONE?.rol === 'seller' ? 'seller' : null) ?? null}
           estadoAprobacionB2B={usuarioONE?.empresa?.estadoAprobacion ?? null}
           rucEmpresa={usuarioONE?.empresa?.ruc ?? null}
           razonSocialEmpresa={usuarioONE?.empresa?.razonSocial ?? null}
+          pasoInicial={2}
+          esVisita={!user && !isDemo}
           onPasoChange={(paso) => {
-            trackCarritoMeta(paso, { itemCount: carritoItems.length })
-            track(paso === 'paso2_pago' ? 'checkout_paso2' : 'checkout_inicio', { itemCount: carritoItems.length })
+            trackCarritoMeta(`paso${paso}`, { itemCount: carritoItems.length })
+            track(paso === 2 ? 'checkout_paso2' : 'checkout_inicio', { itemCount: carritoItems.length })
           }}
+          onAbrirLogin={() => {
+            guardarRetorno('/checkout')
+            if (carritoConMayorista) guardarCheckoutMayorista()
+            irALogin()
+          }}
+          onItemsChange={setCarritoItems}
           onPedidoConfirmado={() => {
             track('checkout_confirmado', { itemCount: carritoItems.length, totalCents: totalCarritoCents })
             sessionStorage.setItem('one_pedido_confirmado', '1')
@@ -1420,9 +1481,10 @@ const AppONE: React.FC = () => {
             localStorage.removeItem(CARRITO_META_KEY)
             setCarritoItems([])
             limpiarRetorno()
+            limpiarCheckoutState()
           }}
         />)
-      : withHeader(<CatalogoPublico
+      : withHeader(<CatalogoPublicoV2
           onSeleccionar={(p, fmt) => { agregarAlCarrito(p, fmt) }}
           onSolicitarCotizacion={usuarioONE?.empresa?.estadoAprobacion === 'APPROVED' ? (p) => setModalCotizProducto(p) : undefined}
           carritoCount={carritoItems.length}
@@ -1454,7 +1516,9 @@ const AppONE: React.FC = () => {
       return withHeader(<ConsumoInicio usuarioId={uid} isDemo={isDemo} currentPath={ruta} />)
     if (ruta === '/consumo/favoritos')
       return withHeader(<ConsumoFavoritos usuarioId={uid} isDemo={isDemo} currentPath={ruta} />)
-    if (ruta === '/consumo/mi-cuenta' || ruta === '/consumo/mi-configuracion')
+    if (ruta === '/consumo/mi-cuenta')
+      return withHeader(<ConsumoPerfilB2C usuarioId={uid} isDemo={isDemo} currentPath={ruta} />)
+    if (ruta === '/consumo/mi-configuracion')
       return withHeader(<ConsumoMiCuenta usuarioId={uid} isDemo={isDemo} currentPath={ruta} />)
     if (ruta === '/consumo/mis-pedidos')
       return withHeader(<ConsumoMisPedidos usuarioId={uid} isDemo={isDemo} currentPath={ruta} />)
@@ -1474,8 +1538,10 @@ const AppONE: React.FC = () => {
 
     if (ruta === '/negocio/inicio')
       return withHeader(<NegocioInicio usuarioId={uid} isDemo={isDemo} currentPath={ruta} />)
-    if (ruta === '/negocio/mi-empresa' || ruta === '/negocio/mi-cuenta' || ruta === '/negocio/mi-configuracion')
+    if (ruta === '/negocio/mi-empresa' || ruta === '/negocio/mi-cuenta')
       return withHeader(<NegocioMiCuenta usuarioId={uid} isDemo={isDemo} currentPath={ruta} />)
+    if (ruta === '/negocio/mi-configuracion')
+      return withHeader(<NegocioMiConfiguracion usuarioId={uid} isDemo={isDemo} />)
     if (ruta === '/negocio/mis-compras')
       return withHeader(<NegocioPedidos usuarioId={uid} isDemo={isDemo} currentPath={ruta} />)
     if (ruta === '/negocio/muestras')
@@ -1503,6 +1569,12 @@ const AppONE: React.FC = () => {
       navigate('/inicio')
       return null
     }
+    // tab=carrito ya no existe — redirigir a la ruta dedicada
+    if (portalTabNeg === 'carrito') {
+      sessionStorage.setItem('tw_carrito_origen', '/portal')
+      navigate('/carrito')
+      return null
+    }
     track('portal_negocio_visto', { rolUsuario: usuarioONE?.rol ?? 'buyer_b2b' })
     return withHeader(
       <PortalEmprendedor
@@ -1515,8 +1587,8 @@ const AppONE: React.FC = () => {
     )
   }
 
-  if (ruta === '/inicio' || ruta === '/portal-caficultores' ||
-      ruta === '/mis-lotes' || ruta === '/mis-lotes/nuevo' || ruta === '/mis-pedidos' || ruta === '/mis-ofertas' ||
+  if (ruta === '/inicio' || ruta === '/portal-caficultores' || ruta === '/caficultor-portal' ||
+      ruta === '/mis-lotes' || ruta === '/mis-lotes/nuevo' || ruta.startsWith('/mis-lotes/') || ruta === '/mis-pedidos' || ruta === '/mis-ofertas' ||
       ruta === '/mis-muestras' || ruta === '/mi-finca' || ruta === '/mi-cuenta' || ruta === '/mi-configuracion') {
     if (!user && !isDemo) { irALogin(); return null }
     if (user && !usuarioONE && !isDemo) {
@@ -1548,6 +1620,11 @@ const AppONE: React.FC = () => {
 
     if (ruta === '/mis-lotes/nuevo')
       return withHeader(<CafAgregarLote caficultorId={caficultorId} isDemo={isDemo} />)
+
+    if (ruta.startsWith('/mis-lotes/') && ruta !== '/mis-lotes/nuevo') {
+      const productoId = ruta.replace('/mis-lotes/', '')
+      return withHeader(<CafLoteDetalle caficultorId={caficultorId} productoId={productoId} isDemo={isDemo} />)
+    }
 
     // Rutas aún en el monolito — tab directo
     const tabPorRuta: Record<string, Parameters<typeof PortalCaficultor>[0]['tab']> = {
@@ -1614,7 +1691,8 @@ const AppONE: React.FC = () => {
         )
       }
       // GAP-F01-09/10: destino único (carrito → returnTo → portal del rol), igual que AuthScreen
-      navigate(destinoTrasAcceso(isAdmin ? 'admin' : usuarioONE?.rol, false))
+      const destino = destinoTrasAcceso(isAdmin ? 'admin' : usuarioONE?.rol, false)
+      navigate(destino)
       return null
     }
     return (
@@ -1622,9 +1700,10 @@ const AppONE: React.FC = () => {
         {meta}
         <AuthScreen
           key="auth"
-          mensajePrevia={hayCarrito ? 'Para continuar con tu pedido, ingresa o crea tu cuenta.' : undefined}
+          mensajePrevia={hayCarrito && carritoConMayorista ? 'Tu carrito incluye lotes mayoristas. Solo puedes registrarte como Negocio B2B.' : hayCarrito ? 'Para continuar con tu pedido, ingresa o crea tu cuenta.' : undefined}
           onSuccess={() => { /* AuthScreen maneja la redirección directamente */ }}
           pasoInicial='inicio'
+          soloRolB2B={carritoConMayorista}
         />
       </>
     )
@@ -1638,7 +1717,7 @@ const AppONE: React.FC = () => {
         description="Marketplace de café de especialidad en Perú. Compra café verde sin tostar, tostado en grano o molido directamente del caficultor peruano. Trazabilidad completa, precio justo, despacho a Lima y provincias."
         canonical={BASE_URL}
       />
-      <CatalogoPublico
+      <CatalogoPublicoV2
         onSeleccionar={(producto, fmt) => { agregarAlCarrito(producto, fmt) }}
         carritoCount={carritoItems.length}
         totalCarritoCents={totalCarritoCents}
@@ -1662,15 +1741,8 @@ const AppONE: React.FC = () => {
           setCotizForm({ kg: '', precioCents: '', plazo: '', mensaje: '' })
         }}
         onIrAlCheckout={() => {
-          if (!user && !isDemo) {
-            trackCarritoMeta('ir_a_login', { itemCount: carritoItems.length })
-            track('checkout_intentado', { itemCount: carritoItems.length, pasoDesde: 'catalogo', totalCents: totalCarritoCents })
-            guardarRetorno('/checkout')
-            irALogin()
-          } else {
-            track('checkout_intentado', { itemCount: carritoItems.length, totalCents: totalCarritoCents })
-            irAlCarritoPortal()
-          }
+          track('checkout_intentado', { itemCount: carritoItems.length, totalCents: totalCarritoCents })
+          navigate('/carrito')
         }}
       />
 

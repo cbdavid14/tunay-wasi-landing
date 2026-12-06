@@ -1,6 +1,7 @@
 import React, { useState } from 'react'
 import type { ProductoONE, FormatoONE } from '../../types'
 import { PROCESO_BADGE, FORMATOS_DETALLE } from './catalogoData'
+import { navigate } from '@/router'
 
 interface Props {
   producto: ProductoONE
@@ -76,6 +77,7 @@ export const DetalleProductoInline: React.FC<Props> = ({
 }) => {
   const [imgIdx, setImgIdx] = useState(0)
   const [cantidadKgVerde, setCantidadKgVerde] = useState(10)
+  const [agregado, setAgregado] = useState(false)
 
   const proc = PROCESO_BADGE[(producto.proceso || '').toLowerCase()] ?? {
     bg: 'var(--tw-card)', color: 'var(--tw-text-muted)', border: 'var(--tw-border)', label: producto.proceso,
@@ -441,9 +443,9 @@ export const DetalleProductoInline: React.FC<Props> = ({
                       <span style={{ fontSize: 9, fontWeight: 700, background: 'rgba(192,128,48,.12)', color: '#d4a800', border: '1px solid rgba(192,128,48,.3)', borderRadius: 4, padding: '2px 7px' }}>PRECIO A NEGOCIAR</span>
                     </div>
                     {/* Precio de referencia — permite al comprador saber por dónde empezar */}
-                    <div style={{ background: 'rgba(242,224,204,.1)', border: '1px solid rgba(242,224,204,.25)', borderRadius: 8, padding: '10px 12px', marginBottom: 12 }}>
+                    <div style={{ background: 'rgba(244,236,225,.1)', border: '1px solid rgba(244,236,225,.25)', borderRadius: 8, padding: '10px 12px', marginBottom: 12 }}>
                       <div style={{ fontSize: 9, color: 'var(--tw-text-muted)', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: 4 }}>Precio de referencia</div>
-                      <div style={{ fontFamily: 'Cormorant Garamond, serif', fontSize: 24, fontWeight: 800, color: '#f2e0cc', lineHeight: 1 }}>S/ {precioKg.toFixed(0)}/kg</div>
+                      <div style={{ fontFamily: 'Cormorant Garamond, serif', fontSize: 24, fontWeight: 800, color: '#f4ece1', lineHeight: 1 }}>S/ {precioKg.toFixed(0)}/kg</div>
                       <div style={{ fontSize: 9, color: 'var(--tw-text-muted)', marginTop: 4 }}>Puedes proponer un precio diferente</div>
                     </div>
                     <div style={{ fontSize: 10, color: 'var(--tw-text-muted)', marginBottom: 14, lineHeight: 1.5 }}>
@@ -577,14 +579,24 @@ export const DetalleProductoInline: React.FC<Props> = ({
                   )
                 ) : (
                   <div style={{ display: 'flex', gap: 8 }}>
-                    <button
-                      onClick={() => { onAgregar(producto, formato as FormatoONE); void kgLabel }}
-                      disabled={producto.status !== 'activo'}
-                      style={{ flex: 1, padding: '12px 16px', borderRadius: 10, border: 'none', background: producto.status !== 'activo' ? 'var(--tw-border)' : 'var(--tw-terra)', color: '#fff', fontSize: 13, fontWeight: 700, cursor: producto.status !== 'activo' ? 'not-allowed' : 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontFamily: 'Montserrat, sans-serif', opacity: producto.status !== 'activo' ? 0.6 : 1 }}
-                    >
-                      <span>{producto.status === 'agotado' ? 'Agotado' : producto.status === 'pausado' ? 'No disponible temporalmente' : 'Agregar al carrito'}</span>
-                      {producto.status === 'activo' && <span style={{ fontWeight: 800 }}>S/ {precioTotal.toFixed(2)}</span>}
-                    </button>
+                    {agregado ? (
+                      <button
+                        onClick={() => navigate('/carrito')}
+                        style={{ flex: 1, padding: '12px 16px', borderRadius: 10, border: 'none', background: 'var(--tw-sage)', color: '#fff', fontSize: 13, fontWeight: 700, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontFamily: 'Montserrat, sans-serif' }}
+                      >
+                        <span>Ir al carrito</span>
+                        <span style={{ fontWeight: 800 }}>→</span>
+                      </button>
+                    ) : (
+                      <button
+                        onClick={() => { onAgregar(producto, formato as FormatoONE); setAgregado(true); void kgLabel }}
+                        disabled={producto.status !== 'activo'}
+                        style={{ flex: 1, padding: '12px 16px', borderRadius: 10, border: 'none', background: producto.status !== 'activo' ? 'var(--tw-border)' : 'var(--tw-terra)', color: '#fff', fontSize: 13, fontWeight: 700, cursor: producto.status !== 'activo' ? 'not-allowed' : 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontFamily: 'Montserrat, sans-serif', opacity: producto.status !== 'activo' ? 0.6 : 1 }}
+                      >
+                        <span>{producto.status === 'agotado' ? 'Agotado' : producto.status === 'pausado' ? 'No disponible temporalmente' : 'Agregar al carrito'}</span>
+                        {producto.status === 'activo' && <span style={{ fontWeight: 800 }}>S/ {precioTotal.toFixed(2)}</span>}
+                      </button>
+                    )}
                     {onToggleFavorito && (
                       <button
                         onClick={() => onToggleFavorito(producto.id, !esFavorito)}

@@ -18,9 +18,9 @@ const FAQS: { q: string; a: ReactNode }[] = [
     q: '¿Cómo funciona el pago?',
     a: (
       <div style={{ ...ans, display: 'flex', flexDirection: 'column', gap: 8 }}>
-        <p style={{ margin: 0 }}>TunayWasi <strong style={{ color: '#f2e0cc' }}>no te compra el café</strong> — somos el marketplace que conecta tu lote con cafeterías y negocios.</p>
+        <p style={{ margin: 0 }}>TunayWasi <strong style={{ color: '#f4ece1' }}>no te compra el café</strong> — somos el marketplace que conecta tu lote con cafeterías y negocios.</p>
         <p style={{ margin: 0 }}>Cuando un negocio confirma su pedido, el pago va directamente a la cuenta escrow de TunayWasi. Cuando el courier registra que el pedido llegó y el comprador acepta la entrega (o pasan 7 días calendario sin reclamo), los fondos se liberan a tu Yape o cuenta bancaria.</p>
-        <p style={{ margin: 0 }}><strong style={{ color: '#f2e0cc' }}>Tú fijas el precio</strong> de tu lote — TunayWasi no te impone tabla de precios ni negocia por ti.</p>
+        <p style={{ margin: 0 }}><strong style={{ color: '#f4ece1' }}>Tú fijas el precio</strong> de tu lote — TunayWasi no te impone tabla de precios ni negocia por ti.</p>
       </div>
     ),
   },
@@ -43,9 +43,9 @@ const FAQS: { q: string; a: ReactNode }[] = [
       <div style={{ ...ans, display: 'flex', flexDirection: 'column', gap: 8 }}>
         <p style={{ margin: 0 }}>Puedes registrarte como caficultor de tres formas:</p>
         <ul style={{ margin: '4px 0 0', paddingLeft: 20, display: 'flex', flexDirection: 'column', gap: 5 }}>
-          <li><strong style={{ color: '#f2e0cc' }}>Solo DNI</strong> — Persona natural. Solo puedes publicar café verde (TYPE_A).</li>
-          <li><strong style={{ color: '#f2e0cc' }}>RUC propio</strong> — Negocio o microempresa. Puedes publicar los tres tipos de café.</li>
-          <li><strong style={{ color: '#f2e0cc' }}>Cooperativa</strong> — La cooperativa emite los comprobantes y gestiona la cuenta.</li>
+          <li><strong style={{ color: '#f4ece1' }}>Solo DNI</strong> — Persona natural. Solo puedes publicar café verde (TYPE_A).</li>
+          <li><strong style={{ color: '#f4ece1' }}>RUC propio</strong> — Negocio o microempresa. Puedes publicar los tres tipos de café.</li>
+          <li><strong style={{ color: '#f4ece1' }}>Cooperativa</strong> — La cooperativa emite los comprobantes y gestiona la cuenta.</li>
         </ul>
         <p style={{ margin: '4px 0 0' }}>No se requiere certificación SCA ni puntaje mínimo para publicar.</p>
       </div>
@@ -103,7 +103,7 @@ export default function CafiFAQ() {
     <section id="faq" style={{
       padding: '100px 36px',
       background: 'linear-gradient(180deg, #182520 0%, #1f3028 100%)',
-      color: '#f2e0cc',
+      color: '#f4ece1',
     }}>
       <div style={{ maxWidth: 880, margin: '0 auto' }}>
         <div style={{ textAlign: 'center', marginBottom: 56 }}>
@@ -114,7 +114,7 @@ export default function CafiFAQ() {
           <h2 style={{
             fontFamily: 'Cormorant Garamond, serif', fontWeight: 700,
             fontSize: 'clamp(38px, 5vw, 68px)', lineHeight: 1.02,
-            margin: '20px 0 0', color: '#f2e0cc', letterSpacing: '-0.01em',
+            margin: '20px 0 0', color: '#f4ece1', letterSpacing: '-0.01em',
           }}>
             Preguntas <span style={{ fontStyle: 'italic', fontWeight: 500, color: '#8faf8a' }}>frecuentes</span>.
           </h2>

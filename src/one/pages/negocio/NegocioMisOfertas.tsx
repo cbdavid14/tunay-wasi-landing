@@ -25,7 +25,7 @@ function estadoCotizacion(c: CotizacionONE): { label: string; color: string } {
 }
 
 const NegocioMisOfertasContent: React.FC = () => {
-  const { usuario, isDemo } = useNegocioContext()
+  const { usuario, isDemo, toast } = useNegocioContext()
   const [cotizaciones, setCotizaciones] = useState<CotizacionONE[]>([])
   const [loading, setLoading] = useState(true)
 
@@ -34,7 +34,7 @@ const NegocioMisOfertasContent: React.FC = () => {
     if (isDemo) { setLoading(false); return }
     fetchCotizacionesNegocio(usuario.uid)
       .then(setCotizaciones)
-      .catch(() => {})
+      .catch((e) => { console.error('[NegocioMisOfertas] Error al cargar ofertas', e); toast('No se pudieron cargar las ofertas', 'error') })
       .finally(() => setLoading(false))
   }, [usuario?.uid, isDemo])
 

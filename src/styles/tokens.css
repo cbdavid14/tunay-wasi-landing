@@ -9,8 +9,9 @@
 :root,
 [data-theme="cream"] {
   /* Backgrounds */
-  --tw-bg:           #f2e0cc;
+  --tw-bg:           #f4ece1;
   --tw-bg-alt:       #ede0cc;
+  --tw-header-bg:    #f4ece1;
   --tw-card:         #fdf6ee;
   --tw-card-hover:   #fff9f4;
   --tw-section-dark: #1f3028;   /* dark sections inside cream theme */
@@ -19,7 +20,7 @@
   --tw-text:         #1f3028;
   --tw-text-muted:   #533b22;
   --tw-text-faint:   #c4b297;
-  --tw-text-inverse: #f2e0cc;
+  --tw-text-inverse: #f4ece1;
 
   /* Brand accents */
   --tw-terra:        #c96e4b;
@@ -61,13 +62,14 @@
 
 /* ── Dark / Black (espresso roast) ─────────────────────────── */
 [data-theme="dark"] {
-  --tw-bg:           #0d0b09;
-  --tw-bg-alt:       #110e0b;
-  --tw-card:         #171411;
-  --tw-card-hover:   #1e1a16;
-  --tw-section-dark: #0a0806;
+  --tw-bg:           #1d3228;
+  --tw-bg-alt:       #162419;
+  --tw-card:         #243d30;
+  --tw-card-hover:   #2a4a39;
+  --tw-section-dark: #0b140f;
+  --tw-header-bg:    #0d0b09;
 
-  --tw-text:         #f2e0cc;
+  --tw-text:         #f4ece1;
   --tw-text-muted:   #c4b297;
   --tw-text-faint:   rgba(196, 178, 151, 0.5);
   --tw-text-inverse: #0d0b09;
@@ -79,8 +81,8 @@
   --tw-sage-d:       #a8c8a3;
   --tw-sage-muted:   rgba(143, 175, 138, 0.15);
 
-  --tw-border:       rgba(242, 224, 204, 0.09);
-  --tw-border-dark:  rgba(242, 224, 204, 0.18);
+  --tw-border:       rgba(244, 236, 225, 0.09);
+  --tw-border-dark:  rgba(244, 236, 225, 0.18);
 
   --tw-success:      #2ecc71;
   --tw-warning:      #f1c40f;
@@ -96,6 +98,7 @@
 [data-theme="white"] {
   --tw-bg:           #f5f5f5;
   --tw-bg-alt:       #efefef;
+  --tw-header-bg:    #f5f5f5;
   --tw-card:         #ffffff;
   --tw-card-hover:   #fafafa;
   --tw-section-dark: #1f3028;
@@ -126,7 +129,7 @@
 }
 
 /* ── Global base styles using tokens ──────────────────────── */
-body {
+html, body {
   background-color: var(--tw-bg);
   color: var(--tw-text);
   transition: background-color 0.3s ease, color 0.3s ease;
@@ -182,6 +185,32 @@ body {
   .tw-navlink { display: none; }
   .tw-cta-btn { display: none; }
   .tw-hamburger { display: flex !important; }
+}
+
+/* ── Centrado global de páginas ────────────────────────────── */
+/* Un solo punto de control: todo el contenido debajo del header queda
+   centrado a 1380px. Los componentes full-bleed (CatalogoV2 .ed-wrap)
+   escapan el padding con margen negativo para llegar a los bordes. */
+:root { --tw-page-px: 24px; }
+@media (max-width: 768px) { :root { --tw-page-px: 16px; } }
+@media (max-width: 480px) { :root { --tw-page-px: 12px; } }
+
+.tw-page {
+  max-width: 1380px;
+  margin-left: auto;
+  margin-right: auto;
+  padding-left: var(--tw-page-px);
+  padding-right: var(--tw-page-px);
+  box-sizing: border-box;
+  width: 100%;
+}
+
+/* CatalogoV2 (.ed-wrap) es full-bleed: ocupa 100vw independiente del contenedor */
+.tw-page > .ed-wrap {
+  margin-left: calc(-50vw + 50%);
+  margin-right: calc(-50vw + 50%);
+  width: 100vw;
+  max-width: none;
 }
 
 /* ── Carousel / grid shared ────────────────────────────────── */

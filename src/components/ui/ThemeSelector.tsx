@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react';
 import { type Theme, setTheme, getStoredTheme } from '@/shared/useTheme';
 
 const THEMES: { id: Theme; label: string; bg: string; dot: string }[] = [
-  { id: 'cream', label: 'Crema',  bg: '#f2e0cc', dot: '#c96e4b' },
+  { id: 'cream', label: 'Crema',  bg: '#f4ece1', dot: '#c96e4b' },
   { id: 'dark',  label: 'Negro',  bg: '#0d0b09', dot: '#8faf8a' },
   { id: 'white', label: 'Blanco', bg: '#f5f5f5', dot: '#1f3028' },
 ];
@@ -94,7 +94,7 @@ export default function ThemeSelector({ variant = 'dots' }: ThemeSelectorProps) 
             fontSize: 11,
             fontWeight: 600,
             letterSpacing: '0.08em',
-            color: t.id === 'dark' ? '#f2e0cc' : '#1f3028',
+            color: t.id === 'dark' ? '#f4ece1' : '#1f3028',
             textTransform: 'uppercase',
           }}>
             {t.label}

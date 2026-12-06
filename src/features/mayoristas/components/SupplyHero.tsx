@@ -31,7 +31,7 @@ export default function SupplyHero() {
       paddingTop: 140,
       paddingBottom: 100,
       background: 'linear-gradient(180deg, #182520 0%, #1f3028 60%, #233a30 100%)',
-      color: '#f2e0cc',
+      color: '#f4ece1',
       overflow: 'hidden',
     }}>
       <div style={{
@@ -69,7 +69,7 @@ export default function SupplyHero() {
 
           <h1 style={{
             fontFamily: 'Cormorant Garamond, serif', fontWeight: 700,
-            color: '#f2e0cc',
+            color: '#f4ece1',
             fontSize: 'clamp(44px, 6.4vw, 96px)',
             lineHeight: 0.96,
             letterSpacing: '-0.015em',
@@ -104,16 +104,16 @@ export default function SupplyHero() {
               padding: '20px 32px', borderRadius: 999, textDecoration: 'none',
               boxShadow: '0 18px 40px -16px #c96e4baa, inset 0 1px 0 #ffffff33',
               display: 'inline-flex', alignItems: 'center', gap: 12,
-              border: '1px solid #f2e0cc22',
+              border: '1px solid #f4ece122',
               transition: 'all .3s ease',
             }}>
               Ver lotes disponibles <span className="tw-sup-hero-arrow">→</span>
             </a>
             <a href="#proceso" style={{
               fontFamily: 'Montserrat, sans-serif', fontWeight: 500, fontSize: 14,
-              letterSpacing: '0.04em', color: '#f2e0cc',
+              letterSpacing: '0.04em', color: '#f4ece1',
               textDecoration: 'none', padding: '20px 8px',
-              borderBottom: '1px solid #f2e0cc55',
+              borderBottom: '1px solid #f4ece155',
               transition: 'all .3s ease',
             }}>
               Cómo trabajamos
@@ -136,7 +136,7 @@ export default function SupplyHero() {
                 }}>0{i + 1}</span>
                 <span style={{
                   fontFamily: 'Cormorant Garamond, serif', fontSize: 22, fontWeight: 600,
-                  color: '#f2e0cc', lineHeight: 1.05,
+                  color: '#f4ece1', lineHeight: 1.05,
                 }}>{k}</span>
                 <span style={{
                   fontFamily: 'Montserrat, sans-serif', fontSize: 12, color: '#c4b297', lineHeight: 1.5,
@@ -151,7 +151,7 @@ export default function SupplyHero() {
           {/* main spec card */}
           <div style={{
             position: 'absolute', top: 30, left: 0, right: 40,
-            background: '#f2e0cc',
+            background: '#f4ece1',
             color: '#1f3028',
             border: '1px solid #533b22',
             padding: '34px 32px 30px',
@@ -202,7 +202,7 @@ export default function SupplyHero() {
             </div>
             <div style={{
               marginTop: 22, padding: '14px 16px',
-              background: '#1f3028', color: '#f2e0cc',
+              background: '#1f3028', color: '#f4ece1',
               display: 'flex', justifyContent: 'space-between', alignItems: 'center',
             }}>
               <span style={{ fontFamily: 'JetBrains Mono, monospace', fontSize: 10, letterSpacing: '0.22em' }}>
@@ -229,7 +229,7 @@ export default function SupplyHero() {
             }}>Notas de Cata</div>
             <div style={{
               fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic',
-              fontSize: 18, color: '#f2e0cc', lineHeight: 1.4,
+              fontSize: 18, color: '#f4ece1', lineHeight: 1.4,
             }}>
               "{heroCard.notasCata}"
             </div>
@@ -250,7 +250,7 @@ export default function SupplyHero() {
           }}>
             <div style={{ textAlign: 'center', lineHeight: 1.1 }}>
               <div style={{ fontFamily: 'Bowlby One SC, sans-serif', fontSize: 9, color: '#c96e4b', letterSpacing: '0.18em' }}>READY</div>
-              <div style={{ fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic', fontSize: 13, color: '#f2e0cc', marginTop: 2 }}>to roast</div>
+              <div style={{ fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic', fontSize: 13, color: '#f4ece1', marginTop: 2 }}>to roast</div>
               <div style={{ fontFamily: 'JetBrains Mono, monospace', fontSize: 7, color: '#8faf8a', marginTop: 3, letterSpacing: '0.18em' }}>LIMA · BCO</div>
             </div>
           </div>

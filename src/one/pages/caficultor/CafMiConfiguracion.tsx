@@ -540,12 +540,12 @@ const Paso1a3: React.FC<Paso1Props> = ({ step, agencias, onGuardar }) => {
           </div>
           <div style={{ marginBottom: 10, paddingBottom: 10, borderBottom: '1px solid #2a2a2a' }}>
             <div style={{ fontSize: 9, color: 'var(--tw-text-muted)', marginBottom: 3 }}>Si pide {gratisDesdeMini} kg (mínimo agencia):</div>
-            <div style={{ fontSize: 13, fontWeight: 700, color: '#f2e0cc' }}>Absorbes S/ 3.00 / kg</div>
+            <div style={{ fontSize: 13, fontWeight: 700, color: '#f4ece1' }}>Absorbes S/ 3.00 / kg</div>
             <div style={{ fontSize: 10, marginTop: 1, color: '#7fbe96' }}>Neto real: S/ {(parseFloat(precio || '0') - 3).toFixed(2)} / kg</div>
           </div>
           <div>
             <div style={{ fontSize: 9, color: 'var(--tw-text-muted)', marginBottom: 3 }}>Si pide {gratisDesdeDom} kg (mínimo domicilio):</div>
-            <div style={{ fontSize: 13, fontWeight: 700, color: '#f2e0cc' }}>Absorbes S/ 1.67 / kg</div>
+            <div style={{ fontSize: 13, fontWeight: 700, color: '#f4ece1' }}>Absorbes S/ 1.67 / kg</div>
             <div style={{ fontSize: 10, marginTop: 1, color: '#f0c060' }}>Neto real: S/ {(parseFloat(precio || '0') - 1.67).toFixed(2)} / kg</div>
           </div>
           <div style={{ fontSize: 9, color: 'var(--tw-text-muted)', marginTop: 10, fontStyle: 'italic', lineHeight: 1.5 }}>

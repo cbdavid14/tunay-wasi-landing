@@ -43,6 +43,8 @@ import type {
   SaveLogisticaInput,
   SolicitudB2B,
   EmpresaB2B,
+  CuentaBancariaB2B,
+  DocsB2B,
   CotizacionONE,
   CreateCotizacionInput,
   ResponderCotizacionInput,
@@ -1024,6 +1026,60 @@ export async function saveLogisticaCaficultor(input: SaveLogisticaInput): Promis
 export async function registrarEmpresaB2B(uid: string, empresa: EmpresaB2B): Promise<void> {
   await updateDoc(doc(db, ONE_COLLECTIONS.USUARIOS, uid), {
     empresa: { ...empresa, solicitudAt: new Date().toISOString() },
+  })
+}
+
+export async function guardarEmpresaB2B(uid: string, ruc: string, razonSocial: string): Promise<void> {
+  const ahora = new Date().toISOString()
+  await setDoc(doc(db, ONE_COLLECTIONS.USUARIOS, uid), {
+    'empresa.ruc': ruc,
+    'empresa.razonSocial': razonSocial,
+    'empresa.estadoAprobacion': 'PENDING_APPROVAL',
+    'empresa.solicitudAt': ahora,
+    'empresa.dirFiscal': '',
+    'empresa.dirEnvio': '',
+  }, { merge: true })
+}
+
+export async function guardarBancoB2B(uid: string, cuenta: Omit<CuentaBancariaB2B, 'guardadoAt'>): Promise<void> {
+  await updateDoc(doc(db, ONE_COLLECTIONS.USUARIOS, uid), {
+    'empresa.cuentaBancaria': { ...cuenta, guardadoAt: new Date().toISOString() },
+  })
+}
+
+export async function subirDocB2B(
+  uid: string,
+  campo: keyof DocsB2B,
+  archivo: File,
+): Promise<string> {
+  const cloudName = import.meta.env.VITE_CLOUDINARY_CLOUD_NAME
+  const uploadPreset = import.meta.env.VITE_CLOUDINARY_UPLOAD_PRESET
+  const fd = new FormData()
+  fd.append('file', archivo)
+  fd.append('upload_preset', uploadPreset)
+  fd.append('folder', 'empresa_docs')
+  const res = await fetch(`https://api.cloudinary.com/v1_1/${cloudName}/image/upload`, {
+    method: 'POST', body: fd,
+  })
+  if (!res.ok) throw new Error('Error al subir documento')
+  const data = await res.json()
+  const url: string = data.secure_url
+  await updateDoc(doc(db, ONE_COLLECTIONS.USUARIOS, uid), {
+    [`empresa.docs.${campo}`]: url,
+  })
+  return url
+}
+
+export async function marcarDocsEnviadosB2B(uid: string): Promise<void> {
+  await updateDoc(doc(db, ONE_COLLECTIONS.USUARIOS, uid), {
+    'empresa.docs.enviadoAt': new Date().toISOString(),
+    'empresa.estadoAprobacion': 'PENDING_APPROVAL',
+  })
+}
+
+export async function firmarContratoB2B(uid: string): Promise<void> {
+  await updateDoc(doc(db, ONE_COLLECTIONS.USUARIOS, uid), {
+    'empresa.contratoFirmadoAt': new Date().toISOString(),
   })
 }
 

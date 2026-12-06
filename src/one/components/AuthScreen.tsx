@@ -23,6 +23,8 @@ interface Props {
   pasoInicial?: Paso
   /** BUG-REG-04: hay sesión con perfil `seller` sin bloque `caficultor` (alta a medias) → completar Finca + Identidad. */
   completarSeller?: boolean
+  /** El carrito tiene lotes mayoristas → solo se permite crear cuenta B2B. */
+  soloRolB2B?: boolean
 }
 
 const GOOGLE_PENDING_KEY = 'one_google_pending_registro'
@@ -67,15 +69,16 @@ function limpiarWaOtpPending() {
   try { sessionStorage.removeItem(WA_OTP_KEY) } catch { /* ok */ }
 }
 
-const AuthScreen: React.FC<Props> = ({ mensajePrevia, pasoInicial = 'inicio', completarSeller = false }) => {
+const AuthScreen: React.FC<Props> = ({ mensajePrevia, pasoInicial = 'inicio', completarSeller = false, soloRolB2B = false }) => {
   // Si hay datos de Google pending en sessionStorage (sobreviven el remount de onAuthStateChanged),
   // restauramos automáticamente el paso de selección de rol
   const googlePendingGuardado = leerGooglePending()
   const waOtpPendingGuardado = leerWaOtpPending()
   // AUTH-11 fix: leer query param ?rol=negocio para pre-seleccionar B2B desde Footer/LandingCafeVerde
   const rolParamB2B = new URLSearchParams(window.location.search).get('rol') === 'negocio'
-  // AUTH-11b: ?rol=seller pre-selecciona caficultor desde Footer
-  const rolParamSeller = new URLSearchParams(window.location.search).get('rol') === 'seller'
+  // AUTH-11b: ?rol=productor (o legado ?rol=seller) pre-selecciona caficultor desde Footer
+  const rolParam = new URLSearchParams(window.location.search).get('rol')
+  const rolParamSeller = rolParam === 'productor' || rolParam === 'seller'
   const pasoRestaurado: Paso = completarSeller ? 'wa_verificado'
     : googlePendingGuardado ? 'seleccion_rol_registro'
     : waOtpPendingGuardado ? 'wa_otp'
@@ -230,7 +233,7 @@ const AuthScreen: React.FC<Props> = ({ mensajePrevia, pasoInicial = 'inicio', co
     padding: '10px 12px', borderRadius: 8,
     border: '1px solid #2a2a2a',
     fontSize: 12, fontFamily: 'Montserrat, sans-serif',
-    color: '#f2e0cc', background: '#1a1a1a',
+    color: '#f4ece1', background: '#1a1a1a',
     outline: 'none', marginBottom: 14,
   }
 
@@ -387,7 +390,7 @@ const AuthScreen: React.FC<Props> = ({ mensajePrevia, pasoInicial = 'inicio', co
       telefono: telefono.trim(),
       empresa: {
         ...(ruc && rucEstado === 'ok' ? { ruc, razonSocial: razonSocial.trim() } : {}),
-        estadoActivacion: 'PENDING_DOCS',
+        estadoAprobacion: 'PENDING_APPROVAL',
         solicitudAt: serverTimestamp(),
       },
       updatedAt: serverTimestamp(),
@@ -478,7 +481,7 @@ const AuthScreen: React.FC<Props> = ({ mensajePrevia, pasoInicial = 'inicio', co
       const { doc, setDoc, serverTimestamp } = await import('firebase/firestore')
       await setDoc(doc(db, 'one_usuarios', uid), {
         telefono: telefono.trim() || '',
-        empresa: { estadoActivacion: 'PENDING_DOCS', solicitudAt: serverTimestamp() },
+        empresa: { estadoAprobacion: 'PENDING_APPROVAL', solicitudAt: serverTimestamp() },
         updatedAt: serverTimestamp(),
       }, { merge: true })
       limpiarGooglePending()
@@ -531,11 +534,11 @@ const AuthScreen: React.FC<Props> = ({ mensajePrevia, pasoInicial = 'inicio', co
     inicio: {
       emoji: '☕',
       title: 'Café peruano\nde origen.',
-      sub: 'Compra directamente al caficultor. Trazabilidad completa, escrow seguro y facturación automática.',
+      sub: 'Compra directamente al caficultor. Trazabilidad completa, pago seguro y facturación automática.',
       bg: heroBg,
       features: [
         { icon: '🌱', title: 'Trazabilidad completa', desc: 'Finca · variedad · cosecha · altitud.' },
-        { icon: '🔒', title: 'Escrow seguro', desc: 'Tu pago liberado solo tras confirmar entrega.' },
+        { icon: '🔒', title: 'Pago seguro', desc: 'Tu pago liberado solo tras confirmar entrega.' },
         { icon: '🧾', title: 'Facturación automática', desc: 'Boleta o factura según tu tipo de cuenta.' },
         { icon: '☕', title: 'Café de especialidad', desc: 'Café verde, tostado y molido.' },
       ],
@@ -595,6 +598,18 @@ const AuthScreen: React.FC<Props> = ({ mensajePrevia, pasoInicial = 'inicio', co
         { icon: '🏢', title: 'Negocio', desc: 'Cafetería, restaurante o empresa. Factura electrónica y precios al por mayor.', accentSage: true },
       ],
     },
+    caficultor: {
+      emoji: '🌱',
+      title: 'Vende tu café\ndirecto al comprador.',
+      sub: 'Publica tus lotes, fija tu precio y llega a compradores B2C y B2B sin intermediarios.',
+      bg: heroBg,
+      features: [
+        { icon: '🌿', title: 'Tu finca, tu trazabilidad', desc: 'Variedad, altitud, proceso y lote.', accentSage: true },
+        { icon: '💰', title: 'Tú pones el precio', desc: 'Sin intermediarios que reduzcan tu margen.', accentSage: true },
+        { icon: '🔒', title: 'Pago seguro', desc: 'Cobras cuando el comprador confirma recepción.' },
+        { icon: '📲', title: 'Registro por WhatsApp', desc: 'Sin contraseñas, verificación rápida.' },
+      ],
+    },
   }
 
   function getHeroKey(): string {
@@ -604,6 +619,7 @@ const AuthScreen: React.FC<Props> = ({ mensajePrevia, pasoInicial = 'inicio', co
     if (paso === 'abriendo_google') return 'abriendo_google'
     if (paso === 'google_loading') return 'google_loading'
     if (paso === 'cargando_cuenta') return 'cargando'
+    if (rolRegistro === 'seller') return 'caficultor'
     return 'inicio'
   }
 
@@ -622,7 +638,7 @@ const AuthScreen: React.FC<Props> = ({ mensajePrevia, pasoInicial = 'inicio', co
         <div style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, background: 'radial-gradient(circle at 30% 40%, rgba(201,110,75,0.15) 0%, transparent 60%), radial-gradient(circle at 70% 70%, rgba(143,175,138,0.1) 0%, transparent 50%)', pointerEvents: 'none' }} />
 
         <div style={{ fontSize: 56, marginBottom: 24, filter: 'drop-shadow(0 4px 12px rgba(201,110,75,0.4))', position: 'relative', zIndex: 1 }}>{cfg.emoji}</div>
-        <h1 style={{ margin: '0 0 10px', fontSize: 28, fontFamily: 'Cormorant Garamond, serif', fontWeight: 700, color: '#f2e0cc', lineHeight: 1.2, position: 'relative', zIndex: 1, whiteSpace: 'pre-line' }}>
+        <h1 style={{ margin: '0 0 10px', fontSize: 28, fontFamily: 'Cormorant Garamond, serif', fontWeight: 700, color: '#f4ece1', lineHeight: 1.2, position: 'relative', zIndex: 1, whiteSpace: 'pre-line' }}>
           {cfg.title}
         </h1>
         <p style={{ margin: '0 0 24px', fontSize: 11, color: '#a09080', lineHeight: 1.7, position: 'relative', zIndex: 1 }}>
@@ -641,7 +657,7 @@ const AuthScreen: React.FC<Props> = ({ mensajePrevia, pasoInicial = 'inicio', co
               }}>
                 <span style={{ fontSize: 14, flexShrink: 0, marginTop: 1 }}>{item.icon}</span>
                 <div>
-                  <div style={{ fontSize: 11, fontWeight: 700, color: '#f2e0cc', marginBottom: 1 }}>{item.title}</div>
+                  <div style={{ fontSize: 11, fontWeight: 700, color: '#f4ece1', marginBottom: 1 }}>{item.title}</div>
                   <div style={{ fontSize: 10, color: '#a09080', lineHeight: 1.4 }}>{item.desc}</div>
                 </div>
               </div>
@@ -678,7 +694,7 @@ const AuthScreen: React.FC<Props> = ({ mensajePrevia, pasoInicial = 'inicio', co
           <div style={{ width: 54, height: 54, borderRadius: '50%', background: '#c96e4b', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 20, fontWeight: 700, color: '#fff', marginBottom: 20, boxShadow: '0 3px 12px rgba(201,110,75,0.5)' }}>
             {nombre ? nombre.trim().charAt(0).toUpperCase() : '?'}
           </div>
-          <div style={{ fontFamily: 'Cormorant Garamond, serif', fontSize: 22, fontWeight: 700, color: '#f2e0cc', marginBottom: 8, textAlign: 'center' }}>Creando tu cuenta…</div>
+          <div style={{ fontFamily: 'Cormorant Garamond, serif', fontSize: 22, fontWeight: 700, color: '#f4ece1', marginBottom: 8, textAlign: 'center' }}>Creando tu cuenta…</div>
           <div style={{ fontSize: 11, color: '#666', textAlign: 'center', marginBottom: 28, lineHeight: 1.5 }}>Configurando tu perfil en TunayWasi</div>
           <div style={{ width: 36, height: 36, borderRadius: '50%', border: '3px solid #2a2a2a', borderTopColor: '#c96e4b', animation: 'spin 0.8s linear infinite' }} />
           <style>{`@keyframes spin { to { transform: rotate(360deg); } }`}</style>
@@ -689,7 +705,7 @@ const AuthScreen: React.FC<Props> = ({ mensajePrevia, pasoInicial = 'inicio', co
       return (
         <div style={{ minHeight: '100vh', background: heroBg, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '48px 28px 32px', fontFamily: 'Montserrat, sans-serif' }}>
           <div style={{ width: 60, height: 60, borderRadius: 14, background: 'linear-gradient(135deg,#4285F4 0%,#34A853 33%,#FBBC05 66%,#EA4335 100%)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 24, fontWeight: 900, color: '#fff', marginBottom: 24, boxShadow: '0 3px 14px rgba(66,133,244,0.4)' }}>G</div>
-          <div style={{ fontSize: 15, fontWeight: 700, color: '#f2e0cc', marginBottom: 8 }}>Abriendo Google…</div>
+          <div style={{ fontSize: 15, fontWeight: 700, color: '#f4ece1', marginBottom: 8 }}>Abriendo Google…</div>
           <div style={{ fontSize: 11, color: '#666', lineHeight: 1.6, maxWidth: 200, textAlign: 'center', marginBottom: 24 }}>Se abrirá una ventana para que selecciones tu cuenta de Google.</div>
           <div style={{ width: 36, height: 36, borderRadius: '50%', border: '3px solid #2a2a2a', borderTopColor: '#4285F4', animation: 'spin 0.9s linear infinite' }} />
           <style>{`@keyframes spin { to { transform: rotate(360deg); } }`}</style>
@@ -701,7 +717,7 @@ const AuthScreen: React.FC<Props> = ({ mensajePrevia, pasoInicial = 'inicio', co
         <div style={{ minHeight: '100vh', background: heroBg, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '48px 28px 32px', fontFamily: 'Montserrat, sans-serif' }}>
           <div style={{ width: 60, height: 60, borderRadius: 14, background: 'linear-gradient(135deg,#4285F4 0%,#34A853 33%,#FBBC05 66%,#EA4335 100%)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 24, fontWeight: 900, color: '#fff', marginBottom: 20, boxShadow: '0 3px 14px rgba(66,133,244,0.4)' }}>G</div>
           <div style={{ width: 40, height: 40, borderRadius: '50%', border: '3px solid #2a2a2a', borderTopColor: '#4285F4', animation: 'spin 0.9s linear infinite', marginBottom: 20 }} />
-          <div style={{ fontSize: 15, fontWeight: 700, color: '#f2e0cc', marginBottom: 6 }}>Verificando…</div>
+          <div style={{ fontSize: 15, fontWeight: 700, color: '#f4ece1', marginBottom: 6 }}>Verificando…</div>
           <div style={{ fontSize: 10, color: '#666', lineHeight: 1.6, maxWidth: 200, textAlign: 'center' }}>Tu cuenta de Google fue confirmada. Preparando tu perfil.</div>
           <div style={{ display: 'flex', gap: 5, marginTop: 20 }}>
             {['#4285F4','#34A853','#FBBC05','#EA4335'].map((c, i) => (
@@ -716,19 +732,19 @@ const AuthScreen: React.FC<Props> = ({ mensajePrevia, pasoInicial = 'inicio', co
       )
     }
     return (
-      <div style={{ minHeight: '100vh', background: heroBg, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'space-between', padding: '48px 28px 32px', fontFamily: 'Montserrat, sans-serif' }}>
+      <div style={{ minHeight: '100vh', background: 'var(--tw-bg)', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'flex-start', padding: '48px 28px 32px', fontFamily: 'Montserrat, sans-serif', overflowY: 'auto' }}>
         {/* Logo — tercio superior */}
-        <div style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', textAlign: 'center' }}>
+        <div style={{ width: '100%', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', textAlign: 'center', marginBottom: 24 }}>
           <div style={{ fontSize: 48, marginBottom: 14, filter: 'drop-shadow(0 4px 16px rgba(201,110,75,0.6))' }}>☕</div>
-          <div style={{ fontFamily: 'Cormorant Garamond, serif', fontSize: 32, fontWeight: 700, color: '#f2e0cc', marginBottom: 5, letterSpacing: '0.03em' }}>Tunay <span style={{ color: '#f2e0cc' }}>·</span> <span style={{ color: '#c96e4b' }}>Wasi</span></div>
-          <div style={{ fontSize: 9, color: '#9e7d60', letterSpacing: '0.14em', textTransform: 'uppercase', marginBottom: 16 }}>El café peruano, directo al productor</div>
+          <div style={{ fontFamily: 'Cormorant Garamond, serif', fontSize: 32, fontWeight: 700, color: 'var(--tw-text)', marginBottom: 5, letterSpacing: '0.03em' }}>Tunay <span>·</span> <span style={{ color: '#c96e4b' }}>Wasi</span></div>
+          <div style={{ fontSize: 9, color: 'var(--tw-text-muted)', letterSpacing: '0.14em', textTransform: 'uppercase', marginBottom: 16 }}>El café peruano, directo al productor</div>
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', justifyContent: 'center' }}>
             <div style={{ display: 'inline-flex', alignItems: 'center', gap: 5, padding: '5px 11px', borderRadius: 20, border: '1px solid rgba(201,110,75,.35)', background: 'rgba(201,110,75,.08)', fontSize: 9, fontWeight: 600, color: '#c9906a', fontFamily: 'Montserrat, sans-serif' }}>☕ Verde y tostado</div>
             <div style={{ display: 'inline-flex', alignItems: 'center', gap: 5, padding: '5px 11px', borderRadius: 20, border: '1px solid rgba(143,175,138,.35)', background: 'rgba(143,175,138,.08)', fontSize: 9, fontWeight: 600, color: '#8faf8a', fontFamily: 'Montserrat, sans-serif' }}>🌿 Productores verificados</div>
           </div>
           {mensajePrevia && (
             <div style={{ marginTop: 20, background: 'rgba(201,110,75,0.15)', border: '1px solid rgba(201,110,75,0.3)', borderRadius: 10, padding: '12px 16px', maxWidth: 320 }}>
-              <p style={{ margin: 0, fontSize: 13, color: '#f2e0cc', lineHeight: 1.5 }}>{mensajePrevia}</p>
+              <p style={{ margin: 0, fontSize: 13, color: 'var(--tw-text)', lineHeight: 1.5 }}>{mensajePrevia}</p>
             </div>
           )}
           {error && <p style={{ marginTop: 16, color: '#f87171', fontSize: 13 }}>{error}</p>}
@@ -737,7 +753,7 @@ const AuthScreen: React.FC<Props> = ({ mensajePrevia, pasoInicial = 'inicio', co
         {/* Acciones — zona del pulgar */}
         <div style={{ width: '100%', display: 'flex', flexDirection: 'column', gap: 10 }}>
           {paso === 'cargando' ? (
-            <p style={{ textAlign: 'center', color: 'rgba(245,237,226,0.5)', fontSize: 14 }}>Cargando...</p>
+            <p style={{ textAlign: 'center', color: 'var(--tw-text-muted)', fontSize: 14 }}>Cargando...</p>
           ) : (
             <>
               <button onClick={handleGoogle} style={{
@@ -752,9 +768,9 @@ const AuthScreen: React.FC<Props> = ({ mensajePrevia, pasoInicial = 'inicio', co
               </button>
 
               <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                <div style={{ flex: 1, height: 1, background: 'rgba(242,224,204,0.15)' }} />
-                <span style={{ fontSize: 9, color: '#666', fontWeight: 600 }}>O</span>
-                <div style={{ flex: 1, height: 1, background: 'rgba(242,224,204,0.15)' }} />
+                <div style={{ flex: 1, height: 1, background: 'var(--tw-border)' }} />
+                <span style={{ fontSize: 9, color: 'var(--tw-text-muted)', fontWeight: 600 }}>O</span>
+                <div style={{ flex: 1, height: 1, background: 'var(--tw-border)' }} />
               </div>
 
               <button onClick={() => { setError(null); setPaso('wa_login') }} style={{
@@ -769,7 +785,7 @@ const AuthScreen: React.FC<Props> = ({ mensajePrevia, pasoInicial = 'inicio', co
               </button>
             </>
           )}
-          <p style={{ fontSize: 8, color: '#444', textAlign: 'center', lineHeight: 1.6, paddingTop: 2 }}>
+          <p style={{ fontSize: 8, color: 'var(--tw-text-muted)', textAlign: 'center', lineHeight: 1.6, paddingTop: 2 }}>
             Al continuar aceptas los <span style={{ color: '#c96e4b', textDecoration: 'underline', cursor: 'pointer' }}>Términos de Servicio</span> y la <span style={{ color: '#c96e4b', textDecoration: 'underline', cursor: 'pointer' }}>Política de Privacidad</span> de TunayWasi.
           </p>
         </div>
@@ -788,12 +804,15 @@ const AuthScreen: React.FC<Props> = ({ mensajePrevia, pasoInicial = 'inicio', co
         @media (min-width: 768px) {
           .tw-auth-hero { display: flex !important; flex: 0 0 420px; }
         }
+        @media (max-width: 767px) {
+          .tw-auth-panel { padding: 24px 20px !important; justify-content: flex-start !important; }
+        }
         @keyframes spin { to { transform: rotate(360deg); } }
         @keyframes gldot { 0%,80%,100% { transform: scale(0.6); opacity: 0.5; } 40% { transform: scale(1); opacity: 1; } }
       `}</style>
 
       {/* ── Panel derecho — toda la lógica de pasos ── */}
-      <div style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '40px', minHeight: '100vh', overflowY: 'auto' }}>
+      <div className="tw-auth-panel" style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '40px', minHeight: '100vh', overflowY: 'auto' }}>
 
         {/* ── Inicio ── */}
         {paso === 'inicio' && (
@@ -849,12 +868,15 @@ const AuthScreen: React.FC<Props> = ({ mensajePrevia, pasoInicial = 'inicio', co
                 <div style={{ fontSize: 8, fontWeight: 700, color: 'var(--tw-terra)', textTransform: 'uppercase', letterSpacing: '0.12em', marginBottom: 5 }}>Primera vez en TunayWasi</div>
               </>}
               <h2 style={{ margin: '0 0 4px', fontSize: 20, fontFamily: 'Cormorant Garamond, serif', fontWeight: 700, color: 'var(--tw-text)' }}>¿Cómo usarás TunayWasi?</h2>
-              <p style={{ margin: 0, fontSize: 10, color: 'var(--tw-text-muted)' }}>Elige cómo quieres usar la plataforma. Puedes ajustarlo después.</p>
+              {soloRolB2B
+                ? <p style={{ margin: 0, fontSize: 10, color: '#c9a060', background: 'rgba(232,184,75,.08)', border: '1px solid rgba(232,184,75,.25)', borderRadius: 7, padding: '6px 10px' }}>Tu carrito incluye lotes mayoristas. Solo puedes registrarte como <strong>Negocio B2B</strong>.</p>
+                : <p style={{ margin: 0, fontSize: 10, color: 'var(--tw-text-muted)' }}>Elige cómo quieres usar la plataforma. Puedes ajustarlo después.</p>
+              }
             </div>
             {error && <p style={{ color: '#f87171', fontSize: 12, marginBottom: 16, padding: '10px 14px', background: 'rgba(248,113,113,0.1)', borderRadius: 8, width: '100%' }}>{error}</p>}
             <div style={{ display: 'flex', flexDirection: 'column', gap: 10, width: '100%' }}>
-              {/* Soy Caficultor / Productor */}
-              <button
+              {/* Soy Caficultor / Productor — oculto en modo soloRolB2B */}
+              {!soloRolB2B && <button
                 onClick={() => {
                   setError(null)
                   setRolRegistro('seller')
@@ -877,9 +899,9 @@ const AuthScreen: React.FC<Props> = ({ mensajePrevia, pasoInicial = 'inicio', co
                   </div>
                 </div>
                 <span style={{ fontSize: 18, color: '#8faf8a', flexShrink: 0 }}>›</span>
-              </button>
-              {/* Compro para mí — B2C */}
-              <button
+              </button>}
+              {/* Compro para mí — B2C — oculto en modo soloRolB2B */}
+              {!soloRolB2B && <button
                 onClick={() => {
                   setError(null)
                   if (googlePendingTipo && pendingUid) {
@@ -902,7 +924,7 @@ const AuthScreen: React.FC<Props> = ({ mensajePrevia, pasoInicial = 'inicio', co
                   </div>
                 </div>
                 <span style={{ fontSize: 18, color: 'var(--tw-terra)', flexShrink: 0 }}>›</span>
-              </button>
+              </button>}
               {/* Compro para mi negocio — B2B */}
               <button
                 onClick={() => {
@@ -915,7 +937,7 @@ const AuthScreen: React.FC<Props> = ({ mensajePrevia, pasoInicial = 'inicio', co
                     setPaso('cuenta_email')
                   }
                 }}
-                style={{ display: 'flex', alignItems: 'flex-start', gap: 14, padding: 16, borderRadius: 12, border: '1px solid rgba(242,224,204,.2)', background: 'rgba(242,224,204,.04)', cursor: 'pointer', textAlign: 'left', fontFamily: 'Montserrat, sans-serif', width: '100%', transition: 'background .15s' }}
+                style={{ display: 'flex', alignItems: 'flex-start', gap: 14, padding: 16, borderRadius: 12, border: '1px solid rgba(244,236,225,.2)', background: 'rgba(244,236,225,.04)', cursor: 'pointer', textAlign: 'left', fontFamily: 'Montserrat, sans-serif', width: '100%', transition: 'background .15s' }}
               >
                 <span style={{ fontSize: 24, flexShrink: 0, marginTop: 1 }}>🏪</span>
                 <div style={{ flex: 1 }}>
@@ -986,7 +1008,7 @@ const AuthScreen: React.FC<Props> = ({ mensajePrevia, pasoInicial = 'inicio', co
                 } else {
                   // WhatsApp OTP — va directo a wa_otp → wa_verificado (sin datos_persona)
                   triggerWaOtp(nombre.trim(), telefono.trim(), rolRegistro,
-                    rolRegistro === 'buyer_b2b' ? { empresa: { estadoActivacion: 'PENDING_DOCS' } } : undefined)
+                    rolRegistro === 'buyer_b2b' ? { empresa: { estadoAprobacion: 'PENDING_APPROVAL' } } : undefined)
                 }
               }}
               style={{ width: '100%', padding: '14px', borderRadius: 10, border: 'none', background: 'var(--tw-terra)', color: '#fff', fontSize: 13, fontWeight: 700, fontFamily: 'Montserrat, sans-serif', cursor: 'pointer', marginTop: 4 }}

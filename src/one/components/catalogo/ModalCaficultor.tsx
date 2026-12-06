@@ -32,7 +32,7 @@ export const ModalCaficultor: React.FC<Props> = ({ caficultorId, onClose }) => {
   }
   const chipVar: React.CSSProperties = {
     display: 'inline-block', padding: '3px 10px', borderRadius: 20, fontSize: 11, fontWeight: 700,
-    background: 'rgba(242,224,204,.1)', color: 'var(--tw-text)', border: '1px solid rgba(242,224,204,.2)',
+    background: 'rgba(244,236,225,.1)', color: 'var(--tw-text)', border: '1px solid rgba(244,236,225,.2)',
   }
 
   return (
@@ -53,7 +53,7 @@ export const ModalCaficultor: React.FC<Props> = ({ caficultorId, onClose }) => {
         {/* Body */}
         <div style={{ padding: '24px 20px 36px' }}>
           <div style={{ fontSize: 10, fontWeight: 700, color: '#8faf8a', textTransform: 'uppercase', letterSpacing: '0.12em', marginBottom: 5 }}>{c.region.toUpperCase()} · {c.distrito.toUpperCase()}</div>
-          <div style={{ fontFamily: 'Cormorant Garamond, serif', fontSize: 28, fontWeight: 700, color: '#f2e0cc', lineHeight: 1.1, marginBottom: 7 }}>{c.nombre}</div>
+          <div style={{ fontFamily: 'Cormorant Garamond, serif', fontSize: 28, fontWeight: 700, color: '#f4ece1', lineHeight: 1.1, marginBottom: 7 }}>{c.nombre}</div>
           <div style={{ fontSize: 12, marginBottom: 16, display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' as const }}>
             <em style={{ color: '#c96e4b', fontStyle: 'italic' }}>{c.finca}</em>
             <span style={{ color: '#333' }}>·</span>
@@ -75,11 +75,11 @@ export const ModalCaficultor: React.FC<Props> = ({ caficultorId, onClose }) => {
           {/* Stats */}
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', border: '1px solid #2a2a2a', borderRadius: 12, overflow: 'hidden', marginBottom: 20 }}>
             <div style={{ padding: '14px 10px', textAlign: 'center', borderRight: '1px solid #2a2a2a' }}>
-              <div style={{ fontFamily: 'Cormorant Garamond, serif', fontSize: 34, fontWeight: 700, color: '#f2e0cc', lineHeight: 1 }}>{c.años}</div>
+              <div style={{ fontFamily: 'Cormorant Garamond, serif', fontSize: 34, fontWeight: 700, color: '#f4ece1', lineHeight: 1 }}>{c.años}</div>
               <div style={{ fontSize: 8, color: '#888', textTransform: 'uppercase', letterSpacing: '0.1em', marginTop: 3 }}>Años de exp.</div>
             </div>
             <div style={{ padding: '14px 10px', textAlign: 'center', borderRight: '1px solid #2a2a2a' }}>
-              <div style={{ fontFamily: 'Cormorant Garamond, serif', fontSize: 34, fontWeight: 700, color: '#f2e0cc', lineHeight: 1 }}>{c.ha}</div>
+              <div style={{ fontFamily: 'Cormorant Garamond, serif', fontSize: 34, fontWeight: 700, color: '#f4ece1', lineHeight: 1 }}>{c.ha}</div>
               <div style={{ fontSize: 8, color: '#888', textTransform: 'uppercase', letterSpacing: '0.1em', marginTop: 3 }}>Ha de cafetal</div>
             </div>
             <div style={{ padding: '14px 10px', textAlign: 'center' }}>

@@ -62,7 +62,7 @@ export const C = {
   card: '#141414',
   cardHover: '#1e1e1e',
   border: '#2a2a2a',
-  cream: '#f2e0cc',
+  cream: '#f4ece1',
   creamMuted: '#c4b297',
   terra: '#c96e4b',
   terraHover: '#b85d3a',

@@ -64,16 +64,16 @@ function SupplyInput({ name, label, type, placeholder, values, setVal, blur, err
         style={{
           width: '100%', boxSizing: 'border-box',
           fontFamily: 'Montserrat, sans-serif', fontSize: 14,
-          color: '#f2e0cc', background: 'transparent',
+          color: '#f4ece1', background: 'transparent',
           border: 'none',
-          borderBottom: `1px solid ${showErr ? '#c96e4b' : (touched[name] && !errors[name] ? '#8faf8a' : '#f2e0cc33')}`,
+          borderBottom: `1px solid ${showErr ? '#c96e4b' : (touched[name] && !errors[name] ? '#8faf8a' : '#f4ece133')}`,
           padding: '12px 0 10px',
           outline: 'none',
           transition: 'border-color .25s ease',
         }}
         onFocus={(e) => { e.target.style.borderBottomColor = '#c96e4b'; }}
         onBlurCapture={(e) => {
-          if (!(touched[name] && !errors[name])) e.target.style.borderBottomColor = '#f2e0cc33';
+          if (!(touched[name] && !errors[name])) e.target.style.borderBottomColor = '#f4ece133';
         }}
       />
     </div>
@@ -103,16 +103,16 @@ function SupplySelect({ name, label, options, values, setVal }: SelectProps) {
           style={{
             width: '100%', boxSizing: 'border-box',
             fontFamily: 'Montserrat, sans-serif', fontSize: 14,
-            color: '#f2e0cc', background: 'transparent',
+            color: '#f4ece1', background: 'transparent',
             border: 'none',
-            borderBottom: '1px solid #f2e0cc33',
+            borderBottom: '1px solid #f4ece133',
             padding: '12px 24px 10px 0',
             outline: 'none', appearance: 'none',
             cursor: 'pointer',
           }}
         >
           {options.map(([v, l]) => (
-            <option key={v} value={v} style={{ background: '#1f3028', color: '#f2e0cc' }}>{l}</option>
+            <option key={v} value={v} style={{ background: '#1f3028', color: '#f4ece1' }}>{l}</option>
           ))}
         </select>
         <span style={{
@@ -154,8 +154,8 @@ function SupplyMultiChips({ label, options, selected, toggle }: MultiChipsProps)
                 fontFamily: 'Montserrat, sans-serif', fontSize: 12, fontWeight: 500,
                 padding: '0 18px', minHeight: 44, borderRadius: 999, cursor: 'pointer',
                 background: on ? '#c96e4b' : 'transparent',
-                color: on ? '#f2e0cc' : '#c4b297',
-                border: `1px solid ${on ? '#c96e4b' : '#f2e0cc33'}`,
+                color: on ? '#f4ece1' : '#c4b297',
+                border: `1px solid ${on ? '#c96e4b' : '#f4ece133'}`,
                 transition: 'background .2s ease, color .2s ease, border-color .2s ease',
                 letterSpacing: '0.03em',
                 display: 'inline-flex', alignItems: 'center', gap: 6,
@@ -164,7 +164,7 @@ function SupplyMultiChips({ label, options, selected, toggle }: MultiChipsProps)
             >
               {on && (
                 <svg width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden="true">
-                  <path d="M2 6l3 3 5-5" stroke="#f2e0cc" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+                  <path d="M2 6l3 3 5-5" stroke="#f4ece1" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
                 </svg>
               )}
               {v}
@@ -260,7 +260,7 @@ export default function SupplyForm() {
 
   return (
     <section id="solicitud" style={{
-      background: '#f2e0cc',
+      background: '#f4ece1',
       color: '#1f3028',
       padding: '100px 36px',
       borderTop: '1px solid #1f302822',
@@ -323,7 +323,7 @@ export default function SupplyForm() {
           }}>
             <div style={{
               width: 30, height: 30, flexShrink: 0,
-              background: '#c96e4b', color: '#f2e0cc',
+              background: '#c96e4b', color: '#f4ece1',
               display: 'flex', alignItems: 'center', justifyContent: 'center',
               fontFamily: 'Cormorant Garamond, serif', fontSize: 18, fontWeight: 700, fontStyle: 'italic',
             }}>!</div>
@@ -339,7 +339,7 @@ export default function SupplyForm() {
 
         {/* RIGHT — form */}
         <form onSubmit={submit} style={{
-          background: '#1f3028', color: '#f2e0cc',
+          background: '#1f3028', color: '#f4ece1',
           padding: 48, borderRadius: 28,
           boxShadow: '0 32px 70px -28px #533b22cc',
           display: 'flex', flexDirection: 'column', gap: 24,
@@ -364,7 +364,7 @@ export default function SupplyForm() {
               }}>✓</div>
               <h3 style={{
                 fontFamily: 'Cormorant Garamond, serif', fontSize: 38, fontWeight: 600,
-                margin: 0, color: '#f2e0cc',
+                margin: 0, color: '#f4ece1',
               }}>Solicitud recibida.</h3>
               <p style={{
                 fontFamily: 'Montserrat, sans-serif', fontSize: 14, color: '#c4b297',
@@ -403,7 +403,7 @@ export default function SupplyForm() {
                     }}>Lote seleccionado</div>
                     <div style={{
                       fontFamily: 'Cormorant Garamond, serif', fontSize: 18, fontWeight: 600,
-                      color: '#f2e0cc', lineHeight: 1.1,
+                      color: '#f4ece1', lineHeight: 1.1,
                     }}>
                       {loteReservado.id} · {loteReservado.variedad}
                     </div>
@@ -475,15 +475,15 @@ export default function SupplyForm() {
                   style={{
                     width: '100%', boxSizing: 'border-box',
                     fontFamily: 'Montserrat, sans-serif', fontSize: 14,
-                    color: '#f2e0cc', background: 'transparent',
+                    color: '#f4ece1', background: 'transparent',
                     border: 'none',
-                    borderBottom: '1px solid #f2e0cc33',
+                    borderBottom: '1px solid #f4ece133',
                     padding: '12px 0 10px',
                     outline: 'none',
                     minHeight: 96, resize: 'vertical', paddingTop: 14,
                   }}
                   onFocus={(e) => { e.target.style.borderBottomColor = '#c96e4b'; }}
-                  onBlur={(e) => { e.target.style.borderBottomColor = '#f2e0cc33'; }}
+                  onBlur={(e) => { e.target.style.borderBottomColor = '#f4ece133'; }}
                 />
               </div>
 
@@ -523,7 +523,7 @@ export default function SupplyForm() {
       </div>
 
       <style>{`
-        .tw-sup-submit:hover:not(:disabled) { background: #f2e0cc !important; }
+        .tw-sup-submit:hover:not(:disabled) { background: #f4ece1 !important; }
         .tw-sup-chip:focus-visible { outline: 2px solid #c96e4b; outline-offset: 2px; }
         @media (max-width: 980px) {
           .tw-sup-form-2col { grid-template-columns: 1fr !important; gap: 56px !important; }

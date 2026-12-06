@@ -1,197 +1,210 @@
 import React, { useState } from 'react'
 import { CafLayout, useCaficultorContext } from './_shared/CafLayout'
-import type { ProductoONE } from '../../types'
+import type { ProductoONE, StatusProductoONE } from '../../types'
 import { navigate } from '@/router'
-import { NavIcon } from '@/shared/NavIcon'
 
-// ─── Helpers de estado ────────────────────────────────────────────────────────
-type FiltroLote = 'todos' | 'publicados' | 'en_revision' | 'vendidos' | 'borradores'
+// ─── Status helpers ───────────────────────────────────────────────────────────
 
-function statusLabel(p: ProductoONE): string {
-  if (p.status === 'agotado') return '🔵 Vendido'
-  if (p.status === 'pausado') return '⚫ Borrador'
-  return '🟢 Publicado'
+type FiltroLote = 'todos' | 'activos' | 'en_revision' | 'pausados' | 'borradores' | 'agotados'
+
+const STATUS_LABEL: Record<StatusProductoONE, string> = {
+  activo:       '● Activo',
+  pausado:      '⏸ Pausado',
+  en_revision:  '⏳ En revisión',
+  rechazado:    '✗ Rechazado',
+  borrador:     '○ Borrador',
+  agotado:      '⬛ Agotado',
 }
 
-function statusClass(p: ProductoONE): React.CSSProperties {
-  if (p.status === 'agotado')
-    return { background: 'rgba(37,113,255,.1)', color: '#5e8fff', border: '1px solid rgba(37,113,255,.25)' }
-  if (p.status === 'pausado')
-    return { background: 'rgba(120,120,120,.1)', color: '#888', border: '1px solid rgba(120,120,120,.2)' }
-  return { background: 'rgba(37,168,85,.1)', color: '#25a855', border: '1px solid rgba(37,168,85,.2)' }
+const STATUS_STYLE: Record<StatusProductoONE, React.CSSProperties> = {
+  activo:      { background: 'rgba(143,175,138,.15)', color: '#8faf8a',  border: '1px solid rgba(143,175,138,.35)' },
+  pausado:     { background: 'rgba(201,110,75,.12)',  color: '#c96e4b',  border: '1px solid rgba(201,110,75,.3)' },
+  en_revision: { background: 'rgba(255,183,77,.12)',  color: '#ca8a04',  border: '1px solid rgba(255,183,77,.35)' },
+  rechazado:   { background: 'rgba(239,68,68,.1)',    color: '#ef4444',  border: '1px solid rgba(239,68,68,.3)' },
+  borrador:    { background: 'rgba(120,120,120,.1)',  color: '#888',     border: '1px solid rgba(120,120,120,.2)' },
+  agotado:     { background: 'rgba(100,100,100,.1)',  color: '#888',     border: '1px solid rgba(100,100,100,.2)' },
+}
+
+const FILTROS: { key: FiltroLote; label: string }[] = [
+  { key: 'todos',       label: 'Todos' },
+  { key: 'activos',     label: 'Activos' },
+  { key: 'en_revision', label: 'En revisión' },
+  { key: 'pausados',    label: 'Pausados' },
+  { key: 'borradores',  label: 'Borradores' },
+  { key: 'agotados',    label: 'Agotados' },
+]
+
+function matchFiltro(p: ProductoONE, f: FiltroLote): boolean {
+  if (f === 'todos')       return true
+  if (f === 'activos')     return p.status === 'activo'
+  if (f === 'en_revision') return p.status === 'en_revision'
+  if (f === 'pausados')    return p.status === 'pausado'
+  if (f === 'borradores')  return p.status === 'borrador'
+  if (f === 'agotados')    return p.status === 'agotado'
+  return true
 }
 
 function precioDisplay(p: ProductoONE): string {
-  const kgCents = p.precioBaseKgCents
-  if (!kgCents) return '—'
-  const qqPrice = Math.round(kgCents * 46 / 100)
-  return `S/. ${qqPrice.toLocaleString()}/qq`
-}
-
-function metaDisplay(p: ProductoONE): string {
-  const qty = p.kgDisponibles ? `${Math.round(p.kgDisponibles / 46)} qq` : '—'
-  const precio = precioDisplay(p)
-  const region = (p as ProductoONE & { caficultorRegion?: string }).caficultorRegion ?? '—'
-  return `${qty} · ${precio} · ${region}`
-}
-
-function productoIco(p: ProductoONE): string {
-  const v = p.variedad?.toLowerCase() ?? ''
-  if (v.includes('geisha') || v.includes('gesha')) return '🌿'
-  if (v.includes('bourbon')) return '☕'
-  return '☕'
+  if (!p.precioBaseKgCents) return '—'
+  return `S/ ${(p.precioBaseKgCents / 100).toFixed(2)}/kg`
 }
 
 // ─── Tarjeta de lote ──────────────────────────────────────────────────────────
-const LoteCard: React.FC<{ producto: ProductoONE; enRevision: boolean }> = ({ producto: p, enRevision }) => {
-  const pillStyle: React.CSSProperties = {
-    padding: '3px 10px', borderRadius: 10, fontSize: 9, fontWeight: 700, whiteSpace: 'nowrap',
-    ...statusClass(p),
+
+const LoteCard: React.FC<{ producto: ProductoONE }> = ({ producto: p }) => {
+  const s = p.status
+
+  const pill: React.CSSProperties = {
+    display: 'inline-flex', alignItems: 'center',
+    padding: '3px 9px', borderRadius: 10,
+    fontSize: 9, fontWeight: 700, whiteSpace: 'nowrap', flexShrink: 0,
+    ...STATUS_STYLE[s],
   }
+
   const actBtn: React.CSSProperties = {
-    padding: '4px 10px', borderRadius: 7, border: '1px solid var(--tw-border)',
-    background: 'transparent', color: 'var(--tw-text)', fontSize: 10, fontWeight: 600,
+    padding: '5px 11px', borderRadius: 7,
+    border: '1px solid var(--tw-border)',
+    background: 'transparent', color: 'var(--tw-text-muted)',
+    fontSize: 10, fontWeight: 700,
     cursor: 'pointer', fontFamily: 'Montserrat, sans-serif', whiteSpace: 'nowrap',
   }
 
+  const handleCardClick = () => navigate(`/mis-lotes/${p.id}`)
+
   return (
-    <div style={{
-      display: 'flex', alignItems: 'center', gap: 12,
-      padding: '12px 14px', background: 'var(--tw-card)',
-      border: '1px solid var(--tw-border)', borderRadius: 12, marginBottom: 8,
-      cursor: 'pointer',
-    }}>
+    <div
+      onClick={handleCardClick}
+      style={{
+        display: 'flex', alignItems: 'center', gap: 12,
+        padding: '12px 14px', background: 'var(--tw-card)',
+        border: `1px solid ${s === 'rechazado' ? 'rgba(239,68,68,.3)' : 'var(--tw-border)'}`,
+        borderRadius: 12, marginBottom: 8, cursor: 'pointer',
+      }}
+    >
+      {/* Icono */}
       <div style={{
-        width: 44, height: 44, borderRadius: 10, background: 'rgba(201,110,75,.1)',
+        width: 44, height: 44, borderRadius: 10,
+        background: s === 'rechazado' ? 'rgba(239,68,68,.07)' : 'rgba(201,110,75,.08)',
         display: 'flex', alignItems: 'center', justifyContent: 'center',
         fontSize: 20, flexShrink: 0,
-      }}>{productoIco(p)}</div>
+        filter: (s === 'agotado' || s === 'pausado') ? 'grayscale(.5)' : undefined,
+      }}>☕</div>
 
+      {/* Info */}
       <div style={{ flex: 1, minWidth: 0 }}>
-        <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--tw-text)', marginBottom: 2 }}>
-          {p.nombre}
+        <div style={{
+          fontSize: 13, fontWeight: 700, marginBottom: 2,
+          color: s === 'agotado' ? 'var(--tw-text-muted)' : 'var(--tw-text)',
+        }}>{p.nombre}</div>
+
+        {/* Rejection reason */}
+        {s === 'rechazado' && p.rejectionReason && (
+          <div style={{ fontSize: 10, color: '#ef4444', marginBottom: 3, fontStyle: 'italic' }}>
+            ✗ "{p.rejectionReason}"
+          </div>
+        )}
+
+        {/* PENDING_REVIEW hint */}
+        {s === 'en_revision' && (
+          <div style={{ fontSize: 10, color: '#ca8a04', marginBottom: 3 }}>
+            Solo lectura · esperando aprobación
+          </div>
+        )}
+
+        <div style={{ fontSize: 11, color: 'var(--tw-text-muted)' }}>
+          {p.kgDisponibles} kg · {precioDisplay(p)}
+          {p.caficultorRegion ? ` · ${p.caficultorRegion}` : ''}
         </div>
-        <div style={{ fontSize: 11, color: 'var(--tw-text-muted)' }}>{metaDisplay(p)}</div>
       </div>
 
-      {/* Acciones */}
-      <div style={{ display: 'flex', gap: 6, flexShrink: 0, alignItems: 'center' }}>
-        {enRevision ? (
-          p.status === 'pausado' && (
-            <button style={actBtn} onClick={e => { e.stopPropagation(); navigate('/mis-lotes/editar') }}>✏️ Preparar</button>
-          )
-        ) : (
+      {/* CTAs */}
+      <div style={{ display: 'flex', gap: 6, flexShrink: 0, alignItems: 'center' }} onClick={e => e.stopPropagation()}>
+        {s === 'activo' && (
           <>
-            {p.status !== 'agotado' && <button style={actBtn}>✏️ Stock</button>}
-            {p.status === 'activo' && <button style={actBtn}>⏸ Pausar</button>}
-            <button style={actBtn}>👁 Ver</button>
+            <button style={actBtn}>⏸ Pausar</button>
+            <button style={{ ...actBtn, color: 'var(--tw-terra)', borderColor: 'rgba(201,110,75,.35)' }}
+              onClick={() => navigate(`/mis-lotes/${p.id}`)}>Gestionar →</button>
+          </>
+        )}
+        {s === 'pausado' && (
+          <>
+            <button style={{ ...actBtn, background: 'var(--tw-terra)', color: '#fff', border: 'none' }}>▶ Reactivar</button>
+            <button style={{ ...actBtn, color: 'var(--tw-terra)', borderColor: 'rgba(201,110,75,.35)' }}
+              onClick={() => navigate(`/mis-lotes/${p.id}`)}>Gestionar →</button>
+          </>
+        )}
+        {s === 'en_revision' && (
+          <button style={{ ...actBtn, color: 'var(--tw-text-muted)' }}
+            onClick={() => navigate(`/mis-lotes/${p.id}`)}>Ver estado →</button>
+        )}
+        {s === 'rechazado' && (
+          <button style={{ ...actBtn, color: '#ef4444', borderColor: 'rgba(239,68,68,.35)' }}
+            onClick={() => navigate('/mis-lotes/nuevo')}>✏️ Editar y corregir →</button>
+        )}
+        {s === 'agotado' && (
+          <button style={{ ...actBtn, color: 'var(--tw-terra)', borderColor: 'rgba(201,110,75,.35)' }}
+            onClick={() => navigate(`/mis-lotes/${p.id}`)}>📦 Actualizar stock →</button>
+        )}
+        {s === 'borrador' && (
+          <>
+            <button style={{ ...actBtn, color: 'var(--tw-terra)', borderColor: 'rgba(201,110,75,.35)' }}
+              onClick={() => navigate('/mis-lotes/nuevo')}>📋 Enviar a revisión</button>
+            <button style={actBtn} onClick={() => navigate('/mis-lotes/nuevo')}>✏️ Editar</button>
           </>
         )}
       </div>
 
-      <span style={pillStyle}>{statusLabel(p)}</span>
+      <span style={pill}>{STATUS_LABEL[s]}</span>
     </div>
   )
 }
 
-// ─── Vista en revisión ────────────────────────────────────────────────────────
-const LotesRevision: React.FC<{ productos: ProductoONE[] }> = ({ productos }) => {
-  const borradores = productos.filter(p => p.status === 'pausado')
+// ─── Vista principal ──────────────────────────────────────────────────────────
 
-  return (
-    <div style={{ maxWidth: 720 }}>
-      {/* Header */}
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16 }}>
-        <h2 style={{ margin: 0, fontSize: 16, fontWeight: 700, color: 'var(--tw-text)', fontFamily: 'Montserrat, sans-serif' }}>
-          Mis Lotes
-        </h2>
-        <button onClick={() => navigate('/mis-lotes/nuevo')} style={{
-          padding: '8px 14px', borderRadius: 9, border: 'none',
-          background: '#25D366', color: '#fff', fontSize: 11, fontWeight: 700,
-          cursor: 'pointer', fontFamily: 'Montserrat, sans-serif',
-        }}>
-          + Crear borrador
-        </button>
-      </div>
-
-      {/* Aviso */}
-      <div style={{
-        display: 'flex', alignItems: 'flex-start', gap: 8,
-        padding: '10px 13px', borderRadius: 9,
-        background: 'rgba(201,110,75,.06)', border: '1px solid rgba(201,110,75,.2)',
-        marginBottom: 16,
-      }}>
-        <span style={{ flexShrink: 0, color: 'var(--tw-terra)' }}><NavIcon name="lock" size={14} /></span>
-        <div style={{ fontSize: 11, color: 'var(--tw-text-muted)', lineHeight: 1.5 }}>
-          Para publicar en el catálogo, primero completa <strong style={{ color: 'var(--tw-text)' }}>Identidad</strong> y obtén aprobación del Admin.
-        </div>
-      </div>
-
-      {/* Lista de borradores */}
-      {borradores.length === 0 ? (
-        <div style={{ padding: '40px 20px', textAlign: 'center', color: 'var(--tw-text-muted)', fontSize: 12 }}>
-          Todavía no tienes borradores.<br />
-          <span
-            style={{ color: 'var(--tw-terra)', cursor: 'pointer', fontWeight: 700 }}
-            onClick={() => navigate('/mis-lotes/nuevo')}
-          >
-            + Crear primer lote
-          </span>
-        </div>
-      ) : (
-        borradores.map(p => <LoteCard key={p.id} producto={p} enRevision={true} />)
-      )}
-    </div>
-  )
-}
-
-// ─── Vista activo ────────────────────────────────────────────────────────────
-const LotesActivo: React.FC<{ productos: ProductoONE[] }> = ({ productos }) => {
+const LotesView: React.FC = () => {
+  const { productos, loading } = useCaficultorContext()
   const [filtro, setFiltro] = useState<FiltroLote>('todos')
 
-  const filtrados = productos.filter(p => {
-    if (filtro === 'publicados')   return p.status === 'activo'
-    if (filtro === 'en_revision')  return false // no hay estado intermedio en el tipo actual
-    if (filtro === 'vendidos')     return p.status === 'agotado'
-    if (filtro === 'borradores')   return p.status === 'pausado'
-    return true
-  })
+  if (loading) {
+    return (
+      <div style={{ minHeight: '50vh', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+        <div style={{ width: 36, height: 36, border: '3px solid var(--tw-terra)', borderTopColor: 'transparent', borderRadius: '50%', animation: 'spin .8s linear infinite' }} />
+        <style>{`@keyframes spin{to{transform:rotate(360deg)}}`}</style>
+      </div>
+    )
+  }
 
-  const filtros: { key: FiltroLote; label: string }[] = [
-    { key: 'todos',       label: 'Todos' },
-    { key: 'publicados',  label: 'Publicados' },
-    { key: 'en_revision', label: 'En revisión' },
-    { key: 'vendidos',    label: 'Vendidos' },
-    { key: 'borradores',  label: 'Borradores' },
-  ]
+  const filtrados = productos.filter(p => matchFiltro(p, filtro))
 
   const tabStyle = (active: boolean): React.CSSProperties => ({
-    padding: '5px 12px', borderRadius: 8, fontSize: 10, fontWeight: 600,
-    cursor: 'pointer', border: 'none', fontFamily: 'Montserrat, sans-serif',
+    padding: '5px 12px', borderRadius: 20, fontSize: 10, fontWeight: 700,
+    cursor: 'pointer', border: `1px solid ${active ? 'var(--tw-terra)' : 'var(--tw-border)'}`,
     background: active ? 'var(--tw-terra)' : 'transparent',
     color: active ? '#fff' : 'var(--tw-text-muted)',
-    transition: 'background .15s, color .15s',
+    fontFamily: 'Montserrat, sans-serif', whiteSpace: 'nowrap', transition: 'all .15s',
   })
 
   return (
-    <div style={{ maxWidth: 720 }}>
+    <div style={{ maxWidth: 740, padding: '20px 16px' }}>
+
       {/* Header */}
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16 }}>
-        <h2 style={{ margin: 0, fontSize: 16, fontWeight: 700, color: 'var(--tw-text)', fontFamily: 'Montserrat, sans-serif' }}>
+        <h2 style={{ margin: 0, fontSize: 16, fontWeight: 800, color: 'var(--tw-text)', fontFamily: 'Montserrat, sans-serif' }}>
           Mis Lotes
         </h2>
         <button onClick={() => navigate('/mis-lotes/nuevo')} style={{
+          display: 'flex', alignItems: 'center', gap: 6,
           padding: '8px 14px', borderRadius: 9, border: 'none',
-          background: '#25D366', color: '#fff', fontSize: 11, fontWeight: 700,
+          background: 'var(--tw-terra)', color: '#fff', fontSize: 11, fontWeight: 700,
           cursor: 'pointer', fontFamily: 'Montserrat, sans-serif',
         }}>
-          + Publicar nuevo lote
+          + Nuevo lote
         </button>
       </div>
 
       {/* Filtros */}
-      <div style={{ display: 'flex', gap: 4, marginBottom: 16, flexWrap: 'wrap' }}>
-        {filtros.map(f => (
+      <div style={{ display: 'flex', gap: 6, marginBottom: 16, flexWrap: 'wrap' }}>
+        {FILTROS.map(f => (
           <button key={f.key} style={tabStyle(filtro === f.key)} onClick={() => setFiltro(f.key)}>
             {f.label}
           </button>
@@ -200,34 +213,26 @@ const LotesActivo: React.FC<{ productos: ProductoONE[] }> = ({ productos }) => {
 
       {/* Lista */}
       {filtrados.length === 0 ? (
-        <div style={{ padding: '40px 20px', textAlign: 'center', color: 'var(--tw-text-muted)', fontSize: 12 }}>
-          No hay lotes con este filtro.
+        <div style={{
+          padding: '48px 20px', textAlign: 'center',
+          color: 'var(--tw-text-muted)', fontSize: 12,
+          background: 'var(--tw-card)', borderRadius: 12,
+          border: '1px solid var(--tw-border)',
+        }}>
+          {filtro === 'todos'
+            ? <>No tienes lotes aún. <span style={{ color: 'var(--tw-terra)', cursor: 'pointer', fontWeight: 700 }} onClick={() => navigate('/mis-lotes/nuevo')}>+ Crear primer lote</span></>
+            : `No hay lotes en "${FILTROS.find(f => f.key === filtro)?.label ?? filtro}".`
+          }
         </div>
       ) : (
-        filtrados.map(p => <LoteCard key={p.id} producto={p} enRevision={false} />)
+        filtrados.map(p => <LoteCard key={p.id} producto={p} />)
       )}
     </div>
   )
 }
 
-// ─── Vista principal ──────────────────────────────────────────────────────────
-const LotesView: React.FC = () => {
-  const { productos, estadoKyc, loading } = useCaficultorContext()
-
-  if (loading) {
-    return (
-      <div style={{ minHeight: '50vh', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-        <div style={{ width: 36, height: 36, border: '3px solid var(--tw-terra)', borderTopColor: 'transparent', borderRadius: '50%', animation: 'spin 0.8s linear infinite' }} />
-        <style>{`@keyframes spin { to { transform: rotate(360deg) } }`}</style>
-      </div>
-    )
-  }
-
-  if (estadoKyc !== 'ACTIVO') return <LotesRevision productos={productos} />
-  return <LotesActivo productos={productos} />
-}
-
 // ─── Componente principal ─────────────────────────────────────────────────────
+
 interface Props {
   caficultorId: string
   isDemo?: boolean

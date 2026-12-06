@@ -102,7 +102,7 @@ export default function CafiLista() {
     width: '100%',
     fontFamily: 'Montserrat, sans-serif', fontSize: 14,
     padding: '14px 16px', borderRadius: 12,
-    background: '#0f1a14', color: '#f2e0cc',
+    background: '#0f1a14', color: '#f4ece1',
     border: '1px solid #c4b29733',
     outline: 'none',
     transition: 'all .25s ease',
@@ -113,7 +113,7 @@ export default function CafiLista() {
       position: 'relative',
       padding: '100px 36px',
       background: '#1f3028',
-      color: '#f2e0cc',
+      color: '#f4ece1',
       overflow: 'hidden',
     }}>
       <div style={{
@@ -132,7 +132,7 @@ export default function CafiLista() {
           <h2 style={{
             fontFamily: 'Cormorant Garamond, serif', fontWeight: 700,
             fontSize: 'clamp(38px, 5vw, 68px)', lineHeight: 1.02,
-            margin: '20px 0 18px', color: '#f2e0cc', letterSpacing: '-0.01em',
+            margin: '20px 0 18px', color: '#f4ece1', letterSpacing: '-0.01em',
           }}>
             Únete a la
             <br />
@@ -154,10 +154,10 @@ export default function CafiLista() {
           padding: '16px 24px',
           background: '#8faf8a22', border: '1px solid #8faf8a66',
           borderRadius: 14, textAlign: 'center',
-          fontFamily: 'Montserrat, sans-serif', fontSize: 14, color: '#f2e0cc',
+          fontFamily: 'Montserrat, sans-serif', fontSize: 14, color: '#f4ece1',
         }}>
           🌱 Los primeros <strong style={{ color: '#8faf8a' }}>{maxSlots} caficultores</strong> acceden al primer lote con
-          {' '}<strong style={{ color: '#f2e0cc' }}>precio garantizado</strong>.
+          {' '}<strong style={{ color: '#f4ece1' }}>precio garantizado</strong>.
         </div>
 
         <form onSubmit={submit} style={{
@@ -185,13 +185,13 @@ export default function CafiLista() {
               }}>✓</div>
               <h3 style={{
                 fontFamily: 'Cormorant Garamond, serif', fontSize: 32, fontWeight: 600,
-                margin: 0, color: '#f2e0cc',
+                margin: 0, color: '#f4ece1',
               }}>¡Estás en la lista!</h3>
               <p style={{
                 fontFamily: 'Montserrat, sans-serif', fontSize: 14, color: '#c4b297',
                 marginTop: 14, lineHeight: 1.6,
               }}>
-                Te escribimos a <strong style={{ color: '#f2e0cc' }}>{values.email}</strong> con los
+                Te escribimos a <strong style={{ color: '#f4ece1' }}>{values.email}</strong> con los
                 siguientes pasos del proceso de cata y recepción.
               </p>
             </div>

@@ -80,7 +80,7 @@ export default function Caficultores() {
 
   const navBtnStyle = (enabled: boolean): React.CSSProperties => ({
     width: 40, height: 40, borderRadius: '50%', flexShrink: 0,
-    background: enabled ? 'var(--tw-terra)' : '#f2e0cc18',
+    background: enabled ? 'var(--tw-terra)' : '#f4ece118',
     border: 'none', color: 'var(--tw-text-inverse)',
     fontSize: 20, lineHeight: 1,
     cursor: enabled ? 'pointer' : 'default',
@@ -170,7 +170,7 @@ export default function Caficultores() {
                   onClick={() => setPage(i)}
                   style={{
                     width: i === page ? 28 : 8, height: 8, borderRadius: 'var(--tw-radius-pill)',
-                    background: i === page ? 'var(--tw-terra)' : '#f2e0cc33',
+                    background: i === page ? 'var(--tw-terra)' : '#f4ece133',
                     border: 'none', cursor: 'pointer', padding: 0,
                     transition: 'all .3s ease',
                   }}

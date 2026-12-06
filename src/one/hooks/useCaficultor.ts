@@ -66,7 +66,7 @@ export function useCaficultor(caficultorId: string, isDemo = false, slim = false
         if (slim && !isDemo) {
           // Modo ligero: solo caficultor + usuario (para formularios que no necesitan pedidos/productos)
           const [cafic, usuario] = await Promise.all([
-            fetchCaficultor(caficultorId).catch(() => null),
+            fetchCaficultor(caficultorId),
             fetchUsuario(caficultorId).catch(() => null),
           ])
           setCaficultor(cafic)
@@ -84,7 +84,7 @@ export function useCaficultor(caficultorId: string, isDemo = false, slim = false
           return
         }
         const [cafic, peds, prods, usuario, cals, mues] = await Promise.all([
-          isDemo ? demoFetchCaficultor(caficultorId) : fetchCaficultor(caficultorId).catch(() => null),
+          isDemo ? demoFetchCaficultor(caficultorId) : fetchCaficultor(caficultorId),
           isDemo ? demoFetchPedidosByCaficultor(caficultorId) : fetchPedidosByCaficultor(caficultorId).catch((e) => {
             console.error('fetchPedidosByCaficultor', e)
             toast('No se pudieron cargar tus ventas', 'error')

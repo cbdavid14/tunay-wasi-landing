@@ -3,8 +3,26 @@
  * Ruta: #/soporte
  * Canales: WhatsApp, Email, Instagram, Docs + FAQ accordion
  */
-import React, { useState } from 'react'
+import React, { useState, useEffect } from 'react'
 import { navigate } from '@/router'
+
+// ─── Dark-forest tokens (always-dark, ignores global theme) ──────────────────
+const CSS_SOPORTE_GLOBAL = `
+  @import url('https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,600;0,700;1,400;1,600&family=Montserrat:wght@300;400;500;600;700&family=Bowlby+One+SC&family=JetBrains+Mono:wght@400;500&display=swap');
+  html.soporte-ed-mode {
+    --tw-bg:        #1f3028;
+    --tw-bg-alt:    #182520;
+    --tw-card:      #2a3d33;
+    --tw-text:      #f4ece1;
+    --tw-text-muted:#c4b297;
+    --tw-text-faint:#8a7a66;
+    --tw-text-inverse: #1f3028;
+    --tw-terra:     #c96e4b;
+    --tw-terra-h:   #e08060;
+    --tw-sage:      #8faf8a;
+    --tw-border:    #c4b29722;
+  }
+`
 
 const FAQ_SOPORTE = [
   {
@@ -266,56 +284,61 @@ const SeccionFAQ: React.FC = () => {
       <div style={{ maxWidth: 720, margin: '0 auto' }}>
         <div style={{ textAlign: 'center', marginBottom: 44 }}>
           <p style={{
-            fontFamily: 'Montserrat, sans-serif',
-            fontSize: 10, fontWeight: 700, color: 'var(--tw-text-faint)',
-            letterSpacing: '0.12em', textTransform: 'uppercase', margin: '0 0 12px',
+            fontFamily: "'Bowlby One SC', sans-serif",
+            fontSize: 10, fontWeight: 400, color: 'var(--tw-terra)',
+            letterSpacing: '0.28em', textTransform: 'uppercase', margin: '0 0 12px',
           }}>
             Preguntas frecuentes
           </p>
           <h2 style={{
             fontFamily: 'Cormorant Garamond, serif',
-            fontSize: 'clamp(26px, 3.5vw, 38px)',
+            fontSize: 'clamp(32px, 4vw, 52px)',
             fontWeight: 700, color: 'var(--tw-text)', margin: 0,
           }}>
             Respuestas rápidas
           </h2>
         </div>
 
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+        <div style={{ display: 'flex', flexDirection: 'column' }}>
           {FAQ_SOPORTE.map((f, i) => (
             <div key={i} style={{
-              background: 'var(--tw-card)',
-              border: `1px solid ${abierto === i ? 'var(--tw-sage)' + '44' : 'var(--tw-border)'}`,
-              borderRadius: 12, overflow: 'hidden', transition: 'border-color 0.2s',
+              borderBottom: `1px solid var(--tw-border)`,
             }}>
               <button onClick={() => setAbierto(abierto === i ? null : i)} style={{
-                width: '100%', padding: '16px 20px',
+                width: '100%', padding: '20px 0',
                 background: 'transparent', border: 'none',
                 display: 'flex', alignItems: 'center', justifyContent: 'space-between',
                 cursor: 'pointer', gap: 14,
               }}>
                 <span style={{
-                  fontFamily: 'Montserrat, sans-serif',
-                  fontSize: 14, fontWeight: 600,
-                  color: 'var(--tw-text)', textAlign: 'left',
+                  fontFamily: 'Georgia, serif',
+                  fontSize: 15, fontWeight: 600,
+                  color: 'var(--tw-text)', textAlign: 'left', lineHeight: 1.4,
                 }}>
                   {f.p}
                 </span>
-                <span style={{ color: 'var(--tw-sage)', fontSize: 18, flexShrink: 0 }}>
-                  {abierto === i ? '−' : '+'}
+                <span style={{
+                  color: 'var(--tw-sage)', fontSize: 20, flexShrink: 0,
+                  transition: 'transform 0.2s',
+                  display: 'inline-block',
+                  transform: abierto === i ? 'rotate(45deg)' : 'rotate(0deg)',
+                }}>
+                  +
                 </span>
               </button>
-              {abierto === i && (
-                <div style={{ padding: '0 20px 16px' }}>
-                  <p style={{
-                    fontFamily: 'Montserrat, sans-serif',
-                    fontSize: 13, color: 'var(--tw-text-muted)',
-                    lineHeight: 1.75, margin: 0,
-                  }}>
-                    {f.r}
-                  </p>
-                </div>
-              )}
+              <div style={{
+                overflow: 'hidden',
+                maxHeight: abierto === i ? 400 : 0,
+                transition: 'max-height 0.3s ease',
+              }}>
+                <p style={{
+                  fontFamily: 'Montserrat, sans-serif',
+                  fontSize: 13, color: 'var(--tw-text-muted)',
+                  lineHeight: 1.75, margin: '0 0 20px',
+                }}>
+                  {f.r}
+                </p>
+              </div>
             </div>
           ))}
         </div>
@@ -340,7 +363,7 @@ const SeccionFAQ: React.FC = () => {
             rel="noopener noreferrer"
             style={{
               display: 'inline-flex', alignItems: 'center', gap: 8,
-              padding: '12px 28px', borderRadius: 10,
+              padding: '12px 28px', borderRadius: 999,
               background: '#25D366', border: 'none',
               color: 'var(--tw-text-inverse)', fontSize: 14, fontWeight: 700,
               fontFamily: 'Montserrat, sans-serif',
@@ -395,14 +418,22 @@ const Footer: React.FC = () => (
 
 // ─── Componente principal ─────────────────────────────────────────────────────
 
-const SoporteONE: React.FC = () => (
-  <div style={{ background: 'var(--tw-bg)', minHeight: '100vh' }}>
-    <NavBar />
-    <Hero />
-    <SeccionCanales />
-    <SeccionFAQ />
-    <Footer />
-  </div>
-)
+const SoporteONE: React.FC = () => {
+  useEffect(() => {
+    document.documentElement.classList.add('soporte-ed-mode')
+    return () => { document.documentElement.classList.remove('soporte-ed-mode') }
+  }, [])
+
+  return (
+    <div style={{ background: 'var(--tw-bg)', minHeight: '100vh' }}>
+      <style>{CSS_SOPORTE_GLOBAL}</style>
+      <NavBar />
+      <Hero />
+      <SeccionCanales />
+      <SeccionFAQ />
+      <Footer />
+    </div>
+  )
+}
 
 export default SoporteONE

@@ -70,7 +70,7 @@ function StepPill({ active, done, n, label }: { active: boolean; done: boolean; 
       border: `1px solid ${active ? '#c96e4b' : (done ? '#8faf8a' : '#533b2244')}`,
       transition: 'all .3s ease',
     }}>
-      <span style={{ width: 16, height: 16, borderRadius: '50%', background: active || done ? '#1f3028' : '#533b2233', color: active || done ? '#f2e0cc' : '#533b22', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: 9, fontFamily: 'Bowlby One SC, sans-serif' }}>
+      <span style={{ width: 16, height: 16, borderRadius: '50%', background: active || done ? '#1f3028' : '#533b2233', color: active || done ? '#f4ece1' : '#533b22', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: 9, fontFamily: 'Bowlby One SC, sans-serif' }}>
         {done ? '✓' : n}
       </span>
       {label}
@@ -122,7 +122,7 @@ function ShippingSummaryCard({
     ? 'Gratis'
     : Money.formatPEN(totals.shippingCents);
   return (
-    <div style={{ borderRadius: 14, background: '#f2e0cc', border: '1px solid #1f302833', padding: '10px 14px', boxShadow: '0 4px 12px -8px #533b2244' }}>
+    <div style={{ borderRadius: 14, background: '#f4ece1', border: '1px solid #1f302833', padding: '10px 14px', boxShadow: '0 4px 12px -8px #533b2244' }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 8 }}>
         <div>
           <div style={{ fontFamily: 'Montserrat, sans-serif', fontSize: 12, fontWeight: 600, color: '#533b22' }}>{headerLabel}</div>
@@ -154,7 +154,7 @@ function FreeShippingBanner({ totals }: { totals: CartTotals }) {
   if (totals.isFreeShipping || totals.remainingForFreeCents <= 0 || totals.freeThresholdCents <= 0) return null;
   const pct = Math.min(100, (totals.subtotalCents / totals.freeThresholdCents) * 100);
   return (
-    <div style={{ borderRadius: 14, background: '#f2e0cc', border: '1px solid #1f302833', padding: '10px 14px', overflow: 'hidden', boxShadow: '0 4px 12px -8px #533b2244' }}>
+    <div style={{ borderRadius: 14, background: '#f4ece1', border: '1px solid #1f302833', padding: '10px 14px', overflow: 'hidden', boxShadow: '0 4px 12px -8px #533b2244' }}>
       <div style={{ fontFamily: 'Montserrat, sans-serif', fontSize: 12, color: '#1f3028', marginBottom: 8 }}>
         Agrega <strong>{Money.formatPENShort(totals.remainingForFreeCents)}</strong> más y el envío es{' '}
         <span style={{ color: '#8faf8a', fontWeight: 700 }}>gratis</span>
@@ -217,7 +217,7 @@ function StepDatos({
     const active = data.olvaMode === mode;
     return {
       padding: '12px 14px', borderRadius: 10, cursor: 'pointer', textAlign: 'left',
-      background: active ? '#8faf8a18' : '#f2e0cc',
+      background: active ? '#8faf8a18' : '#f4ece1',
       border: `2px solid ${active ? '#8faf8a' : '#1f302833'}`,
       transition: 'all .2s ease', outline: 'none',
     };
@@ -379,7 +379,7 @@ function StepDatos({
       {/* Free shipping progress banner */}
       <FreeShippingBanner totals={totals} />
 
-      <label style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '10px 14px', borderRadius: 14, background: '#f2e0cc', border: '1px solid #1f302822', cursor: 'pointer' }}>
+      <label style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '10px 14px', borderRadius: 14, background: '#f4ece1', border: '1px solid #1f302822', cursor: 'pointer' }}>
         <input type="checkbox" checked={data.acepta} onChange={e => setData(d => ({ ...d, acepta: e.target.checked }))} style={{ accentColor: '#8faf8a', width: 16, height: 16, flexShrink: 0 }} />
         <span style={{ fontFamily: 'Montserrat, sans-serif', fontSize: 12, color: '#1f3028' }}>
           Acepto las <button type="button" onClick={e => { e.preventDefault(); e.stopPropagation(); setShowPolicies(true); }} style={{ background: 'none', border: 'none', padding: 0, color: '#c96e4b', textDecoration: 'underline', fontFamily: 'Montserrat, sans-serif', fontSize: 12, cursor: 'pointer' }}>políticas de compra, privacidad y entrega</button>.
@@ -519,7 +519,7 @@ function StepPago({
       fontFamily: 'Montserrat, sans-serif', fontSize: 12, fontWeight: 700,
       border: '2px solid ' + (active ? '#c96e4b' : '#533b2244'),
       boxShadow: active ? '0 0 0 3px #c96e4b33' : 'none',
-      background: active ? '#c96e4b22' : '#f2e0cc',
+      background: active ? '#c96e4b22' : '#f4ece1',
       color: active ? '#c96e4b' : '#533b22',
       cursor: phase === 'validating' ? 'default' : 'pointer',
       outline: 'none', transition: 'all .2s ease', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4,
@@ -538,7 +538,7 @@ function StepPago({
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
       {/* Order summary */}
-      <div style={{ background: '#f2e0cc', border: '1px solid #1f302833', borderRadius: 20, padding: 22, boxShadow: '0 10px 24px -14px #533b2266' }}>
+      <div style={{ background: '#f4ece1', border: '1px solid #1f302833', borderRadius: 20, padding: 22, boxShadow: '0 10px 24px -14px #533b2266' }}>
         <div style={{ fontFamily: 'Bowlby One SC, sans-serif', fontSize: 9, letterSpacing: '0.22em', color: '#8faf8a', textTransform: 'uppercase', marginBottom: 12 }}>Resumen</div>
         <div style={{ display: 'grid', gridTemplateColumns: '2fr 0.7fr 0.5fr 0.7fr', gap: 8, fontFamily: 'Montserrat, sans-serif', fontSize: 9, letterSpacing: '0.12em', color: '#1f3028', fontWeight: 700, textTransform: 'uppercase', paddingBottom: 10, borderBottom: '1px solid #1f302818' }}>
           <span>Producto</span>
@@ -572,7 +572,7 @@ function StepPago({
 
       {/* Payment section */}
       {phase === 'failed' ? (
-        <div style={{ padding: 22, borderRadius: 20, background: '#f2e0cc', border: '1px solid #1f302833', boxShadow: '0 10px 24px -14px #533b2266', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 14, textAlign: 'center' }}>
+        <div style={{ padding: 22, borderRadius: 20, background: '#f4ece1', border: '1px solid #1f302833', boxShadow: '0 10px 24px -14px #533b2266', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 14, textAlign: 'center' }}>
           <div style={{ width: 48, height: 48, borderRadius: '50%', background: '#c4b29722', border: '2px solid #c4b297', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 22 }}>⚠️</div>
           <div style={{ fontFamily: 'Cormorant Garamond, serif', fontWeight: 600, fontSize: 20, color: '#1f3028' }}>No detectamos tu pago automáticamente</div>
           <div style={{ fontFamily: 'Montserrat, sans-serif', fontSize: 12, color: '#c4b297', lineHeight: 1.6, maxWidth: 320 }}>
@@ -620,7 +620,7 @@ function StepPago({
 
           {(phase === 'qr' || phase === 'validating') && selectedMethod && selectedMethod !== 'transferencia' && activeConfig && (
             <>
-              <div style={{ background: '#f2e0cc', borderRadius: 16, padding: 18, border: '1px solid #1f302833', boxShadow: '0 8px 18px -10px #533b2244', display: 'flex', gap: 16, alignItems: 'flex-start', marginBottom: 12, flexWrap: 'wrap' }}>
+              <div style={{ background: '#f4ece1', borderRadius: 16, padding: 18, border: '1px solid #1f302833', boxShadow: '0 8px 18px -10px #533b2244', display: 'flex', gap: 16, alignItems: 'flex-start', marginBottom: 12, flexWrap: 'wrap' }}>
                 <div style={{ flexShrink: 0 }}>
                   <div ref={qrRef} style={{ borderRadius: 6, overflow: 'hidden', lineHeight: 0, width: 120, height: 120 }}>
                     {activeConfig.qrImageUrl ? (
@@ -647,7 +647,7 @@ function StepPago({
                   <HowToPayAccordion method={selectedMethod} totalFormatted={Money.formatPEN(totals.totalCents)} yapePlin={yapePlin} />
                 </div>
               </div>
-              <button onClick={handlePaid} style={{ width: '100%', padding: '13px 16px', background: selectedMethod === 'yape' ? '#742280' : '#0bb4d9', color: '#f2e0cc', border: 'none', borderRadius: 12, cursor: 'pointer', fontFamily: 'Montserrat, sans-serif', fontWeight: 700, fontSize: 13, letterSpacing: '0.06em', textTransform: 'uppercase', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 8, marginBottom: 10 }}>
+              <button onClick={handlePaid} style={{ width: '100%', padding: '13px 16px', background: selectedMethod === 'yape' ? '#742280' : '#0bb4d9', color: '#f4ece1', border: 'none', borderRadius: 12, cursor: 'pointer', fontFamily: 'Montserrat, sans-serif', fontWeight: 700, fontSize: 13, letterSpacing: '0.06em', textTransform: 'uppercase', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 8, marginBottom: 10 }}>
                 ✓ Confirmé el pago de {Money.formatPEN(totals.totalCents)}
               </button>
             </>
@@ -656,7 +656,7 @@ function StepPago({
           {phase === 'transferencia' && selectedMethod === 'transferencia' && (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 10, marginBottom: 12 }}>
               {transferencia.banks.map((bank) => (
-                <div key={bank.name} style={{ background: '#f2e0cc', borderRadius: 16, overflow: 'hidden', border: '1px solid #1f302833', boxShadow: '0 8px 18px -10px #533b2244' }}>
+                <div key={bank.name} style={{ background: '#f4ece1', borderRadius: 16, overflow: 'hidden', border: '1px solid #1f302833', boxShadow: '0 8px 18px -10px #533b2244' }}>
                   {/* Header */}
                   <div style={{ padding: '14px 16px', borderBottom: '1px solid #1f302812', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                     <span style={{ fontFamily: 'Montserrat, sans-serif', fontSize: 13, fontWeight: 700, color: '#1f3028' }}>{bank.name}</span>
@@ -700,7 +700,7 @@ function StepPago({
               ))}
 
               {/* Monto */}
-              <div style={{ padding: '14px 16px', background: '#f2e0cc', borderRadius: 16, border: '1px solid #1f302833', boxShadow: '0 8px 18px -10px #533b2244', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <div style={{ padding: '14px 16px', background: '#f4ece1', borderRadius: 16, border: '1px solid #1f302833', boxShadow: '0 8px 18px -10px #533b2244', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                 <span style={{ fontFamily: 'Montserrat, sans-serif', fontSize: 11, fontWeight: 700, color: '#533b22', textTransform: 'uppercase', letterSpacing: '0.1em' }}>Monto</span>
                 <span style={{ fontFamily: 'Cormorant Garamond, serif', fontSize: 26, fontWeight: 700, color: '#c96e4b', lineHeight: 1 }}>{Money.formatPEN(totals.totalCents)}</span>
               </div>
@@ -746,7 +746,7 @@ function StepPago({
           )}
 
           {phase === 'validating' && (
-            <div style={{ background: '#f2e0cc', borderRadius: 16, padding: 24, border: '1px solid #1f302833', boxShadow: '0 8px 18px -10px #533b2244', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 16, marginBottom: 12, textAlign: 'center' }}>
+            <div style={{ background: '#f4ece1', borderRadius: 16, padding: 24, border: '1px solid #1f302833', boxShadow: '0 8px 18px -10px #533b2244', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 16, marginBottom: 12, textAlign: 'center' }}>
               <div style={{ width: 40, height: 40, border: '3px solid #1f30281a', borderTopColor: '#c96e4b', borderRadius: '50%', animation: 'tw-spin 1s linear infinite' }} />
               <div style={{ fontFamily: 'Montserrat, sans-serif', fontSize: 13, color: '#1f3028', lineHeight: 1.7 }}>
                 <strong>Verificando tu pago…</strong><br />
@@ -795,7 +795,7 @@ export default function Checkout() {
       style={{ position: 'fixed', inset: 0, zIndex: 110, background: '#0a1410cc', backdropFilter: 'blur(6px)', display: 'flex', justifyContent: 'center', alignItems: 'flex-start', overflowY: 'auto', padding: '32px 16px' }}
       onClick={closeCheckout}
     >
-      <div onClick={e => e.stopPropagation()} style={{ width: 'min(680px, 100%)', background: '#f2e0cc', color: '#1f3028', borderRadius: 20, border: '1px solid #c96e4b33', boxShadow: '0 60px 120px -40px #000000ee', overflow: 'hidden', position: 'relative' }}>
+      <div onClick={e => e.stopPropagation()} style={{ width: 'min(680px, 100%)', background: '#f4ece1', color: '#1f3028', borderRadius: 20, border: '1px solid #c96e4b33', boxShadow: '0 60px 120px -40px #000000ee', overflow: 'hidden', position: 'relative' }}>
 
         {/* Header */}
         <div style={{ padding: '18px 28px', borderBottom: '1px solid #1f302818', display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 12 }}>

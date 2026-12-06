@@ -47,7 +47,7 @@ export default function Modelo() {
 
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 40, alignItems: 'center' }} className="tw-2col">
           <div>
-            <div className="tw-modelo-bar" style={{ display: 'flex', height: 54, borderRadius: 'var(--tw-radius-md)', overflow: 'hidden', boxShadow: '0 18px 36px -18px #00000077', border: '1px solid #f2e0cc22' }}>
+            <div className="tw-modelo-bar" style={{ display: 'flex', height: 54, borderRadius: 'var(--tw-radius-md)', overflow: 'hidden', boxShadow: '0 18px 36px -18px #00000077', border: '1px solid #f4ece122' }}>
               {SLICES.map((s, i) => (
                 <div key={s.label} style={{
                   width: animated ? `${s.pct}%` : '0%',
@@ -73,7 +73,7 @@ export default function Modelo() {
 
           <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
             {SLICES.map((s) => (
-              <div key={s.label} style={{ display: 'flex', gap: 12, alignItems: 'flex-start', padding: '10px 0', borderBottom: '1px solid #f2e0cc14' }}>
+              <div key={s.label} style={{ display: 'flex', gap: 12, alignItems: 'flex-start', padding: '10px 0', borderBottom: '1px solid #f4ece114' }}>
                 <div style={{ width: 6, height: 36, background: s.color, borderRadius: 3, flexShrink: 0, marginTop: 3 }} />
                 <div style={{ flex: 1 }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 12 }}>

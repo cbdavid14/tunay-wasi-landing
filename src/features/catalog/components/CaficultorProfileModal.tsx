@@ -46,7 +46,7 @@ export default function CaficultorProfileModal({ producer: p, idx, total, onClos
       }}
     >
       <div style={{
-        background: '#f2e0cc', borderRadius: 24,
+        background: '#f4ece1', borderRadius: 24,
         maxWidth: 680, width: '100%', maxHeight: '92vh', overflowY: 'auto',
         boxShadow: '0 40px 80px -24px rgba(83,59,34,0.7), 0 8px 24px rgba(0,0,0,0.2)',
         border: '1px solid #1f302818', position: 'relative',
@@ -66,12 +66,12 @@ export default function CaficultorProfileModal({ producer: p, idx, total, onClos
           )}
 
           {/* number badge */}
-          <div style={{ position: 'absolute', top: 16, left: 16, background: '#1f3028cc', backdropFilter: 'blur(4px)', color: '#f2e0cc', padding: '6px 12px', borderRadius: 999, fontFamily: 'JetBrains Mono, monospace', fontSize: 10, letterSpacing: '0.18em', textTransform: 'uppercase' }}>
+          <div style={{ position: 'absolute', top: 16, left: 16, background: '#1f3028cc', backdropFilter: 'blur(4px)', color: '#f4ece1', padding: '6px 12px', borderRadius: 999, fontFamily: 'JetBrains Mono, monospace', fontSize: 10, letterSpacing: '0.18em', textTransform: 'uppercase' }}>
             № 0{idx + 1} / {total}
           </div>
 
           {/* SCA badge */}
-          <div style={{ position: 'absolute', top: 16, right: 56, background: '#c96e4b', color: '#f2e0cc', padding: '8px 14px', borderRadius: 8, fontFamily: 'Cormorant Garamond, serif', fontSize: 22, fontWeight: 600, letterSpacing: '0.02em', lineHeight: 1, boxShadow: '0 8px 18px -8px #533b22aa' }}>
+          <div style={{ position: 'absolute', top: 16, right: 56, background: '#c96e4b', color: '#f4ece1', padding: '8px 14px', borderRadius: 8, fontFamily: 'Cormorant Garamond, serif', fontSize: 22, fontWeight: 600, letterSpacing: '0.02em', lineHeight: 1, boxShadow: '0 8px 18px -8px #533b22aa' }}>
             SCA {p.score}
           </div>
 
@@ -79,7 +79,7 @@ export default function CaficultorProfileModal({ producer: p, idx, total, onClos
           <button
             onClick={onClose}
             aria-label="Cerrar"
-            style={{ position: 'absolute', top: 14, right: 14, background: '#1f3028cc', backdropFilter: 'blur(4px)', border: '1px solid #f2e0cc33', borderRadius: 8, width: 34, height: 34, cursor: 'pointer', fontFamily: 'Montserrat, sans-serif', fontSize: 18, color: '#f2e0cc', display: 'flex', alignItems: 'center', justifyContent: 'center', lineHeight: 1 }}
+            style={{ position: 'absolute', top: 14, right: 14, background: '#1f3028cc', backdropFilter: 'blur(4px)', border: '1px solid #f4ece133', borderRadius: 8, width: 34, height: 34, cursor: 'pointer', fontFamily: 'Montserrat, sans-serif', fontSize: 18, color: '#f4ece1', display: 'flex', alignItems: 'center', justifyContent: 'center', lineHeight: 1 }}
           >
             ×
           </button>
@@ -94,7 +94,7 @@ export default function CaficultorProfileModal({ producer: p, idx, total, onClos
                   <button
                     key={i}
                     onClick={() => setSlide(i)}
-                    style={{ width: i === slide ? 22 : 7, height: 7, borderRadius: 4, background: i === slide ? '#c96e4b' : '#f2e0cc88', border: 'none', cursor: 'pointer', padding: 0, transition: 'all .3s ease' }}
+                    style={{ width: i === slide ? 22 : 7, height: 7, borderRadius: 4, background: i === slide ? '#c96e4b' : '#f4ece188', border: 'none', cursor: 'pointer', padding: 0, transition: 'all .3s ease' }}
                   />
                 ))}
               </div>
@@ -166,7 +166,7 @@ export default function CaficultorProfileModal({ producer: p, idx, total, onClos
               [p.farmHa != null ? String(p.farmHa) : '—', 'Ha de cafetal'],
               [`SCA ${p.score}`, 'Cata (referencial)'],
             ].map(([val, label]) => (
-              <div key={label} style={{ background: '#f2e0cc', padding: '20px 18px', textAlign: 'center' }}>
+              <div key={label} style={{ background: '#f4ece1', padding: '20px 18px', textAlign: 'center' }}>
                 <div style={{ fontFamily: 'Cormorant Garamond, serif', fontSize: 36, fontWeight: 700, color: '#1f3028', lineHeight: 1, marginBottom: 6 }}>{val}</div>
                 <div style={{ fontFamily: 'JetBrains Mono, monospace', fontSize: 9, letterSpacing: '0.2em', color: '#533b22', textTransform: 'uppercase' }}>{label}</div>
               </div>
@@ -197,9 +197,9 @@ function arrowStyle(side: 'left' | 'right'): React.CSSProperties {
     position: 'absolute', top: '50%', transform: 'translateY(-50%)',
     [side]: 14,
     background: '#1f3028bb', backdropFilter: 'blur(4px)',
-    border: '1px solid #f2e0cc33', borderRadius: 8,
+    border: '1px solid #f4ece133', borderRadius: 8,
     width: 38, height: 38, cursor: 'pointer',
-    fontFamily: 'Cormorant Garamond, serif', fontSize: 24, color: '#f2e0cc',
+    fontFamily: 'Cormorant Garamond, serif', fontSize: 24, color: '#f4ece1',
     display: 'flex', alignItems: 'center', justifyContent: 'center',
     lineHeight: 1, padding: 0,
   };

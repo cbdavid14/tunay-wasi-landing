@@ -18,7 +18,7 @@ function estadoMuestra(m: Muestra): { label: string; color: string } {
 }
 
 const NegocioMuestrasContent: React.FC = () => {
-  const { usuario, isDemo } = useNegocioContext()
+  const { usuario, isDemo, toast } = useNegocioContext()
   const [muestras, setMuestras] = useState<Muestra[]>([])
   const [loading, setLoading] = useState(true)
 
@@ -27,7 +27,7 @@ const NegocioMuestrasContent: React.FC = () => {
     if (isDemo) { setLoading(false); return }
     getMuestrasByNegocio(usuario.uid)
       .then(setMuestras)
-      .catch(() => {})
+      .catch((e) => { console.error('[NegocioMuestras] Error al cargar muestras', e); toast('No se pudieron cargar las muestras', 'error') })
       .finally(() => setLoading(false))
   }, [usuario?.uid, isDemo])
 

@@ -27,7 +27,7 @@ export default function SupplyLotes() {
 
   return (
     <section id="lotes" style={{
-      background: '#f2e0cc', color: '#1f3028',
+      background: '#f4ece1', color: '#1f3028',
       padding: '100px 36px 120px',
       position: 'relative', overflow: 'hidden',
     }}>
@@ -69,7 +69,7 @@ export default function SupplyLotes() {
                   fontFamily: 'Montserrat, sans-serif', fontSize: 12, fontWeight: 500,
                   padding: '8px 16px', borderRadius: 999, cursor: 'pointer',
                   background: filter === v ? '#1f3028' : 'transparent',
-                  color: filter === v ? '#f2e0cc' : '#1f3028',
+                  color: filter === v ? '#f4ece1' : '#1f3028',
                   border: `1px solid ${filter === v ? '#1f3028' : '#1f302844'}`,
                   transition: 'all .25s ease',
                   letterSpacing: '0.04em',
@@ -181,7 +181,7 @@ export default function SupplyLotes() {
                     style={{
                       fontFamily: 'Montserrat, sans-serif', fontSize: 12, fontWeight: 600,
                       letterSpacing: '0.08em', textTransform: 'uppercase',
-                      color: '#f2e0cc', background: '#1f3028',
+                      color: '#f4ece1', background: '#1f3028',
                       padding: '11px 16px', textDecoration: 'none',
                       transition: 'all .25s ease',
                     }}
@@ -194,7 +194,7 @@ export default function SupplyLotes() {
                   <div style={{
                     position: 'absolute', top: 16, right: 16, zIndex: 5,
                     fontFamily: 'Bowlby One SC, sans-serif', fontSize: 8, letterSpacing: '0.22em',
-                    color: '#f2e0cc', background: '#c96e4b',
+                    color: '#f4ece1', background: '#c96e4b',
                     padding: '4px 10px', borderRadius: 999, textTransform: 'uppercase',
                     boxShadow: '0 4px 12px -4px #c96e4b99',
                     pointerEvents: 'none',

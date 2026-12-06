@@ -5,7 +5,7 @@ export function CafiFinalCTA() {
     <section style={{
       padding: '100px 36px',
       background: '#1f3028',
-      color: '#f2e0cc',
+      color: '#f4ece1',
       position: 'relative',
       overflow: 'hidden',
       textAlign: 'center',
@@ -30,7 +30,7 @@ export function CafiFinalCTA() {
         <h2 style={{
           fontFamily: 'Cormorant Garamond, serif', fontWeight: 700,
           fontSize: 'clamp(36px, 5.5vw, 68px)', lineHeight: 1.0,
-          margin: 0, color: '#f2e0cc', letterSpacing: '-0.01em',
+          margin: 0, color: '#f4ece1', letterSpacing: '-0.01em',
         }}>
           ¿Listo para vender tu café
           <br />
@@ -49,11 +49,11 @@ export function CafiFinalCTA() {
           marginTop: 40, display: 'inline-flex', alignItems: 'center', gap: 12,
           fontFamily: 'Montserrat, sans-serif', fontWeight: 600, fontSize: 14,
           letterSpacing: '0.08em', textTransform: 'uppercase',
-          color: '#f2e0cc',
+          color: '#f4ece1',
           background: 'linear-gradient(135deg, #c96e4b 0%, #b85a3a 100%)',
           padding: '22px 36px', borderRadius: 999, textDecoration: 'none',
           boxShadow: '0 18px 40px -16px #c96e4baa, inset 0 1px 0 #ffffff33',
-          border: '1px solid #f2e0cc22',
+          border: '1px solid #f4ece122',
           transition: 'all .3s ease',
         }}
           onMouseEnter={(e) => { (e.currentTarget as HTMLElement).style.transform = 'translateY(-2px)'; }}

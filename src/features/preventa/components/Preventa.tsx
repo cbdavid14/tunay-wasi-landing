@@ -92,7 +92,7 @@ export default function Preventa() {
               </div>
 
               <div style={{ display: 'flex', gap: 18, alignItems: 'center', marginTop: 20, flexWrap: 'wrap' }}>
-                <a href="#cafe" style={{ fontFamily: 'var(--tw-font-body)', fontWeight: 600, fontSize: 14, letterSpacing: '0.08em', textTransform: 'uppercase', color: 'var(--tw-text-inverse)', background: 'linear-gradient(135deg, var(--tw-terra) 0%, var(--tw-terra-h) 100%)', padding: '20px 32px', borderRadius: 'var(--tw-radius-pill)', textDecoration: 'none', boxShadow: '0 18px 40px -16px rgba(201,110,75,0.67), inset 0 1px 0 #ffffff33', display: 'inline-flex', alignItems: 'center', gap: 12, border: '1px solid rgba(242,224,204,0.13)', transition: 'all .3s ease' }}>
+                <a href="#cafe" style={{ fontFamily: 'var(--tw-font-body)', fontWeight: 600, fontSize: 14, letterSpacing: '0.08em', textTransform: 'uppercase', color: 'var(--tw-text-inverse)', background: 'linear-gradient(135deg, var(--tw-terra) 0%, var(--tw-terra-h) 100%)', padding: '20px 32px', borderRadius: 'var(--tw-radius-pill)', textDecoration: 'none', boxShadow: '0 18px 40px -16px rgba(201,110,75,0.67), inset 0 1px 0 #ffffff33', display: 'inline-flex', alignItems: 'center', gap: 12, border: '1px solid rgba(244,236,225,0.13)', transition: 'all .3s ease' }}>
                   Reservar mi café →
                 </a>
                 <span style={{ fontFamily: 'var(--tw-font-display)', fontStyle: 'italic', fontSize: 18, color: 'var(--tw-text-faint)' }}>
@@ -101,10 +101,10 @@ export default function Preventa() {
               </div>
             </div>
 
-            <div style={{ padding: 32, borderRadius: 'var(--tw-radius-lg)', background: 'linear-gradient(180deg, rgba(242,224,204,0.07) 0%, rgba(242,224,204,0.02) 100%)', border: '1px solid rgba(242,224,204,0.09)' }}>
+            <div style={{ padding: 32, borderRadius: 'var(--tw-radius-lg)', background: 'linear-gradient(180deg, rgba(244,236,225,0.07) 0%, rgba(244,236,225,0.02) 100%)', border: '1px solid rgba(244,236,225,0.09)' }}>
               <div style={{ fontFamily: 'var(--tw-font-label)', fontSize: 11, letterSpacing: '0.22em', color: 'var(--tw-sage)', textTransform: 'uppercase', marginBottom: 24 }}>Cómo funciona la preventa</div>
               {STEPS.map((s, i) => (
-                <div key={s.n} style={{ display: 'grid', gridTemplateColumns: '52px 1fr', gap: 18, padding: '16px 0', borderBottom: i < STEPS.length - 1 ? '1px solid rgba(242,224,204,0.08)' : 'none' }}>
+                <div key={s.n} style={{ display: 'grid', gridTemplateColumns: '52px 1fr', gap: 18, padding: '16px 0', borderBottom: i < STEPS.length - 1 ? '1px solid rgba(244,236,225,0.08)' : 'none' }}>
                   <div style={{ fontFamily: 'var(--tw-font-display)', fontWeight: 600, fontSize: 32, color: 'var(--tw-terra)', lineHeight: 1, fontStyle: 'italic' }}>{s.n}</div>
                   <div>
                     <div style={{ fontFamily: 'var(--tw-font-display)', fontSize: 22, color: 'var(--tw-text-inverse)', fontWeight: 600, lineHeight: 1.1 }}>{s.t}</div>

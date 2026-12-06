@@ -393,7 +393,7 @@ const NIVELES = [
     nivel: 'N3',
     titulo: 'Evidencia con cata independiente',
     descripcion: 'El lote cuenta con evaluación de calidad realizada por un catador. Es el mayor nivel de evidencia disponible en la plataforma.',
-    color: '#f2e0cc',
+    color: '#f4ece1',
   },
 ]
 

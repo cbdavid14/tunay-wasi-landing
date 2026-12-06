@@ -113,7 +113,7 @@ export default function ProductCard({ p, onRequestBreakdown }: { p: Producto; on
         <div style={{ position: 'absolute', top: 14, right: 14, background: tone.bg, color: tone.text, padding: '6px 12px', borderRadius: 'var(--tw-radius-pill)', fontFamily: 'var(--tw-font-label)', fontSize: 9, letterSpacing: '0.18em', textTransform: 'uppercase' }}>
           {p.tag}
         </div>
-        <div style={{ position: 'absolute', bottom: 14, left: 14, background: '#f2e0cce0', color: 'var(--tw-text)', padding: '6px 10px', borderRadius: 'var(--tw-radius-sm)', fontFamily: 'var(--tw-font-data)', fontSize: 10, letterSpacing: '0.12em', backdropFilter: 'blur(6px)' }}>
+        <div style={{ position: 'absolute', bottom: 14, left: 14, background: '#f4ece1e0', color: 'var(--tw-text)', padding: '6px 10px', borderRadius: 'var(--tw-radius-sm)', fontFamily: 'var(--tw-font-data)', fontSize: 10, letterSpacing: '0.12em', backdropFilter: 'blur(6px)' }}>
           {p.alt} · {p.region.split(' · ').slice(-1)[0]}
         </div>
         <div style={{ position: 'absolute', bottom: 14, right: 14, background: grindMode === 'Molido' ? 'var(--tw-terra)' : 'var(--tw-section-dark)', color: 'var(--tw-text-inverse)', padding: '5px 10px', borderRadius: 'var(--tw-radius-sm)', fontFamily: 'var(--tw-font-label)', fontSize: 9, letterSpacing: '0.18em', backdropFilter: 'blur(6px)', transition: 'background .3s ease' }}>

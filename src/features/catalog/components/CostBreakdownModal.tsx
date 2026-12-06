@@ -54,7 +54,7 @@ export default function CostBreakdownModal({ unitCents, qty, producerPct, onClos
       }}
     >
       <div style={{
-        background: '#f2e0cc', borderRadius: 24, padding: '36px 32px',
+        background: '#f4ece1', borderRadius: 24, padding: '36px 32px',
         maxWidth: 580, width: '100%', maxHeight: '90vh', overflowY: 'auto',
         boxShadow: '0 32px 64px -24px rgba(83,59,34,0.65), 0 8px 20px rgba(0,0,0,0.18)',
         border: '1px solid #1f302818', position: 'relative',
@@ -110,7 +110,7 @@ export default function CostBreakdownModal({ unitCents, qty, producerPct, onClos
             >
               <span style={{
                 fontFamily: 'Cormorant Garamond, serif', fontSize: 18, fontWeight: 600,
-                color: s.color === '#c4b297' ? '#1f3028' : '#f2e0cc',
+                color: s.color === '#c4b297' ? '#1f3028' : '#f4ece1',
                 opacity: animated ? 1 : 0, transition: 'opacity .4s ease .9s',
               }}>
                 {s.pct}%
@@ -147,7 +147,7 @@ export default function CostBreakdownModal({ unitCents, qty, producerPct, onClos
         </div>
 
         {/* callout */}
-        <div style={{ marginTop: 24, padding: '18px 22px', borderRadius: 14, background: '#1f3028', color: '#f2e0cc', display: 'flex', gap: 20, alignItems: 'center' }}>
+        <div style={{ marginTop: 24, padding: '18px 22px', borderRadius: 14, background: '#1f3028', color: '#f4ece1', display: 'flex', gap: 20, alignItems: 'center' }}>
           <div style={{ width: 56, height: 56, borderRadius: '50%', background: '#c96e4b', display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: 'Cormorant Garamond, serif', fontSize: 20, fontWeight: 700, flexShrink: 0, textAlign: 'center' as const, lineHeight: 1.1 }}>
             {producerPct}%<br /><span style={{ fontSize: 9, fontFamily: 'JetBrains Mono, monospace', letterSpacing: '0.1em' }}>neto</span>
           </div>

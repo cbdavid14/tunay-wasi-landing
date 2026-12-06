@@ -6,6 +6,24 @@
 import React, { useState, useEffect, useRef } from 'react'
 import { navigate } from '@/router'
 
+// ─── Dark-forest tokens (always-dark, ignores global theme) ──────────────────
+const CSS_DOCS_GLOBAL = `
+  @import url('https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,600;0,700;1,400;1,600&family=Montserrat:wght@300;400;500;600;700&family=Bowlby+One+SC&family=JetBrains+Mono:wght@400;500&display=swap');
+  html.docs-ed-mode {
+    --tw-bg:        #1f3028;
+    --tw-bg-alt:    #182520;
+    --tw-card:      #2a3d33;
+    --tw-text:      #f4ece1;
+    --tw-text-muted:#c4b297;
+    --tw-text-faint:#8a7a66;
+    --tw-text-inverse: #1f3028;
+    --tw-terra:     #c96e4b;
+    --tw-terra-h:   #e08060;
+    --tw-sage:      #8faf8a;
+    --tw-border:    #c4b29722;
+  }
+`
+
 // ─── Tipos ────────────────────────────────────────────────────────────────────
 
 interface Paso {
@@ -387,9 +405,9 @@ const ArticuloView: React.FC<{ articulo: Articulo; color: string }> = ({ articul
       <div>
         <h1 style={{
           fontFamily: 'Cormorant Garamond, serif',
-          fontSize: 'clamp(28px, 3.5vw, 42px)',
+          fontSize: 'clamp(32px, 4vw, 52px)',
           fontWeight: 700, color: 'var(--tw-text)',
-          margin: '0 0 8px', lineHeight: 1.15,
+          margin: '0 0 8px', lineHeight: 1.1,
         }}>
           {articulo.titulo}
         </h1>
@@ -455,7 +473,7 @@ const ArticuloView: React.FC<{ articulo: Articulo; color: string }> = ({ articul
                     marginTop: 10, padding: '10px 14px',
                     borderRadius: 8,
                     background: paso.notaTipo === 'advertencia' ? '#3d1a0622' : '#0d2a1a',
-                    border: `1px solid ${paso.notaTipo === 'advertencia' ? 'var(--tw-terra)' + '44' : 'var(--tw-sage)' + '44'}`,
+                    border: `1px solid ${paso.notaTipo === 'advertencia' ? '#c96e4b44' : '#8faf8a44'}`,
                     display: 'flex', gap: 10, alignItems: 'flex-start',
                   }}>
                     <span style={{ fontSize: 14, flexShrink: 0 }}>
@@ -729,6 +747,11 @@ const DocsONE: React.FC<{ path?: string }> = ({ path: routePath = '/docs' }) => 
 
   // Parsear slug desde la ruta: /docs/neg-catalogo
   useEffect(() => {
+    document.documentElement.classList.add('docs-ed-mode')
+    return () => { document.documentElement.classList.remove('docs-ed-mode') }
+  }, [])
+
+  useEffect(() => {
     const slug = routePath.replace('/docs/', '').replace('/docs', '')
     if (slug) {
       for (const sec of [...SECCIONES, ...SECCIONES_WEB]) {
@@ -760,6 +783,7 @@ const DocsONE: React.FC<{ path?: string }> = ({ path: routePath = '/docs' }) => 
 
   return (
     <div style={{ background: 'var(--tw-bg)', minHeight: '100vh' }}>
+      <style>{CSS_DOCS_GLOBAL}</style>
       <NavBar />
 
       {/* ── Toggle de plataforma ── */}
@@ -880,9 +904,9 @@ const DocsONE: React.FC<{ path?: string }> = ({ path: routePath = '/docs' }) => 
                 }}
               >
                 <span style={{
-                  fontFamily: 'Montserrat, sans-serif',
-                  fontSize: 11, fontWeight: 700,
-                  color: sec.color, letterSpacing: '0.1em',
+                  fontFamily: "'Bowlby One SC', sans-serif",
+                  fontSize: 9, fontWeight: 400,
+                  color: sec.color, letterSpacing: '0.28em',
                   textTransform: 'uppercase', textAlign: 'left',
                 }}>
                   {sec.titulo}

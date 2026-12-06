@@ -28,7 +28,7 @@ export default function SupplyProceso() {
   return (
     <section id="proceso" style={{
       background: '#1f3028',
-      color: '#f2e0cc',
+      color: '#f4ece1',
       padding: '100px 36px 130px',
       position: 'relative', overflow: 'hidden',
     }}>
@@ -52,7 +52,7 @@ export default function SupplyProceso() {
           <h2 style={{
             fontFamily: 'Cormorant Garamond, serif', fontWeight: 700,
             fontSize: 'clamp(40px, 5vw, 76px)', lineHeight: 1.0,
-            color: '#f2e0cc', margin: '20px 0 18px', letterSpacing: '-0.01em',
+            color: '#f4ece1', margin: '20px 0 18px', letterSpacing: '-0.01em',
           }}>
             Tres pasos.
             <br />
@@ -119,7 +119,7 @@ export default function SupplyProceso() {
                 <h3 style={{
                   fontFamily: 'Cormorant Garamond, serif', fontSize: 30, fontWeight: 600,
                   lineHeight: 1.05, letterSpacing: '-0.01em',
-                  color: '#f2e0cc', margin: 0,
+                  color: '#f4ece1', margin: 0,
                 }}>{p.titulo}</h3>
 
                 <div style={{
@@ -154,7 +154,7 @@ export default function SupplyProceso() {
               }}>{k}</span>
               <span style={{
                 fontFamily: 'Cormorant Garamond, serif', fontSize: 22, fontWeight: 600,
-                color: '#f2e0cc', lineHeight: 1.1,
+                color: '#f4ece1', lineHeight: 1.1,
               }}>{v}</span>
             </div>
           ))}

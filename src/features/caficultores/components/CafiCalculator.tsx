@@ -22,7 +22,7 @@ export default function CafiCalculator() {
       position: 'relative',
       padding: '100px 36px',
       background: '#1f3028',
-      color: '#f2e0cc',
+      color: '#f4ece1',
       overflow: 'hidden',
     }}>
       <div style={{
@@ -40,7 +40,7 @@ export default function CafiCalculator() {
           <h2 style={{
             fontFamily: 'Cormorant Garamond, serif', fontWeight: 700,
             fontSize: 'clamp(38px, 5vw, 68px)', lineHeight: 1.02,
-            margin: '20px 0 18px', color: '#f2e0cc', letterSpacing: '-0.01em',
+            margin: '20px 0 18px', color: '#f4ece1', letterSpacing: '-0.01em',
           }}>
             ¿Cuánto más ganarías
             <br />
@@ -72,7 +72,7 @@ export default function CafiCalculator() {
             }}>
               <div style={{
                 fontFamily: 'Montserrat, sans-serif', fontSize: 14, fontWeight: 600,
-                color: '#f2e0cc', letterSpacing: '0.02em',
+                color: '#f4ece1', letterSpacing: '0.02em',
               }}>¿Cuántos kg de café vendes al año?</div>
               <div style={{
                 fontFamily: 'Cormorant Garamond, serif', fontSize: 36, fontWeight: 700,
@@ -90,7 +90,7 @@ export default function CafiCalculator() {
               style={{
                 width: '100%', height: 6, borderRadius: 999,
                 appearance: 'none',
-                background: `linear-gradient(90deg, #c96e4b 0%, #8faf8a ${pctKg}%, #f2e0cc1a ${pctKg}%, #f2e0cc1a 100%)`,
+                background: `linear-gradient(90deg, #c96e4b 0%, #8faf8a ${pctKg}%, #f4ece11a ${pctKg}%, #f4ece11a 100%)`,
                 outline: 'none',
               }}
             />
@@ -113,7 +113,7 @@ export default function CafiCalculator() {
             }}>
               <div style={{
                 fontFamily: 'Montserrat, sans-serif', fontSize: 14, fontWeight: 600,
-                color: '#f2e0cc', letterSpacing: '0.02em',
+                color: '#f4ece1', letterSpacing: '0.02em',
               }}>¿A qué precio por kg quieres publicar tu lote?</div>
               <div style={{
                 fontFamily: 'Cormorant Garamond, serif', fontSize: 36, fontWeight: 700,
@@ -131,7 +131,7 @@ export default function CafiCalculator() {
               style={{
                 width: '100%', height: 6, borderRadius: 999,
                 appearance: 'none',
-                background: `linear-gradient(90deg, #c96e4b 0%, #c96e4b ${pctPrecio}%, #f2e0cc1a ${pctPrecio}%, #f2e0cc1a 100%)`,
+                background: `linear-gradient(90deg, #c96e4b 0%, #c96e4b ${pctPrecio}%, #f4ece11a ${pctPrecio}%, #f4ece11a 100%)`,
                 outline: 'none',
               }}
             />
@@ -205,11 +205,11 @@ export default function CafiCalculator() {
             }}>Publicando en Tunay Wasi</div>
             <div style={{
               fontFamily: 'Cormorant Garamond, serif', fontWeight: 700,
-              fontSize: 56, color: '#f2e0cc', lineHeight: 1,
+              fontSize: 56, color: '#f4ece1', lineHeight: 1,
               letterSpacing: '-0.01em',
             }}>{fmtPEN(tunayTotal)}</div>
             <div style={{
-              fontFamily: 'Montserrat, sans-serif', fontSize: 13, color: '#f2e0cc',
+              fontFamily: 'Montserrat, sans-serif', fontSize: 13, color: '#f4ece1',
               marginTop: 18,
             }}>S/ {precioKg} por kg — precio que tú fijas</div>
             {delta > 0 && (
@@ -230,7 +230,7 @@ export default function CafiCalculator() {
           fontFamily: 'Montserrat, sans-serif', fontSize: 12, lineHeight: 1.65,
           color: '#c4b297', textAlign: 'center',
         }}>
-          <strong style={{ color: '#f2e0cc' }}>Nota:</strong> En fase beta, TunayWasi no cobra comisión — recibes el 100% de tu precio.
+          <strong style={{ color: '#f4ece1' }}>Nota:</strong> En fase beta, TunayWasi no cobra comisión — recibes el 100% de tu precio.
           Post-beta se aplicará una comisión del 5% + IGV sobre la venta, descontada en la liquidación.
           El precio mayorista referencial del acopiador es estimado y puede variar según región y temporada.
         </div>
@@ -240,14 +240,14 @@ export default function CafiCalculator() {
         .tw-cafi-slider::-webkit-slider-thumb {
           appearance: none; -webkit-appearance: none;
           width: 22px; height: 22px; border-radius: 50%;
-          background: #f2e0cc; border: 3px solid #c96e4b;
+          background: #f4ece1; border: 3px solid #c96e4b;
           cursor: grab; box-shadow: 0 4px 12px -2px #00000088;
           transition: transform .2s ease;
         }
         .tw-cafi-slider::-webkit-slider-thumb:active { cursor: grabbing; transform: scale(1.15); }
         .tw-cafi-slider::-moz-range-thumb {
           width: 22px; height: 22px; border-radius: 50%;
-          background: #f2e0cc; border: 3px solid #c96e4b;
+          background: #f4ece1; border: 3px solid #c96e4b;
           cursor: grab;
         }
         @media (max-width: 760px) {
