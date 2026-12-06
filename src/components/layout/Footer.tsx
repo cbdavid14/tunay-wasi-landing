@@ -258,37 +258,23 @@ export default function Footer() {
       </div>
 
       <style>{`
-        /* ── Footer design-token bridge ──────────────────────────────── */
-        /* Cream theme: footer warm */
-        :root,
-        [data-theme="cream"] {
-          --tw-footer-bg:          #f4ece1;
-          --tw-footer-bg2:         #ede1d1;
-          --tw-footer-border:      #dfd2c1;
-          --tw-footer-text:        #1a1208;
-          --tw-footer-text-muted:  #6b5a3e;
-          --tw-footer-card:        #fbf7f1;
-          --tw-footer-card-border: #dfd2c1;
+        /* ── Footer design-token bridge — referencias a tokens globales ── */
+        :root {
+          --tw-footer-bg:          var(--tw-bg);
+          --tw-footer-bg2:         var(--tw-bg-alt);
+          --tw-footer-border:      var(--tw-border);
+          --tw-footer-text:        var(--tw-text);
+          --tw-footer-text-muted:  var(--tw-text-muted);
+          --tw-footer-card:        var(--tw-card);
+          --tw-footer-card-border: var(--tw-border);
         }
-        /* White theme: footer efectivamente blanco */
-        [data-theme="white"] {
-          --tw-footer-bg:          #ffffff;
-          --tw-footer-bg2:         #f8f8f8;
-          --tw-footer-border:      #e8e8e8;
-          --tw-footer-text:        #1a1208;
-          --tw-footer-text-muted:  #6b5a3e;
-          --tw-footer-card:        #ffffff;
-          --tw-footer-card-border: #e8e8e8;
-        }
-        /* Dark theme: footer dark */
+        /* Dark: footer negro */
         [data-theme="dark"] {
-          --tw-footer-bg:          #1a1a1a;
-          --tw-footer-bg2:         #111;
-          --tw-footer-border:      #2a2a2a;
-          --tw-footer-text:        #f4ece1;
-          --tw-footer-text-muted:  #888;
-          --tw-footer-card:        #222;
-          --tw-footer-card-border: #333;
+          --tw-footer-bg:          #0a0a0a;
+          --tw-footer-bg2:         #000000;
+          --tw-footer-border:      rgba(255,255,255,0.08);
+          --tw-footer-card:        #141414;
+          --tw-footer-card-border: rgba(255,255,255,0.08);
         }
 
         /* ── Layout ─────────────────────────────────────────────────── */
