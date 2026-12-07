@@ -28,7 +28,7 @@ interface CheckoutState {
   modalidadPorCaficultor: Record<string, ModalidadEnvio>
   activeAddr: string
   tipoComprobante: 'boleta' | 'factura'
-  pagoMetodo: 'yape' | 'transferencia'
+  pagoMetodo: 'yape' | 'transferencia' | 'culqi'
   nombreLocal: string
   distritoLocal: string
 }
@@ -753,12 +753,12 @@ const PasoPago: React.FC<{
   b2bAprobado: boolean
   esCaficultor: boolean
   tipoComprobante: 'boleta' | 'factura'
-  pagoMetodo: 'yape' | 'transferencia'
+  pagoMetodo: 'yape' | 'transferencia' | 'culqi'
   cargando: boolean
   error: string | null
   isDemo: boolean
   onTipoComprobanteChange: (v: 'boleta' | 'factura') => void
-  onMetodoChange: (v: 'yape' | 'transferencia') => void
+  onMetodoChange: (v: 'yape' | 'transferencia' | 'culqi') => void
   onVoucherSubido: (url: string) => void
   onConfirmar: () => void
   onBack: () => void
@@ -820,7 +820,7 @@ const PasoPago: React.FC<{
   if (esVisita) {
     const iStyle: React.CSSProperties = { width: '100%', boxSizing: 'border-box', padding: '9px 10px', borderRadius: 8, border: '1px solid var(--tw-border)', background: 'var(--tw-bg)', color: 'var(--tw-text)', fontSize: 12, fontWeight: 600, fontFamily: 'Montserrat, sans-serif', outline: 'none', marginBottom: 9 }
     const lStyle: React.CSSProperties = { fontSize: 9, fontWeight: 700, color: 'var(--tw-text-muted)', textTransform: 'uppercase', letterSpacing: '.06em', marginBottom: 5, fontFamily: 'Montserrat, sans-serif' }
-    const methodRow = (id: 'yape' | 'transferencia', ico: string, nombre: string, sub: string, tag: string) => (
+    const methodRow = (id: 'yape' | 'transferencia' | 'culqi', ico: string, nombre: string, sub: string, tag: string) => (
       <div onClick={() => onMetodoChange(id)} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '10px 12px', borderRadius: 10, border: `1px solid ${pagoMetodo === id ? 'var(--tw-terra)' : 'var(--tw-border)'}`, marginBottom: 7, cursor: 'pointer', background: pagoMetodo === id ? 'rgba(201,110,75,.06)' : 'transparent', transition: 'all .15s' }}>
         <div style={{ width: 16, height: 16, borderRadius: '50%', border: `2px solid ${pagoMetodo === id ? 'var(--tw-terra)' : 'var(--tw-border)'}`, flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', background: pagoMetodo === id ? 'var(--tw-terra)' : 'transparent' }}>
           {pagoMetodo === id && <div style={{ width: 6, height: 6, borderRadius: '50%', background: '#fff' }} />}
@@ -956,6 +956,7 @@ const PasoPago: React.FC<{
           <div style={{ fontSize: 9, fontWeight: 700, color: 'var(--tw-text-muted)', textTransform: 'uppercase', letterSpacing: '.08em', marginBottom: 10, fontFamily: 'Montserrat, sans-serif' }}>💳 Método de pago</div>
           {methodRow('yape', '📱', 'Yape', '+51 917 959 370 · confirmación inmediata', 'Instantáneo')}
           {methodRow('transferencia', '🏦', 'Transferencia bancaria', 'BCP / Interbank · hasta 24h para confirmar', '')}
+          {methodRow('culqi', '💳', 'Tarjeta débito / crédito', 'Visa · Mastercard · AmEx · procesado por Culqi', 'Instantáneo')}
           {pagoMetodo === 'yape' && (
             <div style={{ background: 'rgba(201,110,75,.07)', border: '1px solid rgba(201,110,75,.2)', borderRadius: 10, padding: '11px 13px', marginTop: 5 }}>
               {[{ ico: '📱', lbl: 'Número', val: '+51 917 959 370', copy: '+51917959370' }, { ico: '👤', lbl: 'A nombre de', val: 'TunayWasi S.A.C.' }, { ico: '💰', lbl: 'Monto exacto', val: formatCents(totalCents) }].map(r => (
@@ -1111,6 +1112,7 @@ const PasoPago: React.FC<{
         {([
           { id: 'yape' as const, ico: '📱', nombre: 'Yape', sub: '+51 917 959 370 · confirmación inmediata', tag: 'Instantáneo' },
           { id: 'transferencia' as const, ico: '🏦', nombre: 'Transferencia bancaria', sub: 'BCP / Interbank · hasta 24h para confirmar', tag: '' },
+          { id: 'culqi' as const, ico: '💳', nombre: 'Tarjeta débito / crédito', sub: 'Visa · Mastercard · AmEx · procesado por Culqi', tag: 'Instantáneo' },
         ]).map(m => (
           <div key={m.id} onClick={() => onMetodoChange(m.id)} style={{
             display: 'flex', alignItems: 'center', gap: 10, padding: '10px 12px', borderRadius: 10,
@@ -1217,6 +1219,7 @@ const PasoPago: React.FC<{
         {([
           { id: 'yape' as const, ico: '📱', nombre: 'Yape', sub: '+51 917 959 370 · confirmación inmediata', tag: 'Instantáneo' },
           { id: 'transferencia' as const, ico: '🏦', nombre: 'Transferencia bancaria', sub: 'BCP / Interbank · hasta 24h para confirmar', tag: '' },
+          { id: 'culqi' as const, ico: '💳', nombre: 'Tarjeta débito / crédito', sub: 'Visa · Mastercard · AmEx · procesado por Culqi', tag: 'Instantáneo' },
         ]).map(m => (
           <div key={m.id} onClick={() => onMetodoChange(m.id)} style={{
             display: 'flex', alignItems: 'center', gap: 10, padding: '10px 12px', borderRadius: 10,
@@ -1296,7 +1299,7 @@ const PasoPago: React.FC<{
             color: '#fff', fontSize: 12, fontWeight: 700, cursor: 'pointer', fontFamily: 'Montserrat, sans-serif',
             opacity: cargando || (pagoMetodo === 'transferencia' && !voucherSubido) ? 0.5 : 1, transition: 'opacity .15s',
           }}>
-            {cargando ? 'Procesando...' : 'Finalizar Compra →'}
+            {cargando ? 'Procesando...' : pagoMetodo === 'culqi' ? '💳 Pagar con tarjeta →' : 'Finalizar Compra →'}
           </button>
         </div>
       )}
@@ -1414,6 +1417,26 @@ const CheckoutONEv2: React.FC<Props> = ({
         esKitProveedor: false, isReposicion: false,
         ...(esB2b && { rolComprador: 'buyer_b2b' as const, rucEmpresa: empresaRuc || rucEmpresa || undefined, razonSocialEmpresa: empresaRazon || razonSocialEmpresa || undefined, tipoComprobante: estado.tipoComprobante }),
       }
+
+      if (estado.pagoMetodo === 'culqi') {
+        // Culqi abre su propio modal — no necesitamos voucher
+        const { culqiAdapter } = await import('@/features/checkout/adapters/culqiAdapter')
+        const culqiResult = await culqiAdapter({
+          cart: { items: lineas.map(l => ({ id: l.producto.id, sku: l.producto.id, productoId: l.producto.id, name: l.producto.nombre, weight: l.formato as import('@/shared/types/cart').WeightOption, grind: 'entero' as import('@/shared/types/cart').GrindOption, unitCents: calcularPrecioFinal(l.producto.precioBaseKgCents, l.formato), qty: l.qty, maxQty: l.qty, caficultor: l.producto.caficultorNombre, finca: '', producerPct: 0, badge: '' })) },
+          shipping: { nombre: usuarioNombre, email: usuarioEmail ?? '', telefono: usuarioTelefono, departamento: '', provincia: '', distrito: estado.activeAddr, direccion: estado.activeAddr, referencia: '', zone: 'lima', acepta: true, olvaMode: 'domicilio', dni: '', ciudad: '' },
+          totals: { subtotalCents: totalCents - ONE_CONFIG.DELIVERY_CENTS, shippingCents: ONE_CONFIG.DELIVERY_CENTS, shippingLabel: '', shippingFlat: 0, isFreeShipping: false, remainingForFreeCents: 0, freeThresholdCents: 0, discountCents: 0, taxIncludedCents: 0, totalCents, totalQuantity: lineas.length, producerShareCents: 0 },
+        })
+        if (!culqiResult.ok) {
+          if (culqiResult.error !== 'cancelled') setError(culqiResult.error ?? 'Error en el pago con tarjeta')
+          return
+        }
+        const id = isDemo ? await demoCreatePedido(input) : await createPedido(input)
+        track('purchase', { pedidoId: id, totalCents, rolUsuario: rolUsuario ?? undefined, itemCount: lineas.length, metodoPago: 'culqi' })
+        track('checkout_confirmado', { pedidoId: id, totalCents })
+        setPedidoId(id); setPaso(PASO_LISTO); limpiarCheckoutState(); onPedidoConfirmado?.()
+        return
+      }
+
       const id = isDemo ? await demoCreatePedido(input) : await createPedido(input)
       if (isDemo) await demoSubirVoucher(id, voucherUrl ?? '')
       else await subirVoucher(id, voucherUrl ?? '')
@@ -1648,7 +1671,7 @@ const CheckoutONEv2: React.FC<Props> = ({
                         disabled={cargando || (estado.pagoMetodo === 'transferencia' && !voucherSubidoPaso3)}
                         style={{ padding: '11px 20px', borderRadius: 11, border: 'none', background: 'var(--tw-terra)', color: '#fff', fontSize: 12, fontWeight: 700, cursor: (cargando || (estado.pagoMetodo === 'transferencia' && !voucherSubidoPaso3)) ? 'not-allowed' : 'pointer', opacity: (cargando || (estado.pagoMetodo === 'transferencia' && !voucherSubidoPaso3)) ? 0.5 : 1, fontFamily: 'Montserrat, sans-serif', width: '100%', transition: 'opacity .15s' }}
                       >
-                        {cargando ? 'Procesando...' : 'Finalizar Compra →'}
+                        {cargando ? 'Procesando...' : estado.pagoMetodo === 'culqi' ? '💳 Pagar con tarjeta →' : 'Finalizar Compra →'}
                       </button>
                       <button
                         onClick={() => setPaso(PASO_ENVIO)}
@@ -1722,7 +1745,7 @@ const CheckoutONEv2: React.FC<Props> = ({
                   </button>
                 ) : (
                   <button onClick={confirmarPedido} disabled={cargando || (estado.pagoMetodo === 'transferencia' && !voucherSubidoPaso3)} style={{ padding: '9px 16px', borderRadius: 9, border: 'none', background: 'var(--tw-terra)', color: '#fff', fontSize: 11, fontWeight: 700, cursor: (cargando || (estado.pagoMetodo === 'transferencia' && !voucherSubidoPaso3)) ? 'not-allowed' : 'pointer', opacity: (cargando || (estado.pagoMetodo === 'transferencia' && !voucherSubidoPaso3)) ? 0.5 : 1, fontFamily: 'Montserrat, sans-serif', flexShrink: 0 }}>
-                    {cargando ? 'Procesando...' : 'Finalizar Compra →'}
+                    {cargando ? 'Procesando...' : estado.pagoMetodo === 'culqi' ? '💳 Pagar →' : 'Finalizar Compra →'}
                   </button>
                 )
               ) : null}

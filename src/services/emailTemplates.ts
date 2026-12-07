@@ -345,12 +345,13 @@ export function emailConfirmacionCompraCliente(data: {
 // 4. Pedido recibido — aviso inmediato al cliente tras checkout
 // ─────────────────────────────────────────────────────────────────────────────
 
-type AdapterName = 'yape' | 'plin' | 'transferencia' | 'niubiz' | 'stripe'
+type AdapterName = 'yape' | 'plin' | 'transferencia' | 'culqi' | 'niubiz' | 'stripe'
 
 const ADAPTER_LABEL: Record<AdapterName, string> = {
   yape:          'Yape',
   plin:          'Plin',
   transferencia: 'Transferencia bancaria',
+  culqi:         'Tarjeta débito/crédito (Culqi)',
   niubiz:        'Tarjeta (Niubiz)',
   stripe:        'Tarjeta (Stripe)',
 }

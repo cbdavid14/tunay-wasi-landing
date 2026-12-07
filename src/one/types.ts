@@ -156,7 +156,7 @@ export interface PedidoONE {
   totalCents: number
 
   // Pago
-  metodoPago: 'yape' | 'transferencia' | 'niubiz'
+  metodoPago: 'yape' | 'transferencia' | 'culqi'
   pagoStatus: PagoStatusONE
   voucherUrl?: string
 
@@ -391,7 +391,7 @@ export interface CreatePedidoInput {
   nombreLocal: string
   distritoLocal: string
   items: Omit<ItemPedidoONE, 'subtotalCents'>[]
-  metodoPago: 'yape' | 'transferencia' | 'niubiz'
+  metodoPago: 'yape' | 'transferencia' | 'culqi'
   direccionEntrega?: string
   agencia?: AgenciaONE
   esKitProveedor: boolean

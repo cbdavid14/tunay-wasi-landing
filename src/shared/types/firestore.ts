@@ -332,7 +332,7 @@ export type PedidoStatus =
   | 'confirmado'
   | 'enviado';
 
-export type PaymentAdapter = 'yape' | 'plin' | 'transferencia' | 'niubiz' | 'stripe';
+export type PaymentAdapter = 'yape' | 'plin' | 'transferencia' | 'culqi' | 'niubiz' | 'stripe';
 
 // CartItem snapshot — matches CartItem in cart.ts
 // Stored inside PedidoDoc so the order is self-contained even if source docs change.

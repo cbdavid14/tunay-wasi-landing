@@ -3,8 +3,7 @@ import type { AdapterName, CheckoutPayload, CheckoutResult } from '@/shared/type
 import type { CartItem } from '@/shared/types/cart';
 import type { WeightLabel } from '@/shared/types/firestore';
 import { db } from '@/shared/firebase';
-import { niubizAdapter } from './adapters/niubizAdapter';
-import { stripeAdapter } from './adapters/stripeAdapter';
+import { culqiAdapter } from './adapters/culqiAdapter';
 import { yapeAdapter, plinAdapter, transferenciaAdapter } from './adapters/yapePlinAdapter';
 import { saveOrder } from './orderService';
 import { KG_PER_UNIT } from '@/features/catalog/stockUtils';
@@ -49,10 +48,9 @@ async function checkStock(items: CartItem[]): Promise<StockCheckResult> {
 }
 
 const adapterMap: Record<AdapterName, (p: CheckoutPayload) => Promise<CheckoutResult>> = {
-  niubiz: niubizAdapter,
-  stripe: stripeAdapter,
-  yape: yapeAdapter,
-  plin: plinAdapter,
+  culqi:         culqiAdapter,
+  yape:          yapeAdapter,
+  plin:          plinAdapter,
   transferencia: transferenciaAdapter,
 };
 
