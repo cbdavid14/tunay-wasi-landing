@@ -39,7 +39,7 @@ export default function PrivacidadONE() {
           title: '5. Destinatarios',
           body: [
             'Operadores logísticos (Shalom, Olva, Hub Lima): nombre y dirección de entrega, estrictamente para el despacho.',
-            'Pasarelas de pago (Niubiz/Yape): datos necesarios para procesar la transacción.',
+            'Pasarelas de pago (Culqi/Yape): datos necesarios para procesar la transacción.',
             'Firebase / Google Cloud: alojamiento de datos bajo acuerdo de procesador de datos con cláusulas contractuales estándar.',
             'No vendemos ni cedemos datos personales a terceros con fines comerciales.',
           ],

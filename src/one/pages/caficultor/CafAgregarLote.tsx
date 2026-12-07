@@ -92,8 +92,11 @@ const AgregarLoteForm: React.FC = () => {
   const { caficultor, caficultorId, estadoKyc, loading: _loading, toast } = useCaficultorContext()
   const enRevision = estadoKyc !== 'ACTIVO'
 
+  // TRIB-01: SOLO_DNI solo puede publicar café verde (persona natural sin RUC no emite comprobante para tostado)
+  const esSoloDni = (caficultor as any)?.tipoRegistroCaficultor === 'SOLO_DNI'
+
   // Campos principales
-  const [tipoCafe, setTipoCafe] = useState<TipoCafeONE>('tostado_grano')
+  const [tipoCafe, setTipoCafe] = useState<TipoCafeONE>(esSoloDni ? 'cafe_verde' : 'tostado_grano')
   const [nombre, setNombre] = useState('')
   const [variedad, setVariedad] = useState('Bourbon')
   const [proceso, setProceso] = useState<ProcesoONE>('lavado')
@@ -352,7 +355,9 @@ const AgregarLoteForm: React.FC = () => {
           <div style={fs}>
             <div style={fl}>Tipo de café</div>
             <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-              {(['cafe_verde', 'tostado_grano', 'tostado_molido'] as TipoCafeONE[]).map(t => (
+              {(['cafe_verde', 'tostado_grano', 'tostado_molido'] as TipoCafeONE[])
+                .filter(t => !esSoloDni || t === 'cafe_verde')
+                .map(t => (
                 <Chip
                   key={t}
                   label={t === 'cafe_verde' ? '☕ Café verde' : t === 'tostado_grano' ? '🫘 Tostado en grano' : '🌟 Tostado molido'}
@@ -362,6 +367,11 @@ const AgregarLoteForm: React.FC = () => {
                 />
               ))}
             </div>
+            {esSoloDni && (
+              <div style={{ fontSize: 10, color: 'var(--tw-text-muted)', marginTop: 6 }}>
+                Con registro Solo DNI solo puedes publicar café verde. Para publicar tostado, registra tu RUC.
+              </div>
+            )}
           </div>
 
           {/* Nombre y variedad */}

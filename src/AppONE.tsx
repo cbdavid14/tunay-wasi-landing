@@ -69,6 +69,8 @@ import NegocioMisDirecciones from '@/one/pages/negocio/NegocioMisDirecciones'
 import PerfilCaficultor from '@/one/components/PerfilCaficultor'
 import LandingCaficultores from '@/one/components/LandingCaficultores'
 import LandingEmprendedor from '@/one/components/LandingEmprendedor'
+import SelectorComprador from '@/one/components/SelectorComprador'
+import LandingCompradorB2B from '@/one/components/LandingCompradorB2B'
 import LandingCafeVerde from '@/one/components/LandingCafeVerde'
 import DocsONE from '@/one/components/DocsONE'
 import SoporteONE from '@/one/components/SoporteONE'
@@ -1149,7 +1151,7 @@ const AppONE: React.FC = () => {
   // ─── Helper: envuelve contenido con el header global ─────────────────────
 
   // Rutas que no muestran el header (fullscreen)
-  const sinHeader = ruta === '/login' || ruta.startsWith('/login') || ruta === '/registro' || ruta === '/para-caficultores' || ruta === '/para-compradores' || ruta === '/cafe-verde-peru' || ruta === '/soporte' || ruta === '/docs' || ruta.startsWith('/docs/')
+  const sinHeader = ruta === '/login' || ruta.startsWith('/login') || ruta === '/registro' || ruta === '/para-caficultores' || ruta === '/para-compradores' || ruta === '/para-compras-b2c' || ruta === '/para-compras-b2b' || ruta === '/cafe-verde-peru' || ruta === '/soporte' || ruta === '/docs' || ruta.startsWith('/docs/')
 
   function withHeader(content: React.ReactNode) {
     if (sinHeader) return <>{content}</>
@@ -1253,8 +1255,26 @@ const AppONE: React.FC = () => {
   if (ruta === '/para-compradores') {
     return withHeader(
       <>
-        <PageMeta title="Compra café de especialidad al por mayor en Perú — Para compradores y negocios" description="Marketplace de café de especialidad peruano para cafeterías, restaurantes y negocios. Compra café verde sin tostar, tostado en grano o molido directamente del caficultor. Envío a Lima y provincias." canonical={`${BASE_URL}/para-compradores`} breadcrumb={[{ name: 'Inicio', url: BASE_URL }, { name: 'Para compradores', url: `${BASE_URL}/para-compradores` }]} />
+        <PageMeta title="¿Cómo compras café? — Tunay Wasi" description="Compra café de especialidad peruano para tu hogar o tu negocio. Elige tu perfil y encuentra lotes con evidencia verificada directamente del productor." canonical={`${BASE_URL}/para-compradores`} breadcrumb={[{ name: 'Inicio', url: BASE_URL }, { name: 'Para compradores', url: `${BASE_URL}/para-compradores` }]} />
+        <SelectorComprador />
+      </>
+    )
+  }
+
+  if (ruta === '/para-compras-b2c') {
+    return withHeader(
+      <>
+        <PageMeta title="Compra café de especialidad — Tunay Wasi" description="Café peruano de especialidad para tu hogar. Verde o tostado fraccionado, compra inmediata, envío a Lima y provincias." canonical={`${BASE_URL}/para-compras-b2c`} breadcrumb={[{ name: 'Inicio', url: BASE_URL }, { name: 'Para compradores', url: `${BASE_URL}/para-compradores` }, { name: 'Persona', url: `${BASE_URL}/para-compras-b2c` }]} />
         <LandingEmprendedor />
+      </>
+    )
+  }
+
+  if (ruta === '/para-compras-b2b') {
+    return withHeader(
+      <>
+        <PageMeta title="Abastecimiento B2B de café de especialidad — Tunay Wasi" description="Marketplace de café de especialidad peruano para cafeterías, tostadores y negocios. Lotes con evidencia verificada, escrow y 0% comisión en beta." canonical={`${BASE_URL}/para-compras-b2b`} breadcrumb={[{ name: 'Inicio', url: BASE_URL }, { name: 'Para compradores', url: `${BASE_URL}/para-compradores` }, { name: 'Negocio', url: `${BASE_URL}/para-compras-b2b` }]} />
+        <LandingCompradorB2B />
       </>
     )
   }
@@ -1544,8 +1564,11 @@ const AppONE: React.FC = () => {
       return withHeader(<NegocioMiConfiguracion usuarioId={uid} isDemo={isDemo} />)
     if (ruta === '/negocio/mis-compras')
       return withHeader(<NegocioPedidos usuarioId={uid} isDemo={isDemo} currentPath={ruta} />)
-    if (ruta === '/negocio/muestras')
+    if (ruta === '/negocio/muestras') {
+      const aprobado = isDemo || usuarioONE?.empresa?.estadoAprobacion === 'APPROVED'
+      if (!aprobado) { navigate('/negocio/inicio'); return null }
       return withHeader(<NegocioMuestras usuarioId={uid} isDemo={isDemo} currentPath={ruta} />)
+    }
     if (ruta === '/negocio/mis-ofertas')
       return withHeader(<NegocioMisOfertas usuarioId={uid} isDemo={isDemo} currentPath={ruta} />)
     if (ruta === '/negocio/mis-direcciones')

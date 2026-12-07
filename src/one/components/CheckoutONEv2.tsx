@@ -10,6 +10,7 @@ import { demoCreatePedido, demoSubirVoucher, demoUploadVoucher, demoFetchLogisti
 import { ONE_CONFIG, FORMATO_LABELS, calcularPrecioFinal } from '../config'
 import { track } from '../analytics'
 import type { ItemCarrito } from '../../AppONE'
+import { initCulqiEmbebido, destroyCulqiEmbebido } from '@/features/checkout/adapters/culqiAdapter'
 
 // ─── Pasos ────────────────────────────────────────────────────────────────────
 const PASO_CARRITO = 1
@@ -28,7 +29,7 @@ interface CheckoutState {
   modalidadPorCaficultor: Record<string, ModalidadEnvio>
   activeAddr: string
   tipoComprobante: 'boleta' | 'factura'
-  pagoMetodo: 'yape' | 'transferencia' | 'culqi'
+  pagoMetodo: 'transferencia' | 'culqi'
   nombreLocal: string
   distritoLocal: string
 }
@@ -38,7 +39,7 @@ function leerCheckoutState(): CheckoutState {
     const raw = localStorage.getItem(CHECKOUT_STATE_KEY)
     if (raw) return JSON.parse(raw) as CheckoutState
   } catch { /* ok */ }
-  return { paso: PASO_CARRITO, modalidadPorCaficultor: {}, activeAddr: '', tipoComprobante: 'boleta', pagoMetodo: 'yape', nombreLocal: '', distritoLocal: '' }
+  return { paso: PASO_CARRITO, modalidadPorCaficultor: {}, activeAddr: '', tipoComprobante: 'boleta', pagoMetodo: 'transferencia', nombreLocal: '', distritoLocal: '' }
 }
 
 function guardarCheckoutState(s: CheckoutState) {
@@ -167,7 +168,6 @@ const Stepper: React.FC<{ paso: number }> = ({ paso }) => (
 // ─── Resumen sidebar (mockup .sum-card) ──────────────────────────────────────
 const KGS_POR_FORMATO: Record<string, number> = { '250g': 0.25, '500g': 0.5, '1kg': 1, '5kg': 5, '10kg': 10, '20kg': 20, '1quintal': 46, '1saco': 60 }
 const FREE_KG_THRESHOLD = 2 // kg mínimos para envío gratis por caficultor (igual que en mockup)
-const B2B_FACTOR = 0.85    // 15% de descuento B2B
 
 const ResumenCard: React.FC<{
   items: ItemCarrito[]
@@ -181,11 +181,8 @@ const ResumenCard: React.FC<{
   const grupos = agruparPorCaficultor(items)
   const totalUds = items.reduce((s, l) => s + l.qty, 0)
 
-  // Subtotal sin descuento B2B (precio lista)
+  // Subtotal (precio lista — el caficultor ya fijó su precio, no hay descuento B2B automático)
   const subtotalBase = items.reduce((s, l) => s + calcularPrecioFinal(l.producto.precioBaseKgCents, l.formato) * l.qty, 0)
-  // Subtotal con descuento B2B aplicado
-  const subtotalB2b = esB2b ? Math.round(subtotalBase * B2B_FACTOR) : subtotalBase
-  const ahorroB2b = subtotalBase - subtotalB2b
 
   // kg acumulados por caficultor (para el cálculo de envío gratis)
   const kgPorCaficultor: Record<string, number> = {}
@@ -205,22 +202,11 @@ const ResumenCard: React.FC<{
         <div style={{ marginBottom: 10 }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, color: 'var(--tw-text-muted)', fontFamily: 'Montserrat, sans-serif', marginBottom: 6 }}>
             <span>Productos ({totalUds} ud{totalUds !== 1 ? 's' : ''})</span>
-            <span style={{ fontWeight: 700, color: 'var(--tw-text)' }}>
-              {esB2b
-                ? <><span style={{ textDecoration: 'line-through', color: 'var(--tw-text-muted)', fontSize: 10, marginRight: 5 }}>{formatCents(subtotalBase)}</span>{formatCents(subtotalB2b)}</>
-                : formatCents(subtotalBase)
-              }
-            </span>
+            <span style={{ fontWeight: 700, color: 'var(--tw-text)' }}>{formatCents(subtotalBase)}</span>
           </div>
-          {esB2b && ahorroB2b > 0 && (
-            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, color: '#25D366', fontFamily: 'Montserrat, sans-serif', marginBottom: 4 }}>
-              <span>🤝 Ahorro B2B (−15%)</span>
-              <span style={{ fontWeight: 700 }}>−{formatCents(ahorroB2b)}</span>
-            </div>
-          )}
           {esB2b && (
             <div style={{ fontSize: 9, fontWeight: 700, padding: '3px 8px', borderRadius: 20, background: 'rgba(100,140,220,.12)', color: '#7090c0', fontFamily: 'Montserrat, sans-serif', display: 'inline-block', marginBottom: 6 }}>
-              {esB2bPendiente ? '🤝 B2B · sujeto a validación' : '🤝 Tarifa mayorista B2B aplicada'}
+              {esB2bPendiente ? '🤝 B2B · sujeto a validación' : '🤝 Cuenta empresa B2B'}
             </div>
           )}
           {esCaficultor && (
@@ -235,7 +221,7 @@ const ResumenCard: React.FC<{
       {Object.entries(grupos).map(([cafId, lineas]) => {
         const nombre = lineas[0].producto.caficultorNombre ?? cafId
         const sub = lineas.reduce((s, l) => s + calcularPrecioFinal(l.producto.precioBaseKgCents, l.formato) * l.qty, 0)
-        const subFinal = esB2b ? Math.round(sub * B2B_FACTOR) : sub
+        const subFinal = sub
         const modalidad = modalidadPorCaficultor[cafId]
         const kgCaf = kgPorCaficultor[cafId] ?? 0
         const envioGratis = kgCaf >= FREE_KG_THRESHOLD
@@ -506,9 +492,9 @@ const PasoCarrito: React.FC<{
                       const precio = calcularPrecioFinal(item.producto.precioBaseKgCents, item.formato)
                       const fmts: FormatoONE[] = item.producto.formatosDisponibles ?? ['250g', '500g', '1kg', '5kg']
                       return (
-                        <div key={globalIdx} style={{ display: 'flex', alignItems: 'flex-start', gap: 8, padding: '10px 0', borderBottom: '1px solid var(--tw-border)' }}>
+                        <div key={globalIdx} style={{ display: 'flex', alignItems: 'flex-start', gap: 6, padding: '10px 0', borderBottom: '1px solid var(--tw-border)' }}>
                           {/* Checkbox */}
-                          <div style={{ width: 20, flexShrink: 0, display: 'flex', alignItems: 'center', paddingTop: 28 }}>
+                          <div style={{ width: 18, flexShrink: 0, display: 'flex', alignItems: 'center', paddingTop: 20 }}>
                             <div onClick={() => {
                               const next = new Set(checkedIds)
                               checked ? next.delete(globalIdx) : next.add(globalIdx)
@@ -518,31 +504,31 @@ const PasoCarrito: React.FC<{
                             </div>
                           </div>
                           {/* Foto */}
-                          <div onClick={() => onVerDetalle?.(item)} style={{ width: 82, height: 82, flexShrink: 0, borderRadius: 10, background: avatarColors[colorIdx], display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 32, position: 'relative', cursor: onVerDetalle ? 'pointer' : 'default' }}>
+                          <div onClick={() => onVerDetalle?.(item)} style={{ width: 62, height: 62, flexShrink: 0, borderRadius: 8, background: avatarColors[colorIdx], display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 24, position: 'relative', cursor: onVerDetalle ? 'pointer' : 'default' }}>
                             ☕
-                            <div style={{ position: 'absolute', bottom: 0, left: 0, right: 0, background: 'rgba(0,0,0,.62)', color: '#fff', fontSize: 8, fontWeight: 700, textAlign: 'center', padding: '2px 0', borderRadius: '0 0 10px 10px' }}>
+                            <div style={{ position: 'absolute', bottom: 0, left: 0, right: 0, background: 'rgba(0,0,0,.62)', color: '#fff', fontSize: 7, fontWeight: 700, textAlign: 'center', padding: '2px 0', borderRadius: '0 0 8px 8px' }}>
                               {FORMATO_LABELS[item.formato]}
                             </div>
                           </div>
                           {/* Info */}
-                          <div style={{ flex: 1, minWidth: 0, padding: '0 8px' }}>
-                            <div onClick={() => onVerDetalle?.(item)} style={{ fontSize: 11.5, fontWeight: 700, color: onVerDetalle ? 'var(--tw-terra)' : 'var(--tw-text)', marginBottom: 3, lineHeight: 1.3, fontFamily: 'Montserrat, sans-serif', cursor: onVerDetalle ? 'pointer' : 'default', textDecoration: onVerDetalle ? 'underline' : 'none', textDecorationStyle: 'dotted' as const }}>{item.producto.nombre.split(' — ')[0]}</div>
-                            {/* Selector de formato */}
-                            <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap', marginBottom: 5 }}>
+                          <div style={{ flex: 1, minWidth: 0, paddingRight: 4 }}>
+                            <div onClick={() => onVerDetalle?.(item)} style={{ fontSize: 11, fontWeight: 700, color: onVerDetalle ? 'var(--tw-terra)' : 'var(--tw-text)', marginBottom: 4, lineHeight: 1.3, fontFamily: 'Montserrat, sans-serif', cursor: onVerDetalle ? 'pointer' : 'default', textDecoration: onVerDetalle ? 'underline' : 'none', textDecorationStyle: 'dotted' as const }}>{item.producto.nombre.split(' — ')[0]}</div>
+                            {/* Selector de formato — scroll horizontal sin wrap */}
+                            <div style={{ display: 'flex', gap: 4, overflowX: 'auto', flexWrap: 'nowrap', marginBottom: 5, WebkitOverflowScrolling: 'touch' as any }}>
                               {fmts.map(f => (
                                 <button key={f} onClick={() => onLineasChange(lineasVisibles.map((l, i) => i === globalIdx ? { ...l, formato: f } : l))} style={{
-                                  padding: '2px 7px', borderRadius: 5, border: `1px solid ${item.formato === f ? 'var(--tw-terra)' : 'var(--tw-border)'}`,
+                                  padding: '2px 6px', borderRadius: 5, border: `1px solid ${item.formato === f ? 'var(--tw-terra)' : 'var(--tw-border)'}`,
                                   background: item.formato === f ? 'rgba(201,110,75,.12)' : 'transparent',
                                   color: item.formato === f ? 'var(--tw-terra)' : 'var(--tw-text-muted)',
-                                  fontSize: 9.5, fontWeight: 600, cursor: 'pointer', fontFamily: 'Montserrat, sans-serif',
+                                  fontSize: 9, fontWeight: 600, cursor: 'pointer', fontFamily: 'Montserrat, sans-serif', flexShrink: 0,
                                 }}>{FORMATO_LABELS[f]}</button>
                               ))}
                             </div>
-                            <div style={{ fontSize: 15, fontWeight: 800, color: 'var(--tw-terra)', fontFamily: 'Montserrat, sans-serif' }}>{formatCents(precio * item.qty)}</div>
-                            <div style={{ fontSize: 9, color: 'var(--tw-text-muted)', fontFamily: 'Montserrat, sans-serif', marginTop: 2 }}>{formatCents(precio)} × {item.qty}</div>
+                            <div style={{ fontSize: 13, fontWeight: 800, color: 'var(--tw-terra)', fontFamily: 'Montserrat, sans-serif' }}>{formatCents(precio * item.qty)}</div>
+                            <div style={{ fontSize: 9, color: 'var(--tw-text-muted)', fontFamily: 'Montserrat, sans-serif', marginTop: 1 }}>{formatCents(precio)} × {item.qty}</div>
                           </div>
                           {/* Acciones: 🗑 arriba, stepper abajo */}
-                          <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', justifyContent: 'space-between', gap: 18, paddingTop: 2, flexShrink: 0, minHeight: 70 }}>
+                          <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', justifyContent: 'space-between', gap: 10, paddingTop: 2, flexShrink: 0, minHeight: 62 }}>
                             <div onClick={() => onLineasChange(lineasVisibles.filter((_, i) => i !== globalIdx))} style={{ fontSize: 14, cursor: 'pointer', color: 'var(--tw-text-muted)', padding: 2 }}>🗑</div>
                             <div style={{ display: 'flex', alignItems: 'center', border: '1px solid var(--tw-border)', borderRadius: 7, overflow: 'hidden', background: 'var(--tw-bg)' }}>
                               <button onClick={() => item.qty > 1 ? onLineasChange(lineasVisibles.map((l, i) => i === globalIdx ? { ...l, qty: l.qty - 1 } : l)) : onLineasChange(lineasVisibles.filter((_, i) => i !== globalIdx))} style={{ width: 26, height: 26, border: 'none', background: 'transparent', color: 'var(--tw-text)', fontSize: 14, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: 'Montserrat, sans-serif' }}>−</button>
@@ -753,12 +739,14 @@ const PasoPago: React.FC<{
   b2bAprobado: boolean
   esCaficultor: boolean
   tipoComprobante: 'boleta' | 'factura'
-  pagoMetodo: 'yape' | 'transferencia' | 'culqi'
+  pagoMetodo: 'transferencia' | 'culqi'
   cargando: boolean
   error: string | null
   isDemo: boolean
+  usuarioNombre?: string
+  usuarioTelefono?: string
   onTipoComprobanteChange: (v: 'boleta' | 'factura') => void
-  onMetodoChange: (v: 'yape' | 'transferencia' | 'culqi') => void
+  onMetodoChange: (v: 'transferencia' | 'culqi') => void
   onVoucherSubido: (url: string) => void
   onConfirmar: () => void
   onBack: () => void
@@ -769,24 +757,27 @@ const PasoPago: React.FC<{
   ocultarCTA?: boolean
   onVoucherSubidoChange?: (v: boolean) => void
   onEmpresaValidaChange?: (v: boolean) => void
-}> = ({ items, totalCents, esVisita, esB2b, b2bAprobado, esCaficultor, tipoComprobante, pagoMetodo, cargando, error, isDemo, onTipoComprobanteChange, onMetodoChange, onVoucherSubido, onConfirmar, onBack, onAbrirLogin, rucEmpresa, razonSocialEmpresa, onEmpresaCompletada, ocultarCTA, onVoucherSubidoChange, onEmpresaValidaChange }) => {
+}> = ({ items, totalCents, esVisita, esB2b, b2bAprobado, esCaficultor, tipoComprobante, pagoMetodo, cargando, error, isDemo, usuarioNombre, usuarioTelefono, onTipoComprobanteChange, onMetodoChange, onVoucherSubido, onConfirmar, onBack, onAbrirLogin, rucEmpresa, razonSocialEmpresa, onEmpresaCompletada, ocultarCTA, onVoucherSubidoChange, onEmpresaValidaChange }) => {
   const [subiendoVoucher, setSubiendoVoucher] = useState(false)
   const [voucherSubido, setVoucherSubido] = useState(false)
 
   // Identificación visitante / B2C
-  const [identNombre, setIdentNombre] = useState('')
-  const [identApellidos, setIdentApellidos] = useState('')
-  const [identTel, setIdentTel] = useState('')
+  const [identNombre, setIdentNombre] = useState(() => usuarioNombre?.split(' ').slice(0, 1).join(' ') ?? '')
+  const [identApellidos, setIdentApellidos] = useState(() => usuarioNombre?.split(' ').slice(1).join(' ') ?? '')
+  const [identTel, setIdentTel] = useState(() => usuarioTelefono ?? '')
   const [identTipoDoc, setIdentTipoDoc] = useState<'DNI' | 'CE' | 'Pasaporte'>('DNI')
   const [identDoc, setIdentDoc] = useState('')
   const [identFechaNac, setIdentFechaNac] = useState('')
   const [identGenero, setIdentGenero] = useState('No Especifica')
   const [identMkt, setIdentMkt] = useState(false)
   const [identPerfil, setIdentPerfil] = useState(false)
-  const [identGuardado, setIdentGuardado] = useState(false)
+  // Si ya vienen datos del usuario, mostrar en modo "guardado" (editable pero colapsado)
+  const [identGuardado, setIdentGuardado] = useState(() => !!(usuarioNombre?.trim()))
 
   const [rucLocal, setRucLocal] = useState(rucEmpresa ?? '')
   const [razonLocal, setRazonLocal] = useState(razonSocialEmpresa ?? '')
+  const [correoFactura, setCorreoFactura] = useState('')
+  const [facturaAbierta, setFacturaAbierta] = useState(false)
   const [encargadoDni, setEncargadoDni] = useState('')
   const [encargadoNombre, setEncargadoNombre] = useState('')
   const [encargadoCargo, setEncargadoCargo] = useState('')
@@ -795,6 +786,71 @@ const PasoPago: React.FC<{
   const empresaCompleta = rucLocal.trim().length >= 11 && razonLocal.trim().length >= 3
   const hayMayorista = items.some(i => (i.producto as unknown as { mayorista?: boolean }).mayorista === true)
   const tipoEfectivo = hayMayorista ? 'factura' : tipoComprobante
+
+  // Formulario Culqi embebido: inicializar al seleccionar tarjeta, destruir al deseleccionar
+  useEffect(() => {
+    if (pagoMetodo === 'culqi') {
+      // Pequeño delay para que React monte el div#culqi-container antes de inicializar
+      const t = setTimeout(() => {
+        initCulqiEmbebido({
+          cart: { items: items.map(i => ({ id: i.producto.id, sku: i.producto.id, productoId: i.producto.id, name: i.producto.nombre, weight: i.formato as any, grind: 'entero' as any, unitCents: calcularPrecioFinal(i.producto.precioBaseKgCents, i.formato), qty: i.qty, maxQty: i.qty, caficultor: i.producto.caficultorNombre, finca: '', producerPct: 0, badge: '' })) },
+          shipping: { departamento: '', provincia: '', distrito: '', direccion: '', referencia: '', nombre: '', email: '', telefono: '', zone: 'lima' as const, acepta: true, olvaMode: 'domicilio' as const, dni: '', ciudad: '' },
+          totals: { subtotalCents: 0, shippingCents: 0, shippingLabel: '', shippingFlat: 0, isFreeShipping: false, remainingForFreeCents: 0, freeThresholdCents: 0, discountCents: 0, taxIncludedCents: 0, totalCents, totalQuantity: items.length, producerShareCents: 0 },
+        })
+      }, 100)
+      return () => clearTimeout(t)
+    } else {
+      destroyCulqiEmbebido()
+    }
+  }, [pagoMetodo]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Ajustar altura del contenedor al tamaño real del iframe que inyecta Culqi
+  useEffect(() => {
+    if (pagoMetodo !== 'culqi') return
+
+    // Culqi envía postMessage con la altura del iframe
+    const onMessage = (e: MessageEvent) => {
+      if (!e.data) return
+      const data = typeof e.data === 'string' ? (() => { try { return JSON.parse(e.data) } catch { return null } })() : e.data
+      if (!data) return
+      // Culqi puede enviar { height: N } o { type: 'resize', height: N }
+      const h = data.height ?? data.frameHeight ?? data.iframeHeight
+      if (typeof h === 'number' && h > 100) {
+        const container = document.getElementById('culqi-container')
+        if (container) container.style.minHeight = `${h + 60}px`
+        // También ajustar el iframe directamente si tiene altura fija
+        const iframe = container?.querySelector('iframe') as HTMLIFrameElement | null
+        if (iframe) { iframe.style.height = `${h + 60}px`; iframe.style.minHeight = `${h + 60}px` }
+      }
+    }
+    window.addEventListener('message', onMessage)
+
+    // Polling: forzar que el iframe no tenga altura fija ni overflow hidden
+    const fixIframe = () => {
+      const container = document.getElementById('culqi-container')
+      if (!container) return
+      const iframe = container.querySelector('iframe') as HTMLIFrameElement | null
+      if (!iframe) return
+      iframe.style.display = 'block'
+      iframe.style.minHeight = '800px'
+      iframe.style.height = iframe.contentDocument?.documentElement?.scrollHeight
+        ? `${iframe.contentDocument.documentElement.scrollHeight + 60}px`
+        : iframe.style.height || '800px'
+      iframe.scrolling = 'no'
+      container.style.minHeight = iframe.style.height
+    }
+    const interval = setInterval(fixIframe, 400)
+    const stop = setTimeout(() => clearInterval(interval), 15000)
+
+    return () => {
+      window.removeEventListener('message', onMessage)
+      clearInterval(interval)
+      clearTimeout(stop)
+    }
+  }, [pagoMetodo])
+
+  // Limpiar al desmontar
+  useEffect(() => () => { destroyCulqiEmbebido() }, [])
 
   // Notificar al padre cuando cambian estados de habilitación del CTA
   useEffect(() => { onVoucherSubidoChange?.(voucherSubido) }, [voucherSubido, onVoucherSubidoChange])
@@ -820,7 +876,7 @@ const PasoPago: React.FC<{
   if (esVisita) {
     const iStyle: React.CSSProperties = { width: '100%', boxSizing: 'border-box', padding: '9px 10px', borderRadius: 8, border: '1px solid var(--tw-border)', background: 'var(--tw-bg)', color: 'var(--tw-text)', fontSize: 12, fontWeight: 600, fontFamily: 'Montserrat, sans-serif', outline: 'none', marginBottom: 9 }
     const lStyle: React.CSSProperties = { fontSize: 9, fontWeight: 700, color: 'var(--tw-text-muted)', textTransform: 'uppercase', letterSpacing: '.06em', marginBottom: 5, fontFamily: 'Montserrat, sans-serif' }
-    const methodRow = (id: 'yape' | 'transferencia' | 'culqi', ico: string, nombre: string, sub: string, tag: string) => (
+    const methodRow = (id: 'transferencia' | 'culqi', ico: string, nombre: string, sub: string, tag: string) => (
       <div onClick={() => onMetodoChange(id)} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '10px 12px', borderRadius: 10, border: `1px solid ${pagoMetodo === id ? 'var(--tw-terra)' : 'var(--tw-border)'}`, marginBottom: 7, cursor: 'pointer', background: pagoMetodo === id ? 'rgba(201,110,75,.06)' : 'transparent', transition: 'all .15s' }}>
         <div style={{ width: 16, height: 16, borderRadius: '50%', border: `2px solid ${pagoMetodo === id ? 'var(--tw-terra)' : 'var(--tw-border)'}`, flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', background: pagoMetodo === id ? 'var(--tw-terra)' : 'transparent' }}>
           {pagoMetodo === id && <div style={{ width: 6, height: 6, borderRadius: '50%', background: '#fff' }} />}
@@ -940,35 +996,34 @@ const PasoPago: React.FC<{
             </div>
           ))}
           {tipoEfectivo === 'factura' && (
-            <div style={{ marginTop: 8, display: 'flex', flexDirection: 'column', gap: 2 }}>
-              <div style={lStyle}>RUC (11 dígitos)</div>
-              <input style={iStyle} type="text" placeholder="20xxxxxxxxx" value={rucLocal} onChange={e => setRucLocal(e.target.value)} />
-              <div style={lStyle}>Razón Social</div>
-              <input style={iStyle} type="text" placeholder="Se completa con el RUC" value={razonLocal} onChange={e => setRazonLocal(e.target.value)} />
-              <div style={lStyle}>Correo para factura (PDF / XML)</div>
-              <input style={iStyle} type="email" placeholder="correo@empresa.com" />
+            <div style={{ background: 'rgba(201,110,75,.04)', border: '1px solid rgba(201,110,75,.2)', borderRadius: 10, marginTop: 8, overflow: 'hidden' }}>
+              <button
+                onClick={() => setFacturaAbierta(v => !v)}
+                style={{ width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '10px 14px', background: 'transparent', border: 'none', cursor: 'pointer', fontFamily: 'Montserrat, sans-serif' }}
+              >
+                <span style={{ fontSize: 10, fontWeight: 700, color: 'var(--tw-terra)' }}>🏢 Datos para Factura Electrónica</span>
+                <span style={{ fontSize: 10, color: 'var(--tw-terra)', display: 'inline-block', transform: facturaAbierta ? 'rotate(180deg)' : 'rotate(0deg)', transition: 'transform .2s' }}>▾</span>
+              </button>
+              {facturaAbierta && (
+                <div style={{ padding: '0 14px 12px', display: 'flex', flexDirection: 'column', gap: 2 }}>
+                  <div style={lStyle}>RUC (11 dígitos)</div>
+                  <input style={iStyle} type="text" placeholder="20xxxxxxxxx" value={rucLocal} onChange={e => setRucLocal(e.target.value)} />
+                  <div style={lStyle}>Razón Social</div>
+                  <input style={iStyle} type="text" placeholder="Se completa con el RUC" value={razonLocal} onChange={e => setRazonLocal(e.target.value)} />
+                  <div style={lStyle}>Correo para factura (PDF / XML)</div>
+                  <input style={iStyle} type="email" placeholder="correo@empresa.com" value={correoFactura} onChange={e => setCorreoFactura(e.target.value)} />
+                </div>
+              )}
             </div>
           )}
         </div>
 
         {/* Método de pago */}
-        <div style={{ background: 'var(--tw-card)', border: '1px solid var(--tw-border)', borderRadius: 12, padding: '14px 16px', marginBottom: 12 }}>
+        <div style={{ background: 'var(--tw-card)', border: '1px solid var(--tw-border)', borderRadius: 12, padding: '14px 16px', marginBottom: 12, overflow: 'visible' }}>
           <div style={{ fontSize: 9, fontWeight: 700, color: 'var(--tw-text-muted)', textTransform: 'uppercase', letterSpacing: '.08em', marginBottom: 10, fontFamily: 'Montserrat, sans-serif' }}>💳 Método de pago</div>
-          {methodRow('yape', '📱', 'Yape', '+51 917 959 370 · confirmación inmediata', 'Instantáneo')}
           {methodRow('transferencia', '🏦', 'Transferencia bancaria', 'BCP / Interbank · hasta 24h para confirmar', '')}
-          {methodRow('culqi', '💳', 'Tarjeta débito / crédito', 'Visa · Mastercard · AmEx · procesado por Culqi', 'Instantáneo')}
-          {pagoMetodo === 'yape' && (
-            <div style={{ background: 'rgba(201,110,75,.07)', border: '1px solid rgba(201,110,75,.2)', borderRadius: 10, padding: '11px 13px', marginTop: 5 }}>
-              {[{ ico: '📱', lbl: 'Número', val: '+51 917 959 370', copy: '+51917959370' }, { ico: '👤', lbl: 'A nombre de', val: 'TunayWasi S.A.C.' }, { ico: '💰', lbl: 'Monto exacto', val: formatCents(totalCents) }].map(r => (
-                <div key={r.lbl} style={{ display: 'flex', alignItems: 'center', gap: 7, marginBottom: 7 }}>
-                  <span style={{ fontSize: 14, flexShrink: 0, width: 20, textAlign: 'center' }}>{r.ico}</span>
-                  <span style={{ fontSize: 9, color: 'var(--tw-text-muted)', width: 80, flexShrink: 0, fontFamily: 'Montserrat, sans-serif' }}>{r.lbl}</span>
-                  <span style={{ fontSize: 11, fontWeight: 700, color: r.lbl === 'Monto exacto' ? 'var(--tw-terra)' : 'var(--tw-text)', flex: 1, fontFamily: 'Montserrat, sans-serif' }}>{r.val}</span>
-                  {'copy' in r && r.copy && <button onClick={() => navigator.clipboard.writeText(r.copy!)} style={{ fontSize: 9, padding: '2px 7px', borderRadius: 4, border: '1px solid var(--tw-border)', background: 'transparent', color: 'var(--tw-terra)', cursor: 'pointer', fontFamily: 'Montserrat, sans-serif' }}>Copiar</button>}
-                </div>
-              ))}
-            </div>
-          )}
+          {methodRow('culqi', '💳', 'Tarjeta / Yape / Billeteras', 'Visa · Mastercard · AmEx · Yape · procesado por Culqi', 'Instantáneo')}
+          {pagoMetodo === 'culqi' && <div id="culqi-container" style={{ marginTop: 8, marginLeft: -16, marginRight: -16, minHeight: 800, height: 'auto', width: 'calc(100% + 32px)', overflow: 'visible' }} />}
           {pagoMetodo === 'transferencia' && (
             <div style={{ background: 'rgba(100,140,220,.06)', border: '1px solid rgba(100,140,220,.2)', borderRadius: 10, padding: '11px 13px', marginTop: 5 }}>
               {[{ ico: '🏦', lbl: 'Banco', val: 'BCP' }, { ico: '#', lbl: 'Cuenta', val: '191-92345678-0-12' }, { ico: '🌐', lbl: 'CCI', val: '00219100923456780126' }, { ico: '👤', lbl: 'Titular', val: 'AL PASO LIVE S.A.C.' }, { ico: '💰', lbl: 'Monto exacto', val: formatCents(totalCents) }].map(r => (
@@ -981,7 +1036,7 @@ const PasoPago: React.FC<{
             </div>
           )}
           {/* Upload voucher */}
-          {(
+          {pagoMetodo !== 'culqi' && (
             <div style={{ marginTop: 10 }}>
               <div style={{ fontSize: 9, fontWeight: 700, color: 'var(--tw-text-muted)', marginBottom: 5, fontFamily: 'Montserrat, sans-serif' }}>
                 📎 Comprobante <span style={{ fontWeight: 400 }}>{pagoMetodo === 'transferencia' ? '(requerido)' : '(opcional)'}</span>
@@ -1107,12 +1162,11 @@ const PasoPago: React.FC<{
       </div>
 
       {/* Método de pago */}
-      <div style={{ background: 'var(--tw-card)', border: '1px solid var(--tw-border)', borderRadius: 12, padding: '14px 16px', marginBottom: 12 }}>
+      <div style={{ background: 'var(--tw-card)', border: '1px solid var(--tw-border)', borderRadius: 12, padding: '14px 16px', marginBottom: 12, overflow: 'visible' }}>
         <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--tw-text)', fontFamily: 'Montserrat, sans-serif', marginBottom: 10 }}>💳 Método de pago</div>
         {([
-          { id: 'yape' as const, ico: '📱', nombre: 'Yape', sub: '+51 917 959 370 · confirmación inmediata', tag: 'Instantáneo' },
           { id: 'transferencia' as const, ico: '🏦', nombre: 'Transferencia bancaria', sub: 'BCP / Interbank · hasta 24h para confirmar', tag: '' },
-          { id: 'culqi' as const, ico: '💳', nombre: 'Tarjeta débito / crédito', sub: 'Visa · Mastercard · AmEx · procesado por Culqi', tag: 'Instantáneo' },
+          { id: 'culqi' as const, ico: '💳', nombre: 'Tarjeta / Yape / Billeteras', sub: 'Visa · Mastercard · AmEx · Yape · procesado por Culqi', tag: 'Instantáneo' },
         ]).map(m => (
           <div key={m.id} onClick={() => onMetodoChange(m.id)} style={{
             display: 'flex', alignItems: 'center', gap: 10, padding: '10px 12px', borderRadius: 10,
@@ -1131,6 +1185,7 @@ const PasoPago: React.FC<{
             {m.tag && <span style={{ fontSize: 8, fontWeight: 700, padding: '2px 6px', borderRadius: 3, background: 'rgba(201,110,75,.12)', color: 'var(--tw-terra)', fontFamily: 'Montserrat, sans-serif' }}>{m.tag}</span>}
           </div>
         ))}
+        {pagoMetodo === 'culqi' && <div id="culqi-container" style={{ marginTop: 8, marginLeft: -16, marginRight: -16, minHeight: 800, width: 'calc(100% + 32px)', overflow: 'visible' }} />}
       </div>
 
       {/* Aviso sin cobro */}
@@ -1188,6 +1243,71 @@ const PasoPago: React.FC<{
         </div>
       )}
 
+      {/* Identificación B2C — datos para comprobante, editables */}
+      <div style={{ background: 'var(--tw-card)', border: '1px solid var(--tw-border)', borderRadius: 12, padding: '14px 16px', marginBottom: 12 }}>
+        {identGuardado ? (
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+              <span style={{ fontSize: 16, flexShrink: 0 }}>✅</span>
+              <div style={{ fontSize: 13, fontWeight: 800, color: 'var(--tw-text)', fontFamily: 'Montserrat, sans-serif' }}>
+                🪪 Identificación guardada{' '}
+                <span style={{ fontWeight: 600, color: 'var(--tw-text-muted)', fontSize: 10 }}>· {identTipoDoc} {identDoc || '—'}</span>
+              </div>
+            </div>
+            <div onClick={() => setIdentGuardado(false)} style={{ fontSize: 10, color: 'var(--tw-terra)', fontWeight: 700, cursor: 'pointer', whiteSpace: 'nowrap' }}>Editar datos →</div>
+          </div>
+        ) : (
+          <>
+            <div style={{ fontSize: 9, fontWeight: 700, color: 'var(--tw-text-muted)', textTransform: 'uppercase', letterSpacing: '.08em', marginBottom: 4, fontFamily: 'Montserrat, sans-serif' }}>🪪 Identificación</div>
+            <div style={{ fontSize: 10, color: 'var(--tw-text-muted)', marginBottom: 12, lineHeight: 1.5, fontFamily: 'Montserrat, sans-serif' }}>Solicitamos únicamente la información esencial para la finalización de la compra.</div>
+            <div style={{ fontSize: 9, fontWeight: 700, color: 'var(--tw-text-muted)', textTransform: 'uppercase', letterSpacing: '.06em', marginBottom: 5, fontFamily: 'Montserrat, sans-serif' }}>Nombre</div>
+            <input style={{ width: '100%', boxSizing: 'border-box', padding: '9px 10px', borderRadius: 8, border: '1px solid var(--tw-border)', background: 'var(--tw-bg)', color: 'var(--tw-text)', fontSize: 12, fontWeight: 600, fontFamily: 'Montserrat, sans-serif', outline: 'none', marginBottom: 9 }} type="text" placeholder="Nombre" value={identNombre} onChange={e => setIdentNombre(e.target.value)} />
+            <div style={{ fontSize: 9, fontWeight: 700, color: 'var(--tw-text-muted)', textTransform: 'uppercase', letterSpacing: '.06em', marginBottom: 5, fontFamily: 'Montserrat, sans-serif' }}>Apellidos</div>
+            <input style={{ width: '100%', boxSizing: 'border-box', padding: '9px 10px', borderRadius: 8, border: '1px solid var(--tw-border)', background: 'var(--tw-bg)', color: 'var(--tw-text)', fontSize: 12, fontWeight: 600, fontFamily: 'Montserrat, sans-serif', outline: 'none', marginBottom: 9 }} type="text" placeholder="Apellidos" value={identApellidos} onChange={e => setIdentApellidos(e.target.value)} />
+            <div style={{ fontSize: 9, fontWeight: 700, color: 'var(--tw-text-muted)', textTransform: 'uppercase', letterSpacing: '.06em', marginBottom: 5, fontFamily: 'Montserrat, sans-serif' }}>Teléfono / Móvil</div>
+            <input style={{ width: '100%', boxSizing: 'border-box', padding: '9px 10px', borderRadius: 8, border: '1px solid var(--tw-border)', background: 'var(--tw-bg)', color: 'var(--tw-text)', fontSize: 12, fontWeight: 600, fontFamily: 'Montserrat, sans-serif', outline: 'none', marginBottom: 9 }} type="tel" placeholder="987654321" value={identTel} onChange={e => setIdentTel(e.target.value)} />
+            <div style={{ display: 'flex', gap: 8, marginBottom: 9 }}>
+              <div style={{ flex: 1 }}>
+                <div style={{ fontSize: 9, fontWeight: 700, color: 'var(--tw-text-muted)', textTransform: 'uppercase', letterSpacing: '.06em', marginBottom: 5, fontFamily: 'Montserrat, sans-serif' }}>Tipo de documento</div>
+                <select style={{ width: '100%', boxSizing: 'border-box', padding: '9px 10px', borderRadius: 8, border: '1px solid var(--tw-border)', background: 'var(--tw-bg)', color: 'var(--tw-text)', fontSize: 12, fontWeight: 600, fontFamily: 'Montserrat, sans-serif', outline: 'none' }} value={identTipoDoc} onChange={e => setIdentTipoDoc(e.target.value as any)}>
+                  <option>DNI</option><option>CE</option><option>Pasaporte</option>
+                </select>
+              </div>
+              <div style={{ flex: 1 }}>
+                <div style={{ fontSize: 9, fontWeight: 700, color: 'var(--tw-text-muted)', textTransform: 'uppercase', letterSpacing: '.06em', marginBottom: 5, fontFamily: 'Montserrat, sans-serif' }}>Documento</div>
+                <input style={{ width: '100%', boxSizing: 'border-box', padding: '9px 10px', borderRadius: 8, border: '1px solid var(--tw-border)', background: 'var(--tw-bg)', color: 'var(--tw-text)', fontSize: 12, fontWeight: 600, fontFamily: 'Montserrat, sans-serif', outline: 'none' }} type="text" placeholder={identTipoDoc === 'DNI' ? '8 dígitos' : 'Nro.'} value={identDoc} onChange={e => setIdentDoc(e.target.value)} />
+              </div>
+            </div>
+            <div style={{ display: 'flex', gap: 8, marginBottom: 12 }}>
+              <div style={{ flex: 1 }}>
+                <div style={{ fontSize: 9, fontWeight: 700, color: 'var(--tw-text-muted)', textTransform: 'uppercase', letterSpacing: '.06em', marginBottom: 5, fontFamily: 'Montserrat, sans-serif' }}>Fecha de Nacimiento (opcional)</div>
+                <input style={{ width: '100%', boxSizing: 'border-box', padding: '9px 10px', borderRadius: 8, border: '1px solid var(--tw-border)', background: 'var(--tw-bg)', color: 'var(--tw-text)', fontSize: 12, fontWeight: 600, fontFamily: 'Montserrat, sans-serif', outline: 'none' }} type="date" value={identFechaNac} onChange={e => setIdentFechaNac(e.target.value)} />
+              </div>
+              <div style={{ flex: 1 }}>
+                <div style={{ fontSize: 9, fontWeight: 700, color: 'var(--tw-text-muted)', textTransform: 'uppercase', letterSpacing: '.06em', marginBottom: 5, fontFamily: 'Montserrat, sans-serif' }}>Género (opcional)</div>
+                <select style={{ width: '100%', boxSizing: 'border-box', padding: '9px 10px', borderRadius: 8, border: '1px solid var(--tw-border)', background: 'var(--tw-bg)', color: 'var(--tw-text)', fontSize: 12, fontWeight: 600, fontFamily: 'Montserrat, sans-serif', outline: 'none' }} value={identGenero} onChange={e => setIdentGenero(e.target.value)}>
+                  <option>No Especifica</option><option>Femenino</option><option>Masculino</option><option>Otro</option>
+                </select>
+              </div>
+            </div>
+            <label style={{ display: 'flex', alignItems: 'flex-start', gap: 8, fontSize: 9.5, color: 'var(--tw-text-muted)', lineHeight: 1.5, marginBottom: 8, cursor: 'pointer', fontFamily: 'Montserrat, sans-serif' }}>
+              <input type="checkbox" checked={identMkt} onChange={e => setIdentMkt(e.target.checked)} style={{ marginTop: 2, flexShrink: 0 }} />
+              <span>Autorizo el tratamiento de mis datos para recibir ofertas y novedades, conforme a la política de privacidad</span>
+            </label>
+            <label style={{ display: 'flex', alignItems: 'flex-start', gap: 8, fontSize: 9.5, color: 'var(--tw-text-muted)', lineHeight: 1.5, marginBottom: 12, cursor: 'pointer', fontFamily: 'Montserrat, sans-serif' }}>
+              <input type="checkbox" checked={identPerfil} onChange={e => setIdentPerfil(e.target.checked)} style={{ marginTop: 2, flexShrink: 0 }} />
+              <span>Autorizo la elaboración de perfiles para recibir ofertas personalizadas, conforme a la política de privacidad</span>
+            </label>
+            <button
+              onClick={() => { if (identNombre.trim() && identDoc.trim()) setIdentGuardado(true) }}
+              disabled={!identNombre.trim() || !identDoc.trim()}
+              style={{ padding: '8px 16px', borderRadius: 8, border: 'none', background: identNombre.trim() && identDoc.trim() ? 'var(--tw-sage)' : 'var(--tw-border)', color: identNombre.trim() && identDoc.trim() ? '#fff' : 'var(--tw-text-muted)', fontSize: 10, fontWeight: 700, cursor: identNombre.trim() && identDoc.trim() ? 'pointer' : 'default', fontFamily: 'Montserrat, sans-serif' }}>
+              Guardar cambios
+            </button>
+          </>
+        )}
+      </div>
+
       {/* Comprobante */}
       <div style={{ background: 'var(--tw-card)', border: '1px solid var(--tw-border)', borderRadius: 12, padding: '14px 16px', marginBottom: 12 }}>
         <div style={{ fontSize: 9, fontWeight: 700, color: 'var(--tw-text-muted)', textTransform: 'uppercase', letterSpacing: '.08em', marginBottom: 10, fontFamily: 'Montserrat, sans-serif' }}>🧾 Comprobante</div>
@@ -1211,15 +1331,54 @@ const PasoPago: React.FC<{
             </div>
           </div>
         ))}
+
+        {/* Campos RUC/Razón Social cuando se selecciona Factura */}
+        {tipoEfectivo === 'factura' && (
+          <div style={{ background: 'rgba(201,110,75,.04)', border: '1px solid rgba(201,110,75,.2)', borderRadius: 10, marginTop: 4, overflow: 'hidden' }}>
+            <button
+              onClick={() => setFacturaAbierta(v => !v)}
+              style={{ width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '10px 14px', background: 'transparent', border: 'none', cursor: 'pointer', fontFamily: 'Montserrat, sans-serif' }}
+            >
+              <span style={{ fontSize: 10, fontWeight: 700, color: 'var(--tw-terra)' }}>🏢 Datos para Factura Electrónica</span>
+              <span style={{ fontSize: 10, color: 'var(--tw-terra)', transition: 'transform .2s', display: 'inline-block', transform: facturaAbierta ? 'rotate(180deg)' : 'rotate(0deg)' }}>▾</span>
+            </button>
+            {facturaAbierta && (
+              <div style={{ padding: '0 14px 12px' }}>
+                <div style={{ fontSize: 10, color: 'var(--tw-text-muted)', marginBottom: 6, fontFamily: 'Montserrat, sans-serif' }}>RUC (11 dígitos)</div>
+                <input
+                  type="text" inputMode="numeric" maxLength={11}
+                  placeholder="20xxxxxxxxx"
+                  value={rucLocal}
+                  onChange={e => { setRucLocal(e.target.value.replace(/\D/g, '')); setEmpresaGuardada(false) }}
+                  style={{ width: '100%', boxSizing: 'border-box', padding: '9px 10px', border: `1px solid ${rucLocal.length === 11 ? 'rgba(143,175,138,.5)' : 'var(--tw-border)'}`, borderRadius: 8, background: 'var(--tw-bg)', color: 'var(--tw-text)', fontSize: 12, fontWeight: 700, fontFamily: 'Montserrat, sans-serif', marginBottom: 10 }}
+                />
+                <div style={{ fontSize: 10, color: 'var(--tw-text-muted)', marginBottom: 6, fontFamily: 'Montserrat, sans-serif' }}>Razón Social</div>
+                <input
+                  type="text"
+                  placeholder="Se completa con el RUC"
+                  value={razonLocal}
+                  onChange={e => { setRazonLocal(e.target.value); setEmpresaGuardada(false) }}
+                  style={{ width: '100%', boxSizing: 'border-box', padding: '9px 10px', border: '1px solid var(--tw-border)', borderRadius: 8, background: 'var(--tw-bg)', color: 'var(--tw-text)', fontSize: 12, fontWeight: 500, fontFamily: 'Montserrat, sans-serif', marginBottom: 10 }}
+                />
+                <div style={{ fontSize: 10, color: 'var(--tw-text-muted)', marginBottom: 6, fontFamily: 'Montserrat, sans-serif' }}>Correo para envío de XML/PDF</div>
+                <input
+                  type="email"
+                  placeholder="facturacion@empresa.com"
+                  value={correoFactura}
+                  onChange={e => setCorreoFactura(e.target.value)}
+                  style={{ width: '100%', boxSizing: 'border-box', padding: '9px 10px', border: '1px solid var(--tw-border)', borderRadius: 8, background: 'var(--tw-bg)', color: 'var(--tw-text)', fontSize: 12, fontFamily: 'Montserrat, sans-serif' }}
+                />
+              </div>
+            )}
+          </div>
+        )}
       </div>
 
       {/* Método pago */}
-      <div style={{ background: 'var(--tw-card)', border: '1px solid var(--tw-border)', borderRadius: 12, padding: '14px 16px', marginBottom: 12 }}>
-        <div style={{ fontSize: 9, fontWeight: 700, color: 'var(--tw-text-muted)', textTransform: 'uppercase', letterSpacing: '.08em', marginBottom: 10, fontFamily: 'Montserrat, sans-serif' }}>💳 Método de pago</div>
+      <div style={{ background: 'var(--tw-card)', border: '1px solid var(--tw-border)', borderRadius: 12, padding: '14px 16px', marginBottom: 12, overflow: 'visible' }}>
         {([
-          { id: 'yape' as const, ico: '📱', nombre: 'Yape', sub: '+51 917 959 370 · confirmación inmediata', tag: 'Instantáneo' },
           { id: 'transferencia' as const, ico: '🏦', nombre: 'Transferencia bancaria', sub: 'BCP / Interbank · hasta 24h para confirmar', tag: '' },
-          { id: 'culqi' as const, ico: '💳', nombre: 'Tarjeta débito / crédito', sub: 'Visa · Mastercard · AmEx · procesado por Culqi', tag: 'Instantáneo' },
+          { id: 'culqi' as const, ico: '💳', nombre: 'Tarjeta / Yape / Billeteras', sub: 'Visa · Mastercard · AmEx · Yape · procesado por Culqi', tag: 'Instantáneo' },
         ]).map(m => (
           <div key={m.id} onClick={() => onMetodoChange(m.id)} style={{
             display: 'flex', alignItems: 'center', gap: 10, padding: '10px 12px', borderRadius: 10,
@@ -1239,18 +1398,7 @@ const PasoPago: React.FC<{
           </div>
         ))}
 
-        {/* Instrucciones Yape */}
-        {pagoMetodo === 'yape' && (
-          <div style={{ background: 'rgba(201,110,75,.07)', border: '1px solid rgba(201,110,75,.2)', borderRadius: 10, padding: '11px 13px', marginTop: 5 }}>
-            {[{ ico: '📱', lbl: 'Número', val: '+51 917 959 370' }, { ico: '👤', lbl: 'A nombre de', val: 'TunayWasi S.A.C.' }, { ico: '💰', lbl: 'Monto exacto', val: formatCents(totalCents) }].map(r => (
-              <div key={r.lbl} style={{ display: 'flex', alignItems: 'center', gap: 7, marginBottom: 7 }}>
-                <span style={{ fontSize: 14, flexShrink: 0, width: 20, textAlign: 'center' }}>{r.ico}</span>
-                <span style={{ fontSize: 9, color: 'var(--tw-text-muted)', width: 80, flexShrink: 0, fontFamily: 'Montserrat, sans-serif' }}>{r.lbl}</span>
-                <span style={{ fontSize: 11, fontWeight: 700, color: r.lbl === 'Monto exacto' ? 'var(--tw-terra)' : 'var(--tw-text)', flex: 1, fontFamily: 'Montserrat, sans-serif' }}>{r.val}</span>
-              </div>
-            ))}
-          </div>
-        )}
+        {pagoMetodo === 'culqi' && <div id="culqi-container" style={{ marginTop: 8, marginLeft: -16, marginRight: -16, minHeight: 800, width: 'calc(100% + 32px)', overflow: 'visible' }} />}
 
         {/* Instrucciones Transferencia */}
         {pagoMetodo === 'transferencia' && (
@@ -1265,7 +1413,8 @@ const PasoPago: React.FC<{
           </div>
         )}
 
-        {/* Upload voucher — Yape o Transferencia */}
+        {/* Upload voucher — solo Transferencia */}
+        {pagoMetodo !== 'culqi' && (
         <div style={{ marginTop: 10 }}>
             <div style={{ fontSize: 9, fontWeight: 700, color: 'var(--tw-text-muted)', marginBottom: 5, fontFamily: 'Montserrat, sans-serif' }}>
               📎 Comprobante <span style={{ fontWeight: 400 }}>{pagoMetodo === 'transferencia' ? '(requerido)' : '(opcional)'}</span>
@@ -1279,6 +1428,7 @@ const PasoPago: React.FC<{
               {!voucherSubido && <div style={{ fontSize: 9, color: 'var(--tw-text-muted)', marginTop: 2, fontFamily: 'Montserrat, sans-serif' }}>JPG, PNG, PDF hasta 5MB</div>}
             </label>
           </div>
+        )}
       </div>
 
       {/* Garantías */}
@@ -1293,14 +1443,16 @@ const PasoPago: React.FC<{
       {!ocultarCTA && (
         <div style={{ display: 'flex', gap: 10 }}>
           <button onClick={onBack} style={{ flex: 1, padding: '11px 0', borderRadius: 9, border: '1px solid var(--tw-border)', background: 'transparent', color: 'var(--tw-text)', fontSize: 11, fontWeight: 600, cursor: 'pointer', fontFamily: 'Montserrat, sans-serif' }}>← Envío</button>
-          <button onClick={onConfirmar} disabled={cargando || (pagoMetodo === 'transferencia' && !voucherSubido)} style={{
-            flex: 2, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8,
-            padding: '11px 20px', borderRadius: 11, border: 'none', background: 'var(--tw-terra)',
-            color: '#fff', fontSize: 12, fontWeight: 700, cursor: 'pointer', fontFamily: 'Montserrat, sans-serif',
-            opacity: cargando || (pagoMetodo === 'transferencia' && !voucherSubido) ? 0.5 : 1, transition: 'opacity .15s',
-          }}>
-            {cargando ? 'Procesando...' : pagoMetodo === 'culqi' ? '💳 Pagar con tarjeta →' : 'Finalizar Compra →'}
-          </button>
+          {pagoMetodo !== 'culqi' && (
+            <button onClick={onConfirmar} disabled={cargando || (pagoMetodo === 'transferencia' && !voucherSubido)} style={{
+              flex: 2, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8,
+              padding: '11px 20px', borderRadius: 11, border: 'none', background: 'var(--tw-terra)',
+              color: '#fff', fontSize: 12, fontWeight: 700, cursor: 'pointer', fontFamily: 'Montserrat, sans-serif',
+              opacity: cargando || (pagoMetodo === 'transferencia' && !voucherSubido) ? 0.5 : 1, transition: 'opacity .15s',
+            }}>
+              {cargando ? 'Procesando...' : 'Finalizar Compra →'}
+            </button>
+          )}
         </div>
       )}
     </div>
@@ -1322,7 +1474,11 @@ const PasoListo: React.FC<{ pedidoId: string; totalCents: number; esB2b: boolean
       <button onClick={() => navigate('/')} style={{ padding: '10px 20px', borderRadius: 10, border: 'none', background: 'var(--tw-terra)', color: '#fff', fontSize: 11, fontWeight: 700, cursor: 'pointer', fontFamily: 'Montserrat, sans-serif' }}>Seguir comprando →</button>
       {esB2b && <button onClick={() => navigate('/negocio/mis-compras')} style={{ padding: '10px 20px', borderRadius: 10, border: '1px solid var(--tw-border)', background: 'transparent', color: 'var(--tw-text)', fontSize: 11, fontWeight: 600, cursor: 'pointer', fontFamily: 'Montserrat, sans-serif' }}>Ver mis compras</button>}
     </div>
-    <style>{`@keyframes popIn{from{transform:scale(0);opacity:0}to{transform:scale(1);opacity:1}}`}</style>
+    <style>{`
+      @keyframes popIn{from{transform:scale(0);opacity:0}to{transform:scale(1);opacity:1}}
+      #culqi-container { display: flex; justify-content: center; }
+      #culqi-container iframe { display: block !important; }
+    `}</style>
   </div>
 )
 
@@ -1422,7 +1578,7 @@ const CheckoutONEv2: React.FC<Props> = ({
         // Culqi abre su propio modal — no necesitamos voucher
         const { culqiAdapter } = await import('@/features/checkout/adapters/culqiAdapter')
         const culqiResult = await culqiAdapter({
-          cart: { items: lineas.map(l => ({ id: l.producto.id, sku: l.producto.id, productoId: l.producto.id, name: l.producto.nombre, weight: l.formato as import('@/shared/types/cart').WeightOption, grind: 'entero' as import('@/shared/types/cart').GrindOption, unitCents: calcularPrecioFinal(l.producto.precioBaseKgCents, l.formato), qty: l.qty, maxQty: l.qty, caficultor: l.producto.caficultorNombre, finca: '', producerPct: 0, badge: '' })) },
+          cart: { items: lineas.map(l => ({ id: l.producto.id, sku: l.producto.id, productoId: l.producto.id, name: l.producto.nombre, weight: l.formato as string as any, grind: 'entero' as any, unitCents: calcularPrecioFinal(l.producto.precioBaseKgCents, l.formato), qty: l.qty, maxQty: l.qty, caficultor: l.producto.caficultorNombre, finca: '', producerPct: 0, badge: '' })) },
           shipping: { nombre: usuarioNombre, email: usuarioEmail ?? '', telefono: usuarioTelefono, departamento: '', provincia: '', distrito: estado.activeAddr, direccion: estado.activeAddr, referencia: '', zone: 'lima', acepta: true, olvaMode: 'domicilio', dni: '', ciudad: '' },
           totals: { subtotalCents: totalCents - ONE_CONFIG.DELIVERY_CENTS, shippingCents: ONE_CONFIG.DELIVERY_CENTS, shippingLabel: '', shippingFlat: 0, isFreeShipping: false, remainingForFreeCents: 0, freeThresholdCents: 0, discountCents: 0, taxIncludedCents: 0, totalCents, totalQuantity: lineas.length, producerShareCents: 0 },
         })
@@ -1470,7 +1626,11 @@ const CheckoutONEv2: React.FC<Props> = ({
         <div style={{ position: 'fixed', inset: 0, zIndex: 9999, background: 'rgba(0,0,0,.55)', backdropFilter: 'blur(4px)', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 20 }}>
           <div style={{ width: 52, height: 52, border: '4px solid rgba(255,255,255,.2)', borderTopColor: 'var(--tw-terra)', borderRadius: '50%', animation: 'spin .8s linear infinite' }} />
           <div style={{ color: '#fff', fontSize: 14, fontWeight: 700, fontFamily: 'Montserrat, sans-serif' }}>Procesando tu pedido…</div>
-          <style>{`@keyframes spin{to{transform:rotate(360deg)}}`}</style>
+          <style>{`
+            @keyframes spin{to{transform:rotate(360deg)}}
+            #culqi-container { display: flex; justify-content: center; }
+      #culqi-container iframe { display: block !important; }
+          `}</style>
         </div>
       )}
       {/* Header */}
@@ -1549,6 +1709,8 @@ const CheckoutONEv2: React.FC<Props> = ({
               <PasoPago items={lineas} totalCents={totalCents} esVisita={esVisita} esB2b={esB2b} b2bAprobado={b2bAprobado}
                 esCaficultor={esCaficultor} tipoComprobante={estado.tipoComprobante} pagoMetodo={estado.pagoMetodo}
                 cargando={cargando} error={error} isDemo={isDemo}
+                usuarioNombre={usuarioNombre || undefined}
+                usuarioTelefono={usuarioTelefono || undefined}
                 rucEmpresa={empresaRuc || rucEmpresa || null}
                 razonSocialEmpresa={empresaRazon || razonSocialEmpresa || null}
                 onEmpresaCompletada={(ruc, razon) => { setEmpresaRuc(ruc); setEmpresaRazon(razon) }}
@@ -1669,9 +1831,9 @@ const CheckoutONEv2: React.FC<Props> = ({
                       <button
                         onClick={confirmarPedido}
                         disabled={cargando || (estado.pagoMetodo === 'transferencia' && !voucherSubidoPaso3)}
-                        style={{ padding: '11px 20px', borderRadius: 11, border: 'none', background: 'var(--tw-terra)', color: '#fff', fontSize: 12, fontWeight: 700, cursor: (cargando || (estado.pagoMetodo === 'transferencia' && !voucherSubidoPaso3)) ? 'not-allowed' : 'pointer', opacity: (cargando || (estado.pagoMetodo === 'transferencia' && !voucherSubidoPaso3)) ? 0.5 : 1, fontFamily: 'Montserrat, sans-serif', width: '100%', transition: 'opacity .15s' }}
+                        style={{ padding: '11px 20px', borderRadius: 11, border: 'none', background: 'var(--tw-terra)', color: '#fff', fontSize: 12, fontWeight: 700, cursor: (cargando || (estado.pagoMetodo === 'transferencia' && !voucherSubidoPaso3)) ? 'not-allowed' : 'pointer', opacity: (cargando || (estado.pagoMetodo === 'transferencia' && !voucherSubidoPaso3)) ? 0.5 : 1, fontFamily: 'Montserrat, sans-serif', width: '100%', transition: 'opacity .15s', display: estado.pagoMetodo === 'culqi' ? 'none' : undefined }}
                       >
-                        {cargando ? 'Procesando...' : estado.pagoMetodo === 'culqi' ? '💳 Pagar con tarjeta →' : 'Finalizar Compra →'}
+                        {cargando ? 'Procesando...' : 'Finalizar Compra →'}
                       </button>
                       <button
                         onClick={() => setPaso(PASO_ENVIO)}
@@ -1743,11 +1905,11 @@ const CheckoutONEv2: React.FC<Props> = ({
                   <button onClick={confirmarPedido} disabled={cargando || !empresaValidaPaso3} style={{ padding: '9px 16px', borderRadius: 9, border: 'none', background: 'var(--tw-terra)', color: '#fff', fontSize: 11, fontWeight: 700, cursor: (cargando || !empresaValidaPaso3) ? 'not-allowed' : 'pointer', opacity: (cargando || !empresaValidaPaso3) ? 0.5 : 1, fontFamily: 'Montserrat, sans-serif', flexShrink: 0 }}>
                     {cargando ? 'Enviando...' : '🤝 Enviar + Validar →'}
                   </button>
-                ) : (
+                ) : estado.pagoMetodo !== 'culqi' ? (
                   <button onClick={confirmarPedido} disabled={cargando || (estado.pagoMetodo === 'transferencia' && !voucherSubidoPaso3)} style={{ padding: '9px 16px', borderRadius: 9, border: 'none', background: 'var(--tw-terra)', color: '#fff', fontSize: 11, fontWeight: 700, cursor: (cargando || (estado.pagoMetodo === 'transferencia' && !voucherSubidoPaso3)) ? 'not-allowed' : 'pointer', opacity: (cargando || (estado.pagoMetodo === 'transferencia' && !voucherSubidoPaso3)) ? 0.5 : 1, fontFamily: 'Montserrat, sans-serif', flexShrink: 0 }}>
-                    {cargando ? 'Procesando...' : estado.pagoMetodo === 'culqi' ? '💳 Pagar →' : 'Finalizar Compra →'}
+                    {cargando ? 'Procesando...' : 'Finalizar Compra →'}
                   </button>
-                )
+                ) : null
               ) : null}
             </div>
           )}

@@ -162,7 +162,7 @@ const OrdenExpiradaB2C: React.FC<{
           💡 Pago instantáneo con tarjeta
         </div>
         <div style={{ fontSize: 9, color: 'var(--tw-text-muted)' }}>
-          Con Niubiz no hay plazo de comprobante — el pago se confirma al instante.
+          Con tarjeta (Culqi) no hay plazo de comprobante — el pago se confirma al instante.
         </div>
       </div>
 

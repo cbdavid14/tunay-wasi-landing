@@ -8,14 +8,14 @@ export const ONE_CONFIG = {
   COMISION_PORCENTAJE: 0,           // Sin comisión en fase 1 (gratis usar la plataforma)
   DELIVERY_CENTS: 0,                // Envío coordina el caficultor directo al negocio
 
-  // Datos de pago (completar antes de lanzar)
-  YAPE_NUMERO: '+51 XXX XXX XXX',
-  BCP_CCI: 'XXX XXX XXX XXX',
-  BCP_TITULAR: 'Tunay Wasi SAC',
-  BCP_CUENTA: 'XXX-XXXXXXXX-X-XX',
+  // Datos de pago — leer de variables de entorno (definir en .env.local o en Firebase Hosting env)
+  YAPE_NUMERO: (import.meta.env.VITE_YAPE_NUMERO as string) || '',
+  BCP_CCI: (import.meta.env.VITE_BCP_CCI as string) || '',
+  BCP_TITULAR: (import.meta.env.VITE_BCP_TITULAR as string) || 'AL PASO LIVE S.A.C.',
+  BCP_CUENTA: (import.meta.env.VITE_BCP_CUENTA as string) || '',
 
   // WhatsApp admin para notificaciones
-  ADMIN_WHATSAPP: '+51 XXX XXX XXX',
+  ADMIN_WHATSAPP: (import.meta.env.VITE_ADMIN_WHATSAPP as string) || '',
 
   // Generador de IDs de pedido
   PEDIDO_PREFIX: 'ONE',

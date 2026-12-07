@@ -10,6 +10,9 @@ interface Props {
   currentPath: string
 }
 
+const ESTADOS_ACTIVOS = ['solicitada', 'preparando', 'enviada', 'en_camino', 'recibida']
+const MAX_MUESTRAS_ACTIVAS = 2
+
 function estadoMuestra(m: Muestra): { label: string; color: string } {
   if ((m as any).estado === 'entregada' || (m as any).estado === 'recibida') return { label: 'Entregada', color: '#5a9e6e' }
   if ((m as any).estado === 'en_camino') return { label: 'En camino', color: '#4a90c4' }
@@ -31,6 +34,9 @@ const NegocioMuestrasContent: React.FC = () => {
       .finally(() => setLoading(false))
   }, [usuario?.uid, isDemo])
 
+  const muestrasActivas = muestras.filter(m => ESTADOS_ACTIVOS.includes((m as any).estado)).length
+  const limiteAlcanzado = muestrasActivas >= MAX_MUESTRAS_ACTIVAS
+
   return (
     <div style={{ maxWidth: 900 }}>
       <div style={{ marginBottom: 20 }}>
@@ -39,8 +45,23 @@ const NegocioMuestrasContent: React.FC = () => {
         </h1>
         <p style={{ fontSize: 11, color: 'var(--tw-text-muted)', fontFamily: 'Montserrat, sans-serif', margin: 0 }}>
           Solicita hasta 2 muestras activas para evaluar antes de comprar
+          {!loading && muestrasActivas > 0 && (
+            <span style={{ marginLeft: 8, fontWeight: 700, color: limiteAlcanzado ? 'var(--tw-terra)' : 'var(--tw-sage)' }}>
+              ({muestrasActivas}/{MAX_MUESTRAS_ACTIVAS} activas)
+            </span>
+          )}
         </p>
       </div>
+
+      {!loading && limiteAlcanzado && (
+        <div style={{
+          background: 'rgba(245,158,11,.08)', border: '1px solid rgba(245,158,11,.3)',
+          borderRadius: 10, padding: '12px 16px', marginBottom: 16,
+          fontSize: 12, color: '#f59e0b', fontWeight: 600, fontFamily: 'Montserrat, sans-serif',
+        }}>
+          ⚠️ Tienes {muestrasActivas} muestras activas. Espera a recibir una antes de solicitar otra desde el catálogo.
+        </div>
+      )}
 
       {loading ? (
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', minHeight: 160 }}>
