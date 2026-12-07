@@ -28,7 +28,7 @@ interface CheckoutState {
   modalidadPorCaficultor: Record<string, ModalidadEnvio>
   activeAddr: string
   tipoComprobante: 'boleta' | 'factura'
-  pagoMetodo: 'yape' | 'transferencia' | 'niubiz'
+  pagoMetodo: 'yape' | 'transferencia'
   nombreLocal: string
   distritoLocal: string
 }
@@ -753,12 +753,12 @@ const PasoPago: React.FC<{
   b2bAprobado: boolean
   esCaficultor: boolean
   tipoComprobante: 'boleta' | 'factura'
-  pagoMetodo: 'yape' | 'transferencia' | 'niubiz'
+  pagoMetodo: 'yape' | 'transferencia'
   cargando: boolean
   error: string | null
   isDemo: boolean
   onTipoComprobanteChange: (v: 'boleta' | 'factura') => void
-  onMetodoChange: (v: 'yape' | 'transferencia' | 'niubiz') => void
+  onMetodoChange: (v: 'yape' | 'transferencia') => void
   onVoucherSubido: (url: string) => void
   onConfirmar: () => void
   onBack: () => void
@@ -820,7 +820,7 @@ const PasoPago: React.FC<{
   if (esVisita) {
     const iStyle: React.CSSProperties = { width: '100%', boxSizing: 'border-box', padding: '9px 10px', borderRadius: 8, border: '1px solid var(--tw-border)', background: 'var(--tw-bg)', color: 'var(--tw-text)', fontSize: 12, fontWeight: 600, fontFamily: 'Montserrat, sans-serif', outline: 'none', marginBottom: 9 }
     const lStyle: React.CSSProperties = { fontSize: 9, fontWeight: 700, color: 'var(--tw-text-muted)', textTransform: 'uppercase', letterSpacing: '.06em', marginBottom: 5, fontFamily: 'Montserrat, sans-serif' }
-    const methodRow = (id: 'yape' | 'transferencia' | 'niubiz', ico: string, nombre: string, sub: string, tag: string) => (
+    const methodRow = (id: 'yape' | 'transferencia', ico: string, nombre: string, sub: string, tag: string) => (
       <div onClick={() => onMetodoChange(id)} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '10px 12px', borderRadius: 10, border: `1px solid ${pagoMetodo === id ? 'var(--tw-terra)' : 'var(--tw-border)'}`, marginBottom: 7, cursor: 'pointer', background: pagoMetodo === id ? 'rgba(201,110,75,.06)' : 'transparent', transition: 'all .15s' }}>
         <div style={{ width: 16, height: 16, borderRadius: '50%', border: `2px solid ${pagoMetodo === id ? 'var(--tw-terra)' : 'var(--tw-border)'}`, flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', background: pagoMetodo === id ? 'var(--tw-terra)' : 'transparent' }}>
           {pagoMetodo === id && <div style={{ width: 6, height: 6, borderRadius: '50%', background: '#fff' }} />}
@@ -956,7 +956,6 @@ const PasoPago: React.FC<{
           <div style={{ fontSize: 9, fontWeight: 700, color: 'var(--tw-text-muted)', textTransform: 'uppercase', letterSpacing: '.08em', marginBottom: 10, fontFamily: 'Montserrat, sans-serif' }}>💳 Método de pago</div>
           {methodRow('yape', '📱', 'Yape', '+51 917 959 370 · confirmación inmediata', 'Instantáneo')}
           {methodRow('transferencia', '🏦', 'Transferencia bancaria', 'BCP / Interbank · hasta 24h para confirmar', '')}
-          {methodRow('niubiz', '💳', 'Tarjeta Niubiz', 'Visa / Mastercard · pago en línea seguro', '')}
           {pagoMetodo === 'yape' && (
             <div style={{ background: 'rgba(201,110,75,.07)', border: '1px solid rgba(201,110,75,.2)', borderRadius: 10, padding: '11px 13px', marginTop: 5 }}>
               {[{ ico: '📱', lbl: 'Número', val: '+51 917 959 370', copy: '+51917959370' }, { ico: '👤', lbl: 'A nombre de', val: 'TunayWasi S.A.C.' }, { ico: '💰', lbl: 'Monto exacto', val: formatCents(totalCents) }].map(r => (
@@ -980,7 +979,8 @@ const PasoPago: React.FC<{
               ))}
             </div>
           )}
-          {pagoMetodo !== 'niubiz' && (
+          {/* Upload voucher */}
+          {(
             <div style={{ marginTop: 10 }}>
               <div style={{ fontSize: 9, fontWeight: 700, color: 'var(--tw-text-muted)', marginBottom: 5, fontFamily: 'Montserrat, sans-serif' }}>
                 📎 Comprobante <span style={{ fontWeight: 400 }}>{pagoMetodo === 'transferencia' ? '(requerido)' : '(opcional)'}</span>
@@ -1111,7 +1111,6 @@ const PasoPago: React.FC<{
         {([
           { id: 'yape' as const, ico: '📱', nombre: 'Yape', sub: '+51 917 959 370 · confirmación inmediata', tag: 'Instantáneo' },
           { id: 'transferencia' as const, ico: '🏦', nombre: 'Transferencia bancaria', sub: 'BCP / Interbank · hasta 24h para confirmar', tag: '' },
-          { id: 'niubiz' as const, ico: '💳', nombre: 'Tarjeta Niubiz', sub: 'Visa / Mastercard · pago en línea seguro', tag: '' },
         ]).map(m => (
           <div key={m.id} onClick={() => onMetodoChange(m.id)} style={{
             display: 'flex', alignItems: 'center', gap: 10, padding: '10px 12px', borderRadius: 10,
@@ -1218,7 +1217,6 @@ const PasoPago: React.FC<{
         {([
           { id: 'yape' as const, ico: '📱', nombre: 'Yape', sub: '+51 917 959 370 · confirmación inmediata', tag: 'Instantáneo' },
           { id: 'transferencia' as const, ico: '🏦', nombre: 'Transferencia bancaria', sub: 'BCP / Interbank · hasta 24h para confirmar', tag: '' },
-          { id: 'niubiz' as const, ico: '💳', nombre: 'Tarjeta Niubiz', sub: 'Visa / Mastercard · pago en línea seguro', tag: '' },
         ]).map(m => (
           <div key={m.id} onClick={() => onMetodoChange(m.id)} style={{
             display: 'flex', alignItems: 'center', gap: 10, padding: '10px 12px', borderRadius: 10,
@@ -1264,23 +1262,8 @@ const PasoPago: React.FC<{
           </div>
         )}
 
-        {/* Formulario Niubiz */}
-        {pagoMetodo === 'niubiz' && (
-          <div style={{ marginTop: 7, display: 'flex', flexDirection: 'column', gap: 8 }}>
-            <div style={{ fontSize: 10, fontWeight: 700, color: 'var(--tw-text)', fontFamily: 'Montserrat, sans-serif' }}>Pago seguro con Niubiz</div>
-            {[{ p: 'Número de tarjeta', type: 'text' }, { p: 'Nombre en la tarjeta', type: 'text' }].map(f => (
-              <input key={f.p} type={f.type} placeholder={f.p} style={{ width: '100%', boxSizing: 'border-box', padding: '9px 10px', border: '1px solid var(--tw-border)', borderRadius: 8, background: 'var(--tw-bg)', color: 'var(--tw-text)', fontSize: 12, fontFamily: 'Montserrat, sans-serif' }} />
-            ))}
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
-              <input type="text" placeholder="MM / AA" style={{ padding: '9px 10px', border: '1px solid var(--tw-border)', borderRadius: 8, background: 'var(--tw-bg)', color: 'var(--tw-text)', fontSize: 12, fontFamily: 'Montserrat, sans-serif' }} />
-              <input type="text" placeholder="CVV" style={{ padding: '9px 10px', border: '1px solid var(--tw-border)', borderRadius: 8, background: 'var(--tw-bg)', color: 'var(--tw-text)', fontSize: 12, fontFamily: 'Montserrat, sans-serif' }} />
-            </div>
-          </div>
-        )}
-
         {/* Upload voucher — Yape o Transferencia */}
-        {pagoMetodo !== 'niubiz' && (
-          <div style={{ marginTop: 10 }}>
+        <div style={{ marginTop: 10 }}>
             <div style={{ fontSize: 9, fontWeight: 700, color: 'var(--tw-text-muted)', marginBottom: 5, fontFamily: 'Montserrat, sans-serif' }}>
               📎 Comprobante <span style={{ fontWeight: 400 }}>{pagoMetodo === 'transferencia' ? '(requerido)' : '(opcional)'}</span>
             </div>
@@ -1293,7 +1276,6 @@ const PasoPago: React.FC<{
               {!voucherSubido && <div style={{ fontSize: 9, color: 'var(--tw-text-muted)', marginTop: 2, fontFamily: 'Montserrat, sans-serif' }}>JPG, PNG, PDF hasta 5MB</div>}
             </label>
           </div>
-        )}
       </div>
 
       {/* Garantías */}
