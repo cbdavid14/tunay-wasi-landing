@@ -101,7 +101,7 @@ const FincaView: React.FC = () => {
   const inpStyle: React.CSSProperties = {
     width: '100%', padding: '9px 12px', borderRadius: 9,
     border: '1px solid var(--tw-border)', background: 'var(--tw-bg)',
-    color: 'var(--tw-text)', fontSize: 12, fontFamily: 'Montserrat, sans-serif',
+    color: 'var(--tw-text)', fontSize: 16, fontFamily: 'Montserrat, sans-serif',
     boxSizing: 'border-box', outline: 'none', marginBottom: 10,
   }
   const inpLabel: React.CSSProperties = {

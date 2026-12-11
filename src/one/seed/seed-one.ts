@@ -34,7 +34,8 @@ if (USE_EMULATOR) {
 
 if (!getApps().length) {
   if (USE_EMULATOR) {
-    initializeApp({ projectId: 'demo-tunaywasi-one' })
+    const projectId = process.env.VITE_FIREBASE_PROJECT_ID || 'demo-local'
+    initializeApp({ projectId })
   } else {
     // Para QA necesitas tener GOOGLE_APPLICATION_CREDENTIALS configurado
     initializeApp({ projectId: process.env.FIREBASE_PROJECT })

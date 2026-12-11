@@ -403,6 +403,7 @@ export interface CreatePedidoInput {
   caficultorId?: string           // El único caficultor de este pedido (nuevo modelo)
   grupoCheckoutId?: string        // ID compartido entre pedidos del mismo checkout
   subPedidoLetra?: string         // 'A', 'B', 'C'... — orden dentro del grupo
+  fichaRucUrl?: string            // URL Cloudinary de la ficha RUC para validación B2B
 }
 
 export interface CreateUsuarioInput {
@@ -653,7 +654,7 @@ export interface ResponderCotizacionInput {
 }
 
 // ─── PAGOS CAFICULTOR ─────────────────────────────────────────────────────────
-// Registro de cada pago liberado por TW al caficultor (escrow → pago)
+// Registro de cada pago liberado por TW al caficultor (custodia → pago)
 
 export type EstadoPagoCaficultor = 'PENDIENTE' | 'LIBERADO' | 'RETENIDO'
 // ESC-05 INVARIANTE: caficultor recibe solo vía transferencia bancaria (BCP/Interbank/BN) — sin Yape
@@ -912,4 +913,45 @@ export interface ResponderMuestraInput {
   ofertaId?: string
   // Timestamps opcionales que el llamador puede incluir
   fechaRecibida?: string
+}
+
+// ─── Incidentes ───────────────────────────────────────────────────────────────
+
+export type EstadoIncidente =
+  | 'ABIERTO'
+  | 'PENDIENTE_APROBACION'
+  | 'EN_REVISION_MANUAL'
+  | 'ESCALADO_DEV'
+  | 'RESUELTO_PENDIENTE_MERGE'
+  | 'RESUELTO'
+
+export type UrgenciaIncidente = 'CRITICA' | 'ALTA' | 'MEDIA' | 'BAJA'
+export type DestinatarioIncidente = 'operaciones' | 'desarrollo' | 'ambos'
+
+export interface IncidenteONE {
+  id: string
+  tipo: 'usuario' | 'sistema'
+  origen: 'whatsapp' | 'email' | 'job' | 'formulario'
+  estado: EstadoIncidente
+  severidad: UrgenciaIncidente
+  categoria: string
+  descripcion: string
+  entidadAfectada?: { coleccion: string; id: string | null } | null
+  repoAfectado?: string | null
+  reportadoPor?: { uid?: string; nombre?: string; contacto?: string } | null
+  aiAnalisis?: {
+    destinatario: DestinatarioIncidente
+    urgencia: UrgenciaIncidente
+    esProblemaDesarrollo: boolean
+    respuestaUsuarioPropuesta?: string | null
+    accionSugerida: string
+    razonamiento: string
+    modelo: string
+    clasificadoAt: string
+  } | null
+  githubIssueUrl?: string | null
+  githubPrUrl?: string | null
+  resolucion?: string | null
+  createdAt: string
+  updatedAt: string
 }

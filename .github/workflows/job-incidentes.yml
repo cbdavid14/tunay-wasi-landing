@@ -1,0 +1,68 @@
+name: Job — Incidentes TunayWasi
+
+on:
+  # Lunes a viernes a las 8:00am hora Lima (UTC−5 → 13:00 UTC)
+  schedule:
+    - cron: '0 13 * * 1-5'
+
+  # Trigger manual desde GitHub Actions UI o via N8N (GitHub API)
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Ejecutar en modo dry-run (no escribe en Firestore)'
+        required: false
+        default: 'false'
+        type: choice
+        options:
+          - 'false'
+          - 'true'
+
+jobs:
+  incidentes:
+    name: Detectar y clasificar incidentes
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    defaults:
+      run:
+        working-directory: jobs/incidentes
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+          cache-dependency-path: jobs/incidentes/package-lock.json
+
+      - name: Instalar dependencias
+        run: npm ci
+
+      - name: Ejecutar job de incidentes
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          TUNAYWASI_AI_URL: ${{ secrets.TUNAYWASI_AI_URL }}
+          ADMIN_EMAIL: ${{ secrets.ADMIN_EMAIL }}
+          GEMINI_KEY_1: ${{ secrets.GEMINI_KEY_1 }}
+          GEMINI_KEY_2: ${{ secrets.GEMINI_KEY_2 }}
+        run: |
+          if [ "${{ github.event.inputs.dry_run }}" = "true" ]; then
+            echo "Modo DRY RUN activado"
+            node index.js --dry-run
+          else
+            node index.js
+          fi
+
+      - name: Notificar fallo en Slack (opcional)
+        if: failure()
+        env:
+          SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
+        run: |
+          if [ -n "$SLACK_WEBHOOK_URL" ]; then
+            curl -s -X POST "$SLACK_WEBHOOK_URL" \
+              -H 'Content-type: application/json' \
+              --data "{\"text\":\"⛔ Job Incidentes TunayWasi falló — ver logs: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}\"}"
+          fi

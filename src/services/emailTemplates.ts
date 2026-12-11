@@ -136,7 +136,7 @@ ${preheader ? `<div style="display:none;font-size:1px;color:#1f3028;line-height:
               </tr>
             </table>
 
-            <p style="font-family:'Montserrat',Arial,sans-serif;font-size:10px;color:#8faf8a;letter-spacing:2px;text-transform:uppercase;margin:0 0 8px;">Tunay Wasi &mdash; Café de especialidad</p>
+            <p style="font-family:'Montserrat',Arial,sans-serif;font-size:10px;color:#8faf8a;letter-spacing:2px;text-transform:uppercase;margin:0 0 8px;">Tunay Wasi &mdash; Conexión directa con origen cafetalero</p>
             <p style="margin:0 0 14px;">
               <a href="${APP_URL}" style="font-family:'Montserrat',Arial,sans-serif;font-size:10px;color:#c4b297;text-decoration:none;letter-spacing:1px;">${APP_URL.replace('https://', '')}</a>
             </p>
@@ -158,6 +158,100 @@ ${preheader ? `<div style="display:none;font-size:1px;color:#1f3028;line-height:
 
 function pen(cents: number): string {
   return `S/ ${(cents / 100).toFixed(2)}`
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// 0. Captación B2B — correo de entrada con promesa de regalo
+// ─────────────────────────────────────────────────────────────────────────────
+
+export function emailCaptacionB2B(data: {
+  nombre: string
+  empresa: string
+  ctaUrl?: string
+}): { subject: string; html: string } {
+  const cta = data.ctaUrl ?? `${APP_URL}/mayoristas`
+
+  return {
+    subject: `Acceso Beta · Tu abastecimiento de café con evidencia y respaldo (0% comisión)`,
+    html: layout(`
+      ${pill('Acceso Beta · Compradores B2B', '#c96e4b18', '#c96e4b')}
+
+      <h2 style="font-family:'Cormorant Garamond',Georgia,serif;font-size:32px;font-weight:600;color:#1f3028;margin:16px 0 6px;line-height:1.15;">
+        Hola, ${data.nombre}
+      </h2>
+      <p style="font-family:'Montserrat',Arial,sans-serif;font-size:13px;color:#533b22;margin:0 0 12px;line-height:1.75;">
+        Si manejas cafetería o tueste en Perú, sabes lo común que es recibir un lote sin tener claro de dónde vino exactamente, sin papeles o pruebas reales del proceso y sin un respaldo claro si el café no llega como esperabas.
+      </p>
+      <p style="font-family:'Montserrat',Arial,sans-serif;font-size:13px;color:#533b22;margin:0;line-height:1.75;">
+        Abrimos el acceso beta B2B de TunayWasi para conectar directo con productores y ordenar ese proceso.
+      </p>
+
+      ${divider()}
+
+      <!-- Lo que incluye -->
+      <p style="font-family:'Montserrat',Arial,sans-serif;font-size:10px;font-weight:700;letter-spacing:2px;text-transform:uppercase;color:#c4b297;margin:0 0 14px;">Qué tienes durante la beta</p>
+      <table width="100%" cellpadding="0" cellspacing="0" border="0" style="margin-bottom:20px;">
+        <tr>
+          <td style="padding:0 0 12px;">
+            <div style="background:#1f302808;border-radius:10px;padding:16px 18px;border-left:3px solid #c96e4b;">
+              <p style="margin:0 0 4px;font-family:'Montserrat',Arial,sans-serif;font-size:10px;font-weight:700;letter-spacing:2px;text-transform:uppercase;color:#c96e4b;">0% de comisión</p>
+              <p style="margin:0;font-family:'Montserrat',Arial,sans-serif;font-size:12px;color:#533b22;line-height:1.6;">Mientras dure la beta no cobramos comisión por intermediar. Cuando terminemos esta etapa, pasa al 5%.</p>
+            </div>
+          </td>
+        </tr>
+        <tr>
+          <td style="padding:0 0 12px;">
+            <div style="background:#1f302808;border-radius:10px;padding:16px 18px;border-left:3px solid #8faf8a;">
+              <p style="margin:0 0 4px;font-family:'Montserrat',Arial,sans-serif;font-size:10px;font-weight:700;letter-spacing:2px;text-transform:uppercase;color:#8faf8a;">Muestra previa coordinada</p>
+              <p style="margin:0;font-family:'Montserrat',Arial,sans-serif;font-size:12px;color:#533b22;line-height:1.6;">Puedes pedir muestra del lote que te interese para probarlo y ver si encaja con tu tueste o tu carta antes de comprometer el lote completo. Se coordina según disponibilidad y envío.</p>
+            </div>
+          </td>
+        </tr>
+      </table>
+
+      ${divider()}
+
+      <!-- Cómo funciona -->
+      <p style="font-family:'Montserrat',Arial,sans-serif;font-size:10px;font-weight:700;letter-spacing:2px;text-transform:uppercase;color:#c4b297;margin:0 0 14px;">Cómo funciona en tres pasos</p>
+      <table width="100%" cellpadding="0" cellspacing="0" border="0">
+        <tr>
+          <td style="padding:0 12px 12px 0;vertical-align:top;width:24px;">
+            <div style="width:22px;height:22px;border-radius:50%;background:#c96e4b;color:#f4ece1;font-family:'Montserrat',Arial,sans-serif;font-size:10px;font-weight:700;text-align:center;line-height:22px;">1</div>
+          </td>
+          <td style="padding-bottom:12px;">
+            <p style="margin:0;font-family:'Montserrat',Arial,sans-serif;font-size:12px;color:#533b22;line-height:1.6;"><strong style="color:#1f3028;">Entras con tu RUC:</strong> Validamos tus datos en SUNAT al activar tu cuenta B2B.</p>
+          </td>
+        </tr>
+        <tr>
+          <td style="padding:0 12px 12px 0;vertical-align:top;">
+            <div style="width:22px;height:22px;border-radius:50%;background:#8faf8a;color:#1f3028;font-family:'Montserrat',Arial,sans-serif;font-size:10px;font-weight:700;text-align:center;line-height:22px;">2</div>
+          </td>
+          <td style="padding-bottom:12px;">
+            <p style="margin:0;font-family:'Montserrat',Arial,sans-serif;font-size:12px;color:#533b22;line-height:1.6;"><strong style="color:#1f3028;">Revisas lotes con evidencia:</strong> Ves origen, proceso y documentos reales de cada lote antes de decidir.</p>
+          </td>
+        </tr>
+        <tr>
+          <td style="padding:0 12px 0 0;vertical-align:top;">
+            <div style="width:22px;height:22px;border-radius:50%;background:#1f302822;color:#533b22;font-family:'Montserrat',Arial,sans-serif;font-size:10px;font-weight:700;text-align:center;line-height:22px;">3</div>
+          </td>
+          <td>
+            <p style="margin:0;font-family:'Montserrat',Arial,sans-serif;font-size:12px;color:#533b22;line-height:1.6;"><strong style="color:#1f3028;">Pago protegido:</strong> Tu dinero queda resguardado y solo se libera al productor cuando confirmas que recibiste lo acordado.</p>
+          </td>
+        </tr>
+      </table>
+
+      ${divider()}
+
+      ${quoteBlock('No ponemos sellos ni certificamos calidad: lo que sí respaldamos es que recibas lo que se acordó, o te devolvemos tu plata.')}
+
+      ${ctaButton('Activar mi cuenta B2B →', cta)}
+
+      <p style="font-family:'Montserrat',Arial,sans-serif;font-size:12px;color:#533b22;margin:24px 0 0;text-align:center;line-height:1.75;">
+        Si primero quieres ver qué lotes hay para tu perfil de tueste o cafetería,<br>
+        respóndenos o <a href="https://wa.me/51905933391" style="color:#c96e4b;text-decoration:none;font-weight:600;">escríbenos por WhatsApp</a> y lo revisamos juntos.
+      </p>
+    `, `Acceso Beta · Tu abastecimiento de café con evidencia y respaldo — 0% comisión`),
+  }
 }
 
 // ─────────────────────────────────────────────────────────────────────────────

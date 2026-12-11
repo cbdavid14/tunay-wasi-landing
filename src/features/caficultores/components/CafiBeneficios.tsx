@@ -7,7 +7,7 @@ const BENEFITS = [
   },
   {
     icon: '📦',
-    title: 'Escrow: cobras seguro',
+    title: 'Cobras seguro',
     desc: 'El pago va a TunayWasi al confirmar el pedido. Cuando el courier registra la entrega y el comprador acepta (o pasan 7 días sin reclamo), los fondos se transfieren a tu Yape o cuenta bancaria.',
     color: '#8faf8a',
   },

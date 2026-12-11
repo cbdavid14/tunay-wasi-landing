@@ -10,7 +10,7 @@ import type { UsuarioONE, DireccionEnvioONE } from '../../types'
 const inpStyle: React.CSSProperties = {
   width: '100%', padding: '8px 10px', borderRadius: 7,
   border: '1px solid var(--tw-border)', background: 'var(--tw-bg)',
-  color: 'var(--tw-text)', fontSize: 11, fontFamily: 'Montserrat, sans-serif',
+  color: 'var(--tw-text)', fontSize: 16, fontFamily: 'Montserrat, sans-serif',
   boxSizing: 'border-box', outline: 'none',
 }
 const lbl: React.CSSProperties = {
@@ -658,7 +658,7 @@ const TabDirecciones: React.FC = () => {
     border: '1px solid var(--tw-border)', background: 'transparent',
     color: 'var(--tw-text)', cursor: 'pointer', fontFamily: 'Montserrat, sans-serif',
   }
-  const inp: React.CSSProperties = { width: '100%', padding: '7px 10px', borderRadius: 7, border: '1px solid var(--tw-border)', background: 'var(--tw-input, var(--tw-card))', color: 'var(--tw-text)', fontSize: 11, fontFamily: 'Montserrat, sans-serif', boxSizing: 'border-box' }
+  const inp: React.CSSProperties = { width: '100%', padding: '7px 10px', borderRadius: 7, border: '1px solid var(--tw-border)', background: 'var(--tw-input, var(--tw-card))', color: 'var(--tw-text)', fontSize: 16, fontFamily: 'Montserrat, sans-serif', boxSizing: 'border-box' }
 
   return (
     <div style={{ maxWidth: 620 }}>

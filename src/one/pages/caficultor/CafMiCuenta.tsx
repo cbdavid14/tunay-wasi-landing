@@ -10,7 +10,7 @@ import type { UsuarioONE } from '../../types'
 const inpStyle: React.CSSProperties = {
   width: '100%', padding: '8px 12px', borderRadius: 8,
   border: '1px solid var(--tw-border)', background: 'var(--tw-bg)',
-  color: 'var(--tw-text)', fontSize: 12, fontFamily: 'Montserrat, sans-serif',
+  color: 'var(--tw-text)', fontSize: 16, fontFamily: 'Montserrat, sans-serif',
   boxSizing: 'border-box', outline: 'none',
 }
 const inpReadonly: React.CSSProperties = {

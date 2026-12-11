@@ -345,7 +345,7 @@ const ModalDireccion: React.FC<{
     onClose()
   }
 
-  const inputSt: React.CSSProperties = { width: '100%', boxSizing: 'border-box', padding: '8px 10px', border: '1px solid var(--tw-border)', borderRadius: 7, background: 'var(--tw-card)', color: 'var(--tw-text)', fontSize: 12, fontFamily: 'Montserrat, sans-serif' }
+  const inputSt: React.CSSProperties = { width: '100%', boxSizing: 'border-box', padding: '8px 10px', border: '1px solid var(--tw-border)', borderRadius: 7, background: 'var(--tw-card)', color: 'var(--tw-text)', fontSize: 16, fontFamily: 'Montserrat, sans-serif' }
 
   return (
     <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,.5)', zIndex: 500, display: 'flex', alignItems: 'center', justifyContent: 'center' }} onClick={onClose}>
@@ -513,14 +513,14 @@ const PasoCarrito: React.FC<{
                           {/* Info */}
                           <div style={{ flex: 1, minWidth: 0, paddingRight: 4 }}>
                             <div onClick={() => onVerDetalle?.(item)} style={{ fontSize: 11, fontWeight: 700, color: onVerDetalle ? 'var(--tw-terra)' : 'var(--tw-text)', marginBottom: 4, lineHeight: 1.3, fontFamily: 'Montserrat, sans-serif', cursor: onVerDetalle ? 'pointer' : 'default', textDecoration: onVerDetalle ? 'underline' : 'none', textDecorationStyle: 'dotted' as const }}>{item.producto.nombre.split(' — ')[0]}</div>
-                            {/* Selector de formato — scroll horizontal sin wrap */}
-                            <div style={{ display: 'flex', gap: 4, overflowX: 'auto', flexWrap: 'nowrap', marginBottom: 5, WebkitOverflowScrolling: 'touch' as any }}>
+                            {/* Selector de formato */}
+                            <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap', marginBottom: 5 }}>
                               {fmts.map(f => (
                                 <button key={f} onClick={() => onLineasChange(lineasVisibles.map((l, i) => i === globalIdx ? { ...l, formato: f } : l))} style={{
-                                  padding: '2px 6px', borderRadius: 5, border: `1px solid ${item.formato === f ? 'var(--tw-terra)' : 'var(--tw-border)'}`,
+                                  padding: '5px 10px', borderRadius: 5, border: `1px solid ${item.formato === f ? 'var(--tw-terra)' : 'var(--tw-border)'}`,
                                   background: item.formato === f ? 'rgba(201,110,75,.12)' : 'transparent',
                                   color: item.formato === f ? 'var(--tw-terra)' : 'var(--tw-text-muted)',
-                                  fontSize: 9, fontWeight: 600, cursor: 'pointer', fontFamily: 'Montserrat, sans-serif', flexShrink: 0,
+                                  fontSize: 11, fontWeight: 600, cursor: 'pointer', fontFamily: 'Montserrat, sans-serif',
                                 }}>{FORMATO_LABELS[f]}</button>
                               ))}
                             </div>
@@ -552,7 +552,7 @@ const PasoCarrito: React.FC<{
           <span style={{ fontSize: 10, fontWeight: 800, color: 'var(--tw-text-muted)', textTransform: 'uppercase', letterSpacing: '.07em', whiteSpace: 'nowrap', fontFamily: 'Montserrat, sans-serif' }}>Más cafés disponibles</span>
           <div style={{ flex: 1, height: 1, background: 'var(--tw-border)' }} />
         </div>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 10, marginBottom: 20 }}>
+        <div style={{ display: 'flex', gap: 10, overflowX: 'auto', paddingBottom: 4, scrollSnapType: 'x mandatory', WebkitOverflowScrolling: 'touch' as any, marginBottom: 20 }}>
           {(['Bourbon Lavado', 'Geisha Natural', 'Caturra Honey', 'Typica Washed', 'Pache Anaerobic', 'Catimor SL28'] as const).map((nombre, idx) => {
             const regionesDemo = ['Cajamarca', 'Amazonas', 'San Martín', 'Puno', 'Junín', 'Cusco']
             const cafis = ['Segundo Rojas', 'Julia Llatas', 'Marcos Díaz', 'Rosa Quispe', 'Pedro Huanca', 'Ana Ccopa']
@@ -562,16 +562,16 @@ const PasoCarrito: React.FC<{
             const bgColors = ['linear-gradient(135deg,rgba(143,175,138,.25),rgba(201,110,75,.15))', 'linear-gradient(135deg,rgba(100,140,220,.2),rgba(143,175,138,.2))', 'linear-gradient(135deg,rgba(201,110,75,.2),rgba(232,184,75,.15))', 'linear-gradient(135deg,rgba(143,175,138,.3),rgba(100,140,220,.15))', 'linear-gradient(135deg,rgba(232,184,75,.2),rgba(201,110,75,.12))', 'linear-gradient(135deg,rgba(100,140,220,.25),rgba(201,110,75,.15))']
             const yaEnCarrito = lineasVisibles.some(l => l.producto.nombre.startsWith(nombre))
             return (
-              <div key={idx} style={{ background: 'var(--tw-card)', border: '1px solid var(--tw-border)', borderRadius: 10, overflow: 'hidden' }}>
+              <div key={idx} style={{ background: 'var(--tw-card)', border: '1px solid var(--tw-border)', borderRadius: 10, overflow: 'hidden', flexShrink: 0, width: 160, scrollSnapAlign: 'start' }}>
                 <div style={{ height: 90, background: bgColors[idx], display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 32 }}>☕</div>
                 <div style={{ padding: '8px 10px 10px' }}>
-                  <div style={{ fontSize: 10.5, fontWeight: 700, color: 'var(--tw-text)', lineHeight: 1.3, marginBottom: 3, fontFamily: 'Montserrat, sans-serif' }}>{nombre} Finca {cafis[idx].split(' ')[0]}</div>
-                  <div style={{ fontSize: 9, color: 'var(--tw-text-muted)', marginBottom: 4, fontFamily: 'Montserrat, sans-serif' }}>{cafis[idx]} · {regionesDemo[idx]}</div>
+                  <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--tw-text)', lineHeight: 1.3, marginBottom: 3, fontFamily: 'Montserrat, sans-serif' }}>{nombre} Finca {cafis[idx].split(' ')[0]}</div>
+                  <div style={{ fontSize: 11, color: 'var(--tw-text-muted)', marginBottom: 4, fontFamily: 'Montserrat, sans-serif' }}>{cafis[idx]} · {regionesDemo[idx]}</div>
                   <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap', marginBottom: 6 }}>
-                    <span style={{ fontSize: 7.5, fontWeight: 700, padding: '1px 5px', borderRadius: 3, background: 'rgba(143,175,138,.15)', color: '#6d9767', fontFamily: 'Montserrat, sans-serif' }}>{procesos[idx]}</span>
-                    <span style={{ fontSize: 7.5, fontWeight: 700, padding: '1px 5px', borderRadius: 3, background: 'rgba(201,110,75,.12)', color: 'var(--tw-terra)', fontFamily: 'Montserrat, sans-serif' }}>{scas[idx]}</span>
+                    <span style={{ fontSize: 10, fontWeight: 700, padding: '2px 6px', borderRadius: 3, background: 'rgba(143,175,138,.15)', color: '#6d9767', fontFamily: 'Montserrat, sans-serif' }}>{procesos[idx]}</span>
+                    <span style={{ fontSize: 10, fontWeight: 700, padding: '2px 6px', borderRadius: 3, background: 'rgba(201,110,75,.12)', color: 'var(--tw-terra)', fontFamily: 'Montserrat, sans-serif' }}>{scas[idx]}</span>
                   </div>
-                  <div style={{ fontSize: 12, fontWeight: 800, color: 'var(--tw-terra)', marginBottom: 7, fontFamily: 'Montserrat, sans-serif' }}>S/ {(precios[idx] / 100).toFixed(0)}/kg</div>
+                  <div style={{ fontSize: 13, fontWeight: 800, color: 'var(--tw-terra)', marginBottom: 7, fontFamily: 'Montserrat, sans-serif' }}>S/ {(precios[idx] / 100).toFixed(0)}/kg</div>
                   <button
                     onClick={() => {
                       if (!yaEnCarrito) {
@@ -583,7 +583,7 @@ const PasoCarrito: React.FC<{
                         onLineasChange([...lineasVisibles, nuevoItem])
                       }
                     }}
-                    style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 4, width: '100%', padding: '7px 0', borderRadius: 7, border: 'none', background: yaEnCarrito ? 'var(--tw-sage)' : 'var(--tw-terra)', color: '#fff', fontSize: 10, fontWeight: 700, cursor: yaEnCarrito ? 'default' : 'pointer', fontFamily: 'Montserrat, sans-serif' }}
+                    style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 4, width: '100%', padding: '9px 0', borderRadius: 7, border: 'none', background: yaEnCarrito ? 'var(--tw-sage)' : 'var(--tw-terra)', color: '#fff', fontSize: 12, fontWeight: 700, cursor: yaEnCarrito ? 'default' : 'pointer', fontFamily: 'Montserrat, sans-serif' }}
                   >
                     {yaEnCarrito ? `✓ (${lineasVisibles.filter(l => l.producto.nombre.startsWith(nombre)).reduce((s, l) => s + l.qty, 0)})` : '+ Agregar'}
                   </button>
@@ -757,7 +757,9 @@ const PasoPago: React.FC<{
   ocultarCTA?: boolean
   onVoucherSubidoChange?: (v: boolean) => void
   onEmpresaValidaChange?: (v: boolean) => void
-}> = ({ items, totalCents, esVisita, esB2b, b2bAprobado, esCaficultor, tipoComprobante, pagoMetodo, cargando, error, isDemo, usuarioNombre, usuarioTelefono, onTipoComprobanteChange, onMetodoChange, onVoucherSubido, onConfirmar, onBack, onAbrirLogin, rucEmpresa, razonSocialEmpresa, onEmpresaCompletada, ocultarCTA, onVoucherSubidoChange, onEmpresaValidaChange }) => {
+  fichaRucUrl?: string
+  onFichaRucUrlChange?: (url: string) => void
+}> = ({ items, totalCents, esVisita, esB2b, b2bAprobado, esCaficultor, tipoComprobante, pagoMetodo, cargando, error, isDemo, usuarioNombre, usuarioTelefono, onTipoComprobanteChange, onMetodoChange, onVoucherSubido, onConfirmar, onBack, onAbrirLogin, rucEmpresa, razonSocialEmpresa, onEmpresaCompletada, ocultarCTA, onVoucherSubidoChange, onEmpresaValidaChange, fichaRucUrl: fichaRucUrlProp = '', onFichaRucUrlChange }) => {
   const [subiendoVoucher, setSubiendoVoucher] = useState(false)
   const [voucherSubido, setVoucherSubido] = useState(false)
 
@@ -783,6 +785,9 @@ const PasoPago: React.FC<{
   const [encargadoCargo, setEncargadoCargo] = useState('')
   const [encargadoWhatsapp, setEncargadoWhatsapp] = useState('')
   const [empresaGuardada, setEmpresaGuardada] = useState(false)
+  const fichaRucUrl = fichaRucUrlProp
+  const setFichaRucUrl = (url: string) => onFichaRucUrlChange?.(url)
+  const [subiendoFicha, setSubiendoFicha] = useState(false)
   const empresaCompleta = rucLocal.trim().length >= 11 && razonLocal.trim().length >= 3
   const hayMayorista = items.some(i => (i.producto as unknown as { mayorista?: boolean }).mayorista === true)
   const tipoEfectivo = hayMayorista ? 'factura' : tipoComprobante
@@ -1093,10 +1098,21 @@ const PasoPago: React.FC<{
           style={{ width: '100%', boxSizing: 'border-box', padding: '9px 10px', border: '1px solid var(--tw-border)', borderRadius: 8, background: 'var(--tw-bg)', color: 'var(--tw-text)', fontSize: 12, fontWeight: 600, fontFamily: 'Montserrat, sans-serif', marginBottom: 10 }}
         />
         <div style={{ fontSize: 9, color: 'var(--tw-text-muted)', marginBottom: 5, fontFamily: 'Montserrat, sans-serif' }}>Ficha RUC (PDF o foto)</div>
-        <label style={{ display: 'block', border: '1.5px dashed var(--tw-border)', borderRadius: 10, padding: 14, textAlign: 'center', cursor: 'pointer', background: 'var(--tw-bg)' }}>
-          <input type="file" accept="image/*,.pdf" style={{ display: 'none' }} onChange={() => {/* subida pendiente */}} />
-          <div style={{ fontSize: 22, marginBottom: 4 }}>📎</div>
-          <div style={{ fontSize: 11, color: 'var(--tw-text-muted)', fontFamily: 'Montserrat, sans-serif' }}>Subir Ficha RUC (JPG, PNG, PDF)</div>
+        <label style={{ display: 'block', border: `1.5px dashed ${fichaRucUrl ? 'var(--tw-sage)' : 'var(--tw-border)'}`, borderRadius: 10, padding: 14, textAlign: 'center', cursor: subiendoFicha ? 'wait' : 'pointer', background: fichaRucUrl ? 'rgba(143,175,138,.07)' : 'var(--tw-bg)' }}>
+          <input type="file" accept="image/*,.pdf" style={{ display: 'none' }} onChange={async e => {
+            const file = e.target.files?.[0]
+            if (!file) return
+            setSubiendoFicha(true)
+            try {
+              const url = await uploadToCloudinary(file, isDemo)
+              setFichaRucUrl(url)
+            } catch { /* subida fallida — usuario puede reintentar */ }
+            finally { setSubiendoFicha(false) }
+          }} />
+          <div style={{ fontSize: 22, marginBottom: 4 }}>{subiendoFicha ? '⏳' : fichaRucUrl ? '✅' : '📎'}</div>
+          <div style={{ fontSize: 11, color: fichaRucUrl ? '#6d9767' : 'var(--tw-text-muted)', fontFamily: 'Montserrat, sans-serif' }}>
+            {subiendoFicha ? 'Subiendo...' : fichaRucUrl ? 'Ficha RUC adjuntada · toca para cambiar' : 'Subir Ficha RUC (JPG, PNG, PDF)'}
+          </div>
         </label>
       </div>
 
@@ -1161,12 +1177,13 @@ const PasoPago: React.FC<{
         )}
       </div>
 
-      {/* Método de pago */}
-      <div style={{ background: 'var(--tw-card)', border: '1px solid var(--tw-border)', borderRadius: 12, padding: '14px 16px', marginBottom: 12, overflow: 'visible' }}>
-        <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--tw-text)', fontFamily: 'Montserrat, sans-serif', marginBottom: 10 }}>💳 Método de pago</div>
+      {/* Método de pago — preferencia para cuando se apruebe la empresa */}
+      <div style={{ background: 'var(--tw-card)', border: '1px solid var(--tw-border)', borderRadius: 12, padding: '14px 16px', marginBottom: 12 }}>
+        <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--tw-text)', fontFamily: 'Montserrat, sans-serif', marginBottom: 4 }}>💳 Método de pago preferido</div>
+        <div style={{ fontSize: 9, color: 'var(--tw-text-muted)', fontFamily: 'Montserrat, sans-serif', marginBottom: 10 }}>Te enviaremos las instrucciones con este método una vez validada tu empresa.</div>
         {([
-          { id: 'transferencia' as const, ico: '🏦', nombre: 'Transferencia bancaria', sub: 'BCP / Interbank · hasta 24h para confirmar', tag: '' },
-          { id: 'culqi' as const, ico: '💳', nombre: 'Tarjeta / Yape / Billeteras', sub: 'Visa · Mastercard · AmEx · Yape · procesado por Culqi', tag: 'Instantáneo' },
+          { id: 'transferencia' as const, ico: '🏦', nombre: 'Transferencia bancaria', sub: 'BCP / Interbank' },
+          { id: 'culqi' as const, ico: '💳', nombre: 'Tarjeta / Yape / Billeteras', sub: 'Visa · Mastercard · AmEx · Yape' },
         ]).map(m => (
           <div key={m.id} onClick={() => onMetodoChange(m.id)} style={{
             display: 'flex', alignItems: 'center', gap: 10, padding: '10px 12px', borderRadius: 10,
@@ -1182,10 +1199,9 @@ const PasoPago: React.FC<{
               <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--tw-text)', fontFamily: 'Montserrat, sans-serif' }}>{m.nombre}</div>
               <div style={{ fontSize: 9, color: 'var(--tw-text-muted)', fontFamily: 'Montserrat, sans-serif' }}>{m.sub}</div>
             </div>
-            {m.tag && <span style={{ fontSize: 8, fontWeight: 700, padding: '2px 6px', borderRadius: 3, background: 'rgba(201,110,75,.12)', color: 'var(--tw-terra)', fontFamily: 'Montserrat, sans-serif' }}>{m.tag}</span>}
           </div>
         ))}
-        {pagoMetodo === 'culqi' && <div id="culqi-container" style={{ marginTop: 8, marginLeft: -16, marginRight: -16, minHeight: 800, width: 'calc(100% + 32px)', overflow: 'visible' }} />}
+        {/* Sin culqi-container ni datos de transferencia — no se cobra nada ahora */}
       </div>
 
       {/* Aviso sin cobro */}
@@ -1261,27 +1277,27 @@ const PasoPago: React.FC<{
             <div style={{ fontSize: 9, fontWeight: 700, color: 'var(--tw-text-muted)', textTransform: 'uppercase', letterSpacing: '.08em', marginBottom: 4, fontFamily: 'Montserrat, sans-serif' }}>🪪 Identificación</div>
             <div style={{ fontSize: 10, color: 'var(--tw-text-muted)', marginBottom: 12, lineHeight: 1.5, fontFamily: 'Montserrat, sans-serif' }}>Solicitamos únicamente la información esencial para la finalización de la compra.</div>
             <div style={{ fontSize: 9, fontWeight: 700, color: 'var(--tw-text-muted)', textTransform: 'uppercase', letterSpacing: '.06em', marginBottom: 5, fontFamily: 'Montserrat, sans-serif' }}>Nombre</div>
-            <input style={{ width: '100%', boxSizing: 'border-box', padding: '9px 10px', borderRadius: 8, border: '1px solid var(--tw-border)', background: 'var(--tw-bg)', color: 'var(--tw-text)', fontSize: 12, fontWeight: 600, fontFamily: 'Montserrat, sans-serif', outline: 'none', marginBottom: 9 }} type="text" placeholder="Nombre" value={identNombre} onChange={e => setIdentNombre(e.target.value)} />
+            <input style={{ width: '100%', boxSizing: 'border-box', padding: '9px 10px', borderRadius: 8, border: '1px solid var(--tw-border)', background: 'var(--tw-bg)', color: 'var(--tw-text)', fontSize: 16, fontWeight: 600, fontFamily: 'Montserrat, sans-serif', outline: 'none', marginBottom: 9 }} type="text" placeholder="Nombre" value={identNombre} onChange={e => setIdentNombre(e.target.value)} />
             <div style={{ fontSize: 9, fontWeight: 700, color: 'var(--tw-text-muted)', textTransform: 'uppercase', letterSpacing: '.06em', marginBottom: 5, fontFamily: 'Montserrat, sans-serif' }}>Apellidos</div>
-            <input style={{ width: '100%', boxSizing: 'border-box', padding: '9px 10px', borderRadius: 8, border: '1px solid var(--tw-border)', background: 'var(--tw-bg)', color: 'var(--tw-text)', fontSize: 12, fontWeight: 600, fontFamily: 'Montserrat, sans-serif', outline: 'none', marginBottom: 9 }} type="text" placeholder="Apellidos" value={identApellidos} onChange={e => setIdentApellidos(e.target.value)} />
+            <input style={{ width: '100%', boxSizing: 'border-box', padding: '9px 10px', borderRadius: 8, border: '1px solid var(--tw-border)', background: 'var(--tw-bg)', color: 'var(--tw-text)', fontSize: 16, fontWeight: 600, fontFamily: 'Montserrat, sans-serif', outline: 'none', marginBottom: 9 }} type="text" placeholder="Apellidos" value={identApellidos} onChange={e => setIdentApellidos(e.target.value)} />
             <div style={{ fontSize: 9, fontWeight: 700, color: 'var(--tw-text-muted)', textTransform: 'uppercase', letterSpacing: '.06em', marginBottom: 5, fontFamily: 'Montserrat, sans-serif' }}>Teléfono / Móvil</div>
-            <input style={{ width: '100%', boxSizing: 'border-box', padding: '9px 10px', borderRadius: 8, border: '1px solid var(--tw-border)', background: 'var(--tw-bg)', color: 'var(--tw-text)', fontSize: 12, fontWeight: 600, fontFamily: 'Montserrat, sans-serif', outline: 'none', marginBottom: 9 }} type="tel" placeholder="987654321" value={identTel} onChange={e => setIdentTel(e.target.value)} />
+            <input style={{ width: '100%', boxSizing: 'border-box', padding: '9px 10px', borderRadius: 8, border: '1px solid var(--tw-border)', background: 'var(--tw-bg)', color: 'var(--tw-text)', fontSize: 16, fontWeight: 600, fontFamily: 'Montserrat, sans-serif', outline: 'none', marginBottom: 9 }} type="tel" placeholder="987654321" value={identTel} onChange={e => setIdentTel(e.target.value)} />
             <div style={{ display: 'flex', gap: 8, marginBottom: 9 }}>
               <div style={{ flex: 1 }}>
                 <div style={{ fontSize: 9, fontWeight: 700, color: 'var(--tw-text-muted)', textTransform: 'uppercase', letterSpacing: '.06em', marginBottom: 5, fontFamily: 'Montserrat, sans-serif' }}>Tipo de documento</div>
-                <select style={{ width: '100%', boxSizing: 'border-box', padding: '9px 10px', borderRadius: 8, border: '1px solid var(--tw-border)', background: 'var(--tw-bg)', color: 'var(--tw-text)', fontSize: 12, fontWeight: 600, fontFamily: 'Montserrat, sans-serif', outline: 'none' }} value={identTipoDoc} onChange={e => setIdentTipoDoc(e.target.value as any)}>
+                <select style={{ width: '100%', boxSizing: 'border-box', padding: '9px 10px', borderRadius: 8, border: '1px solid var(--tw-border)', background: 'var(--tw-bg)', color: 'var(--tw-text)', fontSize: 16, fontWeight: 600, fontFamily: 'Montserrat, sans-serif', outline: 'none' }} value={identTipoDoc} onChange={e => setIdentTipoDoc(e.target.value as any)}>
                   <option>DNI</option><option>CE</option><option>Pasaporte</option>
                 </select>
               </div>
               <div style={{ flex: 1 }}>
                 <div style={{ fontSize: 9, fontWeight: 700, color: 'var(--tw-text-muted)', textTransform: 'uppercase', letterSpacing: '.06em', marginBottom: 5, fontFamily: 'Montserrat, sans-serif' }}>Documento</div>
-                <input style={{ width: '100%', boxSizing: 'border-box', padding: '9px 10px', borderRadius: 8, border: '1px solid var(--tw-border)', background: 'var(--tw-bg)', color: 'var(--tw-text)', fontSize: 12, fontWeight: 600, fontFamily: 'Montserrat, sans-serif', outline: 'none' }} type="text" placeholder={identTipoDoc === 'DNI' ? '8 dígitos' : 'Nro.'} value={identDoc} onChange={e => setIdentDoc(e.target.value)} />
+                <input style={{ width: '100%', boxSizing: 'border-box', padding: '9px 10px', borderRadius: 8, border: '1px solid var(--tw-border)', background: 'var(--tw-bg)', color: 'var(--tw-text)', fontSize: 16, fontWeight: 600, fontFamily: 'Montserrat, sans-serif', outline: 'none' }} type="text" placeholder={identTipoDoc === 'DNI' ? '8 dígitos' : 'Nro.'} value={identDoc} onChange={e => setIdentDoc(e.target.value)} />
               </div>
             </div>
             <div style={{ display: 'flex', gap: 8, marginBottom: 12 }}>
               <div style={{ flex: 1 }}>
                 <div style={{ fontSize: 9, fontWeight: 700, color: 'var(--tw-text-muted)', textTransform: 'uppercase', letterSpacing: '.06em', marginBottom: 5, fontFamily: 'Montserrat, sans-serif' }}>Fecha de Nacimiento (opcional)</div>
-                <input style={{ width: '100%', boxSizing: 'border-box', padding: '9px 10px', borderRadius: 8, border: '1px solid var(--tw-border)', background: 'var(--tw-bg)', color: 'var(--tw-text)', fontSize: 12, fontWeight: 600, fontFamily: 'Montserrat, sans-serif', outline: 'none' }} type="date" value={identFechaNac} onChange={e => setIdentFechaNac(e.target.value)} />
+                <input style={{ width: '100%', boxSizing: 'border-box', padding: '9px 10px', borderRadius: 8, border: '1px solid var(--tw-border)', background: 'var(--tw-bg)', color: 'var(--tw-text)', fontSize: 16, fontWeight: 600, fontFamily: 'Montserrat, sans-serif', outline: 'none' }} type="date" value={identFechaNac} onChange={e => setIdentFechaNac(e.target.value)} />
               </div>
               <div style={{ flex: 1 }}>
                 <div style={{ fontSize: 9, fontWeight: 700, color: 'var(--tw-text-muted)', textTransform: 'uppercase', letterSpacing: '.06em', marginBottom: 5, fontFamily: 'Montserrat, sans-serif' }}>Género (opcional)</div>
@@ -1539,6 +1555,7 @@ const CheckoutONEv2: React.FC<Props> = ({
   // Estado subido desde PasoPago para habilitar/deshabilitar CTA en sticky column
   const [voucherSubidoPaso3, setVoucherSubidoPaso3] = useState(false)
   const [empresaValidaPaso3, setEmpresaValidaPaso3] = useState(!!(rucEmpresa && rucEmpresa.length >= 11))
+  const [fichaRucUrl, setFichaRucUrl] = useState('')
 
   useEffect(() => {
     const h = () => setIsMobile(window.innerWidth < 700)
@@ -1571,7 +1588,7 @@ const CheckoutONEv2: React.FC<Props> = ({
         items: lineas.map(l => ({ productoId: l.producto.id, productoNombre: l.producto.nombre, caficultorId: l.producto.caficultorId, caficultorNombre: l.producto.caficultorNombre, presentacion: l.formato, qty: l.qty, unitCents: calcularPrecioFinal(l.producto.precioBaseKgCents, l.formato) })),
         metodoPago: estado.pagoMetodo, direccionEntrega: estado.activeAddr, agencia,
         esKitProveedor: false, isReposicion: false,
-        ...(esB2b && { rolComprador: 'buyer_b2b' as const, rucEmpresa: empresaRuc || rucEmpresa || undefined, razonSocialEmpresa: empresaRazon || razonSocialEmpresa || undefined, tipoComprobante: estado.tipoComprobante }),
+        ...(esB2b && { rolComprador: 'buyer_b2b' as const, rucEmpresa: empresaRuc || rucEmpresa || undefined, razonSocialEmpresa: empresaRazon || razonSocialEmpresa || undefined, tipoComprobante: estado.tipoComprobante, fichaRucUrl: fichaRucUrl || undefined }),
       }
 
       if (estado.pagoMetodo === 'culqi') {
@@ -1620,7 +1637,7 @@ const CheckoutONEv2: React.FC<Props> = ({
   const paso = estado.paso
 
   return (
-    <div style={{ minHeight: '100vh', background: 'var(--tw-bg)', fontFamily: 'Montserrat, sans-serif' }}>
+    <div style={{ minHeight: '100dvh', background: 'var(--tw-bg)', fontFamily: 'Montserrat, sans-serif' }}>
       {/* Overlay de carga al confirmar pedido */}
       {cargando && (
         <div style={{ position: 'fixed', inset: 0, zIndex: 9999, background: 'rgba(0,0,0,.55)', backdropFilter: 'blur(4px)', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 20 }}>
@@ -1677,7 +1694,7 @@ const CheckoutONEv2: React.FC<Props> = ({
         <PasoListo pedidoId={pedidoId} totalCents={totalCents} esB2b={esB2b} b2bAprobado={b2bAprobado} />
       ) : (
         <div style={{
-          maxWidth: 1100, margin: '0 auto', padding: '24px 24px 80px',
+          maxWidth: 1100, margin: '0 auto', padding: isMobile ? '16px 12px 80px' : '24px 24px 80px',
           display: isMobile ? 'block' : 'grid',
           gridTemplateColumns: 'minmax(0,1fr) 300px',
           gap: 24, alignItems: 'flex-start',
@@ -1703,7 +1720,7 @@ const CheckoutONEv2: React.FC<Props> = ({
                 onDireccionesChange={setDirecciones}
                 onNext={() => { track('add_shipping_info', { totalCents, itemCount: lineas.length }); setPaso(PASO_PAGO) }}
                 onBack={() => irAlCarrito()}
-                ocultarCTA={!isMobile} />
+                ocultarCTA={isMobile} />
             )}
             {paso === PASO_PAGO && (
               <PasoPago items={lineas} totalCents={totalCents} esVisita={esVisita} esB2b={esB2b} b2bAprobado={b2bAprobado}
@@ -1718,9 +1735,11 @@ const CheckoutONEv2: React.FC<Props> = ({
                 onMetodoChange={v => { track('add_payment_info', { metodoPago: v, totalCents }); setEstado(s => ({ ...s, pagoMetodo: v })) }}
                 onVoucherSubido={setVoucherUrl} onConfirmar={confirmarPedido}
                 onBack={() => setPaso(PASO_ENVIO)} onAbrirLogin={onAbrirLogin}
-                ocultarCTA={!isMobile}
+                ocultarCTA={isMobile}
                 onVoucherSubidoChange={setVoucherSubidoPaso3}
-                onEmpresaValidaChange={setEmpresaValidaPaso3} />
+                onEmpresaValidaChange={setEmpresaValidaPaso3}
+                fichaRucUrl={fichaRucUrl}
+                onFichaRucUrlChange={setFichaRucUrl} />
             )}
           </div>
 
@@ -1855,7 +1874,7 @@ const CheckoutONEv2: React.FC<Props> = ({
 
           {/* Bottom bar mobile */}
           {isMobile && paso < PASO_LISTO && (
-            <div style={{ position: 'fixed', bottom: 0, left: 0, right: 0, zIndex: 100, background: 'rgba(10,10,10,0.97)', borderTop: '1px solid var(--tw-border)', padding: '8px 12px', display: 'flex', alignItems: 'center', gap: 8 }}>
+            <div style={{ position: 'fixed', bottom: 0, left: 0, right: 0, zIndex: 100, background: 'rgba(10,10,10,0.97)', borderTop: '1px solid var(--tw-border)', padding: '8px 12px', paddingBottom: 'calc(8px + env(safe-area-inset-bottom, 0px))', display: 'flex', alignItems: 'center', gap: 8 }}>
               <div>
                 <div style={{ fontSize: 9, color: 'var(--tw-text-muted)', fontFamily: 'Montserrat, sans-serif' }}>Total</div>
                 <div style={{ fontSize: 15, fontWeight: 800, color: 'var(--tw-terra)', fontFamily: 'Montserrat, sans-serif' }}>{formatCents(totalCents)}</div>

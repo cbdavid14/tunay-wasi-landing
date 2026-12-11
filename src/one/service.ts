@@ -58,6 +58,8 @@ import type {
   Muestra,
   SolicitarMuestraInput,
   ResponderMuestraInput,
+  IncidenteONE,
+  EstadoIncidente,
 } from './types'
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
@@ -248,6 +250,7 @@ export async function createPedido(input: CreatePedidoInput): Promise<string> {
     ...(input.envioDetalle ? { envioDetalle: input.envioDetalle } : {}),
     isReposicion: input.isReposicion ?? false,
     ...(input.reposicionIds?.length ? { reposicionIds: input.reposicionIds } : {}),
+    ...(input.fichaRucUrl ? { fichaRucUrl: input.fichaRucUrl } : {}),
     // ORD-02: expiresAt = 24h para B2C (comprador tiene 24h para subir voucher)
     expiresAt: new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString(),
     createdAt: new Date().toISOString(),
@@ -1610,7 +1613,7 @@ export async function solicitarInfoDisputa(reclamoId: string, nota: string, revi
 }
 
 // US-447: Cancelar pedido — solo desde pagoStatus=verificado + logisticaStatus=preparando
-// Al cancelar: pedido marcado cancelado=true, escrow a reembolsar, stock restaurado.
+// Al cancelar: pedido marcado cancelado=true, pago en custodia a reembolsar, stock restaurado.
 export async function cancelarPedido(pedidoId: string, motivo: string): Promise<void> {
   const pedidoRef = doc(db, ONE_COLLECTIONS.PEDIDOS, pedidoId)
   await runTransaction(db, async (tx) => {
@@ -1791,4 +1794,92 @@ export async function responderMuestra(id: string, respuesta: ResponderMuestraIn
 export async function rechazarMuestra(id: string, motivo: string): Promise<void> {
   if (!motivo?.trim()) throw new Error('MUE-06: motivo de rechazo requerido')
   return responderMuestra(id, { estado: 'rechazada', motivoDeclinacion: motivo.trim() })
+}
+
+// ─── Incidentes ───────────────────────────────────────────────────────────────
+
+/** Lee incidentes en estado PENDIENTE_APROBACION para revisión admin. */
+export async function fetchIncidentesPendientes(): Promise<IncidenteONE[]> {
+  const snap = await getDocs(
+    query(
+      collection(db, ONE_COLLECTIONS.INCIDENTES),
+      where('estado', '==', 'PENDIENTE_APROBACION'),
+      orderBy('createdAt', 'desc'),
+    )
+  )
+  return snap.docs.map(d => ({ id: d.id, ...d.data() } as IncidenteONE))
+}
+
+/** Lee todos los incidentes para el panel admin (con filtro opcional por estado). */
+export async function fetchIncidentesAdmin(estado?: EstadoIncidente): Promise<IncidenteONE[]> {
+  const q = estado
+    ? query(
+        collection(db, ONE_COLLECTIONS.INCIDENTES),
+        where('estado', '==', estado),
+        orderBy('createdAt', 'desc'),
+      )
+    : query(
+        collection(db, ONE_COLLECTIONS.INCIDENTES),
+        orderBy('createdAt', 'desc'),
+      )
+  const snap = await getDocs(q)
+  return snap.docs.map(d => ({ id: d.id, ...d.data() } as IncidenteONE))
+}
+
+/** Aprueba la respuesta propuesta por el agente. Pasa a RESUELTO o ESCALADO_DEV según clasificación. */
+export async function aprobarIncidente(
+  incidenteId: string,
+  adminUid: string,
+  respuestaEditada?: string,
+): Promise<{ githubIssueUrl: string | null }> {
+  const ref = doc(db, ONE_COLLECTIONS.INCIDENTES, incidenteId)
+  const snap = await getDoc(ref)
+  if (!snap.exists()) throw new Error(`Incidente ${incidenteId} no encontrado`)
+  const inc = snap.data() as IncidenteONE
+  const esDesarrollo = inc.aiAnalisis?.esProblemaDesarrollo ?? false
+  const nuevoEstado: EstadoIncidente = esDesarrollo ? 'ESCALADO_DEV' : 'RESUELTO'
+  const ahora = new Date().toISOString()
+
+  // Llamar a tunaywasi-ai para crear GitHub Issue y/o enviar email
+  let githubIssueUrl: string | null = null
+  try {
+    const tunaywasiAiUrl = import.meta.env.VITE_TUNAYWASI_AI_URL ?? 'http://localhost:3001'
+    const resp = await fetch(`${tunaywasiAiUrl}/api/v1/incidents/${incidenteId}/approve`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ incidente: inc, respuestaEditada, adminUid }),
+    })
+    if (resp.ok) {
+      const data = await resp.json()
+      githubIssueUrl = data.githubIssueUrl ?? null
+    }
+  } catch {
+    // best-effort — no fallar la aprobación si tunaywasi-ai no responde
+  }
+
+  await updateDoc(ref, {
+    estado: nuevoEstado,
+    ...(githubIssueUrl ? { githubIssueUrl } : {}),
+    'aiAnalisis.respuestaUsuarioPropuesta': respuestaEditada ?? inc.aiAnalisis?.respuestaUsuarioPropuesta ?? null,
+    'aiAnalisis.aprobadoPor': adminUid,
+    'aiAnalisis.aprobadoAt': ahora,
+    updatedAt: ahora,
+  })
+
+  return { githubIssueUrl }
+}
+
+/** Rechaza la respuesta propuesta. Pasa a EN_REVISION_MANUAL para que el admin resuelva manualmente. */
+export async function rechazarIncidente(
+  incidenteId: string,
+  adminUid: string,
+  nota?: string,
+): Promise<void> {
+  await updateDoc(doc(db, ONE_COLLECTIONS.INCIDENTES, incidenteId), {
+    estado: 'EN_REVISION_MANUAL' as EstadoIncidente,
+    'aiAnalisis.rechazadoPor': adminUid,
+    'aiAnalisis.rechazadoAt': new Date().toISOString(),
+    'aiAnalisis.notaRechazo': nota ?? '',
+    updatedAt: new Date().toISOString(),
+  })
 }

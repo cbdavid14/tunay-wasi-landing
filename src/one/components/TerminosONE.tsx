@@ -31,7 +31,7 @@ export default function TerminosONE() {
           title: '4. Proceso de compra y pago',
           body: [
             'El precio de cada lote es fijado por el caficultor. Los lotes de café verde (sin tostar) están exonerados de IGV conforme a la legislación peruana vigente; los lotes de café tostado en grano o tostado y molido incluyen IGV (18 %). El precio mostrado en la plataforma indica en cada caso si incluye o no IGV.',
-            'Los pagos se procesan mediante los métodos disponibles (Yape, transferencia bancaria, tarjeta de crédito/débito vía Culqi). El dinero queda retenido en custodia (escrow) hasta confirmar la entrega conforme.',
+            'Los pagos se procesan mediante los métodos disponibles (Yape, transferencia bancaria, tarjeta de crédito/débito vía Culqi). El dinero queda retenido en custodia hasta confirmar la entrega conforme.',
             'Una vez confirmada la entrega, el pago neto se transfiere al caficultor según el calendario de liquidación vigente.',
           ],
         },

@@ -501,7 +501,7 @@ const FAQ_CAFE_VERDE = [
   },
   {
     p: '¿Cómo funciona el pago?',
-    r: 'El pago va a la cuenta escrow de TunayWasi — no directamente al caficultor. Puedes pagar por Yape o transferencia bancaria. TunayWasi retiene los fondos y los libera al caficultor cuando confirmas la entrega (o automáticamente a los 7 días sin reclamo).',
+    r: 'El pago queda retenido en TunayWasi — no directamente al caficultor. Puedes pagar por Yape o transferencia bancaria. TunayWasi retiene los fondos y los libera al caficultor cuando confirmas la entrega (o automáticamente a los 7 días sin reclamo).',
   },
 ]
 

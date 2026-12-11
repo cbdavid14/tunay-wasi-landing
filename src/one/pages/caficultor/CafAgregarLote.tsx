@@ -21,7 +21,7 @@ const fi: React.CSSProperties = {
   padding: '8px 10px', borderRadius: 8,
   border: '1px solid var(--tw-border)',
   background: 'var(--tw-bg)', color: 'var(--tw-text)',
-  fontSize: 12, fontWeight: 600, fontFamily: 'Montserrat, sans-serif',
+  fontSize: 16, fontWeight: 600, fontFamily: 'Montserrat, sans-serif',
   outline: 'none',
 }
 const fl: React.CSSProperties = {
@@ -112,10 +112,11 @@ const AgregarLoteForm: React.FC = () => {
   const [stock, setStock] = useState('')
   const [precioModo, setPrecioModo] = useState<'fijo' | 'negociable'>('fijo')
 
-  // Estado
-  const [estadoLote, setEstadoLote] = useState<StatusProductoONE>(enRevision ? 'pausado' : 'activo')
+  // Estado del lote — lo determina el flujo (KYC + fotos), no el caficultor
+  // DRAFT (borrador) → KYC pendiente o < 2 fotos
+  // PENDING_REVIEW (en_revision) → KYC activo + ≥ 2 fotos
 
-  // Presentaciones (solo tostado_grano)
+  // Presentaciones (solo tostado_grano a granel)
   const [presentaciones, setPresentaciones] = useState<string[]>([...PRESENTACIONES_DEFAULT])
   const [presInput, setPresInput] = useState('')
 
@@ -124,6 +125,32 @@ const AgregarLoteForm: React.FC = () => {
   const [densidad, setDensidad] = useState('')
   const [criba, setCriba] = useState('')
   const [pedidoMin, setPedidoMin] = useState('')
+
+  // Modalidad de venta (solo tostados — verde siempre es granel)
+  const [modalidadVenta, setModalidadVenta] = useState<'granel' | 'empacado'>('granel')
+
+  // Presentaciones empacado: precio por unidad
+  const PRES_EMPACADO_ALL = ['100g', '250g', '500g', '1kg', '2kg'] as const
+  type PresEmpacada = typeof PRES_EMPACADO_ALL[number]
+  const [presEmpacadoOn, setPresEmpacadoOn] = useState<Record<PresEmpacada, boolean>>(
+    { '100g': false, '250g': true, '500g': true, '1kg': true, '2kg': false }
+  )
+  const [presEmpacadoPrecio, setPresEmpacadoPrecio] = useState<Record<PresEmpacada, string>>(
+    { '100g': '12', '250g': '28', '500g': '52', '1kg': '98', '2kg': '190' }
+  )
+
+  // Empaque y almacenamiento — verde
+  const [empaqueSaco, setEmpaqueSaco] = useState<'grain-pro' | 'yute' | 'polipropileno' | 'otro'>('grain-pro')
+  const [empaquePesoSaco, setEmpaquePesoSaco] = useState<'30kg' | '46kg' | '60kg' | 'personalizado'>('60kg')
+  const [empaqueVacioVerde, setEmpaqueVacioVerde] = useState(false)
+
+  // Empaque y almacenamiento — tostado
+  const [empaqueBolsa, setEmpaqueBolsa] = useState<'kraft' | 'aluminio' | 'tela' | 'granel-sin-empaque'>('aluminio')
+  const [empaqueValvula, setEmpaqueValvula] = useState(true)
+  const [empaqueCierre, setEmpaqueCierre] = useState(true)
+  const [empaqueVencimiento, setEmpaqueVencimiento] = useState<'1mes' | '3meses' | '6meses' | '12meses'>('6meses')
+  const [empaquePersonalizacion, setEmpaquePersonalizacion] = useState<'logo' | 'etiqueta' | 'sin-etiqueta'>('logo')
+  const [empaqueFechaImpresa, setEmpaqueFechaImpresa] = useState(true)
 
   // Muestras B2B
   const [muestrasOn, setMuestrasOn] = useState(false)
@@ -137,6 +164,8 @@ const AgregarLoteForm: React.FC = () => {
 
   const esVerde = tipoCafe === 'cafe_verde'
   const esTostadoMolido = tipoCafe === 'tostado_molido'
+  const esTostado = !esVerde
+  const esEmpacado = esTostado && modalidadVenta === 'empacado'
   const precioKgNum = parseFloat(precioKg) || 0
   const stockNum = parseFloat(stock) || 0
   const valorLote = precioKgNum * stockNum
@@ -194,7 +223,8 @@ const AgregarLoteForm: React.FC = () => {
       setSubiendo(0)
 
       const precioBaseKgCents = Math.round(precioKgNum * 100)
-      const statusFinal: StatusProductoONE = enRevision ? 'pausado' : (publicar ? estadoLote : 'pausado')
+      // El estado lo determina el flujo (KYC + fotos), no el caficultor
+      const statusFinal: StatusProductoONE = enRevision ? 'borrador' : (publicar ? 'en_revision' : 'borrador')
 
       const docData: Record<string, unknown> = {
         caficultorId,
@@ -223,8 +253,34 @@ const AgregarLoteForm: React.FC = () => {
         updatedAt: serverTimestamp(),
       }
 
-      if (!esTostadoMolido && !esVerde) {
+      if (!esTostadoMolido && !esVerde && !esEmpacado) {
         docData.formatosDisponibles = presentaciones
+      }
+
+      if (esEmpacado) {
+        docData.modalidadVenta = 'empacado'
+        docData.formatosEmpacado = PRES_EMPACADO_ALL
+          .filter(p => presEmpacadoOn[p])
+          .map(p => ({ peso: p, precioUnd: parseFloat(presEmpacadoPrecio[p]) || 0 }))
+      } else {
+        docData.modalidadVenta = 'granel'
+      }
+
+      // Empaque y almacenamiento
+      if (esVerde) {
+        docData.empaque = {
+          tipo: empaqueSaco,
+          pesoSaco: empaquePesoSaco,
+          vacioVerde: empaqueVacioVerde,
+        }
+      } else {
+        docData.empaque = {
+          tipo: empaqueBolsa,
+          valvula: empaqueBolsa !== 'granel-sin-empaque' ? empaqueValvula : false,
+          cierre: empaqueBolsa !== 'granel-sin-empaque' ? empaqueCierre : false,
+          vencimiento: empaqueBolsa !== 'granel-sin-empaque' ? empaqueVencimiento : null,
+          ...(esEmpacado ? { personalizacion: empaquePersonalizacion, fechaImpresa: empaqueFechaImpresa } : {}),
+        }
       }
 
       if (esVerde) {
@@ -245,7 +301,7 @@ const AgregarLoteForm: React.FC = () => {
       }
 
       await addDoc(collection(db, 'one_productos'), docData)
-      toast(statusFinal === 'pausado' ? 'Borrador guardado ✓' : 'Lote publicado ✓', 'ok')
+      toast(statusFinal === 'borrador' ? 'Borrador guardado ✓' : 'Enviado a revisión ✓', 'ok')
       navigate('/mis-lotes')
     } catch (e) {
       console.error(e)
@@ -374,6 +430,30 @@ const AgregarLoteForm: React.FC = () => {
             )}
           </div>
 
+          {/* ¿Cómo vendes este lote? — solo tostados */}
+          {esTostado && (
+            <div style={fs}>
+              <div style={fl}>¿Cómo vendes este lote?</div>
+              <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                <Chip
+                  label="📦 A granel (kg)"
+                  selected={modalidadVenta === 'granel'}
+                  onToggle={() => setModalidadVenta('granel')}
+                />
+                <Chip
+                  label="🏷️ Empacado con mi marca"
+                  selected={modalidadVenta === 'empacado'}
+                  onToggle={() => setModalidadVenta('empacado')}
+                />
+              </div>
+              <div style={{ fontSize: 10, color: 'var(--tw-text-muted)', marginTop: 7, lineHeight: 1.5 }}>
+                {modalidadVenta === 'granel'
+                  ? 'Vendes por kg sin empacar. El comprador puede ser una cafetería, tostadora o distribuidor.'
+                  : 'Vendes bolsas terminadas con tu logo. El comprador elige la presentación del catálogo.'}
+              </div>
+            </div>
+          )}
+
           {/* Nombre y variedad */}
           <div style={fs}>
             <div style={fl}>Nombre del lote</div>
@@ -473,6 +553,93 @@ const AgregarLoteForm: React.FC = () => {
             )}
           </div>
 
+          {/* ── Empaque y almacenamiento ── */}
+          <div style={fs}>
+            <div style={fl}>📦 Empaque y almacenamiento</div>
+
+            {esVerde && (
+              <>
+                <div style={{ fontSize: 10, color: 'var(--tw-text-muted)', marginBottom: 10, lineHeight: 1.5 }}>
+                  El comprador (tostadora / empresa) necesita saber cómo viene el grano.
+                </div>
+                <div style={{ fontSize: 9, fontWeight: 700, color: 'var(--tw-text-muted)', textTransform: 'uppercase', letterSpacing: '.06em', marginBottom: 6 }}>Tipo de saco</div>
+                <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 12 }}>
+                  {(['grain-pro', 'yute', 'polipropileno', 'otro'] as const).map(s => (
+                    <Chip key={s} label={s === 'grain-pro' ? 'Grain-pro' : s === 'polipropileno' ? 'Polipropileno' : s.charAt(0).toUpperCase() + s.slice(1)}
+                      selected={empaqueSaco === s} onToggle={() => setEmpaqueSaco(s)} sage />
+                  ))}
+                </div>
+                <div style={{ fontSize: 9, fontWeight: 700, color: 'var(--tw-text-muted)', textTransform: 'uppercase', letterSpacing: '.06em', marginBottom: 6 }}>Peso por saco</div>
+                <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 12 }}>
+                  {(['30kg', '46kg', '60kg', 'personalizado'] as const).map(p => (
+                    <Chip key={p} label={p === 'personalizado' ? 'Personalizado' : p}
+                      selected={empaquePesoSaco === p} onToggle={() => setEmpaquePesoSaco(p)} sage />
+                  ))}
+                </div>
+                <label style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer' }}>
+                  <input type="checkbox" checked={empaqueVacioVerde} onChange={() => setEmpaqueVacioVerde(v => !v)}
+                    style={{ width: 13, height: 13, accentColor: 'var(--tw-sage)' }} />
+                  <span style={{ fontSize: 11, fontWeight: 600, color: 'var(--tw-text)' }}>Sellado al vacío</span>
+                </label>
+              </>
+            )}
+
+            {!esVerde && (
+              <>
+                <div style={{ fontSize: 9, fontWeight: 700, color: 'var(--tw-text-muted)', textTransform: 'uppercase', letterSpacing: '.06em', marginBottom: 6 }}>Tipo de empaque</div>
+                <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 12 }}>
+                  {(['kraft', 'aluminio', 'tela', 'granel-sin-empaque'] as const).map(b => (
+                    <Chip key={b}
+                      label={b === 'granel-sin-empaque' ? 'Sin empaque' : b === 'kraft' ? 'Bolsa kraft' : b === 'aluminio' ? 'Bolsa aluminio' : 'Bolsa tela'}
+                      selected={empaqueBolsa === b} onToggle={() => setEmpaqueBolsa(b)} />
+                  ))}
+                </div>
+
+                {empaqueBolsa !== 'granel-sin-empaque' && (
+                  <>
+                    <div style={{ display: 'flex', gap: 16, marginBottom: 12 }}>
+                      <label style={{ display: 'flex', alignItems: 'center', gap: 7, cursor: 'pointer' }}>
+                        <input type="checkbox" checked={empaqueValvula} onChange={() => setEmpaqueValvula(v => !v)}
+                          style={{ width: 13, height: 13, accentColor: 'var(--tw-terra)' }} />
+                        <span style={{ fontSize: 11, fontWeight: 600, color: 'var(--tw-text)' }}>Válvula desgasificadora</span>
+                      </label>
+                      <label style={{ display: 'flex', alignItems: 'center', gap: 7, cursor: 'pointer' }}>
+                        <input type="checkbox" checked={empaqueCierre} onChange={() => setEmpaqueCierre(v => !v)}
+                          style={{ width: 13, height: 13, accentColor: 'var(--tw-terra)' }} />
+                        <span style={{ fontSize: 11, fontWeight: 600, color: 'var(--tw-text)' }}>Cierre hermético</span>
+                      </label>
+                    </div>
+                    <div style={{ fontSize: 9, fontWeight: 700, color: 'var(--tw-text-muted)', textTransform: 'uppercase', letterSpacing: '.06em', marginBottom: 6 }}>Vencimiento desde tueste</div>
+                    <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 12 }}>
+                      {(['1mes', '3meses', '6meses', '12meses'] as const).map(v => (
+                        <Chip key={v} label={v === '1mes' ? '1 mes' : v === '3meses' ? '3 meses' : v === '6meses' ? '6 meses' : '12 meses'}
+                          selected={empaqueVencimiento === v} onToggle={() => setEmpaqueVencimiento(v)} />
+                      ))}
+                    </div>
+
+                    {esEmpacado && (
+                      <>
+                        <div style={{ fontSize: 9, fontWeight: 700, color: 'var(--tw-text-muted)', textTransform: 'uppercase', letterSpacing: '.06em', marginBottom: 6 }}>Personalización del empaque</div>
+                        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 12 }}>
+                          {(['logo', 'etiqueta', 'sin-etiqueta'] as const).map(p => (
+                            <Chip key={p}
+                              label={p === 'logo' ? 'Con logo' : p === 'etiqueta' ? 'Con etiqueta' : 'Sin etiqueta'}
+                              selected={empaquePersonalizacion === p} onToggle={() => setEmpaquePersonalizacion(p)} />
+                          ))}
+                        </div>
+                        <label style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer' }}>
+                          <input type="checkbox" checked={empaqueFechaImpresa} onChange={() => setEmpaqueFechaImpresa(v => !v)}
+                            style={{ width: 13, height: 13, accentColor: 'var(--tw-terra)' }} />
+                          <span style={{ fontSize: 11, fontWeight: 600, color: 'var(--tw-text)' }}>Fecha de vencimiento impresa en bolsa</span>
+                        </label>
+                      </>
+                    )}
+                  </>
+                )}
+              </>
+            )}
+          </div>
+
           {/* Descripción */}
           <div style={fs}>
             <div style={fl}>Descripción <span style={{ fontWeight: 400, color: 'var(--tw-text-muted)' }}>(opcional)</span></div>
@@ -520,10 +687,10 @@ const AgregarLoteForm: React.FC = () => {
               </>
             )}
 
-            {!esVerde && !esTostadoMolido && (
+            {!esVerde && !esTostadoMolido && !esEmpacado && (
               <>
                 <div style={{ fontSize: 9, color: 'var(--tw-text-muted)', background: 'rgba(201,110,75,.06)', border: '1px solid rgba(201,110,75,.2)', borderRadius: 6, padding: '6px 8px', marginBottom: 10 }}>
-                  Tostado en grano — precio fijo. El comprador elige presentación de la lista.
+                  Tostado en grano · a granel — precio fijo por kg.
                 </div>
                 <div style={fl}>Presentaciones disponibles</div>
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: 5, marginBottom: 7 }}>
@@ -544,7 +711,7 @@ const AgregarLoteForm: React.FC = () => {
                 </div>
                 <div style={{ display: 'flex', gap: 5, marginBottom: 12 }}>
                   <input
-                    style={{ ...fi, fontSize: 10 }}
+                    style={{ ...fi, fontSize: 16 }}
                     type="text"
                     placeholder="ej. 250g, 2kg…"
                     value={presInput}
@@ -567,18 +734,67 @@ const AgregarLoteForm: React.FC = () => {
               </>
             )}
 
-            {esTostadoMolido && (
+            {esTostadoMolido && !esEmpacado && (
               <div style={{ fontSize: 9, color: 'var(--tw-text-muted)', background: 'rgba(201,110,75,.06)', border: '1px solid rgba(201,110,75,.2)', borderRadius: 6, padding: '6px 8px', marginBottom: 10 }}>
-                Tostado y molido — solo precio fijo. El comprador elige la presentación.
+                Tostado y molido · a granel — solo precio fijo por kg.
               </div>
             )}
 
-            <div style={fl}>{esVerde && precioModo === 'negociable' ? 'Precio de referencia (S/ / kg)' : 'Precio por kg (S/)'}</div>
-            <input style={{ ...fi, marginBottom: 10 }} type="number" min="0" step="0.5" placeholder="50" value={precioKg} onChange={e => setPrecioKg(e.target.value)} />
+            {/* Modo empacado: precio por presentación */}
+            {esEmpacado && (
+              <>
+                <div style={{ fontSize: 9, color: 'var(--tw-text-muted)', background: 'rgba(201,110,75,.06)', border: '1px solid rgba(201,110,75,.2)', borderRadius: 6, padding: '6px 8px', marginBottom: 12 }}>
+                  Empacado con tu marca — precio fijo por presentación. El comprador elige la presentación.
+                </div>
+                <div style={fl}>Presentaciones y precios</div>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 6, marginBottom: 12 }}>
+                  {PRES_EMPACADO_ALL.map(p => {
+                    const on = presEmpacadoOn[p]
+                    return (
+                      <div
+                        key={p}
+                        onClick={() => setPresEmpacadoOn(prev => ({ ...prev, [p]: !prev[p] }))}
+                        style={{
+                          display: 'flex', alignItems: 'center', justifyContent: 'space-between',
+                          padding: '8px 11px', borderRadius: 9, cursor: 'pointer',
+                          border: on ? '1px solid var(--tw-terra)' : '1px solid var(--tw-border)',
+                          background: on ? 'rgba(201,110,75,.06)' : 'transparent',
+                        }}
+                      >
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                          <span style={{ fontSize: 11, fontWeight: 700, color: on ? 'var(--tw-terra)' : 'var(--tw-text-muted)' }}>{p}</span>
+                          {on && <span style={{ fontSize: 9, color: 'var(--tw-sage)' }}>✓ activa</span>}
+                        </div>
+                        {on ? (
+                          <div style={{ display: 'flex', alignItems: 'center', gap: 4 }} onClick={e => e.stopPropagation()}>
+                            <span style={{ fontSize: 10, color: 'var(--tw-text-muted)' }}>S/</span>
+                            <input
+                              type="number" min="1"
+                              value={presEmpacadoPrecio[p]}
+                              onChange={e => setPresEmpacadoPrecio(prev => ({ ...prev, [p]: e.target.value }))}
+                              style={{ ...fi, width: 64, padding: '4px 6px', fontSize: 16 }}
+                            />
+                          </div>
+                        ) : (
+                          <span style={{ fontSize: 10, color: 'var(--tw-text-muted)' }}>— no disponible</span>
+                        )}
+                      </div>
+                    )
+                  })}
+                </div>
+              </>
+            )}
+
+            {!esEmpacado && (
+              <>
+                <div style={fl}>{esVerde && precioModo === 'negociable' ? 'Precio de referencia (S/ / kg)' : 'Precio por kg (S/)'}</div>
+                <input style={{ ...fi, marginBottom: 10 }} type="number" min="0" step="0.5" placeholder="50" value={precioKg} onChange={e => setPrecioKg(e.target.value)} />
+              </>
+            )}
             <div style={fl}>Stock disponible (kg)</div>
             <input style={{ ...fi }} type="number" min="0" placeholder="100" value={stock} onChange={e => setStock(e.target.value)} />
 
-            {precioKgNum > 0 && stockNum > 0 && (
+            {precioKgNum > 0 && stockNum > 0 && !esEmpacado && (
               <div style={{ marginTop: 12, padding: '10px 12px', borderRadius: 9, background: 'rgba(201,110,75,.06)', border: '1px solid rgba(201,110,75,.2)' }}>
                 <div style={{ fontSize: 10, color: 'var(--tw-text-muted)' }}>{esVerde ? 'Valor del lote (referencia)' : 'Valor del lote estimado'}</div>
                 <div style={{ fontSize: 20, fontWeight: 800, color: 'var(--tw-terra)', fontFamily: 'Cormorant Garamond, serif', marginBottom: 2 }}>
@@ -589,27 +805,24 @@ const AgregarLoteForm: React.FC = () => {
             )}
           </div>
 
-          {/* Estado del lote */}
+          {/* Estado del lote — read-only, el estado lo determina el flujo */}
           <div style={rCard}>
             <div style={rCardTitle}>Estado del lote</div>
-            <div style={{ display: 'flex', gap: 6 }}>
-              {(['activo', 'pausado', 'agotado'] as StatusProductoONE[]).map(e => (
-                <button
-                  key={e}
-                  type="button"
-                  onClick={() => setEstadoLote(e)}
-                  style={{
-                    flex: 1, padding: '7px 4px', borderRadius: 8, fontSize: 10, fontWeight: 700,
-                    cursor: 'pointer', fontFamily: 'Montserrat, sans-serif',
-                    border: estadoLote === e ? '1px solid var(--tw-terra)' : '1px solid var(--tw-border)',
-                    background: estadoLote === e ? 'rgba(201,110,75,.1)' : 'transparent',
-                    color: estadoLote === e ? 'var(--tw-terra)' : 'var(--tw-text-muted)',
-                    transition: 'all .15s',
-                  }}
-                >
-                  {e === 'activo' ? 'Activo' : e === 'pausado' ? 'Pausado' : 'Agotado'}
-                </button>
-              ))}
+            <div style={{
+              display: 'inline-flex', alignItems: 'center', gap: 6,
+              padding: '5px 12px', borderRadius: 20, fontSize: 11, fontWeight: 700,
+              border: '1px solid',
+              ...(enRevision
+                ? { background: 'rgba(201,110,75,.08)', borderColor: 'rgba(201,110,75,.35)', color: 'var(--tw-terra)' }
+                : { background: 'rgba(143,175,138,.12)', borderColor: 'var(--tw-sage)', color: 'var(--tw-sage)' }),
+              marginBottom: 8,
+            }}>
+              {enRevision ? '📋 Borrador' : '🔍 En revisión tras publicar'}
+            </div>
+            <div style={{ fontSize: 10, color: 'var(--tw-text-muted)', lineHeight: 1.5 }}>
+              {enRevision
+                ? 'Tu cuenta está en revisión. El lote se guardará como borrador hasta que se apruebe tu identidad.'
+                : 'Al publicar, el equipo TunayWasi revisará el lote antes de que sea visible en el catálogo (1–2 días hábiles).'}
             </div>
           </div>
 
@@ -732,7 +945,7 @@ const AgregarLoteForm: React.FC = () => {
               </button>
               {fotosCount < 2
                 ? <div style={{ fontSize: 10, color: 'var(--tw-terra)', textAlign: 'center' }}>⚠ Faltan {2 - fotosCount} fotos obligatorias</div>
-                : <div style={{ fontSize: 10, color: 'var(--tw-text-muted)', textAlign: 'center' }}>El lote será visible en el catálogo inmediatamente</div>
+                : <div style={{ fontSize: 10, color: 'var(--tw-text-muted)', textAlign: 'center' }}>Nuestro equipo revisará el lote en 1–2 días hábiles · te notificamos el resultado</div>
               }
               <button
                 type="button"

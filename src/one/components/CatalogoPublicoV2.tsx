@@ -458,6 +458,15 @@ const CSS = `
   @media (max-width: 640px) {
     .ed-hero-grid, .ed-split-grid, .ed-lots-grid, .ed-producers-grid { grid-template-columns: 1fr; }
   }
+  @media (max-width: 480px) {
+    .ed-hero-band { padding: 16px 14px 8px; }
+    .ed-market { padding: 8px 14px 32px; }
+    .ed-editorial-inner { padding: 0 14px; }
+    .ed-filter-toolbar { padding: 10px 12px; }
+    .ed-split-legend { grid-template-columns: 1fr; }
+    .ed-lot-media { height: 140px; }
+    select.ed-select-mobile { font-size: 16px !important; }
+  }
 `
 
 // ─── Tipos ────────────────────────────────────────────────────────────────────
@@ -535,8 +544,8 @@ export function LotCard({
   const procesoLabel = NORM_PROC[(producto.proceso ?? '').toLowerCase()] ?? (producto.proceso ?? '')
   const notas = (producto.notasSabor?.length ? producto.notasSabor : (producto as any).notasDeCata) as string[] | undefined
   const humedad = (producto as any).humedad as string | undefined
-  const rendimiento = (producto as any).rendimiento as string | undefined
-  const scaScore = (producto as any).scaScore as number | undefined
+  const malla = (producto as any).malla as string | undefined
+  const cosecha = (producto as any).cosecha as string | undefined ?? producto.cosecha
   const regionLabel = caf?.region ?? producto.caficultorRegion ?? ''
   const altitudVal = producto.altitudMsnm || caf?.altitudMsnm
   const altitud = altitudVal ? `${altitudVal.toLocaleString()} MSNM` : null
@@ -593,14 +602,14 @@ export function LotCard({
 
       {/* Body */}
       <div style={{ padding: '12px 14px', display: 'flex', flexDirection: 'column', gap: 8, flex: 1 }}>
-        {/* Productor + SCA */}
+        {/* Productor + cosecha */}
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
           <span style={{ fontFamily: 'Montserrat, sans-serif', fontSize: 11, color: 'var(--ed-ink-muted)' }}>
             🧑‍🌾 {producto.caficultorNombre}
           </span>
-          {scaScore && (
-            <span style={{ fontFamily: 'JetBrains Mono, monospace', fontSize: 10, fontWeight: 700, color: accentColor }}>
-              SCA {Number(scaScore).toFixed(1)} pts
+          {cosecha && (
+            <span style={{ fontFamily: 'Montserrat, sans-serif', fontSize: 9, color: 'var(--ed-ink-muted)' }}>
+              {cosecha}
             </span>
           )}
         </div>
@@ -619,17 +628,27 @@ export function LotCard({
         </div>
 
         {/* Chips notas / técnicos */}
+        {/* rendimiento solo va en ficha técnica B2B (CAL-02) */}
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 5 }}>
           {isGreen ? (
             <>
               {humedad && <span style={{ fontFamily: 'Montserrat, sans-serif', fontSize: 10, fontWeight: 600, padding: '2px 8px', borderRadius: 999, border: '1px solid var(--ed-sage)', color: 'var(--ed-sage)' }}>💧 {humedad}</span>}
-              {rendimiento && <span style={{ fontFamily: 'Montserrat, sans-serif', fontSize: 10, fontWeight: 600, padding: '2px 8px', borderRadius: 999, border: '1px solid var(--ed-sage)', color: 'var(--ed-sage)' }}>⚙️ Rend. {rendimiento}</span>}
+              {(malla ?? (producto as any).malla) && <span style={{ fontFamily: 'Montserrat, sans-serif', fontSize: 10, fontWeight: 600, padding: '2px 8px', borderRadius: 999, border: '1px solid var(--ed-sage)', color: 'var(--ed-sage)' }}>◈ Malla {malla ?? (producto as any).malla}</span>}
               {notas?.[0] && <span style={{ fontFamily: 'Montserrat, sans-serif', fontSize: 10, padding: '2px 8px', borderRadius: 999, background: '#8faf8a22', color: 'var(--ed-sage)' }}>{notas[0]}</span>}
+              {producto.kgDisponibles != null && <span style={{ fontFamily: 'Montserrat, sans-serif', fontSize: 10, fontWeight: 600, padding: '2px 8px', borderRadius: 999, border: '1px solid #8faf8a66', color: 'var(--ed-sage)' }}>📦 {producto.kgDisponibles} kg</span>}
             </>
           ) : (
-            notas?.slice(0, 3).map(n => (
-              <span key={n} style={{ fontFamily: 'Montserrat, sans-serif', fontSize: 10, padding: '2px 8px', borderRadius: 999, background: '#c96e4b18', color: 'var(--ed-terra)' }}>{n}</span>
-            ))
+            <>
+              {notas?.slice(0, 3).map(n => (
+                <span key={n} style={{ fontFamily: 'Montserrat, sans-serif', fontSize: 10, padding: '2px 8px', borderRadius: 999, background: '#c96e4b18', color: 'var(--ed-terra)' }}>{n}</span>
+              ))}
+              {producto.kgDisponibles != null && producto.kgDisponibles <= 10 && producto.kgDisponibles > 0 && (
+                <span style={{ fontFamily: 'Montserrat, sans-serif', fontSize: 10, fontWeight: 600, padding: '2px 8px', borderRadius: 999, border: '1px solid #c86d4866', color: 'var(--ed-terra)' }}>⚡ Pocas unidades</span>
+              )}
+              {producto.kgDisponibles === 0 && (
+                <span style={{ fontFamily: 'Montserrat, sans-serif', fontSize: 10, fontWeight: 600, padding: '2px 8px', borderRadius: 999, border: '1px solid var(--ed-border)', color: 'var(--ed-ink-muted)' }}>Agotado</span>
+              )}
+            </>
           )}
         </div>
 
@@ -729,6 +748,49 @@ export function LotCard({
   )
 }
 
+
+// ─── Caficultores vitrina — aparecen cuando Firestore no tiene perfiles completos ─
+
+const VITRINA_CAFICULTORES: Array<CaficultorONE & { detalle?: string }> = [
+  {
+    id: '_vitrina_aydee',
+    nombre: 'Aydee Rojas Saldívar',
+    foto: 'https://res.cloudinary.com/dtc9meqbc/image/upload/v1778767831/aydeFinca_rm5arr.jpg',
+    region: 'Cajamarca',
+    distrito: 'Jaén',
+    altitudMsnm: 1500,
+    historia: 'Siempre vendía pergamino al acopiador y esperaba que me pagara. Con TunayWasi, el dinero ya estaba apartado antes de despachar. Es otra cosa.',
+    activo: true,
+    createdAt: '',
+    detalle: 'Caturra · Geisha · 1500 msnm',
+  },
+  {
+    id: '_vitrina_darlyn',
+    nombre: 'Darlyn John Sánchez Hilario',
+    foto: 'https://res.cloudinary.com/dtc9meqbc/image/upload/v1796967194/nsvpy2bcmkcrzoulk4z6.png',
+    region: 'Pasco',
+    distrito: 'Oxapampa',
+    altitudMsnm: 1800,
+    historia: 'El lote Las Travesuras de Milán sacó 88 puntos y la compró HELEN COFFEE. Este café merece llegar directamente al que lo va a apreciar.',
+    activo: true,
+    createdAt: '',
+    scoreConfianza: 4.9,
+    totalCalificaciones: 7,
+    detalle: 'Geisha Honey · 88 SCA',
+  },
+  {
+    id: '_vitrina_jose',
+    nombre: 'Jose Antonio Rever Cruz',
+    foto: undefined as any,
+    region: 'Junín',
+    distrito: 'Chanchamayo',
+    altitudMsnm: 1800,
+    historia: 'Somos la tercera generación. La abuela María fue quien introdujo el café — tostaba en ollas y sartenes. Con mi hija recorrimos el mundo buscando café.',
+    activo: true,
+    createdAt: '',
+    detalle: 'Geisha Lavado · 3ra generación',
+  },
+]
 
 // ─── Componente principal ─────────────────────────────────────────────────────
 
@@ -1257,11 +1319,11 @@ export const CatalogoPublicoV2: React.FC<CatalogoProps> = ({
                         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                           <input type="number" placeholder="Mín" value={adv.precioMin}
                             onChange={e => setAdv(a => ({ ...a, precioMin: e.target.value }))}
-                            style={{ width: 72, padding: '6px 10px', borderRadius: 6, border: '1px solid var(--ed-border)', background: 'var(--ed-bg)', color: 'var(--ed-ink)', fontFamily: 'Montserrat, sans-serif', fontSize: 13 }} />
+                            style={{ width: 72, padding: '6px 10px', borderRadius: 6, border: '1px solid var(--ed-border)', background: 'var(--ed-bg)', color: 'var(--ed-ink)', fontFamily: 'Montserrat, sans-serif', fontSize: 16 }} />
                           <span style={{ color: 'var(--ed-ink-muted)' }}>–</span>
                           <input type="number" placeholder="Máx" value={adv.precioMax}
                             onChange={e => setAdv(a => ({ ...a, precioMax: e.target.value }))}
-                            style={{ width: 72, padding: '6px 10px', borderRadius: 6, border: '1px solid var(--ed-border)', background: 'var(--ed-bg)', color: 'var(--ed-ink)', fontFamily: 'Montserrat, sans-serif', fontSize: 13 }} />
+                            style={{ width: 72, padding: '6px 10px', borderRadius: 6, border: '1px solid var(--ed-border)', background: 'var(--ed-bg)', color: 'var(--ed-ink)', fontFamily: 'Montserrat, sans-serif', fontSize: 16 }} />
                         </div>
                       </div>
                       <div style={{ marginLeft: 'auto' }}>
@@ -1401,58 +1463,75 @@ export const CatalogoPublicoV2: React.FC<CatalogoProps> = ({
             </div>
 
             {/* Producers grid */}
-            {Array.from(caficultores.values()).length > 0 && (
-              <>
-                <div className="ed-section-row" style={{ marginTop: 20 }}>
-                  <div>
-                    <div className="ed-eyebrow" style={{ color: '#e39a7a' }}>Caficultores destacados</div>
-                    <h2>Quienes cultivan y publican cada lote</h2>
+            {(() => {
+              // Preferir caficultores de Firestore con foto e historia reales
+              const reales = Array.from(caficultores.values()).filter(c => c.foto && c.historia)
+              const paraMostrar = reales.length >= 3
+                ? reales.slice(0, 3)
+                : VITRINA_CAFICULTORES
+              return (
+                <>
+                  <div className="ed-section-row" style={{ marginTop: 20 }}>
+                    <div>
+                      <div className="ed-eyebrow" style={{ color: '#e39a7a' }}>Caficultores destacados</div>
+                      <h2>Quienes cultivan y publican cada lote</h2>
+                    </div>
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: 12, alignItems: 'flex-start' }}>
+                      <p style={{ margin: 0 }}>Sin mezclas anónimas: cada lote muestra quién lo produce, en qué región y bajo qué modalidad se entrega.</p>
+                      <a href="/para-caficultores" style={{
+                        fontFamily: 'Montserrat, sans-serif', fontSize: 13, fontWeight: 600,
+                        color: 'var(--ed-terra)', textDecoration: 'none', letterSpacing: '0.04em',
+                        display: 'inline-flex', alignItems: 'center', gap: 6,
+                        transition: 'gap .2s ease',
+                      }}
+                        onMouseEnter={e => (e.currentTarget.style.gap = '10px')}
+                        onMouseLeave={e => (e.currentTarget.style.gap = '6px')}
+                      >
+                        Ver todos →
+                      </a>
+                    </div>
                   </div>
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: 12, alignItems: 'flex-start' }}>
-                    <p style={{ margin: 0 }}>Sin mezclas anónimas: cada lote muestra quién lo produce, en qué región y bajo qué modalidad se entrega.</p>
-                    <a href="/caficultores" style={{
-                      fontFamily: 'Montserrat, sans-serif', fontSize: 13, fontWeight: 600,
-                      color: 'var(--ed-terra)', textDecoration: 'none', letterSpacing: '0.04em',
-                      display: 'inline-flex', alignItems: 'center', gap: 6,
-                      transition: 'gap .2s ease',
-                    }}
-                      onMouseEnter={e => (e.currentTarget.style.gap = '10px')}
-                      onMouseLeave={e => (e.currentTarget.style.gap = '6px')}
-                    >
-                      Ver todos →
-                    </a>
+                  <div className="ed-producers-grid">
+                    {paraMostrar.map(caf => (
+                      <article key={caf.id} className="ed-producer-card">
+                        <div className="ed-producer-photo">
+                          {caf.foto
+                            ? <img src={caf.foto} alt={caf.nombre} loading="lazy" />
+                            : <div style={{ width: '100%', height: '100%', background: 'linear-gradient(135deg, #1f3028 0%, #2d4a38 100%)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 48 }}>☕</div>
+                          }
+                        </div>
+                        <div className="ed-producer-body">
+                          <div className="ed-producer-place">
+                            {[caf.distrito, caf.region, caf.altitudMsnm ? `${caf.altitudMsnm} msnm` : null].filter(Boolean).join(' · ')}
+                          </div>
+                          <h3 className="ed-producer-name">{caf.nombre}</h3>
+                          {caf.historia && (
+                            <p className="ed-producer-quote">"{caf.historia}"</p>
+                          )}
+                          <div className="ed-producer-meta" style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                            <span>
+                              {caf.id.startsWith('_vitrina_')
+                                ? ((caf as any).detalle ?? 'En plataforma')
+                                : (() => {
+                                    const n = productos.filter(p => p.caficultorId === caf.id).length
+                                    return n > 0 ? `${n} lote${n > 1 ? 's' : ''} publicado${n > 1 ? 's' : ''}` : 'En plataforma'
+                                  })()
+                              }
+                            </span>
+                            {caf.scoreConfianza != null && caf.totalCalificaciones != null && caf.totalCalificaciones > 0 && (
+                              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 3, fontSize: 11, color: '#c9a060', fontWeight: 600 }}>
+                                ★ {caf.scoreConfianza.toFixed(1)}
+                                <span style={{ fontWeight: 400, color: 'var(--tw-text-muted)', fontSize: 10 }}>({caf.totalCalificaciones})</span>
+                              </span>
+                            )}
+                          </div>
+                        </div>
+                      </article>
+                    ))}
                   </div>
-                </div>
-                <div className="ed-producers-grid">
-                  {Array.from(caficultores.values()).slice(0, 3).map(caf => (
-                    <article key={caf.id} className="ed-producer-card">
-                      <div className="ed-producer-photo">
-                        <img
-                          src="https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=800&q=80"
-                          alt={caf.nombre}
-                          loading="lazy"
-                        />
-                      </div>
-                      <div className="ed-producer-body">
-                        <div className="ed-producer-place">
-                          {[caf.region, caf.altitudMsnm ? `${caf.altitudMsnm} MSNM` : null].filter(Boolean).join(' · ')}
-                        </div>
-                        <h3 className="ed-producer-name">{caf.nombre}</h3>
-                        {(caf as any).descripcion && (
-                          <p className="ed-producer-quote">"{(caf as any).descripcion}"</p>
-                        )}
-                        <div className="ed-producer-meta">
-                          {(() => {
-                            const n = productos.filter(p => p.caficultorId === caf.id).length
-                            return n > 0 ? `${n} lote${n > 1 ? 's' : ''} publicado${n > 1 ? 's' : ''}` : 'En plataforma'
-                          })()}
-                        </div>
-                      </div>
-                    </article>
-                  ))}
-                </div>
-              </>
-            )}
+                </>
+              )
+            })()}
           </div>
         </section>
 

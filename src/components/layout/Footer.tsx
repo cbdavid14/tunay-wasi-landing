@@ -244,7 +244,7 @@ export default function Footer() {
               {[
                 { svg: SSL_SVG,    label: 'SSL'              },
                 { icon: '🇵🇪',     label: 'Hecho en Perú'    },
-                { svg: ESCROW_SVG, label: 'Escrow protegido' },
+                { svg: ESCROW_SVG, label: 'Pago protegido' },
                 { label: 'Fase beta · 0% comisión'           },
               ].map(({ svg, icon, label }) => (
                 <div key={label} className="tw-footer-badge">

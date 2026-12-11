@@ -2,7 +2,9 @@
 <html lang="es-PE">
 <head>
   <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content" />
+  <meta name="theme-color" media="(prefers-color-scheme: light)" content="#f2e0cc" />
+  <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0a0a0a" />
   <title>Tunay Wasi — Marketplace de Café de Especialidad Peruano | Compra Directa del Productor</title>
 
   <!-- SEO básico -->
@@ -222,6 +224,11 @@
   <style>
     * { box-sizing: border-box; }
     html, body { margin: 0; padding: 0; }
+    html {
+      -webkit-tap-highlight-color: transparent;
+      -webkit-text-size-adjust: 100%;
+      overscroll-behavior: none;
+    }
     body {
       background-color: var(--tw-bg, #f2e0cc);
       color: var(--tw-text, #1f3028);
@@ -230,6 +237,9 @@
       text-rendering: optimizeLegibility;
       overflow-x: hidden;
     }
+    input, textarea, select { font-size: 16px; }
+    button, a, [role="button"] { touch-action: manipulation; }
+    button, [role="button"] { user-select: none; -webkit-user-select: none; }
     a { color: inherit; }
     ::selection { background: #c96e4b; color: #f2e0cc; }
 
@@ -250,8 +260,8 @@
     @keyframes splashIn { from { opacity: 0; transform: scale(.88) } to { opacity: 1; transform: scale(1) } }
     @keyframes splashDot { 0%,100% { opacity: .25; transform: scale(1) } 50% { opacity: 1; transform: scale(1.4) } }
   </style>
-  <!-- Culqi JS SDK — pasarela de pagos con tarjeta -->
-  <script src="https://checkout.culqi.com/js/v4"></script>
+  <!-- Culqi Custom Checkout — pasarela de pagos embebida -->
+  <script src="https://js.culqi.com/checkout-js"></script>
 </head>
 <body>
   <div id="root">

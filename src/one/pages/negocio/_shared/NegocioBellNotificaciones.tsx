@@ -82,7 +82,7 @@ const NegocioBellNotificaciones: React.FC<Props> = () => {
       {/* Bell button */}
       <button
         onClick={() => setAbierto(o => !o)}
-        style={{ background: 'none', border: 'none', cursor: 'pointer', padding: 2, display: 'flex', alignItems: 'center', justifyContent: 'center', position: 'relative', borderRadius: 8 }}
+        style={{ background: 'none', border: 'none', cursor: 'pointer', padding: 2, display: 'flex', alignItems: 'center', justifyContent: 'center', position: 'relative', borderRadius: 8, color: 'var(--tw-text)' }}
         aria-label="Notificaciones"
       >
         <NavIcon name="bell" size={20} />

@@ -24,13 +24,70 @@ if (import.meta.env.DEV && import.meta.env.VITE_E2E_EMULATOR === 'true') {
   connectAuthEmulator(auth, `http://localhost:${import.meta.env.VITE_E2E_AUTH_PORT || 9099}`, { disableWarnings: true })
   type E2EWindow = Window & {
     __e2e_signInAnonymously?: () => Promise<string>
+    __e2e_signInAnonymouslyREST?: (authPort?: number) => Promise<string>
     __e2e_firestoreRead?: (col: string, id: string) => Promise<{ exists: boolean; data: unknown; error?: string }>
     __e2e_getCurrentUid?: () => string | null
     __e2e_firestorePatch?: (col: string, id: string, fields: Record<string, unknown>) => Promise<{ ok: boolean; error?: string }>
   }
   const w = window as E2EWindow
-  // signInAnonymously helper: autentica el browser con un usuario anónimo del emulador
+  // signInAnonymously helper: autentica el browser con un usuario anónimo del emulador.
+  // Usa el SDK nativo — si falla en macOS Tahoe, usar __e2e_signInAnonymouslyREST como alternativa.
   w.__e2e_signInAnonymously = () => signInAnonymously(auth).then(c => c.user.uid)
+  // Variante REST: crea usuario anónimo via fetch al emulador Auth, luego persiste en IndexedDB.
+  // Evita que el SDK de Firebase crashee el renderer en macOS Tahoe al llamar signInAnonymously.
+  w.__e2e_signInAnonymouslyREST = async (authPort = 9099) => {
+    const signUpUrl = `http://localhost:${authPort}/identitytoolkit.googleapis.com/v1/accounts:signUp?key=fake-api-key`
+    const res = await fetch(signUpUrl, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ returnSecureToken: true }),
+    })
+    if (!res.ok) throw new Error(`signInAnonymouslyREST signUp: ${res.status}`)
+    const data = await res.json() as {
+      localId: string; idToken: string; refreshToken: string; expiresIn: string
+    }
+    // Persistir el usuario en firebaseLocalStorageDb (IndexedDB) para que Firebase SDK lo recoja
+    const apiKey = (window as Window & { VITE_FIREBASE_API_KEY?: string }).VITE_FIREBASE_API_KEY
+      ?? 'AIzaSyAbjvdWnfxPcZ0-7wYrvnkljJr66otFvSQ'
+    const idbKey = `firebase:authUser:${apiKey}:[DEFAULT]`
+    // Parsear el payload del JWT (sin verificar firma — emulador no firma)
+    let payload: Record<string, unknown> = {}
+    try { payload = JSON.parse(atob(data.idToken.split('.')[1])) } catch { /* ignore */ }
+    const userRecord = {
+      uid: data.localId,
+      isAnonymous: true,
+      emailVerified: false,
+      createdAt: String(Date.now()),
+      lastLoginAt: String(Date.now()),
+      providerData: [],
+      stsTokenManager: {
+        refreshToken: data.refreshToken,
+        accessToken: data.idToken,
+        expirationTime: Date.now() + Number(data.expiresIn) * 1000,
+      },
+      apiKey,
+      appName: '[DEFAULT]',
+      displayName: null,
+      email: null,
+      photoURL: null,
+      phoneNumber: null,
+      tenantId: null,
+      ...payload,
+    }
+    await new Promise<void>((resolve, reject) => {
+      const req = indexedDB.open('firebaseLocalStorageDb')
+      req.onsuccess = (e) => {
+        const idb = (e.target as IDBOpenDBRequest).result
+        const tx = idb.transaction(['firebaseLocalStorage'], 'readwrite')
+        const store = tx.objectStore('firebaseLocalStorage')
+        store.put({ fbase_key: idbKey, value: userRecord })
+        tx.oncomplete = () => resolve()
+        tx.onerror = () => reject(tx.error)
+      }
+      req.onerror = () => reject(req.error)
+    })
+    return data.localId
+  }
   // getCurrentUid helper: devuelve el uid del usuario actualmente autenticado
   w.__e2e_getCurrentUid = () => auth.currentUser?.uid ?? null
   // Firestore read helper: usa el SDK (misma base de datos que la app)

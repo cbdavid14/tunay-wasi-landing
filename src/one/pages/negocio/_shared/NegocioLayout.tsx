@@ -16,7 +16,7 @@ export function useNegocioContext(): PortalNegocioContextValue {
 const ToastContainer: React.FC<{ toasts: ToastMsg[] }> = ({ toasts }) => {
   if (!toasts.length) return null
   return (
-    <div style={{ position: 'fixed', bottom: 24, left: '50%', transform: 'translateX(-50%)', display: 'flex', flexDirection: 'column', gap: 8, zIndex: 9999, pointerEvents: 'none' }}>
+    <div style={{ position: 'fixed', bottom: 'calc(24px + env(safe-area-inset-bottom, 0px))', left: '50%', transform: 'translateX(-50%)', display: 'flex', flexDirection: 'column', gap: 8, zIndex: 9999, pointerEvents: 'none' }}>
       {toasts.map(t => (
         <div key={t.id} style={{
           padding: '10px 20px', borderRadius: 10, fontSize: 13, fontWeight: 600,
@@ -45,8 +45,8 @@ export const NegocioLayout: React.FC<NegocioLayoutProps> = ({ usuarioId, isDemo 
 
   return (
     <NegocioContext.Provider value={ctx}>
-      <div style={{ background: 'var(--tw-bg)', minHeight: 'calc(100vh - 52px)' }}>
-        <main style={{ minWidth: 0, padding: '24px 28px 48px', boxSizing: 'border-box' }}>
+      <div style={{ background: 'var(--tw-bg)', minHeight: 'calc(100dvh - 52px)' }}>
+        <main style={{ minWidth: 0, padding: 'clamp(16px, 4vw, 24px) clamp(12px, 4vw, 28px) 48px', boxSizing: 'border-box' }}>
           {pendingApproval && (
             <div style={{
               marginBottom: 20, padding: '12px 16px', borderRadius: 10,

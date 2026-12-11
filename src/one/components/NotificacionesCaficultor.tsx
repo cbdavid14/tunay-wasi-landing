@@ -83,7 +83,7 @@ function ctaLabel(tipo: TipoNotif): string | null {
 const DEMO_NOTIFS: NotifCaficultor[] = [
   {
     id: 'd1', tipo: 'nuevo_pedido', titulo: 'Nuevo pedido — Caturra Natural · 20 kg',
-    descripcion: 'Cafetería El Origen (Lima) pagó S/ 920 · pago en escrow. Debes despachar antes del 26 Nov.',
+    descripcion: 'Cafetería El Origen (Lima) pagó S/ 920 · pago protegido. Debes despachar antes del 26 Nov.',
     referenceId: 'TW-2855', leida: false,
     createdAt: new Date(Date.now() - 30 * 60000).toISOString(),
   },
@@ -95,7 +95,7 @@ const DEMO_NOTIFS: NotifCaficultor[] = [
   },
   {
     id: 'd3', tipo: 'pago_liberado', titulo: 'Pago liberado a tu cuenta — S/ 2,250',
-    descripcion: 'El comprador confirmó la entrega del pedido #TW-2831. El pago fue liberado del escrow a tu cuenta Yape.',
+    descripcion: 'El comprador confirmó la entrega del pedido #TW-2831. El pago fue liberado a tu cuenta Yape.',
     referenceId: 'TW-2831', leida: false,
     createdAt: new Date(Date.now() - 4 * 3600000).toISOString(),
   },

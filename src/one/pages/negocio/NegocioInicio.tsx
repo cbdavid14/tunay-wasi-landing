@@ -134,13 +134,13 @@ const DrawerDerecha: React.FC<DrawerProps> = ({ open, onClose, titulo, children 
           <span style={{ fontSize: 14, fontWeight: 700, color: 'var(--tw-text)', fontFamily: 'Montserrat, sans-serif' }}>{titulo}</span>
           <button
             onClick={onClose}
-            style={{ width: 32, height: 32, borderRadius: '50%', border: '1px solid var(--tw-border)', background: 'transparent', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 16, color: 'var(--tw-text-muted)' }}
+            style={{ width: 44, height: 44, borderRadius: '50%', border: '1px solid var(--tw-border)', background: 'transparent', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 16, color: 'var(--tw-text-muted)' }}
           >
             ×
           </button>
         </div>
         {/* Contenido scrollable */}
-        <div style={{ flex: 1, overflowY: 'auto', padding: '20px' }}>
+        <div style={{ flex: 1, overflowY: 'auto', overscrollBehavior: 'contain', padding: '20px', paddingBottom: 'calc(20px + env(safe-area-inset-bottom, 0px))' }}>
           {children}
         </div>
       </div>
@@ -152,7 +152,7 @@ const DrawerDerecha: React.FC<DrawerProps> = ({ open, onClose, titulo, children 
 const inputStyle: React.CSSProperties = {
   width: '100%', boxSizing: 'border-box', padding: '11px 13px', borderRadius: 9,
   border: '1px solid var(--tw-border)', background: 'var(--tw-card)',
-  color: 'var(--tw-text)', fontSize: 13, fontFamily: 'Montserrat, sans-serif',
+  color: 'var(--tw-text)', fontSize: 16, fontFamily: 'Montserrat, sans-serif',
 }
 const selectStyle: React.CSSProperties = { ...inputStyle }
 
@@ -286,7 +286,7 @@ const NegocioInicioPending: React.FC = () => {
             placeholder="20xxxxxxxxx"
             value={empresaRucLocal}
             onChange={e => handleRucChange(e.target.value)}
-            style={{ width: '100%', boxSizing: 'border-box', padding: '12px 14px', borderRadius: 9, border: `1px solid ${rucStatus === 'ok' ? 'rgba(37,211,102,.5)' : 'var(--tw-border)'}`, background: 'var(--tw-card)', color: 'var(--tw-text)', fontSize: 14, fontWeight: 700, fontFamily: 'Montserrat, sans-serif' }}
+            style={{ width: '100%', boxSizing: 'border-box', padding: '12px 14px', borderRadius: 9, border: `1px solid ${rucStatus === 'ok' ? 'rgba(37,211,102,.5)' : 'var(--tw-border)'}`, background: 'var(--tw-card)', color: 'var(--tw-text)', fontSize: 16, fontWeight: 700, fontFamily: 'Montserrat, sans-serif' }}
           />
           <div style={{ fontSize: 10, marginTop: 5, color: rucStatus === 'ok' ? '#25a855' : 'var(--tw-text-muted)', fontFamily: 'Montserrat, sans-serif' }}>
             {rucStatus === 'ok' ? '✓ RUC activo en SUNAT' : rucStatus === 'validando' ? 'Verificando en SUNAT…' : '11 dígitos · se valida automáticamente'}
@@ -301,14 +301,14 @@ const NegocioInicioPending: React.FC = () => {
             placeholder="Ej. Café Luna S.R.L."
             value={empresaRazonLocal}
             onChange={e => setEmpresaRazonLocal(e.target.value)}
-            style={{ width: '100%', boxSizing: 'border-box', padding: '12px 14px', borderRadius: 9, border: '1px solid var(--tw-border)', background: 'var(--tw-card)', color: 'var(--tw-text)', fontSize: 14, fontFamily: 'Montserrat, sans-serif' }}
+            style={{ width: '100%', boxSizing: 'border-box', padding: '12px 14px', borderRadius: 9, border: '1px solid var(--tw-border)', background: 'var(--tw-card)', color: 'var(--tw-text)', fontSize: 16, fontFamily: 'Montserrat, sans-serif' }}
           />
         </div>
         {errorMsg && <div style={{ fontSize: 11, color: '#e05555', marginBottom: 10, fontFamily: 'Montserrat, sans-serif' }}>{errorMsg}</div>}
         <button
           onClick={handleGuardarEmpresa}
           disabled={guardando || empresaRucLocal.length < 11 || empresaRazonLocal.trim().length < 3}
-          style={{ width: '100%', padding: '13px 0', borderRadius: 11, border: 'none', background: empresaRucLocal.length < 11 || empresaRazonLocal.trim().length < 3 ? 'var(--tw-border)' : 'var(--tw-terra)', color: '#fff', fontSize: 14, fontWeight: 700, cursor: empresaRucLocal.length < 11 || empresaRazonLocal.trim().length < 3 ? 'default' : 'pointer', fontFamily: 'Montserrat, sans-serif' }}
+          style={{ width: '100%', padding: '13px 0', borderRadius: 11, border: 'none', background: empresaRucLocal.length < 11 || empresaRazonLocal.trim().length < 3 ? 'var(--tw-border)' : 'var(--tw-terra)', color: '#fff', fontSize: 16, fontWeight: 700, cursor: empresaRucLocal.length < 11 || empresaRazonLocal.trim().length < 3 ? 'default' : 'pointer', fontFamily: 'Montserrat, sans-serif' }}
         >
           Guardar y continuar →
         </button>

@@ -19,6 +19,8 @@ interface BetaRegistroProps {
   titulo?: string
   subtitulo?: string
   origen?: string
+  mostrarRol?: boolean
+  textoBoton?: string
 }
 
 export const BetaRegistro: React.FC<BetaRegistroProps> = ({
@@ -27,6 +29,8 @@ export const BetaRegistro: React.FC<BetaRegistroProps> = ({
   titulo = 'Únete a la beta',
   subtitulo = 'Regístrate y te enviamos el link de descarga directo a tu correo.',
   origen = 'landing',
+  mostrarRol = true,
+  textoBoton = 'Quiero acceso beta',
 }) => {
   const [nombre, setNombre] = useState('')
   const [email, setEmail]   = useState('')
@@ -131,7 +135,7 @@ export const BetaRegistro: React.FC<BetaRegistroProps> = ({
               width: '100%', boxSizing: 'border-box',
               padding: '10px 14px', borderRadius: 8,
               background: '#0a0a0a', border: `1px solid ${"var(--tw-border)"}`,
-              color: 'var(--tw-text)', fontFamily: 'Montserrat, sans-serif', fontSize: 14, outline: 'none',
+              color: 'var(--tw-text)', fontFamily: 'Montserrat, sans-serif', fontSize: 16, outline: 'none',
             }}
             onFocus={e => { e.currentTarget.style.borderColor = acento + '88' }}
             onBlur={e => { e.currentTarget.style.borderColor = 'var(--tw-border)' }}
@@ -152,36 +156,38 @@ export const BetaRegistro: React.FC<BetaRegistroProps> = ({
               width: '100%', boxSizing: 'border-box',
               padding: '10px 14px', borderRadius: 8,
               background: '#0a0a0a', border: `1px solid ${"var(--tw-border)"}`,
-              color: 'var(--tw-text)', fontFamily: 'Montserrat, sans-serif', fontSize: 14, outline: 'none',
+              color: 'var(--tw-text)', fontFamily: 'Montserrat, sans-serif', fontSize: 16, outline: 'none',
             }}
             onFocus={e => { e.currentTarget.style.borderColor = acento + '88' }}
             onBlur={e => { e.currentTarget.style.borderColor = 'var(--tw-border)' }}
           />
         </div>
 
-        {/* Rol */}
-        <div>
-          <label style={{
-            display: 'block', marginBottom: 8,
-            fontFamily: 'Montserrat, sans-serif', fontSize: 11, fontWeight: 600,
-            color: 'var(--tw-text-muted)', letterSpacing: '0.08em', textTransform: 'uppercase',
-          }}>Soy</label>
-          <div style={{ display: 'flex', gap: 8 }}>
-            {(['emprendedor', 'caficultor'] as Rol[]).map(r => (
-              <button key={r} type="button" onClick={() => setRol(r)} style={{
-                flex: 1, padding: '9px 12px', borderRadius: 8,
-                border: `1px solid ${rol === r ? acento : 'var(--tw-border)'}`,
-                background: rol === r ? `${acento}18` : 'transparent',
-                color: rol === r ? acento : 'var(--tw-text-muted)',
-                fontFamily: 'Montserrat, sans-serif', fontSize: 13,
-                fontWeight: rol === r ? 700 : 400,
-                cursor: 'pointer', transition: 'all 0.15s',
-              }}>
-                {r === 'emprendedor' ? '☕ Negocio' : '🌱 Caficultor'}
-              </button>
-            ))}
+        {/* Rol — solo cuando hay ambigüedad */}
+        {mostrarRol && (
+          <div>
+            <label style={{
+              display: 'block', marginBottom: 8,
+              fontFamily: 'Montserrat, sans-serif', fontSize: 11, fontWeight: 600,
+              color: 'var(--tw-text-muted)', letterSpacing: '0.08em', textTransform: 'uppercase',
+            }}>Soy</label>
+            <div style={{ display: 'flex', gap: 8 }}>
+              {(['emprendedor', 'caficultor'] as Rol[]).map(r => (
+                <button key={r} type="button" onClick={() => setRol(r)} style={{
+                  flex: 1, padding: '9px 12px', borderRadius: 8,
+                  border: `1px solid ${rol === r ? acento : 'var(--tw-border)'}`,
+                  background: rol === r ? `${acento}18` : 'transparent',
+                  color: rol === r ? acento : 'var(--tw-text-muted)',
+                  fontFamily: 'Montserrat, sans-serif', fontSize: 13,
+                  fontWeight: rol === r ? 700 : 400,
+                  cursor: 'pointer', transition: 'all 0.15s',
+                }}>
+                  {r === 'emprendedor' ? '☕ Negocio' : '🌱 Caficultor'}
+                </button>
+              ))}
+            </div>
           </div>
-        </div>
+        )}
 
         {estado === 'error' && (
           <p style={{ fontFamily: 'Montserrat, sans-serif', fontSize: 12, color: 'var(--tw-error)', margin: 0 }}>
@@ -200,12 +206,7 @@ export const BetaRegistro: React.FC<BetaRegistroProps> = ({
             display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8,
           }}
         >
-          {estado === 'loading' ? 'Registrando...' : (
-            <>
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M3.18 23.76c.3.17.64.24.97.24.37 0 .73-.1 1.05-.29l13.54-7.8-3.06-3.06-12.5 10.91zm-1.68-21.5C1.19 2.61 1 3.07 1 3.58v16.84c0 .51.19.97.5 1.32l.07.07L10.93 12l-9.36-9.81-.07.07zM20.8 9.4l-2.44-1.41-3.41 3.41 3.41 3.41 2.47-1.43c.7-.41.7-1.57-.03-1.98zm-17.6-7.3l12.5 10.91 3.06-3.06L5.22.56C4.9.37 4.54.27 4.17.27c-.33 0-.67.07-.97.24L3.2 2.1z"/></svg>
-              Quiero acceso beta
-            </>
-          )}
+          {estado === 'loading' ? 'Enviando...' : textoBoton}
         </button>
 
         <p style={{

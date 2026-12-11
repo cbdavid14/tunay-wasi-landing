@@ -41,6 +41,7 @@ const TablaDesglose: React.FC<{ titulo: string; filas: Desglose[]; etiqueta?: (k
   <div style={card}>
     <p style={{ margin: '0 0 8px', fontWeight: 700, fontSize: 13, color: 'var(--tw-text)' }}>{titulo}</p>
     {filas.length === 0 ? <p style={{ fontSize: 12, color: 'var(--tw-text-muted)', margin: 0 }}>Sin datos</p> : (
+      <div style={{ overflowX: 'auto' }}>
       <table style={{ width: '100%', borderCollapse: 'collapse' }}>
         <thead><tr><th style={th}></th><th style={th}>Inician</th><th style={th}>Completan</th><th style={th}>Conv.</th></tr></thead>
         <tbody>{filas.map(f => (
@@ -50,6 +51,7 @@ const TablaDesglose: React.FC<{ titulo: string; filas: Desglose[]; etiqueta?: (k
           </tr>
         ))}</tbody>
       </table>
+      </div>
     )}
   </div>
 )
@@ -135,22 +137,26 @@ const TabEmbudoOnboarding: React.FC<{ isDemo: boolean; onToast: (t: string, tipo
             <div style={card}>
               <p style={{ margin: '0 0 8px', fontWeight: 700, fontSize: 13, color: 'var(--tw-text)' }}>¿Dónde se quedan? (último paso sin completar)</p>
               {r.abandonos.length === 0 ? <p style={{ fontSize: 12, color: 'var(--tw-text-muted)', margin: 0 }}>Sin abandonos</p> : (
+                <div style={{ overflowX: 'auto' }}>
                 <table style={{ width: '100%', borderCollapse: 'collapse' }}>
                   <tbody>{r.abandonos.map(a => (
                     <tr key={a.paso}><td style={td}>{ETIQUETA_PASO[a.paso] ?? a.paso}</td><td style={td}>{a.cantidad}</td><td style={td}><b>{a.pct}%</b></td></tr>
                   ))}</tbody>
                 </table>
+                </div>
               )}
             </div>
             <div style={card}>
               <p style={{ margin: '0 0 8px', fontWeight: 700, fontSize: 13, color: 'var(--tw-text)' }}>Errores mostrados al usuario</p>
               {r.errores.length === 0 ? <p style={{ fontSize: 12, color: 'var(--tw-text-muted)', margin: 0 }}>Sin errores</p> : (
+                <div style={{ overflowX: 'auto' }}>
                 <table style={{ width: '100%', borderCollapse: 'collapse' }}>
                   <thead><tr><th style={th}>Error</th><th style={th}>Paso</th><th style={th}>Veces</th></tr></thead>
                   <tbody>{r.errores.map(e => (
                     <tr key={`${e.codigo}|${e.paso}`}><td style={td}>{ETIQUETA_ERROR[e.codigo] ?? e.codigo}</td><td style={td}>{ETIQUETA_PASO[e.paso] ?? e.paso}</td><td style={td}>{e.cantidad}</td></tr>
                   ))}</tbody>
                 </table>
+                </div>
               )}
             </div>
           </div>

@@ -1,4 +1,4 @@
-// TunayWasi ONE — lectura y cálculo del embudo de onboarding para el admin (iter.16)
+// TunayWasi ONE — lectura y cálculo del embudo de onboarding para el admin (iter.26)
 // Lectura permitida solo a admin con email verificado (firestore.rules: one_analytics, one_onboarding_incompletos).
 import { collection, getDocs, limit, query, where } from 'firebase/firestore'
 import { db } from '@/shared/firebase'
@@ -59,7 +59,7 @@ export interface CuentaIncompleta {
 
 /** Orden lógico de pasos por flujo (las puertas P2/P3 empiezan más adelante). */
 export const ORDEN_PASOS: Record<string, string[]> = {
-  b2c: ['bienvenida', 'email_login', 'quien_eres', 'selector_tipo', 'cuenta', 'identidad', 'confirmacion'],
+  b2c: ['bienvenida', 'quien_eres', 'wa_login', 'wa_otp', 'cuenta', 'wa_verificado', 'confirmacion'],
   b2b: ['bienvenida', 'email_login', 'quien_eres', 'selector_tipo', 'cuenta', 'empresa', 'revision', 'confirmacion'],
   caficultor: ['bienvenida', 'email_login', 'quien_eres', 'cuenta', 'finca', 'identidad', 'confirmacion'],
   todos: ['bienvenida', 'email_login', 'quien_eres', 'selector_tipo', 'cuenta', 'identidad', 'empresa', 'finca', 'revision', 'confirmacion'],

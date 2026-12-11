@@ -6,6 +6,7 @@
  */
 import React, { useState, useEffect } from 'react'
 import { navigate } from '@/router'
+import { GuiaForm } from './GuiaForm'
 import { BetaRegistro } from './BetaRegistro'
 
 // Paleta editorial dark-forest — misma que LandingCaficultores
@@ -36,32 +37,32 @@ const CSS_EMP_GLOBAL = `
 
 const FAQ = [
   {
-    p: '¿El café llega listo para usar?',
-    r: 'Depende de lo que pidas. El caficultor puede publicar su café como verde (sin tostar), tostado en grano o tostado y molido. Tú eliges la presentación y, si es molido, el tipo de molienda (gruesa, media o fina para espresso).',
+    p: '¿El café llega listo para preparar?',
+    r: 'Sí. Puedes encontrar café tostado en grano y café molido, según las presentaciones disponibles de cada productor. También encontrarás café verde para compradores empresariales.',
   },
   {
-    p: '¿Puedo ver el catálogo antes de registrarme?',
-    r: 'Sí. Puedes explorar los lotes disponibles, ver las fichas técnicas y los perfiles de los caficultores sin crear cuenta. Solo necesitas cuenta para hacer un pedido.',
+    p: '¿Puedo devolver si mi pedido llega en mal estado?',
+    r: 'Sí. Si tu pedido llega dañado o no corresponde a lo descrito, escríbenos desde el chat de tu pedido o por soporte. TunayWasi te acompaña para coordinar con el productor la solución — reposición, ajuste o reembolso según el caso.',
   },
   {
-    p: '¿Cómo llega el café a mi local?',
-    r: 'El caficultor despacha directo a tu dirección por la agencia de su elección (Olva, Shalom u otro courier). Te comparte el código de tracking en el chat del pedido para que hagas seguimiento.',
+    p: '¿Puedo ver el catálogo antes de crear cuenta?',
+    r: 'Sí. Puedes explorar los cafés, conocer sus características y consultar los perfiles de los productores sin registrarte. Solo necesitas crear una cuenta cuando quieras realizar una compra.',
+  },
+  {
+    p: '¿Cómo llega el café a mi casa?',
+    r: 'El productor coordina el despacho y comparte el código de seguimiento en el chat de tu pedido. La entrega depende de la agencia de transporte y del destino.',
   },
   {
     p: '¿Cómo pago?',
-    r: 'El pago va a la cuenta escrow de TunayWasi — no directamente al caficultor. Puedes pagar por Yape, Plin o transferencia bancaria. La app te muestra los datos y puedes subir la captura del comprobante. TunayWasi custodia los fondos y los libera al caficultor cuando confirmas la entrega (o automáticamente a los 7 días sin reclamo).',
+    r: 'Puedes pagar mediante los medios habilitados en el checkout, como Yape o transferencia bancaria, de acuerdo con las opciones disponibles al realizar tu pedido.',
   },
   {
     p: '¿Puedo pedir poco para probar?',
-    r: 'Sí. Las presentaciones en café tostado arrancan desde 250g o 1 kg (según lo que publique cada productor), ideal para calibrar en tu barra antes de pedir mayor volumen.',
+    r: 'Sí. Puedes consultar las presentaciones y cantidades disponibles de cada lote. Algunos productores ofrecen presentaciones pequeñas para que conozcas su café antes de realizar pedidos mayores.',
   },
   {
     p: '¿Qué pasa si tengo un problema con mi pedido?',
-    r: 'Tienes hasta 7 días calendario desde la entrega para reportar un problema. Para cuentas persona: respondemos en 48 horas hábiles. Para cuentas empresa: en 72 horas hábiles. Los casos complejos se resuelven en hasta 7 días hábiles con mediación de TunayWasi. El dinero queda retenido en escrow hasta que haya resolución.',
-  },
-  {
-    p: '¿Puedo comprar café verde sin tostar para tostarlo yo mismo?',
-    r: 'Sí. La compra de café verde está habilitada exclusivamente para cuentas empresa (B2B) con RUC validado. Una vez que registres tu negocio y aprobemos tu perfil (en máximo 2 días hábiles), podrás comprar lotes de café verde directamente al productor.',
+    r: 'Puedes comunicarte con el productor desde el chat asociado a tu pedido. TunayWasi facilita la coordinación y atención de incidencias según las condiciones de compra y el procedimiento de reclamos vigente.',
   },
 ]
 
@@ -199,131 +200,185 @@ const Hero: React.FC<{ onEmpezar: () => void }> = ({ onEmpezar }) => (
     <div style={{
       position: 'absolute', inset: 0,
       background: 'url(https://images.unsplash.com/photo-1501339847302-ac426a4a7cbb?w=1400&q=80) center/cover no-repeat',
-      filter: 'brightness(0.18)',
+      filter: 'brightness(0.32)',
     }} />
     <div style={{
       position: 'absolute', inset: 0,
-      background: `linear-gradient(135deg, var(--tw-bg) 0%, #0f1a1488 60%, transparent 100%)`,
-    }} />
-    <div style={{
-      position: 'absolute', top: '-15%', right: '-10%',
-      width: 760, height: 760, borderRadius: '50%',
-      background: 'radial-gradient(circle, #c96e4b44 0%, #c96e4b00 65%)',
-      filter: 'blur(40px)', pointerEvents: 'none',
-    }} />
-    <div style={{
-      position: 'absolute', bottom: '-30%', left: '-10%',
-      width: 620, height: 620, borderRadius: '50%',
-      background: 'radial-gradient(circle, #8faf8a44 0%, #8faf8a00 65%)',
-      filter: 'blur(40px)', pointerEvents: 'none',
-    }} />
-    <div style={{
-      position: 'absolute', inset: 0, opacity: 0.08,
-      backgroundImage: 'radial-gradient(#c4b29766 1px, transparent 1px)',
-      backgroundSize: '28px 28px', pointerEvents: 'none',
+      background: 'linear-gradient(to bottom, #1f302888 0%, #1f3028dd 60%, var(--tw-bg) 100%)',
     }} />
 
-    <div className="emp-hero-grid" style={{
+    <div style={{
       position: 'relative', zIndex: 1,
-      boxSizing: 'border-box',
-      width: '100%',
-      maxWidth: 1140,
+      width: '100%', maxWidth: 760,
       margin: '0 auto',
-      padding: '80px 48px',
-      display: 'grid',
-      gridTemplateColumns: '1fr 360px',
-      gap: 64,
-      alignItems: 'center',
-      minHeight: 'calc(82vh - 64px)',
+      padding: 'clamp(60px, 10vh, 120px) 32px 80px',
+      textAlign: 'center',
+      minHeight: 'calc(88vh - 64px)',
+      display: 'flex', flexDirection: 'column',
+      alignItems: 'center', justifyContent: 'center',
     }}>
+      <Chip>Café de especialidad peruano</Chip>
 
-      {/* ── Izquierda ── */}
-      <div>
-        <Chip>Para cafeterías, tostadurías y negocios</Chip>
+      <h1 style={{
+        fontFamily: 'Cormorant Garamond, serif',
+        fontSize: 'clamp(44px, 7vw, 96px)',
+        fontWeight: 700, color: 'var(--tw-text)',
+        margin: '20px 0 20px', lineHeight: 0.96,
+        letterSpacing: '-0.015em',
+      }}>
+        El caficultor de Cajamarca<br />
+        <span style={{ fontStyle: 'italic', fontWeight: 500, color: 'var(--tw-terra)' }}>toma la foto de su finca.</span><br />
+        <span style={{ fontStyle: 'italic', fontWeight: 500, color: 'var(--tw-sage)', fontSize: '0.75em' }}>Tú la ves antes de comprar.</span>
+      </h1>
 
-        <h1 style={{
-          fontFamily: 'Cormorant Garamond, serif',
-          fontSize: 'clamp(40px, 6.5vw, 92px)',
-          fontWeight: 700, color: 'var(--tw-text)',
-          margin: '20px 0 18px', lineHeight: 0.98,
-          letterSpacing: '-0.015em',
-        }}>
-          Café de especialidad<br />
-          <span style={{ fontStyle: 'italic', fontWeight: 500, color: 'var(--tw-terra)' }}>directo del productor.</span><br />
-          <span style={{ fontStyle: 'italic', fontWeight: 500, color: 'var(--tw-sage)' }}>Sin intermediarios.</span>
-        </h1>
+      <p style={{
+        fontFamily: 'Montserrat, sans-serif', fontWeight: 400,
+        fontSize: 16, lineHeight: 1.7,
+        color: 'var(--tw-text-muted)', maxWidth: 520, margin: '0 0 36px',
+      }}>
+        Café peruano con origen real, fotos del lote y perfil del productor.
+        Directo a tu casa — sin historias inventadas.
+      </p>
 
-        <p style={{
-          fontFamily: 'Montserrat, sans-serif', fontWeight: 400,
-          fontSize: 17, lineHeight: 1.65,
-          color: 'var(--tw-text-muted)', maxWidth: 460, margin: '0 0 36px',
-        }}>
-          Explora el catálogo de caficultores peruanos, ve la ficha técnica completa
-          de cada lote y haz tu pedido directamente desde la app — con pago por
-          Yape, Plin o transferencia bancaria y chat directo con el productor.
-        </p>
-
-        <div style={{ display: 'flex', gap: 14, flexWrap: 'wrap', alignItems: 'center' }}>
-          <CTABtn onClick={onEmpezar}>
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M3.18 23.76c.3.17.64.24.97.24.37 0 .73-.1 1.05-.29l13.54-7.8-3.06-3.06-12.5 10.91zm-1.68-21.5C1.19 2.61 1 3.07 1 3.58v16.84c0 .51.19.97.5 1.32l.07.07L10.93 12l-9.36-9.81-.07.07zM20.8 9.4l-2.44-1.41-3.41 3.41 3.41 3.41 2.47-1.43c.7-.41.7-1.57-.03-1.98zm-17.6-7.3l12.5 10.91 3.06-3.06L5.22.56C4.9.37 4.54.27 4.17.27c-.33 0-.67.07-.97.24L3.2 2.1z"/></svg>
-            Quiero acceso beta
-          </CTABtn>
-          <CTABtn onClick={() => { navigate('/') }} secondary>Ver catálogo web</CTABtn>
-        </div>
-
-        <p style={{
-          marginTop: 14,
-          fontFamily: 'JetBrains Mono, monospace', fontSize: 10,
-          letterSpacing: '0.18em', textTransform: 'uppercase',
-          color: 'var(--tw-text-faint)',
-        }}>
-          Café directo del productor · sin intermediarios · sin contrato
-        </p>
+      <div style={{ display: 'flex', gap: 14, flexWrap: 'wrap', alignItems: 'center', justifyContent: 'center' }}>
+        <CTABtn onClick={() => document.getElementById('seccion-tipos-cafe')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}>
+          ☕ Ver qué café hay →
+        </CTABtn>
+        <CTABtn onClick={onEmpezar} secondary>
+          🎁 Obtener guía gratuita
+        </CTABtn>
       </div>
 
-      {/* ── Derecha — formulario beta (desktop) ── */}
-      <div className="emp-hero-card" style={{ boxShadow: '0 16px 64px rgba(0,0,0,0.7)' }}>
-        <BetaRegistro
-          rolDefecto="emprendedor"
-          acento={'var(--tw-terra)'}
-          titulo="Únete a la beta"
-          subtitulo="Regístrate y te enviamos el link de descarga directo a tu correo."
-          origen="landing-emprendedor"
-        />
-      </div>
-
+      <p style={{
+        marginTop: 12,
+        fontFamily: 'JetBrains Mono, monospace',
+        fontSize: 10, letterSpacing: '0.16em', textTransform: 'uppercase',
+        color: 'var(--tw-text-faint)',
+      }}>
+        Sin cuenta para explorar · Desde 250g · El dinero queda retenido hasta que confirmas la entrega
+      </p>
     </div>
-
-    {/* ── Formulario beta mobile ── */}
-    <div id="beta-form" className="emp-form-mobile" style={{
-      position: 'relative', zIndex: 1,
-      padding: '0 20px 48px',
-      maxWidth: 480, margin: '0 auto',
-    }}>
-      <BetaRegistro
-        rolDefecto="emprendedor"
-        acento={'var(--tw-terra)'}
-        titulo="Únete a la beta"
-        subtitulo="Regístrate y te enviamos el link de descarga directo a tu correo."
-        origen="landing-emprendedor-mobile"
-      />
-    </div>
-
-    <style>{`
-      @media (min-width: 781px) {
-        .emp-form-mobile { display: none !important; }
-      }
-      @media (max-width: 780px) {
-        .emp-hero-card { display: none !important; }
-        .emp-hero-grid {
-          grid-template-columns: 1fr !important;
-          padding: 48px 20px 24px !important;
-          min-height: auto !important;
-        }
-      }
-    `}</style>
   </section>
 )
+
+// ─── Sección: Social proof ────────────────────────────────────────────────────
+
+const SeccionSocialProof: React.FC = () => (
+  <section style={{ background: 'var(--tw-bg)', padding: '28px 36px', borderBottom: '1px solid var(--tw-border)' }}>
+    <div style={{
+      maxWidth: 900, margin: '0 auto',
+      display: 'flex', gap: 48, justifyContent: 'center',
+      flexWrap: 'wrap', alignItems: 'center',
+    }}>
+      {[
+        { n: '3', label: 'pedidos reales · Lima · mayo 2026', small: false },
+        { n: 'Jesús María · La Victoria · Chorrillos', label: 'distritos compradores', small: true },
+        { n: 'Desde 250g', label: 'sin mínimo de compra', small: false },
+      ].map(({ n, label, small }) => (
+        <div key={label} style={{ textAlign: 'center' }}>
+          <p style={{
+            fontFamily: small ? 'Montserrat, sans-serif' : 'Cormorant Garamond, serif',
+            fontSize: small ? 'clamp(9px, 1.3vw, 12px)' : 'clamp(28px, 3.5vw, 44px)',
+            fontWeight: 700, color: 'var(--tw-sage)', margin: 0, lineHeight: 1.2,
+            letterSpacing: small ? '0.03em' : undefined,
+          }}>{n}</p>
+          <p style={{
+            fontFamily: 'Montserrat, sans-serif', fontSize: 10,
+            letterSpacing: '0.12em', textTransform: 'uppercase',
+            color: 'var(--tw-text-faint)', margin: '6px 0 0',
+          }}>{label}</p>
+        </div>
+      ))}
+    </div>
+  </section>
+)
+
+// ─── Sección: Llévate algo hoy (fusión Guía + App) ──────────────────────────
+
+const SeccionLlevateAlgo: React.FC = () => {
+  const [tab, setTab] = React.useState<'guia' | 'app'>('guia')
+  return (
+    <section id="guia-b2c" style={{ background: 'var(--tw-bg-alt)', padding: '100px 36px' }}>
+      <div style={{ maxWidth: 1000, margin: '0 auto' }}>
+        <div style={{ textAlign: 'center', marginBottom: 48 }}>
+          <Chip color="var(--tw-sage)">Llévate algo hoy</Chip>
+          <H2>Gratis, ahora mismo,<br />
+            <span style={{ fontStyle: 'italic', fontWeight: 500, color: 'var(--tw-sage)' }}>sin cuenta.</span>
+          </H2>
+        </div>
+
+        {/* Tabs */}
+        <div style={{ display: 'flex', gap: 8, maxWidth: 440, margin: '0 auto 40px', borderRadius: 14, padding: 4, background: 'var(--tw-card)', border: '1px solid var(--tw-border)' }}>
+          {([
+            { k: 'guia' as const, label: '🎁 Guía de preparación' },
+            { k: 'app' as const, label: '📲 App Android' },
+          ]).map(({ k, label }) => (
+            <button key={k} onClick={() => setTab(k)} style={{
+              flex: 1, padding: '11px 8px', borderRadius: 10,
+              border: 'none',
+              background: tab === k ? 'var(--tw-sage)' : 'transparent',
+              color: tab === k ? 'var(--tw-bg)' : 'var(--tw-text-faint)',
+              fontFamily: 'Montserrat, sans-serif', fontSize: 12, fontWeight: 700,
+              cursor: 'pointer', letterSpacing: '0.04em',
+              transition: 'all .2s',
+            }}>
+              {label}
+            </button>
+          ))}
+        </div>
+
+        {/* Panel Guía */}
+        {tab === 'guia' && (
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 400px', gap: 64, alignItems: 'center', maxWidth: 900, margin: '0 auto' }} className="llevate-grid">
+            <div>
+              <p style={{ fontFamily: 'Montserrat, sans-serif', fontSize: 15, color: 'var(--tw-text-muted)', lineHeight: 1.75, margin: 0 }}>
+                Aprende a preparar café de especialidad en casa. Métodos, temperaturas,
+                tiempos y consejos directos de los productores — en un PDF que te llega en segundos.
+              </p>
+            </div>
+            <div>
+              <GuiaForm
+                segmento="b2c"
+                titulo=""
+                subtitulo="Gratuita — te la enviamos a tu correo."
+                textoBoton="🎁 Enviarme la guía gratis"
+                textoFooter="Gratuita · Sin spam"
+              />
+            </div>
+          </div>
+        )}
+
+        {/* Panel App */}
+        {tab === 'app' && (
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 400px', gap: 64, alignItems: 'center', maxWidth: 900, margin: '0 auto' }} className="llevate-grid">
+            <div>
+              <p style={{ fontFamily: 'Montserrat, sans-serif', fontSize: 15, color: 'var(--tw-text-muted)', lineHeight: 1.75, margin: 0 }}>
+                La app de TunayWasi para Android te permite explorar el catálogo,
+                seguir tus pedidos y chatear con el productor desde cualquier lugar.
+                Disponible en beta — te enviamos el link de descarga.
+              </p>
+              <p style={{ fontFamily: 'JetBrains Mono, monospace', fontSize: 10, letterSpacing: '0.16em', textTransform: 'uppercase', color: 'var(--tw-text-faint)', marginTop: 20 }}>
+                Requiere Android 8.0+ · Gratis
+              </p>
+            </div>
+            <div style={{ background: 'var(--tw-card)', borderRadius: 24, border: '1px solid var(--tw-border)', padding: 32 }}>
+              <BetaRegistro
+                rolDefecto="emprendedor"
+                acento="var(--tw-terra)"
+                titulo=""
+                subtitulo="Te enviamos el link de descarga para Android a tu correo."
+                origen="landing-b2c-app"
+                mostrarRol={false}
+                textoBoton="📲 Enviarme el link de descarga"
+              />
+            </div>
+          </div>
+        )}
+      </div>
+      <style>{`@media (max-width: 780px) { .llevate-grid { grid-template-columns: 1fr !important; gap: 40px !important; } }`}</style>
+    </section>
+  )
+}
 
 // ─── FAQ ──────────────────────────────────────────────────────────────────────
 
@@ -382,42 +437,150 @@ const SeccionFAQ: React.FC = () => {
   )
 }
 
+// ─── Sección: Tipos de café ───────────────────────────────────────────────────
+
+const TIPOS_CAFE = [
+  {
+    titulo: 'Café tostado', subtitulo: 'Para disfrutar en casa',
+    texto: 'En grano, listo para moler y preparar. Presentaciones desde 250g.',
+    img: 'https://images.pexels.com/photos/1695052/pexels-photo-1695052.jpeg?auto=compress&cs=tinysrgb&w=600',
+    ruta: '/',
+  },
+  {
+    titulo: 'Café molido', subtitulo: 'Listo para preparar',
+    texto: 'Tostado y molido en distintas presentaciones, según las opciones disponibles de cada productor. Encuentra la molienda adecuada para tu método de preparación.',
+    img: 'https://images.pexels.com/photos/5908468/pexels-photo-5908468.jpeg?auto=compress&cs=tinysrgb&w=600',
+    ruta: '/',
+  },
+  {
+    titulo: 'Distintos orígenes', subtitulo: 'Cajamarca · Junín · Cusco · San Martín',
+    texto: 'Cada región tiene su altitud, variedad y proceso. Nuevos perfiles de sabor cada cosecha.',
+    img: 'https://images.pexels.com/photos/7125425/pexels-photo-7125425.jpeg?auto=compress&cs=tinysrgb&w=600',
+    ruta: '/',
+  },
+]
+
+const SeccionTiposCafe: React.FC = () => (
+  <section id="seccion-tipos-cafe" style={{ background: 'var(--tw-bg-alt)', padding: '100px 36px' }}>
+    <div style={{ maxWidth: 1100, margin: '0 auto' }}>
+      <div style={{ textAlign: 'center', marginBottom: 56 }}>
+        <Chip>Descubre</Chip>
+        <H2>Encuentra tu próximo<br /><span style={{ fontStyle: 'italic', fontWeight: 500, color: 'var(--tw-terra)' }}>café favorito.</span></H2>
+      </div>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(230px, 1fr))', gap: 24 }}>
+        {TIPOS_CAFE.map(t => (
+          <button key={t.titulo} onClick={() => navigate(t.ruta)} style={{
+            background: 'var(--tw-card)',
+            border: '1px solid var(--tw-border)', borderRadius: 20,
+            padding: 0, textAlign: 'left', cursor: 'pointer', overflow: 'hidden',
+            transition: 'all .35s cubic-bezier(.2,.7,.2,1)',
+          }} className="emp-tipo-card">
+            {/* Imagen */}
+            <div style={{
+              width: '100%', height: 200,
+              background: `url(${t.img}) center/cover no-repeat`,
+              filter: 'brightness(0.8)',
+            }} />
+            {/* Texto */}
+            <div style={{ padding: '20px 24px 24px' }}>
+              <h3 style={{ fontFamily: 'Cormorant Garamond, serif', fontSize: 22, fontWeight: 600, color: 'var(--tw-text)', margin: '0 0 4px', lineHeight: 1.1 }}>{t.titulo}</h3>
+              <p style={{ fontFamily: 'Cormorant Garamond, serif', fontSize: 13, fontStyle: 'italic', color: 'var(--tw-terra)', margin: '0 0 10px' }}>{t.subtitulo}</p>
+              <p style={{ fontFamily: 'Montserrat, sans-serif', fontSize: 12, color: 'var(--tw-text-muted)', lineHeight: 1.65, margin: '0 0 14px' }}>{t.texto}</p>
+              <span style={{ fontFamily: 'Montserrat, sans-serif', fontSize: 11, fontWeight: 700, letterSpacing: '0.1em', textTransform: 'uppercase', color: 'var(--tw-terra)' }}>
+                Explorar →
+              </span>
+            </div>
+          </button>
+        ))}
+      </div>
+    </div>
+    <style>{`.emp-tipo-card:hover { transform: translateY(-6px); border-color: var(--tw-border-dark) !important; box-shadow: var(--tw-shadow-md); } .emp-tipo-card:hover div:first-child { filter: brightness(1) !important; }`}</style>
+  </section>
+)
+
+// ─── Sección: Productores ─────────────────────────────────────────────────────
+
+const SeccionProductores: React.FC = () => (
+  <section style={{ background: 'var(--tw-bg)', padding: '100px 36px' }}>
+    <div style={{ maxWidth: 900, margin: '0 auto', display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 64, alignItems: 'center' }} className="emp-prod-grid">
+      <div>
+        <Chip color="var(--tw-sage)">Los productores</Chip>
+        <H2>Cada café tiene<br /><span style={{ fontStyle: 'italic', fontWeight: 500, color: 'var(--tw-sage)' }}>una historia.</span></H2>
+        <p style={{ fontFamily: 'Montserrat, sans-serif', fontSize: 15, color: 'var(--tw-text-muted)', lineHeight: 1.75, margin: '20px 0 20px' }}>
+          Conoce la finca, la región, la variedad y el proceso de cada productor.
+          Porque comprar café también es conocer su origen.
+        </p>
+        <div style={{
+          padding: '14px 18px', borderRadius: 10,
+          background: '#c96e4b0a', borderLeft: '3px solid var(--tw-terra)',
+          marginBottom: 32,
+        }}>
+          <p style={{ fontFamily: 'Montserrat, sans-serif', fontSize: 13, color: 'var(--tw-text-muted)', margin: 0, lineHeight: 1.6 }}>
+            En el supermercado pagas <strong style={{ color: 'var(--tw-text)' }}>S/35</strong> por café sin origen.
+            Acá pagas <strong style={{ color: 'var(--tw-terra)' }}>lo que vale la finca</strong> —
+            con la foto del lote, la variedad y la altitud incluidas.
+          </p>
+        </div>
+        <button onClick={() => navigate('/')} style={{
+          padding: '16px 28px', borderRadius: 999,
+          border: '1px solid var(--tw-sage)44',
+          background: '#8faf8a14', color: 'var(--tw-sage)',
+          fontFamily: 'Montserrat, sans-serif', fontSize: 13, fontWeight: 600,
+          cursor: 'pointer', letterSpacing: '0.06em', textTransform: 'uppercase',
+        }}>
+          Ver caficultores →
+        </button>
+      </div>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+        {[
+          { icono: '🏔️', titulo: 'Región y altitud', texto: 'Cajamarca a 1800m, Cusco a 2100m. La altitud define la densidad y el perfil de sabor.' },
+          { icono: '🌱', titulo: 'Variedad y proceso', texto: 'Typica, Caturra, Gesha. Lavado, natural, honey, anaeróbico. Cada combinación da un perfil único.' },
+          { icono: '📸', titulo: 'Fotos reales de la finca', texto: 'No stock photos. Las fotos del catálogo son del lote real, tomadas por el propio productor.' },
+          { icono: '⭐', titulo: 'Historial verificado', texto: 'Las calificaciones de otros compradores son visibles en el perfil antes de que decidas comprar.' },
+        ].map(({ icono, titulo, texto }) => (
+          <div key={titulo} style={{ display: 'flex', gap: 16, alignItems: 'flex-start' }}>
+            <span style={{ fontSize: 20, flexShrink: 0, marginTop: 2 }}>{icono}</span>
+            <div>
+              <p style={{ fontFamily: 'Montserrat, sans-serif', fontSize: 13, fontWeight: 600, color: 'var(--tw-text)', margin: '0 0 4px' }}>{titulo}</p>
+              <p style={{ fontFamily: 'Montserrat, sans-serif', fontSize: 12, color: 'var(--tw-text-muted)', margin: 0, lineHeight: 1.6 }}>{texto}</p>
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+    <style>{`@media (max-width: 780px) { .emp-prod-grid { grid-template-columns: 1fr !important; gap: 40px !important; } }`}</style>
+  </section>
+)
+
 // ─── Pasos instalación ───────────────────────────────────────────────────────
 
 const INSTALACION_PASOS_EMP = [
   {
     n: '1',
-    titulo: 'Descarga la app',
-    subtitulo: 'Android · 1 minuto',
-    texto: 'La app está en beta. Descárgala desde el enlace de Firebase App Distribution que encontrarás en esta página. La instalación toma menos de 1 minuto.',
+    titulo: 'Explora el catálogo',
+    subtitulo: 'Desde la web o app · sin registro',
+    texto: 'Entra a TunayWasi desde tu navegador o desde la app Android. Filtra por proceso, región y presentación. Cada lote tiene ficha técnica completa, fotos reales y perfil del caficultor — sin crear cuenta.',
     color: '#c96e4b',
   },
   {
     n: '2',
     titulo: 'Crea tu cuenta',
-    subtitulo: 'Google o correo · RUC',
-    texto: 'Selecciona el rol "Negocio" y completa tu perfil con RUC, nombre de empresa y dirección. Las cuentas empresa requieren revisión de hasta 2 días hábiles.',
+    subtitulo: 'Solo al comprar · celular o Google',
+    texto: 'Puedes explorar todo el catálogo sin cuenta. Solo te la pedimos cuando vayas a comprar: ingresa tu número de celular (WhatsApp OTP) o usa Google. Sin contraseñas, sin formularios largos.',
     color: '#c96e4b',
   },
   {
     n: '3',
-    titulo: 'Explora el catálogo',
-    subtitulo: 'Proceso · región · origen',
-    texto: 'Filtra lotes por proceso (lavado, natural, honey, anaeróbico) y región. Cada producto tiene ficha completa: variedad, altitud, cosecha, notas de sabor y galería de fotos.',
+    titulo: 'Elige y paga',
+    subtitulo: 'Yape · transferencia bancaria',
+    texto: 'Agrega tus productos al carrito y realiza el pago mediante los medios disponibles. Recibirás la información de tu pedido y podrás coordinar el despacho con el productor desde el chat.',
     color: '#c96e4b',
   },
   {
     n: '4',
-    titulo: 'Pide y paga',
-    subtitulo: 'Yape · transferencia · escrow',
-    texto: 'Agrega al carrito, elige presentación y molienda. El pago va a TunayWasi en custodia — se libera al caficultor solo cuando confirmas la entrega o pasan 7 días.',
-    color: '#8faf8a',
-  },
-  {
-    n: '5',
-    titulo: 'Coordina y recibe',
-    subtitulo: 'Tracking · confirmación',
-    texto: 'El caficultor despacha y comparte el código de tracking en el chat del pedido. Al recibir, confirma la entrega en la app y el pago se libera. Califica al productor.',
+    titulo: 'Recibe y califica',
+    subtitulo: 'Tracking · conformidad',
+    texto: 'El caficultor despacha y comparte el código de seguimiento en el chat del pedido. Al recibir tu pedido, confirma la entrega y califica al productor.',
     color: '#8faf8a',
   },
 ]
@@ -425,10 +588,10 @@ const INSTALACION_PASOS_EMP = [
 const FUNCIONALIDADES_EMP = [
   { icono: '🔍', titulo: 'Catálogo con filtros', texto: 'Explora todos los lotes disponibles. Filtra por proceso y región. Cada producto muestra variedad, altitud, cosecha y notas de sabor.' },
   { icono: '📸', titulo: 'Ficha completa del lote', texto: 'Galería de fotos reales de la finca, proceso de beneficio, fecha de cosecha y perfil del caficultor con su historial de calificaciones.' },
-  { icono: '🛒', titulo: 'Carrito y checkout', texto: 'Agrega productos, elige presentación y molienda. Checkout en 2 pasos: revisión del carrito y pago con Yape, Plin o transferencia bancaria.' },
+  { icono: '🛒', titulo: 'Carrito y checkout', texto: 'Agrega productos, elige presentación y molienda. Checkout en 2 pasos: revisión del carrito y pago con Yape o transferencia bancaria.' },
+  { icono: '📍', titulo: 'Seguimiento del despacho', texto: 'El productor comparte el código de seguimiento de tu envío en el chat del pedido. Así puedes consultar el estado de tu despacho con la agencia de transporte.' },
   { icono: '💬', titulo: 'Chat directo por pedido', texto: 'Cada pedido tiene su propio hilo de chat en tiempo real con el caficultor. Toda la coordinación en un solo lugar.' },
-  { icono: '📍', titulo: 'Seguimiento del despacho', texto: 'El caficultor registra el código de agencia (Olva, Shalom, etc.) en el chat del pedido. Sabes exactamente cuándo sale tu café.' },
-  { icono: '⭐', titulo: 'Calificaciones verificadas', texto: 'Califica al caficultor al recibir tu pedido. Las reseñas son visibles en su perfil — el respaldo que necesitas antes de comprarle a alguien nuevo.' },
+  { icono: '⭐', titulo: 'Calificaciones de compradores', texto: 'Solo quienes completaron un pedido pueden calificar al productor. Las reseñas son visibles en su perfil antes de que decidas comprar.' },
 ]
 
 const SeccionInstalacion: React.FC = () => (
@@ -442,7 +605,7 @@ const SeccionInstalacion: React.FC = () => (
           fontWeight: 700, color: 'var(--tw-text)',
           margin: '20px 0 0', lineHeight: 1.0, letterSpacing: '-0.01em',
         }}>
-          Cinco pasos.<br />
+          Cuatro pasos.<br />
           <span style={{ fontStyle: 'italic', fontWeight: 500, color: 'var(--tw-terra)' }}>Tú y el caficultor.</span>
         </h2>
         <p style={{
@@ -450,8 +613,8 @@ const SeccionInstalacion: React.FC = () => (
           color: 'var(--tw-text-muted)', lineHeight: 1.7,
           maxWidth: 520, margin: '20px auto 0',
         }}>
-          Solo necesitas un celular Android y tu cuenta Google.
-          Primer pedido listo en menos de 10 minutos.
+          Desde la web o la app Android. Compra directo al productor a través de TunayWasi.
+          Primer pedido listo en minutos.
         </p>
       </div>
 
@@ -535,19 +698,19 @@ const SeccionInstalacion: React.FC = () => (
   </section>
 )
 
-const SeccionFuncionalidades: React.FC<{ onDescargar: () => void }> = ({ onDescargar }) => (
+const SeccionFuncionalidades: React.FC = () => (
   <section style={{ background: 'var(--tw-bg-alt)', padding: '80px 36px' }}>
     <div style={{ maxWidth: 1100, margin: '0 auto' }}>
       {/* Funcionalidades */}
       <div style={{ textAlign: 'center', marginBottom: 40 }}>
         <Chip>Qué puedes hacer</Chip>
-        <H2>Todo lo que tiene<br /><span style={{ fontStyle: 'italic', fontWeight: 500, color: 'var(--tw-terra)' }}>la app para ti</span></H2>
+        <H2>Todo lo que puedes hacer<br /><span style={{ fontStyle: 'italic', fontWeight: 500, color: 'var(--tw-terra)' }}>en TunayWasi</span></H2>
       </div>
 
       <div style={{
         display: 'grid',
         gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))',
-        gap: 28, marginBottom: 52,
+        gap: 28,
       }}>
         {FUNCIONALIDADES_EMP.map((f, i) => (
           <div key={f.titulo} style={{
@@ -583,49 +746,77 @@ const SeccionFuncionalidades: React.FC<{ onDescargar: () => void }> = ({ onDesca
         ))}
       </div>
 
-      <div style={{
-        background: '#c96e4b14',
-        border: '1px solid #c96e4b44',
-        borderRadius: 16, padding: '32px 28px',
-        textAlign: 'center',
-        maxWidth: 480, margin: '0 auto',
-      }}>
-        <p style={{
-          fontFamily: 'Montserrat, sans-serif', fontSize: 13,
-          color: 'var(--tw-text-muted)', marginBottom: 6,
-        }}>
-          Requiere Android 8.0 o superior · Gratis
-        </p>
-        <p style={{
-          fontFamily: 'Montserrat, sans-serif', fontSize: 12,
-          color: 'var(--tw-text-faint)', marginBottom: 20,
-        }}>
-          App gratuita · Sin membresía · Repones cuando quieras
-        </p>
-        <button
-          onClick={onDescargar}
-          style={{
-            width: '100%', padding: '20px',
-            borderRadius: 999, border: '1px solid #f4ece122',
-            background: `linear-gradient(135deg, var(--tw-terra), var(--tw-terra-h))`,
-            color: '#f4ece1', fontSize: 14, fontWeight: 700,
-            fontFamily: 'Montserrat, sans-serif', letterSpacing: '0.08em',
-            textTransform: 'uppercase', cursor: 'pointer',
-            boxShadow: '0 18px 40px -16px #c96e4baa, inset 0 1px 0 #ffffff33',
-            display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8,
-            transition: 'all .3s ease',
-          }}
-          onMouseEnter={e => { (e.currentTarget as HTMLButtonElement).style.transform = 'translateY(-2px)' }}
-          onMouseLeave={e => { (e.currentTarget as HTMLButtonElement).style.transform = 'translateY(0)' }}
-        >
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M3.18 23.76c.3.17.64.24.97.24.37 0 .73-.1 1.05-.29l13.54-7.8-3.06-3.06-12.5 10.91zm-1.68-21.5C1.19 2.61 1 3.07 1 3.58v16.84c0 .51.19.97.5 1.32l.07.07L10.93 12l-9.36-9.81-.07.07zM20.8 9.4l-2.44-1.41-3.41 3.41 3.41 3.41 2.47-1.43c.7-.41.7-1.57-.03-1.98zm-17.6-7.3l12.5 10.91 3.06-3.06L5.22.56C4.9.37 4.54.27 4.17.27c-.33 0-.67.07-.97.24L3.2 2.1z"/></svg>
-          Quiero acceso beta
-        </button>
-      </div>
     </div>
     <style>{`
       .emp-landing-card:hover { transform: translateY(-6px); border-color: var(--tw-border-dark) !important; box-shadow: var(--tw-shadow-md); }
     `}</style>
+  </section>
+)
+
+// ─── Compras reales ───────────────────────────────────────────────────────────
+
+const COMPRAS_REALES = [
+  { inicial: 'E', nombre: 'Eduardo C.', distrito: 'Jesús María, Lima', producto: 'Vista Hermosa · Lavado · 250g ×2', precio: 'S/ 63', finca: 'Finca Vista Hermosa, Jaén' },
+  { inicial: 'J', nombre: 'José Luis C.', distrito: 'La Victoria, Lima', producto: 'Caturra Honey · 250g', precio: 'S/ 27', finca: 'Finca Vista Hermosa, Jaén' },
+  { inicial: 'J', nombre: 'Jose C.', distrito: 'Chorrillos, Lima', producto: 'Geisha Honey · 1 kg', precio: 'S/ 97', finca: 'Finca Vista Hermosa, Jaén' },
+]
+
+const SeccionComprasReales: React.FC = () => (
+  <section style={{ background: 'var(--tw-section-dark)', padding: '80px 36px' }}>
+    <div style={{ maxWidth: 1100, margin: '0 auto' }}>
+      <div style={{ textAlign: 'center', marginBottom: 40 }}>
+        <Chip color="var(--tw-sage)">Compras reales · Mayo 2026</Chip>
+        <H2>Compradores en Lima.<br />
+          <span style={{ fontStyle: 'italic', fontWeight: 500, color: 'var(--tw-terra)' }}>Café de Jaén.</span>
+        </H2>
+        <p style={{
+          fontFamily: 'Montserrat, sans-serif', fontSize: 15,
+          color: 'var(--tw-text-muted)', lineHeight: 1.65,
+          maxWidth: 500, margin: '16px auto 0',
+        }}>
+          Estas son compras reales realizadas en TunayWasi durante la beta.
+          Finca Vista Hermosa, Jaén — directo a Lima.
+        </p>
+      </div>
+
+      <div style={{
+        display: 'grid',
+        gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))',
+        gap: 20,
+      }}>
+        {COMPRAS_REALES.map((c, i) => (
+          <div key={i} style={{
+            background: 'linear-gradient(160deg, var(--tw-card) 0%, #1f3028 100%)',
+            border: '1px solid var(--tw-border-dark)',
+            borderRadius: 20, padding: '24px 24px',
+            display: 'flex', flexDirection: 'column', gap: 16,
+          }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+              <div style={{
+                width: 40, height: 40, borderRadius: '50%',
+                background: 'var(--tw-sage)', display: 'flex',
+                alignItems: 'center', justifyContent: 'center',
+                fontFamily: 'Cormorant Garamond, serif',
+                fontSize: 18, fontWeight: 700, color: 'var(--tw-bg)',
+                flexShrink: 0,
+              }}>{c.inicial}</div>
+              <div>
+                <p style={{ fontFamily: 'Montserrat, sans-serif', fontSize: 13, fontWeight: 600, color: 'var(--tw-text)', margin: 0 }}>{c.nombre}</p>
+                <p style={{ fontFamily: 'JetBrains Mono, monospace', fontSize: 10, letterSpacing: '0.1em', textTransform: 'uppercase', color: 'var(--tw-text-muted)', margin: '3px 0 0' }}>{c.distrito}</p>
+              </div>
+            </div>
+            <div style={{ borderTop: '1px solid var(--tw-border)', paddingTop: 14 }}>
+              <p style={{ fontFamily: 'Cormorant Garamond, serif', fontSize: 17, color: 'var(--tw-text)', margin: '0 0 6px', lineHeight: 1.3 }}>{c.producto}</p>
+              <p style={{ fontFamily: 'JetBrains Mono, monospace', fontSize: 10, letterSpacing: '0.1em', textTransform: 'uppercase', color: 'var(--tw-text-faint)', margin: 0 }}>{c.finca}</p>
+            </div>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <span style={{ fontFamily: 'Cormorant Garamond, serif', fontSize: 24, fontWeight: 700, color: 'var(--tw-sage)' }}>{c.precio}</span>
+              <span style={{ fontFamily: 'JetBrains Mono, monospace', fontSize: 9, letterSpacing: '0.12em', textTransform: 'uppercase', color: 'var(--tw-terra)', background: 'var(--tw-terra)18', border: '1px solid var(--tw-terra)33', borderRadius: 6, padding: '3px 8px' }}>✓ Completado</span>
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
   </section>
 )
 
@@ -710,24 +901,31 @@ const LandingEmprendedor: React.FC = () => {
   }, [])
 
   function irAFormulario() {
-    const el = document.getElementById('beta-form')
-    if (!el) { navigate('/para-compradores'); return }
-    const esMovil = window.matchMedia('(max-width: 720px)').matches
-    if (esMovil) {
-      el.style.display = 'block'
-      el.style.marginTop = '24px'
-    }
-    el.scrollIntoView({ behavior: 'smooth', block: 'center' })
-    setTimeout(() => el.querySelector('input')?.focus(), 400)
+    const el = document.getElementById('guia-b2c')
+    if (!el) return
+    el.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    setTimeout(() => (el.querySelector('input') as HTMLInputElement)?.focus(), 400)
+  }
+
+  function irAApp() {
+    const el = document.getElementById('seccion-app')
+    if (!el) return
+    el.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    setTimeout(() => (el.querySelector('input') as HTMLInputElement)?.focus(), 400)
   }
 
   return (
     <div style={{ background: 'var(--tw-bg)', minHeight: '100vh' }}>
       <style>{CSS_EMP_GLOBAL}</style>
-      <Nav onEmpezar={irAFormulario} />
+      <Nav onEmpezar={irAApp} />
       <Hero onEmpezar={irAFormulario} />
+      <SeccionSocialProof />
+      <SeccionTiposCafe />
+      <SeccionProductores />
+      <SeccionComprasReales />
       <SeccionInstalacion />
-      <SeccionFuncionalidades onDescargar={irAFormulario} />
+      <SeccionFuncionalidades />
+      <SeccionLlevateAlgo />
       <SeccionFAQ />
       <SeccionCTA />
     </div>

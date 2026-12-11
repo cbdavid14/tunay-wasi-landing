@@ -11,7 +11,7 @@ interface Props {
 
 const inputSt: React.CSSProperties = {
   width: '100%', background: 'var(--tw-card)', border: '1px solid var(--tw-border)',
-  borderRadius: 7, padding: '7px 10px', fontSize: 11, color: 'var(--tw-text)',
+  borderRadius: 7, padding: '7px 10px', fontSize: 16, color: 'var(--tw-text)',
   fontFamily: 'Montserrat, sans-serif', outline: 'none', boxSizing: 'border-box',
 }
 

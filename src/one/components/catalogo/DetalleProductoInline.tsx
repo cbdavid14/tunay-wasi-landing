@@ -645,7 +645,7 @@ export const DetalleProductoInline: React.FC<Props> = ({
                   <span style={{ fontSize: 14 }}>🔒</span>
                   <div>
                     <div style={{ fontSize: 10, fontWeight: 700, color: 'var(--tw-text)' }}>Pagos seguros · Privacidad segura</div>
-                    <div style={{ fontSize: 9, color: 'var(--tw-text-muted)' }}>Tu pago está protegido con escrow</div>
+                    <div style={{ fontSize: 9, color: 'var(--tw-text-muted)' }}>Tu pago está protegido</div>
                   </div>
                 </div>
                 <div style={{ display: 'flex', alignItems: 'flex-start', gap: 8 }}>

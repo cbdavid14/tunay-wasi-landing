@@ -29,10 +29,13 @@ import {
   solicitarInfoDisputa,
   liberarPago,
   SinCciError,
+  fetchIncidentesAdmin,
+  aprobarIncidente,
+  rechazarIncidente,
 } from '../service'
 import { db } from '@/shared/firebase'
 import { collection, query, where, getDocs } from 'firebase/firestore'
-import type { PedidoONE, SolicitudB2B, EvidenciaONE, ReclamoONE, EstadoReclamo, PagoCaficultorONE } from '../types'
+import type { PedidoONE, SolicitudB2B, EvidenciaONE, ReclamoONE, EstadoReclamo, PagoCaficultorONE, IncidenteONE, EstadoIncidente, UrgenciaIncidente } from '../types'
 import {
   demoFetchPedidosAdmin,
   demoVerificarPago,
@@ -43,7 +46,7 @@ import { AdminKycCaficultores } from './AdminKycCaficultores'
 import ChatPedido from './ChatPedido'
 import TabEmbudoOnboarding from './TabEmbudoOnboarding'
 
-type Tab = 'dashboard' | 'pagos' | 'soporte' | 'cuentas_b2b' | 'reviewer' | 'disputas' | 'kyc_caficultores' | 'embudo' | 'perfil'
+type Tab = 'dashboard' | 'pagos' | 'soporte' | 'cuentas_b2b' | 'reviewer' | 'disputas' | 'kyc_caficultores' | 'embudo' | 'incidentes' | 'perfil'
 
 const NAV_ITEMS: { id: Tab; label: string; emoji: string }[] = [
   { id: 'dashboard',        label: 'Dashboard',   emoji: '📊' },
@@ -53,6 +56,7 @@ const NAV_ITEMS: { id: Tab; label: string; emoji: string }[] = [
   { id: 'kyc_caficultores', label: 'KYC Sellers', emoji: '🪪' },
   { id: 'reviewer',         label: 'Reviewer',    emoji: '🔍' },
   { id: 'disputas',         label: 'Disputas',    emoji: '⚠' },
+  { id: 'incidentes',       label: 'Incidentes',  emoji: '🚨' },
   { id: 'embudo',           label: 'Embudo registro', emoji: '📉' },
   { id: 'perfil',           label: 'Perfil',      emoji: '👤' },
 ]
@@ -2072,6 +2076,7 @@ const AdminONE: React.FC<{ isDemo?: boolean }> = ({ isDemo = false }) => {
               {tab === 'kyc_caficultores' && <AdminKycCaficultores onToast={toast} />}
               {tab === 'reviewer'         && <TabReviewer         onToast={toast} />}
               {tab === 'disputas'         && <TabDisputas         onToast={toast} />}
+              {tab === 'incidentes'       && <TabIncidentes       onToast={toast} />}
               {tab === 'embudo'           && <TabEmbudoOnboarding isDemo={isDemo} onToast={toast} />}
               {tab === 'perfil'           && <TabPerfil           onLogout={() => logout().then(() => { navigate('/') })} />}
             </>
@@ -2080,6 +2085,369 @@ const AdminONE: React.FC<{ isDemo?: boolean }> = ({ isDemo = false }) => {
       </div>
 
       <Toast msgs={toasts} onRemove={id => setToasts(prev => prev.filter(t => t.id !== id))} />
+    </div>
+  )
+}
+
+// ─── TabIncidentes ────────────────────────────────────────────────────────────
+
+type FiltroIncidente = 'todos' | 'PENDIENTE_APROBACION' | 'ESCALADO_DEV' | 'EN_REVISION_MANUAL' | 'RESUELTO'
+
+function colorUrgencia(urgencia?: UrgenciaIncidente): string {
+  switch (urgencia) {
+    case 'CRITICA': return '#ef4444'
+    case 'ALTA':    return '#c96e4b'
+    case 'MEDIA':   return '#f39c12'
+    case 'BAJA':    return '#8faf8a'
+    default:        return '#888888'
+  }
+}
+
+function colorEstadoIncidente(estado: EstadoIncidente): string {
+  switch (estado) {
+    case 'ABIERTO':                   return '#4a90c4'
+    case 'PENDIENTE_APROBACION':      return '#f39c12'
+    case 'EN_REVISION_MANUAL':        return '#9b59b6'
+    case 'ESCALADO_DEV':              return '#c96e4b'
+    case 'RESUELTO_PENDIENTE_MERGE':  return '#4a90c4'
+    case 'RESUELTO':                  return '#8faf8a'
+    default:                          return '#888888'
+  }
+}
+
+function labelEstadoIncidente(estado: EstadoIncidente): string {
+  const MAP: Record<EstadoIncidente, string> = {
+    ABIERTO:                  'Abierto',
+    PENDIENTE_APROBACION:     'Pendiente aprobación',
+    EN_REVISION_MANUAL:       'Revisión manual',
+    ESCALADO_DEV:             'Escalado a dev',
+    RESUELTO_PENDIENTE_MERGE: 'Pendiente merge',
+    RESUELTO:                 'Resuelto',
+  }
+  return MAP[estado] ?? estado
+}
+
+const BadgeEstadoIncidente: React.FC<{ estado: EstadoIncidente }> = ({ estado }) => {
+  const color = colorEstadoIncidente(estado)
+  return (
+    <span style={{
+      display: 'inline-block', padding: '2px 8px', borderRadius: 4,
+      background: color + '18', color, border: `1px solid ${color}44`,
+      fontSize: 10, fontWeight: 700, fontFamily: 'Montserrat, sans-serif',
+      textTransform: 'uppercase', letterSpacing: '0.04em',
+    }}>
+      {labelEstadoIncidente(estado)}
+    </span>
+  )
+}
+
+const TabIncidentes: React.FC<{ onToast: (t: string, tipo?: 'ok' | 'error' | 'info') => void }> = ({ onToast }) => {
+  const [incidentes, setIncidentes]     = useState<IncidenteONE[]>([])
+  const [cargando, setCargando]         = useState(true)
+  const [filtro, setFiltro]             = useState<FiltroIncidente>('PENDIENTE_APROBACION')
+  const [seleccionado, setSeleccionado] = useState<IncidenteONE | null>(null)
+  const [respuestaEdit, setRespuestaEdit] = useState('')
+  const [notaRechazo, setNotaRechazo]   = useState('')
+  const [enviando, setEnviando]         = useState(false)
+
+  const adminUid = auth.currentUser?.uid ?? 'admin'
+
+  async function cargar() {
+    setCargando(true)
+    try {
+      const data = filtro === 'todos'
+        ? await fetchIncidentesAdmin()
+        : await fetchIncidentesAdmin(filtro as EstadoIncidente)
+      setIncidentes(data)
+    } catch (err) {
+      console.error('[TabIncidentes] Error al cargar:', err)
+      onToast('Error al cargar incidentes', 'error')
+    } finally {
+      setCargando(false)
+    }
+  }
+
+  useEffect(() => { cargar() }, [filtro]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  function seleccionar(inc: IncidenteONE) {
+    setSeleccionado(inc)
+    setRespuestaEdit(inc.aiAnalisis?.respuestaUsuarioPropuesta ?? '')
+    setNotaRechazo('')
+  }
+
+  async function handleAprobar() {
+    if (!seleccionado) return
+    setEnviando(true)
+    try {
+      const { githubIssueUrl } = await aprobarIncidente(seleccionado.id, adminUid, respuestaEdit || undefined)
+      const esDesarrollo = seleccionado.aiAnalisis?.esProblemaDesarrollo
+      if (esDesarrollo && githubIssueUrl) {
+        onToast('Incidente escalado a dev — Issue creado en GitHub', 'ok')
+      } else if (esDesarrollo) {
+        onToast('Incidente escalado a desarrollo', 'ok')
+      } else {
+        onToast('Incidente aprobado y resuelto', 'ok')
+      }
+      setSeleccionado(null)
+      await cargar()
+    } catch (err: any) {
+      onToast(err.message ?? 'Error al aprobar', 'error')
+    } finally {
+      setEnviando(false)
+    }
+  }
+
+  async function handleRechazar() {
+    if (!seleccionado) return
+    setEnviando(true)
+    try {
+      await rechazarIncidente(seleccionado.id, adminUid, notaRechazo || undefined)
+      onToast('Incidente enviado a revisión manual', 'info')
+      setSeleccionado(null)
+      await cargar()
+    } catch (err: any) {
+      onToast(err.message ?? 'Error al rechazar', 'error')
+    } finally {
+      setEnviando(false)
+    }
+  }
+
+  const pendientes = incidentes.filter(i => i.estado === 'PENDIENTE_APROBACION').length
+
+  return (
+    <div>
+      <div style={{ marginBottom: 20, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+        <div>
+          <h2 style={{ fontSize: 18, fontFamily: 'Cormorant Garamond, serif', fontWeight: 700, color: 'var(--tw-text)', margin: 0 }}>
+            Incidentes del sistema
+          </h2>
+          {pendientes > 0 && (
+            <p style={{ fontSize: 12, color: '#f39c12', margin: '4px 0 0', fontFamily: 'Montserrat, sans-serif' }}>
+              {pendientes} incidente{pendientes > 1 ? 's' : ''} pendiente{pendientes > 1 ? 's' : ''} de aprobación
+            </p>
+          )}
+        </div>
+        <button onClick={cargar} style={{
+          padding: '6px 14px', borderRadius: 8, border: '1px solid var(--tw-border)',
+          background: 'none', color: 'var(--tw-text-muted)', fontSize: 12,
+          fontFamily: 'Montserrat, sans-serif', cursor: 'pointer',
+        }}>
+          Actualizar
+        </button>
+      </div>
+
+      <FilterBar>
+        {(['PENDIENTE_APROBACION', 'ESCALADO_DEV', 'EN_REVISION_MANUAL', 'RESUELTO', 'todos'] as FiltroIncidente[]).map(f => (
+          <FilterChip
+            key={f}
+            label={f === 'todos' ? 'Todos' : labelEstadoIncidente(f as EstadoIncidente)}
+            active={filtro === f}
+            color={f === 'todos' ? 'var(--tw-terra)' : colorEstadoIncidente(f as EstadoIncidente)}
+            onClick={() => setFiltro(f)}
+          />
+        ))}
+      </FilterBar>
+
+      {cargando && (
+        <div style={{ textAlign: 'center', padding: '60px 0' }}>
+          <div style={{ width: 32, height: 32, border: '3px solid var(--tw-terra)', borderTopColor: 'transparent', borderRadius: '50%', margin: '0 auto 12px', animation: 'spin 0.8s linear infinite' }} />
+          <p style={{ color: 'var(--tw-text-muted)', fontSize: 13 }}>Cargando incidentes...</p>
+        </div>
+      )}
+
+      {!cargando && incidentes.length === 0 && (
+        <div style={{ textAlign: 'center', padding: '60px 0', color: 'var(--tw-text-muted)' }}>
+          <p style={{ fontSize: 32, margin: '0 0 12px' }}>✅</p>
+          <p style={{ fontSize: 14, fontFamily: 'Cormorant Garamond, serif', fontWeight: 700, color: 'var(--tw-text)' }}>
+            Sin incidentes para este filtro
+          </p>
+        </div>
+      )}
+
+      {!cargando && incidentes.length > 0 && (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+          {incidentes.map(inc => {
+            const urgencia = inc.aiAnalisis?.urgencia ?? inc.severidad
+            const dest     = inc.aiAnalisis?.destinatario
+            const esSelected = seleccionado?.id === inc.id
+            return (
+              <div
+                key={inc.id}
+                onClick={() => seleccionar(inc)}
+                style={{
+                  background: esSelected ? '#1e1e1e' : '#141414',
+                  border: `1px solid ${esSelected ? colorUrgencia(urgencia) + '66' : 'var(--tw-border)'}`,
+                  borderRadius: 10, padding: '14px 16px', cursor: 'pointer',
+                  transition: 'all 0.15s',
+                }}
+              >
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 8, flexWrap: 'wrap', gap: 6 }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                    <span style={{
+                      width: 8, height: 8, borderRadius: '50%',
+                      background: colorUrgencia(urgencia), display: 'inline-block', flexShrink: 0,
+                    }} />
+                    <span style={{ fontSize: 11, fontWeight: 700, color: colorUrgencia(urgencia), fontFamily: 'Montserrat, sans-serif', letterSpacing: '0.05em' }}>
+                      {urgencia}
+                    </span>
+                    <span style={{ fontSize: 11, color: 'var(--tw-text-muted)', fontFamily: 'Montserrat, sans-serif' }}>
+                      {inc.categoria}
+                    </span>
+                    {dest && (
+                      <span style={{
+                        fontSize: 10, padding: '1px 6px', borderRadius: 4,
+                        background: dest === 'desarrollo' ? '#c96e4b22' : '#4a90c422',
+                        color: dest === 'desarrollo' ? '#c96e4b' : '#4a90c4',
+                        border: `1px solid ${dest === 'desarrollo' ? '#c96e4b44' : '#4a90c444'}`,
+                        fontFamily: 'Montserrat, sans-serif', fontWeight: 700,
+                      }}>
+                        {dest === 'desarrollo' ? '🔧 DEV' : dest === 'operaciones' ? '👤 OPS' : '👤+🔧 AMBOS'}
+                      </span>
+                    )}
+                  </div>
+                  <BadgeEstadoIncidente estado={inc.estado} />
+                </div>
+
+                <p style={{ fontSize: 13, color: 'var(--tw-text)', margin: '0 0 6px', fontFamily: 'Montserrat, sans-serif', lineHeight: 1.5 }}>
+                  {inc.descripcion}
+                </p>
+
+                <div style={{ display: 'flex', gap: 16, flexWrap: 'wrap' }}>
+                  <span style={{ fontSize: 11, color: 'var(--tw-text-muted)', fontFamily: 'Montserrat, sans-serif' }}>
+                    {inc.tipo === 'sistema' ? '🤖 Sistema' : '👤 Usuario'}
+                  </span>
+                  {inc.repoAfectado && (
+                    <span style={{ fontSize: 11, color: 'var(--tw-text-muted)', fontFamily: 'Montserrat, sans-serif' }}>
+                      📁 {inc.repoAfectado}
+                    </span>
+                  )}
+                  <span style={{ fontSize: 11, color: 'var(--tw-text-muted)', fontFamily: 'Montserrat, sans-serif' }}>
+                    {formatFecha(inc.createdAt)}
+                  </span>
+                </div>
+
+                {/* Panel de aprobación — solo cuando está seleccionado y en PENDIENTE_APROBACION */}
+                {esSelected && inc.estado === 'PENDIENTE_APROBACION' && (
+                  <div
+                    onClick={e => e.stopPropagation()}
+                    style={{ marginTop: 14, borderTop: '1px solid var(--tw-border)', paddingTop: 14 }}
+                  >
+                    {/* Acción sugerida */}
+                    {inc.aiAnalisis?.accionSugerida && (
+                      <div style={{ background: '#0d0d0d', borderRadius: 8, padding: '10px 12px', marginBottom: 12, border: '1px solid var(--tw-border)' }}>
+                        <p style={{ fontSize: 10, fontWeight: 700, letterSpacing: '0.05em', color: 'var(--tw-text-muted)', margin: '0 0 4px', fontFamily: 'Montserrat, sans-serif', textTransform: 'uppercase' }}>
+                          Acción sugerida
+                        </p>
+                        <p style={{ fontSize: 12, color: 'var(--tw-text)', margin: 0, fontFamily: 'Montserrat, sans-serif', lineHeight: 1.5 }}>
+                          {inc.aiAnalisis.accionSugerida}
+                        </p>
+                      </div>
+                    )}
+
+                    {/* Respuesta propuesta al usuario (solo si hay) */}
+                    {inc.tipo === 'usuario' && (
+                      <div style={{ marginBottom: 12 }}>
+                        <p style={{ fontSize: 10, fontWeight: 700, letterSpacing: '0.05em', color: 'var(--tw-text-muted)', margin: '0 0 6px', fontFamily: 'Montserrat, sans-serif', textTransform: 'uppercase' }}>
+                          Respuesta propuesta al usuario (editable)
+                        </p>
+                        <textarea
+                          value={respuestaEdit}
+                          onChange={e => setRespuestaEdit(e.target.value)}
+                          rows={3}
+                          style={{
+                            width: '100%', boxSizing: 'border-box',
+                            background: '#141414', border: '1px solid var(--tw-border)',
+                            borderRadius: 8, padding: '8px 10px',
+                            color: 'var(--tw-text)', fontSize: 12, fontFamily: 'Montserrat, sans-serif',
+                            resize: 'vertical', outline: 'none',
+                          }}
+                          placeholder="Respuesta que se enviará al usuario..."
+                        />
+                      </div>
+                    )}
+
+                    {/* Nota de rechazo */}
+                    <div style={{ marginBottom: 12 }}>
+                      <p style={{ fontSize: 10, fontWeight: 700, letterSpacing: '0.05em', color: 'var(--tw-text-muted)', margin: '0 0 6px', fontFamily: 'Montserrat, sans-serif', textTransform: 'uppercase' }}>
+                        Nota (si rechazas)
+                      </p>
+                      <input
+                        value={notaRechazo}
+                        onChange={e => setNotaRechazo(e.target.value)}
+                        style={{
+                          width: '100%', boxSizing: 'border-box',
+                          background: '#141414', border: '1px solid var(--tw-border)',
+                          borderRadius: 8, padding: '7px 10px',
+                          color: 'var(--tw-text)', fontSize: 12, fontFamily: 'Montserrat, sans-serif',
+                          outline: 'none',
+                        }}
+                        placeholder="Motivo del rechazo (opcional)..."
+                      />
+                    </div>
+
+                    <div style={{ display: 'flex', gap: 10 }}>
+                      <button
+                        onClick={handleAprobar}
+                        disabled={enviando}
+                        style={{
+                          flex: 1, padding: '9px 0', borderRadius: 8, border: 'none',
+                          background: inc.aiAnalisis?.esProblemaDesarrollo ? '#c96e4b' : '#8faf8a',
+                          color: '#fff', fontSize: 12, fontWeight: 700,
+                          fontFamily: 'Montserrat, sans-serif', cursor: enviando ? 'not-allowed' : 'pointer',
+                          opacity: enviando ? 0.6 : 1,
+                        }}
+                      >
+                        {enviando ? 'Procesando...' : inc.aiAnalisis?.esProblemaDesarrollo ? '🔧 Aprobar → Escalar Dev' : '✓ Aprobar y resolver'}
+                      </button>
+                      <button
+                        onClick={handleRechazar}
+                        disabled={enviando}
+                        style={{
+                          flex: 1, padding: '9px 0', borderRadius: 8,
+                          border: '1px solid var(--tw-border)',
+                          background: 'none', color: 'var(--tw-text-muted)',
+                          fontSize: 12, fontWeight: 700,
+                          fontFamily: 'Montserrat, sans-serif', cursor: enviando ? 'not-allowed' : 'pointer',
+                          opacity: enviando ? 0.6 : 1,
+                        }}
+                      >
+                        ✕ Rechazar → Revisión manual
+                      </button>
+                    </div>
+                  </div>
+                )}
+
+                {/* Info de escalado a dev */}
+                {esSelected && inc.estado === 'ESCALADO_DEV' && (
+                  <div
+                    onClick={e => e.stopPropagation()}
+                    style={{ marginTop: 14, borderTop: '1px solid var(--tw-border)', paddingTop: 14 }}
+                  >
+                    <p style={{ fontSize: 12, color: '#c96e4b', fontFamily: 'Montserrat, sans-serif', margin: '0 0 8px' }}>
+                      🔧 Este incidente fue escalado al equipo de desarrollo.
+                    </p>
+                    {inc.githubIssueUrl && (
+                      <a
+                        href={inc.githubIssueUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        style={{ fontSize: 12, color: '#4a90c4', fontFamily: 'Montserrat, sans-serif' }}
+                      >
+                        Ver GitHub Issue →
+                      </a>
+                    )}
+                    {!inc.githubIssueUrl && (
+                      <p style={{ fontSize: 11, color: 'var(--tw-text-muted)', fontFamily: 'Montserrat, sans-serif', margin: 0 }}>
+                        GitHub Issue pendiente de creación por tunaywasi-ai.
+                      </p>
+                    )}
+                  </div>
+                )}
+              </div>
+            )
+          })}
+        </div>
+      )}
     </div>
   )
 }

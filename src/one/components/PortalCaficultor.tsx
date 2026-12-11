@@ -158,7 +158,7 @@ const SearchInput: React.FC<{ value: string; onChange: (v: string) => void; plac
     placeholder={placeholder ?? 'Buscar...'}
     style={{
       padding: '6px 12px', borderRadius: 8, border: `1px solid var(--tw-border)`,
-      background: 'var(--tw-bg)', color: 'var(--tw-text)', fontSize: 12,
+      background: 'var(--tw-bg)', color: 'var(--tw-text)', fontSize: 16,
       fontFamily: 'Montserrat, sans-serif', outline: 'none', width: 'min(180px, 100%)',
     }}
   />
@@ -174,7 +174,7 @@ function formatFecha(iso: string): string {
 interface ToastMsg { id: number; text: string; tipo: 'ok' | 'error' | 'info' }
 
 const Toast: React.FC<{ msgs: ToastMsg[]; onRemove: (id: number) => void }> = ({ msgs, onRemove }) => (
-  <div style={{ position: 'fixed', bottom: 24, left: '50%', transform: 'translateX(-50%)', zIndex: 500, display: 'flex', flexDirection: 'column', gap: 8, pointerEvents: 'none', width: 'min(90vw, 360px)' }}>
+  <div style={{ position: 'fixed', bottom: 'calc(24px + env(safe-area-inset-bottom, 0px))', left: '50%', transform: 'translateX(-50%)', zIndex: 500, display: 'flex', flexDirection: 'column', gap: 8, pointerEvents: 'none', width: 'min(90vw, 360px)' }}>
     {msgs.map(m => (
       <div key={m.id} onClick={() => onRemove(m.id)} style={{
         padding: '12px 18px', borderRadius: 10, fontSize: 13, fontWeight: 600,
@@ -675,7 +675,7 @@ const PortalCaficultor: React.FC<Props> = ({ usuarioId: _usuarioId, caficultorId
 
   if (loading) {
     return (
-      <div style={{ minHeight: '100vh', background: 'var(--tw-bg)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+      <div style={{ minHeight: '100dvh', background: 'var(--tw-bg)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
         <div style={{ textAlign: 'center' }}>
           <div style={{ width: 40, height: 40, border: `3px solid var(--tw-terra)`, borderTopColor: 'transparent', borderRadius: '50%', margin: '0 auto 16px', animation: 'spin 0.8s linear infinite' }} />
           <p style={{ color: 'var(--tw-text-muted)', fontFamily: 'Montserrat, sans-serif', fontSize: 13 }}>Cargando...</p>
@@ -687,7 +687,7 @@ const PortalCaficultor: React.FC<Props> = ({ usuarioId: _usuarioId, caficultorId
 
   if (estadoKyc === 'RECHAZADO') {
     return (
-      <div style={{ minHeight: '100vh', background: 'var(--tw-bg)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 24, fontFamily: 'Montserrat, sans-serif' }}>
+      <div style={{ minHeight: '100dvh', background: 'var(--tw-bg)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 24, fontFamily: 'Montserrat, sans-serif' }}>
         <div style={{ maxWidth: 420, textAlign: 'center' }}>
           <div style={{ fontSize: 48, marginBottom: 16 }}>❌</div>
           <h2 style={{ fontFamily: 'Cormorant Garamond, serif', fontSize: 24, color: '#ef4444', marginBottom: 12, margin: '0 0 12px' }}>
@@ -958,7 +958,7 @@ const PortalCaficultor: React.FC<Props> = ({ usuarioId: _usuarioId, caficultorId
                       </div>
                     )}
                     <p style={{ margin: '8px 0 0', fontSize: 10, color: 'var(--tw-text-muted)' }}>
-                      &#128274; El pago está retenido (escrow) hasta la resolución del reclamo. El equipo TunayWasi contactará a ambas partes.
+                      &#128274; El pago está retenido hasta la resolución del reclamo. El equipo TunayWasi contactará a ambas partes.
                     </p>
                   </div>
                 ))}
@@ -2266,7 +2266,7 @@ const PortalCaficultor: React.FC<Props> = ({ usuarioId: _usuarioId, caficultorId
     const inputStyle: React.CSSProperties = {
       width: '100%', padding: '10px 12px', borderRadius: 8,
       border: `1px solid var(--tw-border)`, background: '#0f0f0f',
-      fontSize: 13, fontFamily: 'Montserrat, sans-serif', color: 'var(--tw-text)',
+      fontSize: 16, fontFamily: 'Montserrat, sans-serif', color: 'var(--tw-text)',
       outline: 'none', boxSizing: 'border-box',
     }
 
@@ -2455,7 +2455,7 @@ const PortalCaficultor: React.FC<Props> = ({ usuarioId: _usuarioId, caficultorId
 
     const inputStyle: React.CSSProperties = {
       width: '100%', background: 'var(--tw-card)', border: '1px solid var(--tw-border)',
-      borderRadius: 7, padding: '7px 10px', fontSize: 11, color: 'var(--tw-text)',
+      borderRadius: 7, padding: '7px 10px', fontSize: 16, color: 'var(--tw-text)',
       fontFamily: 'Montserrat, sans-serif', outline: 'none', boxSizing: 'border-box',
     }
 
@@ -2923,7 +2923,7 @@ const PortalCaficultor: React.FC<Props> = ({ usuarioId: _usuarioId, caficultorId
   const badgeLotes  = productos.length
 
   return (
-    <div style={{ minHeight: '100vh', background: 'var(--tw-bg)', fontFamily: 'Montserrat, sans-serif', display: 'flex', overflowX: 'hidden' }}>
+    <div style={{ minHeight: '100dvh', background: 'var(--tw-bg)', fontFamily: 'Montserrat, sans-serif', display: 'flex', overflowX: 'hidden' }}>
       <style>{`
         @keyframes spin { to { transform: rotate(360deg) } }
 
@@ -3142,7 +3142,7 @@ const PortalCaficultor: React.FC<Props> = ({ usuarioId: _usuarioId, caficultorId
       </aside>
 
       {/* Main content */}
-      <div style={{ flex: 1, minHeight: '100vh', minWidth: 0, overflowX: 'hidden' }}>
+      <div style={{ flex: 1, minHeight: '100dvh', minWidth: 0, overflowX: 'hidden' }}>
         <div style={{ maxWidth: 1380, margin: '0 auto', width: '100%', padding: '16px 18px 40px', boxSizing: 'border-box' }}>
           {/* Banner de revisión para tabs distintas de inicio */}
           {estadoKyc === 'PENDING_REVIEW' && tab !== 'inicio' && (
@@ -3302,7 +3302,7 @@ const PortalCaficultor: React.FC<Props> = ({ usuarioId: _usuarioId, caficultorId
           )}
 
           {tab === 'wasi' && (
-            <div style={{ height: 'calc(100vh - 180px)', display: 'flex', flexDirection: 'column' }}>
+            <div style={{ height: 'calc(100dvh - 180px)', display: 'flex', flexDirection: 'column' }}>
               <WasiChat rol="seller" nombreUsuario={caficultor?.nombre} />
             </div>
           )}

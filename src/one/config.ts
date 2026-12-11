@@ -53,6 +53,7 @@ export const ONE_COLLECTIONS = {
   EVIDENCIAS: 'one_evidencias',
   RECLAMOS: 'one_reclamos',
   REPOSICIONES: 'one_reposiciones',
+  INCIDENTES: 'one_incidentes',
 } as const
 
 // ─── Design system dark unificado ───────────────────────────────────────────

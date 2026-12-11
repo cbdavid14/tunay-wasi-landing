@@ -232,7 +232,7 @@ const AuthScreen: React.FC<Props> = ({ mensajePrevia, pasoInicial = 'inicio', co
     width: '100%', boxSizing: 'border-box',
     padding: '10px 12px', borderRadius: 8,
     border: '1px solid #2a2a2a',
-    fontSize: 12, fontFamily: 'Montserrat, sans-serif',
+    fontSize: 16, fontFamily: 'Montserrat, sans-serif',
     color: '#f4ece1', background: '#1a1a1a',
     outline: 'none', marginBottom: 14,
   }
@@ -690,7 +690,7 @@ const AuthScreen: React.FC<Props> = ({ mensajePrevia, pasoInicial = 'inicio', co
   if (typeof window !== 'undefined' && window.innerWidth < 768 && (paso === 'inicio' || paso === 'cargando' || paso === 'cargando_cuenta' || paso === 'abriendo_google' || paso === 'google_loading')) {
     if (paso === 'cargando_cuenta') {
       return (
-        <div style={{ minHeight: '100vh', background: heroBg, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '48px 28px 32px', fontFamily: 'Montserrat, sans-serif' }}>
+        <div style={{ minHeight: '100dvh', background: heroBg, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '48px 28px calc(32px + env(safe-area-inset-bottom, 0px))', fontFamily: 'Montserrat, sans-serif' }}>
           <div style={{ width: 54, height: 54, borderRadius: '50%', background: '#c96e4b', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 20, fontWeight: 700, color: '#fff', marginBottom: 20, boxShadow: '0 3px 12px rgba(201,110,75,0.5)' }}>
             {nombre ? nombre.trim().charAt(0).toUpperCase() : '?'}
           </div>
@@ -703,7 +703,7 @@ const AuthScreen: React.FC<Props> = ({ mensajePrevia, pasoInicial = 'inicio', co
     }
     if (paso === 'abriendo_google') {
       return (
-        <div style={{ minHeight: '100vh', background: heroBg, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '48px 28px 32px', fontFamily: 'Montserrat, sans-serif' }}>
+        <div style={{ minHeight: '100dvh', background: heroBg, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '48px 28px calc(32px + env(safe-area-inset-bottom, 0px))', fontFamily: 'Montserrat, sans-serif' }}>
           <div style={{ width: 60, height: 60, borderRadius: 14, background: 'linear-gradient(135deg,#4285F4 0%,#34A853 33%,#FBBC05 66%,#EA4335 100%)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 24, fontWeight: 900, color: '#fff', marginBottom: 24, boxShadow: '0 3px 14px rgba(66,133,244,0.4)' }}>G</div>
           <div style={{ fontSize: 15, fontWeight: 700, color: '#f4ece1', marginBottom: 8 }}>Abriendo Google…</div>
           <div style={{ fontSize: 11, color: '#666', lineHeight: 1.6, maxWidth: 200, textAlign: 'center', marginBottom: 24 }}>Se abrirá una ventana para que selecciones tu cuenta de Google.</div>
@@ -714,7 +714,7 @@ const AuthScreen: React.FC<Props> = ({ mensajePrevia, pasoInicial = 'inicio', co
     }
     if (paso === 'google_loading') {
       return (
-        <div style={{ minHeight: '100vh', background: heroBg, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '48px 28px 32px', fontFamily: 'Montserrat, sans-serif' }}>
+        <div style={{ minHeight: '100dvh', background: heroBg, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '48px 28px calc(32px + env(safe-area-inset-bottom, 0px))', fontFamily: 'Montserrat, sans-serif' }}>
           <div style={{ width: 60, height: 60, borderRadius: 14, background: 'linear-gradient(135deg,#4285F4 0%,#34A853 33%,#FBBC05 66%,#EA4335 100%)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 24, fontWeight: 900, color: '#fff', marginBottom: 20, boxShadow: '0 3px 14px rgba(66,133,244,0.4)' }}>G</div>
           <div style={{ width: 40, height: 40, borderRadius: '50%', border: '3px solid #2a2a2a', borderTopColor: '#4285F4', animation: 'spin 0.9s linear infinite', marginBottom: 20 }} />
           <div style={{ fontSize: 15, fontWeight: 700, color: '#f4ece1', marginBottom: 6 }}>Verificando…</div>
@@ -732,7 +732,7 @@ const AuthScreen: React.FC<Props> = ({ mensajePrevia, pasoInicial = 'inicio', co
       )
     }
     return (
-      <div style={{ minHeight: '100vh', background: 'var(--tw-bg)', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'flex-start', padding: '48px 28px 32px', fontFamily: 'Montserrat, sans-serif', overflowY: 'auto' }}>
+      <div style={{ minHeight: '100dvh', background: 'var(--tw-bg)', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'flex-start', padding: '48px 28px calc(32px + env(safe-area-inset-bottom, 0px))', fontFamily: 'Montserrat, sans-serif', overflowY: 'auto' }}>
         {/* Logo — tercio superior */}
         <div style={{ width: '100%', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', textAlign: 'center', marginBottom: 24 }}>
           <div style={{ fontSize: 48, marginBottom: 14, filter: 'drop-shadow(0 4px 16px rgba(201,110,75,0.6))' }}>☕</div>
@@ -794,7 +794,7 @@ const AuthScreen: React.FC<Props> = ({ mensajePrevia, pasoInicial = 'inicio', co
   }
 
   return (
-    <div style={{ minHeight: '100vh', background: 'var(--tw-bg)', fontFamily: 'Montserrat, sans-serif', display: 'flex' }}>
+    <div style={{ minHeight: '100dvh', background: 'var(--tw-bg)', fontFamily: 'Montserrat, sans-serif', display: 'flex' }}>
 
       {/* ── Hero sidebar — siempre presente en desktop, oculto en mobile ── */}
       <div className="tw-auth-hero" style={{ display: 'none' }}>
@@ -812,7 +812,7 @@ const AuthScreen: React.FC<Props> = ({ mensajePrevia, pasoInicial = 'inicio', co
       `}</style>
 
       {/* ── Panel derecho — toda la lógica de pasos ── */}
-      <div className="tw-auth-panel" style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '40px', minHeight: '100vh', overflowY: 'auto' }}>
+      <div className="tw-auth-panel" style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '40px', minHeight: '100dvh', overflowY: 'auto', paddingBottom: 'calc(40px + env(safe-area-inset-bottom, 0px))' }}>
 
         {/* ── Inicio ── */}
         {paso === 'inicio' && (

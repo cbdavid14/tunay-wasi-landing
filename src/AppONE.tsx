@@ -429,6 +429,8 @@ function GlobalHeader({
         transform: menuAbierto ? 'translateX(0)' : 'translateX(-100%)',
         transition: 'transform 0.25s ease',
         overflowY: 'auto',
+        overscrollBehavior: 'contain',
+        paddingBottom: 'env(safe-area-inset-bottom, 0px)',
         display: 'flex', flexDirection: 'column',
         fontFamily: 'Montserrat, sans-serif',
       }}>
@@ -467,7 +469,7 @@ function GlobalHeader({
                   onClick={e => { e.preventDefault(); navigate(item.href); cerrarMenu() }}
                   style={{
                     display: 'flex', alignItems: 'center', gap: 10,
-                    padding: '10px 16px', textDecoration: 'none',
+                    padding: '12px 16px', textDecoration: 'none',
                     color: currentPath === item.href ? 'var(--tw-terra)' : 'var(--tw-text-muted)',
                     background: currentPath === item.href ? 'rgba(201,110,75,.1)' : 'transparent',
                     fontSize: 12, fontWeight: 600,
@@ -514,7 +516,7 @@ function GlobalHeader({
                   onClick={e => { e.preventDefault(); navigate(href); cerrarMenu() }}
                   style={{
                     display: 'flex', alignItems: 'center', gap: 10, width: '100%',
-                    padding: '10px 16px', background: 'transparent',
+                    padding: '12px 16px', background: 'transparent',
                     borderLeft: '3px solid transparent', textDecoration: 'none',
                     color: 'var(--tw-text-muted)', fontSize: 12, fontWeight: 600,
                     fontFamily: 'Montserrat, sans-serif',
@@ -533,7 +535,7 @@ function GlobalHeader({
                       onClick={() => { navigate(href); cerrarMenu() }}
                       style={{
                         display: 'flex', alignItems: 'center', gap: 10, width: '100%',
-                        padding: `10px 16px 10px ${paddingLeft}px`,
+                        padding: `12px 16px 12px ${paddingLeft}px`,
                         background: isActive ? 'rgba(201,110,75,.1)' : 'transparent',
                         border: 'none', borderLeft: isActive ? '3px solid var(--tw-terra)' : '3px solid transparent',
                         color: isActive ? 'var(--tw-terra)' : 'var(--tw-text-muted)',
@@ -615,7 +617,7 @@ function GlobalHeader({
             <button
               data-testid="menu-cerrar-sesion"
               onClick={() => { cerrarMenu(); void cerrarSesion() }}
-              style={{ display: 'flex', alignItems: 'center', gap: 10, width: '100%', marginTop: 4, padding: '10px 16px', background: 'transparent', border: 'none', borderLeft: '3px solid transparent', color: '#ef4444', fontSize: 12, fontWeight: 600, cursor: 'pointer', fontFamily: 'Montserrat, sans-serif', textAlign: 'left' }}
+              style={{ display: 'flex', alignItems: 'center', gap: 10, width: '100%', marginTop: 4, padding: '12px 16px', background: 'transparent', border: 'none', borderLeft: '3px solid transparent', color: '#ef4444', fontSize: 12, fontWeight: 600, cursor: 'pointer', fontFamily: 'Montserrat, sans-serif', textAlign: 'left' }}
             >
               <span style={{ width: 18, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}><NavIcon name="logout" /></span>
               Cerrar sesión
@@ -1189,7 +1191,7 @@ const AppONE: React.FC = () => {
             :root { --header-h: 90px; }
           }
           @media (max-width: 480px) {
-            :root { --header-h: 52px; }
+            :root { --header-h: 90px; }
             .header-ubicacion { display: none !important; }
             .header-avatar-label { display: none !important; }
             .header-register-btn { display: none !important; }
@@ -1206,7 +1208,7 @@ const AppONE: React.FC = () => {
           <div className="tw-page">
             {content}
           </div>
-          <Footer />
+          {ruta !== '/carrito' && ruta !== '/checkout' && <Footer />}
         </div>
       </>
     )
@@ -1234,7 +1236,7 @@ const AppONE: React.FC = () => {
       <>
         <PageMeta
           title="Vende tu Café de Especialidad Online | TunayWasi para Caficultores"
-          description="Conecta directamente con cafeterías y negocios. Sin intermediarios. Publica tus lotes, fija tu precio y recibe pagos seguros en escrow. Caficultores peruanos — plataforma gratuita en fase beta."
+          description="Conecta directamente con cafeterías y negocios. Sin intermediarios. Publica tus lotes, fija tu precio y recibe pagos protegidos. Caficultores peruanos — plataforma gratuita en fase beta."
           canonical={`${BASE_URL}/para-caficultores`}
           breadcrumb={[{ name: 'Inicio', url: BASE_URL }, { name: 'Para caficultores', url: `${BASE_URL}/para-caficultores` }]}
           schema={{
@@ -1273,7 +1275,7 @@ const AppONE: React.FC = () => {
   if (ruta === '/para-compras-b2b') {
     return withHeader(
       <>
-        <PageMeta title="Abastecimiento B2B de café de especialidad — Tunay Wasi" description="Marketplace de café de especialidad peruano para cafeterías, tostadores y negocios. Lotes con evidencia verificada, escrow y 0% comisión en beta." canonical={`${BASE_URL}/para-compras-b2b`} breadcrumb={[{ name: 'Inicio', url: BASE_URL }, { name: 'Para compradores', url: `${BASE_URL}/para-compradores` }, { name: 'Negocio', url: `${BASE_URL}/para-compras-b2b` }]} />
+        <PageMeta title="Abastecimiento B2B de café de especialidad — Tunay Wasi" description="Marketplace de café de especialidad peruano para cafeterías, tostadores y negocios. Lotes con evidencia verificada, pago protegido y 0% comisión en beta." canonical={`${BASE_URL}/para-compras-b2b`} breadcrumb={[{ name: 'Inicio', url: BASE_URL }, { name: 'Para compradores', url: `${BASE_URL}/para-compradores` }, { name: 'Negocio', url: `${BASE_URL}/para-compras-b2b` }]} />
         <LandingCompradorB2B />
       </>
     )

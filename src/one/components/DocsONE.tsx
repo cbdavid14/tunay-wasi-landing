@@ -139,7 +139,7 @@ const SECCIONES: Seccion[] = [
           {
             titulo: 'Paga con Yape',
             texto: 'El único método disponible actualmente es Yape. La app te muestra el número de Yape de TunayWasi y el monto exacto a pagar. Tienes 120 segundos para completar la transferencia desde tu app Yape.',
-            nota: 'El dinero queda retenido en TunayWasi (escrow). El caficultor recibe el pago solo cuando tú confirmas la entrega o pasan 7 días desde el despacho.',
+            nota: 'El dinero queda retenido en TunayWasi (pago protegido). El caficultor recibe el pago solo cuando tú confirmas la entrega o pasan 7 días desde el despacho.',
             notaTipo: 'info',
           },
           {
@@ -608,7 +608,7 @@ const SECCIONES_WEB: Seccion[] = [
           {
             titulo: 'Método de pago: Yape',
             texto: 'El pago se realiza por Yape al número de TunayWasi que aparece en pantalla. Abre tu app Yape, transfiere el monto exacto y toma captura del comprobante.',
-            nota: 'El dinero queda retenido en TunayWasi (escrow). El caficultor solo recibe el pago cuando tú confirmas la entrega.',
+            nota: 'El dinero queda retenido en TunayWasi (pago protegido). El caficultor solo recibe el pago cuando tú confirmas la entrega.',
             notaTipo: 'info',
           },
           {

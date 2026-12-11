@@ -153,7 +153,7 @@ const OrdenExpiradaB2C: React.FC<{
         </div>
       </div>
 
-      {/* Tip Niubiz */}
+      {/* Tip Culqi */}
       <div style={{
         background: 'rgba(201,110,75,.05)', border: '1px dashed rgba(201,110,75,.3)',
         borderRadius: 9, padding: '10px 13px', marginBottom: 20,

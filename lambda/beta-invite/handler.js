@@ -106,21 +106,13 @@ async function agregarTesterAppDistribution(email) {
 
 // ─── Email de bienvenida ──────────────────────────────────────────────────────
 
+const { sendMail } = require('./ses')
+
 async function enviarEmailBienvenida(nombre, email, rol) {
-  const serviceId  = process.env.EMAILJS_SERVICE_ID
-  const templateId = process.env.EMAILJS_TEMPLATE_ID
-  const privateKey = process.env.EMAILJS_PRIVATE_KEY
-  const publicKey  = process.env.EMAILJS_PUBLIC_KEY
-
-  if (!serviceId || !templateId || !privateKey || !publicKey) {
-    console.warn('EmailJS no configurado — saltando email')
-    return
-  }
-
   const rolLabel = rol === 'caficultor' ? 'caficultor' : 'emprendedor de cafetería'
   const acento   = rol === 'caficultor' ? '#8faf8a'   : '#c96e4b'
 
-  const htmlBody = `
+  const html = `
     <div style="font-family: Arial, sans-serif; max-width: 520px; margin: 0 auto; background: #0a0a0a; color: #f2e0cc; border-radius: 12px; overflow: hidden;">
       <div style="background: linear-gradient(135deg, #1f3028, #0a0a0a); padding: 32px 28px 24px;">
         <h1 style="font-family: Georgia, serif; font-size: 28px; color: #f2e0cc; margin: 0 0 8px;">TunayWasi</h1>
@@ -156,35 +148,17 @@ async function enviarEmailBienvenida(nombre, email, rol) {
     </div>
   `
 
-  // EmailJS REST API — usa private key, no expira
-  const res = await fetch('https://api.emailjs.com/api/v1.0/email/send', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      service_id:  serviceId,
-      template_id: templateId,
-      user_id:     publicKey,
-      accessToken: privateKey,
-      template_params: {
-        to_email:     email,
-        to_name:      nombre,
-        subject:      '☕ Tu acceso a la beta de TunayWasi ya está listo',
-        html_content: htmlBody,
-        reply_to:     'tunaywasi@gmail.com',
-      },
-    }),
+  await sendMail({
+    to: email,
+    subject: '☕ Tu acceso a la beta de TunayWasi ya está listo',
+    html,
   })
-
-  if (!res.ok) {
-    const err = await res.text()
-    throw new Error(`EmailJS error ${res.status}: ${err}`)
-  }
 }
 
 // ─── Guardar en Firestore via REST API ────────────────────────────────────────
 // Usamos la REST API de Firestore para no tener que incluir el SDK completo
 
-async function guardarEnFirestore(nombre, email, rol, invitado) {
+async function guardarEnFirestore(nombre, email, rol, invitado, { empresa, segmento, nivel, telefono } = {}) {
   const projectId = process.env.FIREBASE_PROJECT_ID
   if (!projectId) {
     console.warn('FIREBASE_PROJECT_ID no configurado — saltando Firestore')
@@ -194,7 +168,7 @@ async function guardarEnFirestore(nombre, email, rol, invitado) {
   const token = await getGoogleAccessToken()
   const url = `https://firestore.googleapis.com/v1/projects/${projectId}/databases/(default)/documents/beta_waitlist`
 
-  await fetch(url, {
+  const res = await fetch(url, {
     method: 'POST',
     headers: {
       'Authorization': `Bearer ${token}`,
@@ -207,10 +181,42 @@ async function guardarEnFirestore(nombre, email, rol, invitado) {
         rol:       { stringValue: rol },
         invitado:  { booleanValue: invitado },
         origen:    { stringValue: 'lambda' },
+        segmento:  { stringValue: segmento || 'b2c' },
+        nivel:     { integerValue: String(nivel || 1) },
+        empresa:   { stringValue: empresa || '' },
+        telefono:  { stringValue: telefono || '' },
         createdAt: { timestampValue: new Date().toISOString() },
       },
     }),
   })
+  if (!res.ok) {
+    const err = await res.text()
+    console.error('Firestore POST error:', res.status, err.slice(0, 200))
+    return {}
+  }
+  const doc = await res.json()
+  // name = "projects/.../documents/beta_waitlist/DOC_ID"
+  const leadId = doc.name?.split('/').pop()
+  return { leadId }
+}
+
+// ─── Notificar a N8N para orquestación (nurturing, alerta closer) ─────────────
+
+async function notificarN8N(payload) {
+  const webhookUrl = process.env.N8N_WEBHOOK_URL
+  if (!webhookUrl) {
+    console.warn('N8N_WEBHOOK_URL no configurado — saltando notificación N8N')
+    return
+  }
+  const res = await fetch(webhookUrl, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  })
+  if (!res.ok) {
+    const err = await res.text()
+    console.error('N8N webhook error:', res.status, err.slice(0, 200))
+  }
 }
 
 // ─── Handler principal ────────────────────────────────────────────────────────
@@ -236,7 +242,7 @@ module.exports.betaInvite = async (event) => {
     }
   }
 
-  const { nombre, email, rol } = body
+  const { nombre, email, rol, empresa = '', telefono = '', segmento = 'b2c', nivel = 1 } = body
 
   if (!nombre || !email || !rol) {
     return {
@@ -275,11 +281,30 @@ module.exports.betaInvite = async (event) => {
   }
 
   // 3. Guardar en Firestore
+  let leadId
   try {
-    await guardarEnFirestore(nombre, email, rol, invitado)
+    const firestoreRes = await guardarEnFirestore(nombre, email, rol, invitado, { empresa, segmento, nivel, telefono })
+    leadId = firestoreRes?.leadId
     console.log('Firestore guardado:', email)
   } catch (err) {
     console.error('Error Firestore:', err)
+  }
+
+  // 4. Notificar a N8N (nurturing + alerta closer) — no bloquea la respuesta
+  try {
+    await notificarN8N({
+      segmento: segmento || 'b2c',
+      email,
+      nombre,
+      empresa,
+      nivel: nivel || 1,
+      canal: 'lambda',
+      leadId: leadId || email,
+      telefono,
+    })
+    console.log('N8N notificado:', email)
+  } catch (err) {
+    console.error('Error N8N webhook:', err)
   }
 
   return {

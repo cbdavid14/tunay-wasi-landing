@@ -24,7 +24,7 @@ export function useDrawer() { return useContext(DrawerContext) }
 const ToastContainer: React.FC<{ toasts: ToastMsg[] }> = ({ toasts }) => {
   if (!toasts.length) return null
   return (
-    <div style={{ position: 'fixed', bottom: 24, left: '50%', transform: 'translateX(-50%)', display: 'flex', flexDirection: 'column', gap: 8, zIndex: 9999, pointerEvents: 'none' }}>
+    <div style={{ position: 'fixed', bottom: 'calc(24px + env(safe-area-inset-bottom, 0px))', left: '50%', transform: 'translateX(-50%)', display: 'flex', flexDirection: 'column', gap: 8, zIndex: 9999, pointerEvents: 'none' }}>
       {toasts.map(t => (
         <div key={t.id} style={{
           padding: '10px 20px', borderRadius: 10, fontSize: 13, fontWeight: 600,
@@ -69,7 +69,7 @@ export const CafLayout: React.FC<CafLayoutProps> = ({ caficultorId, isDemo = fal
   return (
     <CaficultorContext.Provider value={ctx}>
       <DrawerContext.Provider value={{ openDrawer, closeDrawer }}>
-        <div style={{ display: 'flex', background: 'var(--tw-bg)', minHeight: 'calc(100vh - 52px)', position: 'relative', overflow: 'hidden' }}>
+        <div style={{ display: 'flex', background: 'var(--tw-bg)', minHeight: 'calc(100dvh - 52px)', position: 'relative', overflow: 'hidden' }}>
           {/* Contenido principal */}
           <div style={{ flex: 1, minWidth: 0, overflow: 'hidden' }}>
             {ctx.estadoKyc === 'PENDING_REVIEW' && activeTab !== 'inicio' && activeTab !== 'mi_cuenta' && (
@@ -107,7 +107,7 @@ export const CafLayout: React.FC<CafLayoutProps> = ({ caficultorId, isDemo = fal
             flexShrink: 0,
             display: 'flex',
             flexDirection: 'column',
-            height: 'calc(100vh - 52px)',
+            height: 'calc(100dvh - 52px)',
             position: 'sticky',
             top: 0,
           }}>

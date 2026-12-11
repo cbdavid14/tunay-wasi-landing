@@ -655,7 +655,7 @@ export default function Cafe() {
           justifyContent: 'center', alignItems: 'center',
         }}>
           {[
-            { icon: '🔒', title: 'Pago escrow', sub: 'Tu dinero seguro' },
+            { icon: '🔒', title: 'Pago protegido', sub: 'Tu dinero seguro' },
             { icon: '📜', title: 'Certificado SCA', sub: 'Calidad verificada' },
             { icon: '🚚', title: 'Envío directo', sub: 'Shalom · Olva · Cargo' },
             { icon: '🫘', title: 'Tostado fresco', sub: '24h antes del despacho' },

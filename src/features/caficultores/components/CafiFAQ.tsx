@@ -19,7 +19,7 @@ const FAQS: { q: string; a: ReactNode }[] = [
     a: (
       <div style={{ ...ans, display: 'flex', flexDirection: 'column', gap: 8 }}>
         <p style={{ margin: 0 }}>TunayWasi <strong style={{ color: '#f4ece1' }}>no te compra el café</strong> — somos el marketplace que conecta tu lote con cafeterías y negocios.</p>
-        <p style={{ margin: 0 }}>Cuando un negocio confirma su pedido, el pago va directamente a la cuenta escrow de TunayWasi. Cuando el courier registra que el pedido llegó y el comprador acepta la entrega (o pasan 7 días calendario sin reclamo), los fondos se liberan a tu Yape o cuenta bancaria.</p>
+        <p style={{ margin: 0 }}>Cuando un negocio confirma su pedido, el pago queda retenido en TunayWasi. Cuando el courier registra que el pedido llegó y el comprador acepta la entrega (o pasan 7 días calendario sin reclamo), los fondos se liberan a tu Yape o cuenta bancaria.</p>
         <p style={{ margin: 0 }}><strong style={{ color: '#f4ece1' }}>Tú fijas el precio</strong> de tu lote — TunayWasi no te impone tabla de precios ni negocia por ti.</p>
       </div>
     ),

@@ -84,7 +84,7 @@ type SettingsTabNeg = 'empresa' | 'direcciones' | 'notificaciones' | 'seguridad'
 interface ToastMsg { id: number; text: string; tipo: 'ok' | 'error' | 'info' }
 
 const Toast: React.FC<{ msgs: ToastMsg[]; onRemove: (id: number) => void }> = ({ msgs, onRemove }) => (
-  <div style={{ position: 'fixed', bottom: 24, left: '50%', transform: 'translateX(-50%)', zIndex: 500, display: 'flex', flexDirection: 'column', gap: 8, pointerEvents: 'none', width: 'min(90vw, 360px)' }}>
+  <div style={{ position: 'fixed', bottom: 'calc(24px + env(safe-area-inset-bottom, 0px))', left: '50%', transform: 'translateX(-50%)', zIndex: 500, display: 'flex', flexDirection: 'column', gap: 8, pointerEvents: 'none', width: 'min(90vw, 360px)' }}>
     {msgs.map(m => (
       <div key={m.id} onClick={() => onRemove(m.id)} style={{
         padding: '12px 18px', borderRadius: 10, fontSize: 13, fontWeight: 600,
@@ -205,7 +205,7 @@ const ModalCalificacion: React.FC<{
           value={comentario}
           onChange={e => setComentario(e.target.value)}
           maxLength={200}
-          style={{ width: '100%', minHeight: 80, padding: '10px 12px', borderRadius: 8, border: `1px solid ${'var(--tw-border)'}`, fontSize: 13, fontFamily: 'Montserrat, sans-serif', color: 'var(--tw-text)', background: '#0f0f0f', resize: 'vertical', boxSizing: 'border-box', marginBottom: 16, outline: 'none' }}
+          style={{ width: '100%', minHeight: 80, padding: '10px 12px', borderRadius: 8, border: `1px solid ${'var(--tw-border)'}`, fontSize: 16, fontFamily: 'Montserrat, sans-serif', color: 'var(--tw-text)', background: '#0f0f0f', resize: 'vertical', boxSizing: 'border-box', marginBottom: 16, outline: 'none' }}
         />
         <div style={{ display: 'flex', gap: 10 }}>
           <button onClick={onDone} style={{ flex: 1, padding: '13px 0', borderRadius: 10, border: `1px solid ${'var(--tw-border)'}`, background: 'none', fontSize: 14, fontWeight: 600, color: 'var(--tw-text-muted)', cursor: 'pointer' }}>Ahora no</button>
@@ -259,7 +259,7 @@ const ModalEditarPerfil: React.FC<{
   const inputStyle: React.CSSProperties = {
     width: '100%', padding: '10px 12px', borderRadius: 8,
     border: `1px solid ${'var(--tw-border)'}`, background: '#0f0f0f',
-    fontSize: 13, fontFamily: 'Montserrat, sans-serif', color: 'var(--tw-text)',
+    fontSize: 16, fontFamily: 'Montserrat, sans-serif', color: 'var(--tw-text)',
     outline: 'none', boxSizing: 'border-box', marginBottom: 12,
   }
 
@@ -384,7 +384,7 @@ const ReseniaFormCaficultor: React.FC<{ caficultorNombre: string; onEnviado: () 
       </div>
       <textarea value={resenia} onChange={e => setResenia(e.target.value)}
         placeholder="Cuéntanos más (opcional)..." rows={3}
-        style={{ width: '100%', padding: '8px 10px', borderRadius: 8, border: `1px solid ${'var(--tw-border)'}`, background: 'var(--tw-bg)', color: 'var(--tw-text)', fontSize: 12, fontFamily: 'Montserrat, sans-serif', resize: 'vertical', boxSizing: 'border-box', outline: 'none' }}
+        style={{ width: '100%', padding: '8px 10px', borderRadius: 8, border: `1px solid ${'var(--tw-border)'}`, background: 'var(--tw-bg)', color: 'var(--tw-text)', fontSize: 16, fontFamily: 'Montserrat, sans-serif', resize: 'vertical', boxSizing: 'border-box', outline: 'none' }}
       />
       <button onClick={() => { if (stars > 0) { setEnviado(true); onEnviado() } }} disabled={stars === 0}
         style={{ padding: '10px', borderRadius: 8, border: 'none', background: stars > 0 ? 'var(--tw-terra)' : 'var(--tw-border)', color: '#fff', fontSize: 12, fontWeight: 700, cursor: stars > 0 ? 'pointer' : 'not-allowed', fontFamily: 'Montserrat, sans-serif' }}>
@@ -978,7 +978,7 @@ const PortalEmprendedor: React.FC<Props> = ({ usuarioId, nombreUsuario, isDemo =
 
   if (loading) {
     return (
-      <div style={{ minHeight: '100vh', background: 'var(--tw-bg)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+      <div style={{ minHeight: '100dvh', background: 'var(--tw-bg)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
         <div style={{ textAlign: 'center' }}>
           <div style={{ width: 40, height: 40, border: `3px solid ${'var(--tw-terra)'}`, borderTopColor: 'transparent', borderRadius: '50%', margin: '0 auto 16px', animation: 'spin 0.8s linear infinite' }} />
           <p style={{ color: 'var(--tw-text-muted)', fontFamily: 'Montserrat, sans-serif', fontSize: 13 }}>Cargando tu portal...</p>
@@ -2512,7 +2512,7 @@ const PortalEmprendedor: React.FC<Props> = ({ usuarioId, nombreUsuario, isDemo =
                       <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--tw-text)', fontFamily: 'Montserrat, sans-serif' }}>{pedidoSelec ? formatCents(pedidoSelec.totalCents) : '—'}</div>
                     </div>
                     <div>
-                      <div style={{ fontSize: 8, fontWeight: 700, color: 'var(--tw-text-muted)', textTransform: 'uppercase', letterSpacing: '.05em', marginBottom: 2, fontFamily: 'Montserrat, sans-serif' }}>Escrow</div>
+                      <div style={{ fontSize: 8, fontWeight: 700, color: 'var(--tw-text-muted)', textTransform: 'uppercase', letterSpacing: '.05em', marginBottom: 2, fontFamily: 'Montserrat, sans-serif' }}>Pago protegido</div>
                       <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--tw-sage)', fontFamily: 'Montserrat, sans-serif' }}>🔒 Retenido</div>
                     </div>
                   </div>
@@ -2705,11 +2705,11 @@ const PortalEmprendedor: React.FC<Props> = ({ usuarioId, nombreUsuario, isDemo =
                 ))}
               </div>
 
-              {/* Escrow strip */}
+              {/* Strip pago protegido */}
               <div style={{ display: 'flex', alignItems: 'flex-start', gap: 8, background: 'rgba(143,175,138,.07)', border: '1px solid rgba(143,175,138,.22)', borderRadius: 9, padding: '10px 12px', marginBottom: 10 }}>
                 <span style={{ fontSize: 14, flexShrink: 0, marginTop: 1 }}>🔒</span>
                 <div>
-                  <div style={{ fontSize: 9, fontWeight: 700, color: 'var(--tw-sage)', fontFamily: 'Montserrat, sans-serif' }}>El pago quedará retenido en escrow</div>
+                  <div style={{ fontSize: 9, fontWeight: 700, color: 'var(--tw-sage)', fontFamily: 'Montserrat, sans-serif' }}>El pago quedará retenido</div>
                   <div style={{ fontSize: 8, color: 'var(--tw-text-muted)', marginTop: 2, lineHeight: 1.4, fontFamily: 'Montserrat, sans-serif' }}>
                     {pedidoSelec ? `${formatCents(pedidoSelec.totalCents)} bloqueados hasta resolver el reclamo · ` : ''}resolución en máx. 7 días hábiles · no se libera al productor mientras esté activo.
                   </div>
@@ -2991,7 +2991,7 @@ const PortalEmprendedor: React.FC<Props> = ({ usuarioId, nombreUsuario, isDemo =
                   {esActivo && (
                     <div style={{ display: 'flex', alignItems: 'center', gap: 7, background: 'rgba(201,110,75,.06)', border: '1px solid rgba(201,110,75,.2)', borderRadius: 8, padding: '7px 10px', fontSize: 12, color: 'var(--tw-terra)', fontFamily: 'Montserrat, sans-serif' }}>
                       <span>🔒</span>
-                      <span>Escrow retenido{pedidoRel ? ` ${formatCents(pedidoRel.totalCents)}` : ''} · Pago bloqueado hasta resolución · SLA 7 días hábiles</span>
+                      <span>Pago retenido{pedidoRel ? ` ${formatCents(pedidoRel.totalCents)}` : ''} · Pago bloqueado hasta resolución · SLA 7 días hábiles</span>
                     </div>
                   )}
                 </div>
@@ -3353,7 +3353,7 @@ const PortalEmprendedor: React.FC<Props> = ({ usuarioId, nombreUsuario, isDemo =
     const caficultoresUnicos = new Set(pedidos.flatMap(p => p.items.map(i => i.caficultorId))).size
     const sTitle: React.CSSProperties = { fontFamily: 'Cormorant Garamond, serif', fontSize: 14, fontWeight: 700, color: 'var(--tw-text)', marginBottom: 10, paddingBottom: 6, borderBottom: '1px solid var(--tw-border)' }
     const fLabel: React.CSSProperties = { fontSize: 10, fontWeight: 700, color: 'var(--tw-text-muted)', marginBottom: 3 }
-    const inputSt: React.CSSProperties = { width: '100%', background: 'var(--tw-card)', border: '1px solid var(--tw-border)', borderRadius: 7, padding: '7px 10px', fontSize: 11, color: 'var(--tw-text)', fontFamily: 'Montserrat, sans-serif', outline: 'none', boxSizing: 'border-box' }
+    const inputSt: React.CSSProperties = { width: '100%', background: 'var(--tw-card)', border: '1px solid var(--tw-border)', borderRadius: 7, padding: '7px 10px', fontSize: 16, color: 'var(--tw-text)', fontFamily: 'Montserrat, sans-serif', outline: 'none', boxSizing: 'border-box' }
     const notifRow = (key: keyof typeof notifNeg, label: string, sub?: string) => (
       <div key={key} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '10px 0', borderBottom: '1px solid var(--tw-border)' }}>
         <div><div style={{ fontSize: 11, fontWeight: 600, color: 'var(--tw-text)' }}>{label}</div>{sub && <div style={{ fontSize: 9, color: 'var(--tw-text-muted)', marginTop: 1 }}>{sub}</div>}</div>
@@ -3736,7 +3736,7 @@ const PortalEmprendedor: React.FC<Props> = ({ usuarioId, nombreUsuario, isDemo =
     }
     const inputStyle: React.CSSProperties = {
       width: '100%', background: 'var(--tw-card)', border: '1px solid var(--tw-border)',
-      borderRadius: 7, padding: '7px 10px', fontSize: 11, color: 'var(--tw-text)',
+      borderRadius: 7, padding: '7px 10px', fontSize: 16, color: 'var(--tw-text)',
       fontFamily: 'Montserrat, sans-serif', outline: 'none', boxSizing: 'border-box',
     }
     const notifRow = (key: keyof typeof notifNeg, label: string, sub?: string) => (
@@ -4208,7 +4208,7 @@ const PortalEmprendedor: React.FC<Props> = ({ usuarioId, nombreUsuario, isDemo =
   // ─── Render ──────────────────────────────────────────────────────────────────
 
   return (
-    <div className={tab === 'catalogo' ? 'is-catalogo' : ''} style={{ minHeight: '100vh', background: 'var(--tw-bg)', fontFamily: 'Montserrat, sans-serif', display: 'flex', overflowX: 'hidden' }}>
+    <div className={tab === 'catalogo' ? 'is-catalogo' : ''} style={{ minHeight: '100dvh', background: 'var(--tw-bg)', fontFamily: 'Montserrat, sans-serif', display: 'flex', overflowX: 'hidden' }}>
       <style>{`
         @keyframes spin { to { transform: rotate(360deg) } }
 
@@ -4273,6 +4273,7 @@ const PortalEmprendedor: React.FC<Props> = ({ usuarioId, nombreUsuario, isDemo =
             position: fixed; bottom: 0; left: 0; right: 0;
             background: var(--tw-bg);
             border-top: 2px solid var(--tw-border);
+            padding-bottom: env(safe-area-inset-bottom, 0px);
             z-index: 50;
           }
         }
@@ -4357,7 +4358,7 @@ const PortalEmprendedor: React.FC<Props> = ({ usuarioId, nombreUsuario, isDemo =
       `}</style>
 
       {/* Main content — sin sidebar interno, navegación en GlobalHeader */}
-      <div style={{ flex: 1, minHeight: '100vh', minWidth: 0, overflowX: 'hidden' }}>
+      <div style={{ flex: 1, minHeight: '100dvh', minWidth: 0, overflowX: 'hidden' }}>
         {tab === 'catalogo' ? (
           renderCatalogo()
         ) : (
@@ -4566,7 +4567,7 @@ const PortalEmprendedor: React.FC<Props> = ({ usuarioId, nombreUsuario, isDemo =
             </div>
           )}
           {tab === 'wasi' && (
-            <div style={{ height: 'calc(100vh - 180px)', display: 'flex', flexDirection: 'column' }}>
+            <div style={{ height: 'calc(100dvh - 180px)', display: 'flex', flexDirection: 'column' }}>
               <WasiChat rol="buyer_b2b" nombreUsuario={nombreLocal} />
             </div>
           )}
