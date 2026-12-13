@@ -47,6 +47,9 @@ jobs:
           VITE_EMAILJS_TEMPLATE_ID: ${{ secrets.VITE_EMAILJS_TEMPLATE_ID }}
           VITE_EMAILJS_PUBLIC_KEY: ${{ secrets.VITE_EMAILJS_PUBLIC_KEY }}
           VITE_EMAILJS_PRIVATE_KEY: ${{ secrets.VITE_EMAILJS_PRIVATE_KEY }}
+          VITE_LAMBDA_WA_URL: https://swvfs3drk7.execute-api.us-east-1.amazonaws.com
+          VITE_ADMIN_EMAIL: tunaywasi@gmail.com
+          VITE_ADMIN_PHONE: "+51905933391"
 
       - name: Deploy → alpaso-mvp.web.app
         uses: FirebaseExtended/action-hosting-deploy@v0
