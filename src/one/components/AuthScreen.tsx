@@ -4,11 +4,11 @@
  */
 import React, { useState, useEffect } from 'react'
 import { navigate } from '@/router'
-import { loginConGoogle } from '../authService'
+import { loginConGoogle, logout } from '../authService'
 import { fetchUsuario } from '../service'
 import type { RolONE } from '../types'
 import { track, setAnalyticsUser } from '../analytics'
-import { completarOnboarding, useOnboardingTracking, type FlujoOnboarding, type PasoOnboarding } from '../onboarding'
+import { completarOnboarding, EVENTO_PERFIL_ACTUALIZADO, useOnboardingTracking, type FlujoOnboarding, type PasoOnboarding } from '../onboarding'
 import { irTrasAcceso, limpiarConfirmacion, marcarConfirmacionPendiente } from '../retorno'
 import { claveRuc, errorFormatoRuc, esDocumentoDuplicado, reservarDocumentos } from '../documentos'
 
@@ -125,6 +125,61 @@ const AuthScreen: React.FC<Props> = ({ mensajePrevia, pasoInicial = 'inicio', co
     }).catch(() => { /* ok */ })
     return () => { cancelado = true; unsub?.() }
     // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
+  // Si AppONE termina de cargar usuarioONE y pasoInicial cambia desde 'cargando', avanzar al paso indicado.
+  useEffect(() => {
+    if (pasoInicial !== 'cargando') {
+      setPaso(p => (p === 'cargando' ? pasoInicial : p))
+    }
+  }, [pasoInicial])
+
+  // Paso legado 'wa_rol': unificado con 'seleccion_rol_registro'
+  useEffect(() => {
+    if (paso === 'wa_rol') setPaso('seleccion_rol_registro')
+  }, [paso])
+
+  // Si el usuario ya tiene sesión Google en Firebase Auth (sin doc o sin rol en one_usuarios) pero
+  // sessionStorage perdió `one_google_pending_registro` (p. ej. nueva pestaña / recarga),
+  // hidratar los datos desde auth.currentUser para completar el alta sin confundirlo con WhatsApp OTP.
+  useEffect(() => {
+    if (googlePendingGuardado || googlePendingTipo || paso !== 'seleccion_rol_registro') return
+    let cancelado = false
+    import('@/shared/firebase').then(({ auth }) => {
+      if (cancelado) return
+      const u = auth.currentUser
+      const esGoogle = u?.providerData.some(p => p.providerId === 'google.com')
+      if (u && !u.isAnonymous && u.email && esGoogle) {
+        const nb = u.displayName ?? ''
+        guardarGooglePending(u.uid, nb, u.email)
+        setPendingUid(u.uid)
+        setPendingNombre(nb)
+        setPendingEmail(u.email)
+        setGooglePendingTipo(true)
+      }
+    }).catch(() => { /* ok */ })
+    return () => { cancelado = true }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [paso])
+
+  // Si el usuario ya está autenticado pero sin rol → ir directo al selector de rol
+  useEffect(() => {
+    let cancelado = false
+    import('@/shared/firebase').then(({ auth, db }) => {
+      if (cancelado) return
+      const firebaseUser = auth.currentUser
+      if (!firebaseUser) return
+      import('firebase/firestore').then(({ doc, getDoc }) => {
+        getDoc(doc(db, 'one_usuarios', firebaseUser.uid)).then(snap => {
+          if (cancelado) return
+          if (snap.exists() && !snap.data()?.rol) {
+            setPaso('wa_rol')
+          }
+        }).catch(() => {})
+      })
+    }).catch(() => {})
+    return () => { cancelado = true }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
   // BUG-REG-04: si AppONE detecta un seller a medias con este AuthScreen ya montado (p. ej. tras
@@ -462,6 +517,7 @@ const AuthScreen: React.FC<Props> = ({ mensajePrevia, pasoInicial = 'inicio', co
       setAnalyticsUser(uid, 'buyer_b2c')
       completarOnboarding(uid, 'buyer_b2c', 'b2c', 'google')
       try { localStorage.setItem('one_portal_badge', '1') } catch { /* ok */ }
+      window.dispatchEvent(new Event(EVENTO_PERFIL_ACTUALIZADO))
       setPaso('wa_verificado')
     } catch (e: unknown) {
       limpiarConfirmacion()
@@ -490,6 +546,7 @@ const AuthScreen: React.FC<Props> = ({ mensajePrevia, pasoInicial = 'inicio', co
       setAnalyticsUser(uid, 'buyer_b2b')
       completarOnboarding(uid, 'buyer_b2b', 'b2b', 'google')
       try { localStorage.setItem('one_portal_badge', '1') } catch { /* ok */ }
+      window.dispatchEvent(new Event(EVENTO_PERFIL_ACTUALIZADO))
       setPaso('wa_verificado')
     } catch (e: unknown) {
       limpiarConfirmacion()
@@ -510,10 +567,49 @@ const AuthScreen: React.FC<Props> = ({ mensajePrevia, pasoInicial = 'inicio', co
       setAnalyticsUser(uid, 'seller')
       completarOnboarding(uid, 'seller', 'caficultor', 'google')
       try { localStorage.setItem('one_portal_badge', '1') } catch { /* ok */ }
+      window.dispatchEvent(new Event(EVENTO_PERFIL_ACTUALIZADO))
       setPaso('wa_verificado')
     } catch (e: unknown) {
       limpiarConfirmacion()
       setError(esDocumentoDuplicado(e) ? (e as Error).message : traducirError((e as { code?: string }).code ?? ''))
+      setPaso('seleccion_rol_registro')
+    }
+  }
+
+  // Asignar rol tras autenticarse por primera vez con WhatsApp OTP
+  async function asignarRolWhatsApp(rol: 'buyer_b2c' | 'buyer_b2b' | 'seller') {
+    setRolRegistro(rol)
+    setPaso('cargando_cuenta')
+    marcarConfirmacionPendiente()
+    try {
+      const { auth, db } = await import('@/shared/firebase')
+      const { doc, setDoc, serverTimestamp } = await import('firebase/firestore')
+      const uid = auth.currentUser?.uid
+      if (!uid) throw new Error('no_uid')
+      const extraData: Record<string, unknown> = {
+        uid,
+        rol,
+        telefonoVerificado: true,
+        updatedAt: serverTimestamp(),
+        ...(rol === 'buyer_b2b' ? {
+          negocio: { nombreLocal: '', distritoLocal: '', etapa: 'planificando', pedidoIds: [] },
+          empresa: { estadoAprobacion: 'PENDING_APPROVAL', solicitudAt: serverTimestamp() },
+        } : {}),
+        ...(rol === 'seller' ? {
+          caficultor: { region: '', distrito: '', altitudMsnm: 0, historia: '', foto: '', activo: false },
+        } : {}),
+      }
+      await setDoc(doc(db, 'one_usuarios', uid), extraData, { merge: true })
+      setAnalyticsUser(uid, rol)
+      const tipo = rol === 'buyer_b2b' ? 'b2b' : rol === 'seller' ? 'caficultor' : 'b2c'
+      completarOnboarding(uid, rol, tipo, 'whatsapp')
+      try { localStorage.setItem('one_portal_badge', '1') } catch { /* ok */ }
+      window.dispatchEvent(new Event(EVENTO_PERFIL_ACTUALIZADO))
+      setPaso('wa_verificado')
+    } catch (e) {
+      console.error('[AuthScreen] asignarRolWhatsApp error:', e)
+      limpiarConfirmacion()
+      setError('No se pudo guardar tu rol. Intenta de nuevo.')
       setPaso('seleccion_rol_registro')
     }
   }
@@ -854,7 +950,20 @@ const AuthScreen: React.FC<Props> = ({ mensajePrevia, pasoInicial = 'inicio', co
         {/* ── ¿Quién eres? (Soy Cliente / Soy Caficultor) ── */}
         {paso === 'seleccion_rol_registro' && (
           <div style={{ width: '100%', maxWidth: 340, display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
-            <button onClick={() => { setError(null); setPaso('inicio') }} style={{ background: 'none', border: 'none', color: 'var(--tw-text-muted)', cursor: 'pointer', fontSize: 11, marginBottom: 24, padding: 0, fontFamily: 'Montserrat, sans-serif', alignSelf: 'flex-start' }}>← Volver</button>
+            <button
+              onClick={async () => {
+                setError(null)
+                limpiarConfirmacion()
+                limpiarGooglePending()
+                setGooglePendingTipo(false)
+                setPendingUid(null)
+                setPendingNombre('')
+                setPendingEmail('')
+                await logout().catch(() => {})
+                setPaso('inicio')
+              }}
+              style={{ background: 'none', border: 'none', color: 'var(--tw-text-muted)', cursor: 'pointer', fontSize: 11, marginBottom: 24, padding: 0, fontFamily: 'Montserrat, sans-serif', alignSelf: 'flex-start' }}
+            >← Usar otra cuenta</button>
             {googlePendingTipo && pendingNombre && (
               <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', marginBottom: 20 }}>
                 <div style={{ width: 52, height: 52, borderRadius: '50%', background: 'var(--tw-terra)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 20, fontWeight: 700, color: '#fff', marginBottom: 10, boxShadow: '0 3px 10px rgba(201,110,75,0.4)' }}>
@@ -872,24 +981,23 @@ const AuthScreen: React.FC<Props> = ({ mensajePrevia, pasoInicial = 'inicio', co
               <h2 style={{ margin: '0 0 4px', fontSize: 20, fontFamily: 'Cormorant Garamond, serif', fontWeight: 700, color: 'var(--tw-text)' }}>¿Cómo usarás TunayWasi?</h2>
               {soloRolB2B
                 ? <p style={{ margin: 0, fontSize: 10, color: '#c9a060', background: 'rgba(232,184,75,.08)', border: '1px solid rgba(232,184,75,.25)', borderRadius: 7, padding: '6px 10px' }}>Tu carrito incluye lotes mayoristas. Solo puedes registrarte como <strong>Negocio B2B</strong>.</p>
-                : <p style={{ margin: 0, fontSize: 10, color: 'var(--tw-text-muted)' }}>Elige cómo quieres usar la plataforma. Puedes ajustarlo después.</p>
+                : <p style={{ margin: 0, fontSize: 10, color: 'var(--tw-text-muted)' }}>Elige cómo quieres usar la plataforma para abrir tu portal.</p>
               }
             </div>
             {error && <p style={{ color: '#f87171', fontSize: 12, marginBottom: 16, padding: '10px 14px', background: 'rgba(248,113,113,0.1)', borderRadius: 8, width: '100%' }}>{error}</p>}
             <div style={{ display: 'flex', flexDirection: 'column', gap: 10, width: '100%' }}>
               {/* Soy Caficultor / Productor — oculto en modo soloRolB2B */}
               {!soloRolB2B && <button
+                disabled={cargando}
                 onClick={() => {
                   setError(null)
-                  setRolRegistro('seller')
                   if (googlePendingTipo && pendingUid) {
                     void completarRegistroSellerGoogle(pendingUid, pendingNombre, pendingEmail)
                   } else {
-                    // WhatsApp: uid ya autenticado → guardar como seller → wa_verificado
-                    setPaso('wa_verificado')
+                    void asignarRolWhatsApp('seller')
                   }
                 }}
-                style={{ display: 'flex', alignItems: 'flex-start', gap: 14, padding: 16, borderRadius: 12, border: '1px solid rgba(143,175,138,.4)', background: 'rgba(143,175,138,.06)', cursor: 'pointer', textAlign: 'left', fontFamily: 'Montserrat, sans-serif', width: '100%', transition: 'background .15s' }}
+                style={{ display: 'flex', alignItems: 'flex-start', gap: 14, padding: 16, borderRadius: 12, border: '1px solid rgba(143,175,138,.4)', background: 'rgba(143,175,138,.06)', cursor: cargando ? 'not-allowed' : 'pointer', textAlign: 'left', fontFamily: 'Montserrat, sans-serif', width: '100%', transition: 'background .15s' }}
               >
                 <span style={{ fontSize: 24, flexShrink: 0, marginTop: 1 }}>🌿</span>
                 <div style={{ flex: 1 }}>
@@ -904,17 +1012,17 @@ const AuthScreen: React.FC<Props> = ({ mensajePrevia, pasoInicial = 'inicio', co
               </button>}
               {/* Compro para mí — B2C — oculto en modo soloRolB2B */}
               {!soloRolB2B && <button
+                disabled={cargando}
                 onClick={() => {
                   setError(null)
                   if (googlePendingTipo && pendingUid) {
                     // AUTH-02: Google B2C va directo — sin formulario previo, sin DNI bloqueante
                     void completarRegistroB2CGoogle(pendingUid, pendingNombre, pendingEmail)
                   } else {
-                    setRolRegistro('buyer_b2c')
-                    setPaso('cuenta_email')
+                    void asignarRolWhatsApp('buyer_b2c')
                   }
                 }}
-                style={{ display: 'flex', alignItems: 'flex-start', gap: 14, padding: 16, borderRadius: 12, border: '1px solid rgba(201,110,75,.4)', background: 'rgba(201,110,75,.06)', cursor: 'pointer', textAlign: 'left', fontFamily: 'Montserrat, sans-serif', width: '100%', transition: 'background .15s' }}
+                style={{ display: 'flex', alignItems: 'flex-start', gap: 14, padding: 16, borderRadius: 12, border: '1px solid rgba(201,110,75,.4)', background: 'rgba(201,110,75,.06)', cursor: cargando ? 'not-allowed' : 'pointer', textAlign: 'left', fontFamily: 'Montserrat, sans-serif', width: '100%', transition: 'background .15s' }}
               >
                 <span style={{ fontSize: 24, flexShrink: 0, marginTop: 1 }}>☕</span>
                 <div style={{ flex: 1 }}>
@@ -929,17 +1037,17 @@ const AuthScreen: React.FC<Props> = ({ mensajePrevia, pasoInicial = 'inicio', co
               </button>}
               {/* Compro para mi negocio — B2B */}
               <button
+                disabled={cargando}
                 onClick={() => {
                   setError(null)
                   if (googlePendingTipo && pendingUid) {
                     // AUTH-04: Google B2B va directo — RUC lazy, se pide en checkout
                     void completarRegistroB2BGoogle(pendingUid, pendingNombre, pendingEmail)
                   } else {
-                    setRolRegistro('buyer_b2b')
-                    setPaso('cuenta_email')
+                    void asignarRolWhatsApp('buyer_b2b')
                   }
                 }}
-                style={{ display: 'flex', alignItems: 'flex-start', gap: 14, padding: 16, borderRadius: 12, border: '1px solid rgba(244,236,225,.2)', background: 'rgba(244,236,225,.04)', cursor: 'pointer', textAlign: 'left', fontFamily: 'Montserrat, sans-serif', width: '100%', transition: 'background .15s' }}
+                style={{ display: 'flex', alignItems: 'flex-start', gap: 14, padding: 16, borderRadius: 12, border: '1px solid rgba(244,236,225,.2)', background: 'rgba(244,236,225,.04)', cursor: cargando ? 'not-allowed' : 'pointer', textAlign: 'left', fontFamily: 'Montserrat, sans-serif', width: '100%', transition: 'background .15s' }}
               >
                 <span style={{ fontSize: 24, flexShrink: 0, marginTop: 1 }}>🏪</span>
                 <div style={{ flex: 1 }}>
@@ -953,10 +1061,6 @@ const AuthScreen: React.FC<Props> = ({ mensajePrevia, pasoInicial = 'inicio', co
                 <span style={{ fontSize: 18, color: 'var(--tw-text-muted)', flexShrink: 0 }}>›</span>
               </button>
             </div>
-            <p style={{ marginTop: 16, fontSize: 10, color: 'var(--tw-text-muted)', textAlign: 'center' }}>
-              ¿Ya tienes cuenta?{' '}
-              <button onClick={() => { setError(null); setPaso('wa_login') }} style={{ background: 'none', border: 'none', color: 'var(--tw-terra)', cursor: 'pointer', fontSize: 10, fontWeight: 700, fontFamily: 'Montserrat, sans-serif', padding: 0 }}>Ingresar</button>
-            </p>
           </div>
         )}
 
@@ -1171,27 +1275,21 @@ const AuthScreen: React.FC<Props> = ({ mensajePrevia, pasoInicial = 'inicio', co
                       const { auth } = await import('@/shared/firebase')
                       const { signInWithCustomToken } = await import('firebase/auth')
                       await signInWithCustomToken(auth, json.token)
-                      const rolFinal = (json.rol as RolONE | null) ?? rolRegistro
-                      setRolRegistro(rolFinal)
-                      if (json.esNuevo && rolFinal === 'buyer_b2c') {
-                        // Nuevo usuario sin rol pre-seleccionado → elegir rol
-                        setPaso('wa_rol')
-                      } else if (json.esNuevo) {
-                        // Nuevo usuario con rol ya identificado (ej. ?rol=productor) → guardar y continuar
-                        const { auth: a, db } = await import('@/shared/firebase')
-                        const { doc, updateDoc, serverTimestamp } = await import('firebase/firestore')
-                        const uid = a.currentUser?.uid
-                        if (uid) {
-                          const extra: Record<string, unknown> = { rol: rolFinal, updatedAt: serverTimestamp() }
-                          if (rolFinal === 'buyer_b2b') extra.empresa = { estadoAprobacion: 'PENDING_APPROVAL', solicitudAt: serverTimestamp() }
-                          await updateDoc(doc(db, 'one_usuarios', uid), extra)
-                          const tipo = rolFinal === 'buyer_b2b' ? 'b2b' : rolFinal === 'seller' ? 'caficultor' : 'b2c'
-                          completarOnboarding(uid, rolFinal, tipo, 'whatsapp')
-                        }
-                        limpiarConfirmacion()
-                        setPaso('wa_verificado')
+                      const rolExistente = json.rol as RolONE | null
+                      if (!rolExistente || json.esNuevo) {
+                        // Usuario autenticado por primera vez y aún sin rol asignado → "¿Quién eres?"
+                        setEsLoginExistente(false)
+                        marcarConfirmacionPendiente()
+                        window.dispatchEvent(new Event(EVENTO_PERFIL_ACTUALIZADO))
+                        setPaso('seleccion_rol_registro')
                       } else {
-                        setPaso('wa_verificado')
+                        // Usuario existente con rol ya asignado → directo a su portal / destino
+                        setRolRegistro(rolExistente)
+                        setAnalyticsUser(auth.currentUser?.uid ?? '', rolExistente)
+                        track('login_exitoso', { rolUsuario: rolExistente })
+                        limpiarConfirmacion()
+                        window.dispatchEvent(new Event(EVENTO_PERFIL_ACTUALIZADO))
+                        redirigirSegunRol(rolExistente)
                       }
                     } else if (json.error === 'expirado') {
                       setError('El código expiró. Vuelve atrás y genera uno nuevo.')
@@ -1265,6 +1363,16 @@ const AuthScreen: React.FC<Props> = ({ mensajePrevia, pasoInicial = 'inicio', co
         {/* AUTH-03: flujo de registro de finca eliminado. Los datos de finca se capturan
             desde el portal en /mi-finca después del alta. */}
 
+        {/* ── Cargando sesión ── */}
+        {paso === 'cargando' && (
+          <div style={{ textAlign: 'center', width: '100%', maxWidth: 320 }}>
+            <div style={{ width: 68, height: 68, borderRadius: '50%', background: 'rgba(201,110,75,0.12)', border: '2px solid rgba(201,110,75,0.3)', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 24px', fontSize: 28 }}>☕</div>
+            <div style={{ width: 48, height: 48, borderRadius: '50%', border: '4px solid #1e1e1e', borderTopColor: 'var(--tw-terra)', animation: 'spin 0.8s linear infinite', margin: '0 auto 24px' }} />
+            <div style={{ fontSize: 15, fontWeight: 700, color: 'var(--tw-text)', marginBottom: 8 }}>Cargando tu cuenta…</div>
+            <div style={{ fontSize: 11, color: 'var(--tw-text-muted)', lineHeight: 1.6 }}>Verificando tu sesión en TunayWasi</div>
+          </div>
+        )}
+
         {/* ── Creando Cuenta ── */}
         {paso === 'cargando_cuenta' && (
           <div style={{ textAlign: 'center', width: '100%', maxWidth: 320 }}>
@@ -1299,57 +1407,8 @@ const AuthScreen: React.FC<Props> = ({ mensajePrevia, pasoInicial = 'inicio', co
           </div>
         )}
 
-        {/* ── Selector de rol (usuario nuevo por WA) ── */}
-        {paso === 'wa_rol' && (
-          <div style={{ width: '100%', maxWidth: 340, display: 'flex', flexDirection: 'column' }}>
-            <h2 style={{ margin: '0 0 4px', fontSize: 26, fontFamily: 'Cormorant Garamond, serif', color: 'var(--tw-text)', fontWeight: 700 }}>¿Cómo usarás TunayWasi?</h2>
-            <div style={{ fontSize: 10, color: 'var(--tw-text-muted)', marginBottom: 24 }}>Elige tu tipo de cuenta</div>
-            {error && <p style={{ color: '#f87171', fontSize: 12, marginBottom: 14, padding: '10px 14px', background: 'rgba(248,113,113,0.1)', borderRadius: 8 }}>{error}</p>}
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-              {([
-                { rol: 'buyer_b2c' as const, emoji: '☕', title: 'Compro para mí o mi hogar', desc: 'Verde o tostado fraccionado. Boleta electrónica.', color: '#c96e4b', badge: 'B2C' },
-                { rol: 'buyer_b2b' as const, emoji: '🏪', title: 'Compro para mi negocio', desc: 'Sacos 30–69 kg. Factura electrónica.', color: '#7090c0', badge: 'B2B' },
-                { rol: 'seller' as const,    emoji: '🌿', title: 'Soy Caficultor / Productor', desc: 'Publico mis lotes y vendo directo.', color: '#8faf8a', badge: 'Seller' },
-              ]).map(({ rol: r, emoji, title, desc, color, badge }) => (
-                <button
-                  key={r}
-                  disabled={cargando}
-                  onClick={async () => {
-                    setError(null)
-                    setCargando(true)
-                    try {
-                      const { auth, db } = await import('@/shared/firebase')
-                      const { doc, updateDoc, serverTimestamp } = await import('firebase/firestore')
-                      const uid = auth.currentUser?.uid
-                      if (!uid) throw new Error('no_uid')
-                      const extraData: Record<string, unknown> = { rol: r, updatedAt: serverTimestamp() }
-                      if (r === 'buyer_b2b') extraData.empresa = { estadoAprobacion: 'PENDING_APPROVAL', solicitudAt: serverTimestamp() }
-                      await updateDoc(doc(db, 'one_usuarios', uid), extraData)
-                      setRolRegistro(r)
-                      setAnalyticsUser(uid, r)
-                      const tipo = r === 'buyer_b2b' ? 'b2b' : r === 'seller' ? 'caficultor' : 'b2c'
-                      completarOnboarding(uid, r, tipo, 'whatsapp')
-                      limpiarConfirmacion()
-                      setPaso('wa_verificado')
-                    } catch {
-                      setError('No se pudo guardar tu rol. Intenta de nuevo.')
-                    } finally {
-                      setCargando(false)
-                    }
-                  }}
-                  style={{ display: 'flex', alignItems: 'center', gap: 14, padding: 16, borderRadius: 12, border: `1px solid ${color}66`, background: `${color}10`, cursor: cargando ? 'not-allowed' : 'pointer', textAlign: 'left', fontFamily: 'Montserrat, sans-serif', width: '100%', opacity: cargando ? 0.6 : 1 }}
-                >
-                  <span style={{ fontSize: 24, flexShrink: 0 }}>{emoji}</span>
-                  <div style={{ flex: 1 }}>
-                    <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--tw-text)', marginBottom: 2 }}>{title}</div>
-                    <div style={{ fontSize: 10, color: 'var(--tw-text-muted)' }}>{desc}</div>
-                  </div>
-                  <span style={{ padding: '2px 7px', borderRadius: 6, background: `${color}20`, border: `1px solid ${color}50`, fontSize: 8, fontWeight: 700, color, flexShrink: 0 }}>{badge}</span>
-                </button>
-              ))}
-            </div>
-          </div>
-        )}
+        {/* ── Selector de rol legado (unificado en seleccion_rol_registro vía useEffect) ── */}
+        {paso === 'wa_rol' && null}
 
         {/* ── Verifica tu correo ── */}
         {paso === 'wa_verificado' && (() => {
