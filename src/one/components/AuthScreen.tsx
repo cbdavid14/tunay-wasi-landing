@@ -186,7 +186,7 @@ const AuthScreen: React.FC<Props> = ({ mensajePrevia, pasoInicial = 'inicio', co
       const uid = cred.user.uid
       const idToken = await cred.user.getIdToken()
       const checkRes = await fetch(
-        `https://c8tluyt6x4.execute-api.us-east-1.amazonaws.com/wa/check-phone?telefono=${encodeURIComponent(telefonoRegistro.trim())}`,
+        `${import.meta.env.VITE_LAMBDA_WA_URL}/wa/check-phone?telefono=${encodeURIComponent(telefonoRegistro.trim())}`,
         { headers: { Authorization: `Bearer ${idToken}` } }
       ).catch(() => null)
       if (checkRes?.ok) {
@@ -212,7 +212,7 @@ const AuthScreen: React.FC<Props> = ({ mensajePrevia, pasoInicial = 'inicio', co
         updatedAt: serverTimestamp(),
       }, { merge: true })
       // Enviar el código al teléfono del usuario vía WhatsApp (fire-and-forget)
-      fetch('https://c8tluyt6x4.execute-api.us-east-1.amazonaws.com/wa/send-otp', {
+      fetch(`${import.meta.env.VITE_LAMBDA_WA_URL}/wa/send-otp`, {
         method: 'POST',
         headers: { Authorization: `Bearer ${idToken}` },
       }).catch(() => {})
@@ -370,7 +370,7 @@ const AuthScreen: React.FC<Props> = ({ mensajePrevia, pasoInicial = 'inicio', co
         }, 900)
       } else {
         // Producción: consultar proxy SUNAT en Lambda
-        fetch(`https://c8tluyt6x4.execute-api.us-east-1.amazonaws.com/wa/sunat/ruc?numero=${encodeURIComponent(valor)}`)
+        fetch(`${import.meta.env.VITE_LAMBDA_WA_URL}/wa/sunat/ruc?numero=${encodeURIComponent(valor)}`)
           .then(r => r.ok ? r.json() : Promise.reject(r.status))
           .then((data: { razonSocial?: string; activo?: boolean }) => {
             if (data.activo === false) { setRucEstado('err'); return }
@@ -1109,7 +1109,7 @@ const AuthScreen: React.FC<Props> = ({ mensajePrevia, pasoInicial = 'inicio', co
                 setError(null)
                 setCargando(true)
                 try {
-                  const res = await fetch('https://c8tluyt6x4.execute-api.us-east-1.amazonaws.com/wa/init-login', {
+                  const res = await fetch(`${import.meta.env.VITE_LAMBDA_WA_URL}/wa/init-login`, {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({ telefono: telefono.trim() }),
@@ -1161,7 +1161,7 @@ const AuthScreen: React.FC<Props> = ({ mensajePrevia, pasoInicial = 'inicio', co
                 try {
                   if (esLoginExistente) {
                     // Login flow: sin auth — el Lambda devuelve custom token
-                    const res = await fetch('https://c8tluyt6x4.execute-api.us-east-1.amazonaws.com/wa/verify-login', {
+                    const res = await fetch(`${import.meta.env.VITE_LAMBDA_WA_URL}/wa/verify-login`, {
                       method: 'POST',
                       headers: { 'Content-Type': 'application/json' },
                       body: JSON.stringify({ telefono: telefono.trim(), codigo: codigoIngresado.trim().toUpperCase() }),
@@ -1183,7 +1183,7 @@ const AuthScreen: React.FC<Props> = ({ mensajePrevia, pasoInicial = 'inicio', co
                     if (!uidRegistrado) return
                     const { auth } = await import('@/shared/firebase')
                     const idToken = await auth.currentUser?.getIdToken()
-                    const res = await fetch('https://c8tluyt6x4.execute-api.us-east-1.amazonaws.com/wa/verify-otp', {
+                    const res = await fetch(`${import.meta.env.VITE_LAMBDA_WA_URL}/wa/verify-otp`, {
                       method: 'POST',
                       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${idToken}` },
                       body: JSON.stringify({ codigo: codigoIngresado.trim().toUpperCase() }),
