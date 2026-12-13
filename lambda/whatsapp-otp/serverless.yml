@@ -50,6 +50,18 @@ functions:
       - httpApi:
           path: /wa/verify-otp
           method: post
+  initLogin:
+    handler: handler.initLogin
+    events:
+      - httpApi:
+          path: /wa/init-login
+          method: post
+  verifyLogin:
+    handler: handler.verifyLogin
+    events:
+      - httpApi:
+          path: /wa/verify-login
+          method: post
   checkPhone:
     handler: handler.checkPhone
     events:

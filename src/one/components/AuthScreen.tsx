@@ -1107,31 +1107,18 @@ const AuthScreen: React.FC<Props> = ({ mensajePrevia, pasoInicial = 'inicio', co
               onClick={async () => {
                 if (!telefono.trim()) { setError('Ingresa tu número de celular.'); return }
                 setError(null)
-                // AUTH-01 fix: buscar usuario existente por teléfono, escribir OTP en su doc real
-                // y setear uidRegistrado con su uid — el onSnapshot de wa_otp lo detecta.
                 setCargando(true)
                 try {
-                  const { db } = await import('@/shared/firebase')
-                  const { collection, query, where, getDocs, doc, updateDoc, serverTimestamp } = await import('firebase/firestore')
-                  const snap = await getDocs(query(collection(db, 'one_usuarios'), where('telefono', '==', telefono.trim())))
-                  if (snap.empty) {
+                  const res = await fetch('https://c8tluyt6x4.execute-api.us-east-1.amazonaws.com/wa/init-login', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ telefono: telefono.trim() }),
+                  })
+                  const data = await res.json()
+                  if (!data.found) {
                     setError('No encontramos una cuenta con ese número. ¿Quieres registrarte?')
                     return
                   }
-                  const docUsuario = snap.docs[0]
-                  const uidExistente = docUsuario.id
-                  const rolExistente = (docUsuario.data().rol ?? 'buyer_b2c') as RolONE
-                  const codigo = generarCodigoWa()
-                  setCodigoWa(codigo)
-                  await updateDoc(doc(db, 'one_usuarios', uidExistente), {
-                    codigoWa: codigo,
-                    codigoWaExpira: new Date(Date.now() + 3 * 60 * 1000),
-                    telefonoVerificado: false,
-                    updatedAt: serverTimestamp(),
-                  })
-                  setRolRegistro(rolExistente)
-                  guardarWaOtpPending(uidExistente, rolExistente, codigo)
-                  setUidRegistrado(uidExistente)
                   setEsLoginExistente(true)
                   marcarConfirmacionPendiente()
                   setPaso('wa_otp')
@@ -1169,24 +1156,46 @@ const AuthScreen: React.FC<Props> = ({ mensajePrevia, pasoInicial = 'inicio', co
               {/* Input código */}
               <form style={{ width: '100%' }} onSubmit={async e => {
                 e.preventDefault()
-                if (!uidRegistrado) return
                 setError('')
                 setCargando(true)
                 try {
-                  const { auth } = await import('@/shared/firebase')
-                  const idToken = await auth.currentUser?.getIdToken()
-                  const res = await fetch('https://c8tluyt6x4.execute-api.us-east-1.amazonaws.com/wa/verify-otp', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${idToken}` },
-                    body: JSON.stringify({ codigo: codigoIngresado.trim().toUpperCase() }),
-                  })
-                  const json = await res.json() as { ok: boolean; error?: string }
-                  if (json.ok) {
-                    // onSnapshot lo detecta y avanza a wa_verificado
-                  } else if (json.error === 'expirado') {
-                    setError('El código expiró. Vuelve atrás y genera uno nuevo.')
+                  if (esLoginExistente) {
+                    // Login flow: sin auth — el Lambda devuelve custom token
+                    const res = await fetch('https://c8tluyt6x4.execute-api.us-east-1.amazonaws.com/wa/verify-login', {
+                      method: 'POST',
+                      headers: { 'Content-Type': 'application/json' },
+                      body: JSON.stringify({ telefono: telefono.trim(), codigo: codigoIngresado.trim().toUpperCase() }),
+                    })
+                    const json = await res.json() as { ok: boolean; token?: string; rol?: string; error?: string }
+                    if (json.ok && json.token) {
+                      const { auth } = await import('@/shared/firebase')
+                      const { signInWithCustomToken } = await import('firebase/auth')
+                      await signInWithCustomToken(auth, json.token)
+                      if (json.rol) setRolRegistro(json.rol as RolONE)
+                      setPaso('wa_verificado')
+                    } else if (json.error === 'expirado') {
+                      setError('El código expiró. Vuelve atrás y genera uno nuevo.')
+                    } else {
+                      setError('Código incorrecto. Revisa el mensaje en tu WhatsApp.')
+                    }
                   } else {
-                    setError('Código incorrecto. Revisa el mensaje en tu WhatsApp.')
+                    // Registration flow: usuario ya autenticado anónimamente
+                    if (!uidRegistrado) return
+                    const { auth } = await import('@/shared/firebase')
+                    const idToken = await auth.currentUser?.getIdToken()
+                    const res = await fetch('https://c8tluyt6x4.execute-api.us-east-1.amazonaws.com/wa/verify-otp', {
+                      method: 'POST',
+                      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${idToken}` },
+                      body: JSON.stringify({ codigo: codigoIngresado.trim().toUpperCase() }),
+                    })
+                    const json = await res.json() as { ok: boolean; error?: string }
+                    if (json.ok) {
+                      // onSnapshot lo detecta y avanza a wa_verificado
+                    } else if (json.error === 'expirado') {
+                      setError('El código expiró. Vuelve atrás y genera uno nuevo.')
+                    } else {
+                      setError('Código incorrecto. Revisa el mensaje en tu WhatsApp.')
+                    }
                   }
                 } catch {
                   setError('No se pudo verificar. Intenta de nuevo.')

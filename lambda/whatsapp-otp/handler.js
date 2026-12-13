@@ -289,6 +289,106 @@ exports.verifyOtp = async (event) => {
   return { statusCode: 200, headers: { ...cors, 'Content-Type': 'application/json' }, body: JSON.stringify({ ok: true }) }
 }
 
+// ─── POST /wa/init-login ─────────────────────────────────────────────────────
+// Inicio del login por WA para usuarios ya registrados. Sin auth requerida.
+// Body: { telefono: "917959370" }
+// Responde: { found: true } | { found: false }
+
+exports.initLogin = async (event) => {
+  const cors = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'Content-Type' }
+
+  if (event.requestContext?.http?.method === 'OPTIONS')
+    return { statusCode: 200, headers: { ...cors, 'Access-Control-Allow-Methods': 'POST,OPTIONS' }, body: '' }
+
+  let body
+  try { body = JSON.parse(event.body || '{}') } catch { return { statusCode: 400, headers: cors, body: 'Bad Request' } }
+
+  const telefonoRaw = (body.telefono ?? '').replace(/\D/g, '')
+  if (!telefonoRaw) return { statusCode: 400, headers: cors, body: JSON.stringify({ error: 'falta telefono' }) }
+
+  const db = getDb()
+
+  const snap = await db.collection('one_usuarios')
+    .where('telefono', '==', telefonoRaw)
+    .limit(1)
+    .get()
+
+  if (snap.empty) {
+    return { statusCode: 200, headers: { ...cors, 'Content-Type': 'application/json' }, body: JSON.stringify({ found: false }) }
+  }
+
+  const userDoc = snap.docs[0]
+  const uid = userDoc.id
+  const codigo = 'CAFE-' + crypto.randomBytes(4).toString('hex').toUpperCase()
+  const expira = new Date(Date.now() + 3 * 60 * 1000)
+
+  await db.collection('one_usuarios').doc(uid).update({
+    codigoWa: codigo,
+    codigoWaExpira: expira,
+    telefonoVerificado: false,
+    updatedAt: admin.firestore.FieldValue.serverTimestamp(),
+  })
+
+  await enviarMensajeWa(telefonoRaw,
+    `Tu código de verificación TunayWasi es:\n\n*${codigo}*\n\nExpira en 3 minutos. No lo compartas.`)
+
+  return { statusCode: 200, headers: { ...cors, 'Content-Type': 'application/json' }, body: JSON.stringify({ found: true }) }
+}
+
+// ─── POST /wa/verify-login ───────────────────────────────────────────────────
+// Verifica el código del login y devuelve un custom Firebase token.
+// Sin auth requerida.
+// Body: { telefono: "917959370", codigo: "CAFE-XXXXXXXX" }
+// Responde: { ok: true, token: "...", rol: "buyer_b2c" } | { ok: false, error: "..." }
+
+exports.verifyLogin = async (event) => {
+  const cors = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'Content-Type' }
+
+  if (event.requestContext?.http?.method === 'OPTIONS')
+    return { statusCode: 200, headers: { ...cors, 'Access-Control-Allow-Methods': 'POST,OPTIONS' }, body: '' }
+
+  let body
+  try { body = JSON.parse(event.body || '{}') } catch { return { statusCode: 400, headers: cors, body: 'Bad Request' } }
+
+  const telefonoRaw = (body.telefono ?? '').replace(/\D/g, '')
+  const codigo = body.codigo ?? ''
+  if (!telefonoRaw || !codigo) return { statusCode: 400, headers: cors, body: JSON.stringify({ error: 'faltan campos' }) }
+
+  const db = getDb()
+
+  const snap = await db.collection('one_usuarios')
+    .where('telefono', '==', telefonoRaw)
+    .limit(1)
+    .get()
+
+  if (snap.empty)
+    return { statusCode: 200, headers: { ...cors, 'Content-Type': 'application/json' }, body: JSON.stringify({ ok: false, error: 'no_encontrado' }) }
+
+  const userDoc = snap.docs[0]
+  const uid = userDoc.id
+  const data = userDoc.data()
+
+  if (data.codigoWa !== codigo)
+    return { statusCode: 200, headers: { ...cors, 'Content-Type': 'application/json' }, body: JSON.stringify({ ok: false, error: 'codigo_incorrecto' }) }
+
+  const expira = data.codigoWaExpira?.toDate?.()
+  if (!expira || new Date() > expira)
+    return { statusCode: 200, headers: { ...cors, 'Content-Type': 'application/json' }, body: JSON.stringify({ ok: false, error: 'expirado' }) }
+
+  await db.collection('one_usuarios').doc(uid).update({
+    codigoWa: admin.firestore.FieldValue.delete(),
+    codigoWaExpira: admin.firestore.FieldValue.delete(),
+    codigoWaError: admin.firestore.FieldValue.delete(),
+    updatedAt: admin.firestore.FieldValue.serverTimestamp(),
+  })
+
+  const customToken = await admin.auth(firebaseApp).createCustomToken(uid)
+  const rol = data.rol ?? 'buyer_b2c'
+
+  console.log('[verifyLogin] Login OK para uid:', uid, 'rol:', rol)
+  return { statusCode: 200, headers: { ...cors, 'Content-Type': 'application/json' }, body: JSON.stringify({ ok: true, token: customToken, rol }) }
+}
+
 // ─── GET /wa/check-phone ──────────────────────────────────────────────────────
 // Verifica si un número de teléfono ya está asociado a una cuenta verificada.
 // Requiere Authorization: Bearer <firebase-id-token>
