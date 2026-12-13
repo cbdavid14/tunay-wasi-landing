@@ -1,6 +1,7 @@
 // TunayWasi ONE — operaciones Firestore
 // Noviembre 2026 — alineado al esquema Android
 import { esCciValido, normalizarCci } from './documentos'
+import { calcularFechaPagoB2C, calcularFechaPagoB2B } from './pagos'
 import {
   collection,
   doc,
@@ -486,6 +487,12 @@ async function crearPagoCaficultor(pedido: PedidoONE): Promise<void> {
   const caf = cafSnap.data() as UsuarioONE | undefined
   const cuentaDestino = caf?.caficultor?.cci ?? ''   // ESC-06: siempre el CCI del caficultor
   const tipoRegistroCaficultor = caf?.caficultor?.tipoRegistroCaficultor
+  // Plan de pagos: calcular fecha estimada (confirmación = ahora; Yape/transferencia = recepción inmediata)
+  const ahora = new Date()
+  const esB2B = pedido.items?.some(i => i.tipoCafe === 'verde' || i.tipoCafe === 'verde_grano' || i.tipoCafe === 'cafe_verde') ?? false
+  const fechaPagoEstimada = esB2B
+    ? calcularFechaPagoB2B(ahora, ahora, ahora).tPago
+    : calcularFechaPagoB2C(ahora, ahora).tPago
   await addDoc(collection(db, ONE_COLLECTIONS.PAGOS_CAFICULTOR), {
     caficultorId,
     pedidoId: pedido.id,
@@ -495,6 +502,8 @@ async function crearPagoCaficultor(pedido: PedidoONE): Promise<void> {
     montoNetoCents: pedido.totalCents,  // COM-03: 0% comisión en fase beta
     estado: 'RETENIDO',
     cuentaDestino,
+    tipoPago: esB2B ? 'B2B' : 'B2C',
+    fechaPagoEstimada: fechaPagoEstimada.toISOString(),
     ...(tipoRegistroCaficultor ? { tipoRegistroCaficultor } : {}),
     createdAt: new Date().toISOString(),
   })
@@ -616,6 +625,21 @@ export async function confirmarRecepcion(pedidoId: string, enviosCaficultorIds?:
     updates[`enviosCaficultor.${cafId}.logisticaStatus`] = 'entregado'
   }
   await updateDoc(doc(db, ONE_COLLECTIONS.PEDIDOS, pedidoId), updates)
+  // Plan de pagos (ESC-05): actualizar fechaPagoPrometida con T_conf real
+  const pedidoSnap = await getDoc(doc(db, ONE_COLLECTIONS.PEDIDOS, pedidoId))
+  if (pedidoSnap.exists()) {
+    const pedido = pedidoSnap.data() as PedidoONE
+    const esB2B = pedido.items?.some(i => i.tipoCafe === 'verde' || i.tipoCafe === 'verde_grano' || i.tipoCafe === 'cafe_verde') ?? false
+    const ahora = new Date()
+    // T_culqi: para Yape/transferencia ya estaba en la cuenta al verificar; usamos createdAt del pedido
+    const tCulqi = pedido.createdAt ? new Date(pedido.createdAt as string) : ahora
+    const { tPago } = esB2B
+      ? calcularFechaPagoB2B(ahora, ahora, tCulqi)
+      : calcularFechaPagoB2C(ahora, tCulqi)
+    // Actualizar el doc de pago del caficultor con la fecha prometida definitiva
+    const pagosSnap = await getDocs(query(collection(db, ONE_COLLECTIONS.PAGOS_CAFICULTOR), where('pedidoId', '==', pedidoId)))
+    await Promise.all(pagosSnap.docs.map(d => updateDoc(d.ref, { fechaPagoPrometida: tPago.toISOString() })))
+  }
 }
 
 export async function confirmarRecepcionCaficultor(

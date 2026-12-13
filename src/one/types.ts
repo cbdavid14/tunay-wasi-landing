@@ -123,6 +123,7 @@ export interface ItemPedidoONE {
   qty: number                     // Número de unidades de la presentación
   unitCents: number               // Precio unitario en centavos
   subtotalCents: number
+  tipoCafe?: TipoCafeONE          // Denormalizado del producto — 'verde' detecta B2B para plan de pagos
   menuId?: string                 // FK → one_menus (si viene de "Reponer menú")
 }
 
@@ -199,6 +200,9 @@ export interface PedidoONE {
   calificacionId?: string
 
   esKitProveedor: boolean
+
+  // Escrow (ESC-04): estado financiero de la custodia de fondos
+  escrowStatus?: 'HELD' | 'RELEASED' | 'REFUNDED' | 'DISPUTED'
 
   // Cancelación (US-447): solo desde PAID, antes de despacho
   cancelado?: boolean
@@ -666,6 +670,7 @@ export interface PagoCaficultorONE {
   pedidoId: string
   pedidoRef: string                  // e.g. "ONE-2026-0042"
   negocioNombre: string
+  caficultorNombre?: string
   montoBrutoCents: number            // Total del pedido
   montoNetoCents: number             // Después de comisión TW (fase 1 = mismo)
   estado: EstadoPagoCaficultor
@@ -674,6 +679,10 @@ export interface PagoCaficultorONE {
   liberadoPor?: string               // UID del admin que liberó
   liberadoAt?: string                // ISO
   motivo?: string                    // Si está retenido: motivo
+  // Plan de pagos (Regla de los Dos Candados + Regla del Calendario)
+  tipoPago?: 'B2C' | 'B2B'
+  fechaPagoEstimada?: string         // ISO — estimada al verificar voucher
+  fechaPagoPrometida?: string        // ISO — definitiva al confirmar recepción
   createdAt: string
 }
 
