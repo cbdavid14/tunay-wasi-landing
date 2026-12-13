@@ -1102,7 +1102,7 @@ const AuthScreen: React.FC<Props> = ({ mensajePrevia, pasoInicial = 'inicio', co
               <div style={{ display: 'flex', alignItems: 'center', gap: 5, padding: '11px 12px', borderRadius: 8, border: '1px solid var(--tw-border)', background: 'var(--tw-card)', fontSize: 13, fontWeight: 600, color: 'var(--tw-text)', whiteSpace: 'nowrap', flexShrink: 0, fontFamily: 'Montserrat, sans-serif' }}>🇵🇪 +51</div>
               <input type="tel" placeholder="987 654 321" maxLength={9} value={telefono} onChange={e => setTelefono(e.target.value)} autoComplete="tel" inputMode="numeric" style={{ ...inputStyle, flex: 1, marginBottom: 0, letterSpacing: '0.05em' }} />
             </div>
-            <div style={{ fontSize: 10, color: 'var(--tw-text-muted)', marginBottom: 20 }}>9 dígitos · el mismo que registraste</div>
+            <div style={{ fontSize: 10, color: 'var(--tw-text-muted)', marginBottom: 20 }}>9 dígitos · recibirás un código por WhatsApp</div>
             <button
               onClick={async () => {
                 if (!telefono.trim()) { setError('Ingresa tu número de celular.'); return }
@@ -1115,8 +1115,8 @@ const AuthScreen: React.FC<Props> = ({ mensajePrevia, pasoInicial = 'inicio', co
                     body: JSON.stringify({ telefono: telefono.trim() }),
                   })
                   const data = await res.json()
-                  if (!data.found) {
-                    setError('No encontramos una cuenta con ese número. ¿Quieres registrarte?')
+                  if (!data.ok) {
+                    setError('No se pudo iniciar la verificación. Intenta de nuevo.')
                     return
                   }
                   setEsLoginExistente(true)

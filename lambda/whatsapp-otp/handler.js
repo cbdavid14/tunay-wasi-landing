@@ -313,12 +313,23 @@ exports.initLogin = async (event) => {
     .limit(1)
     .get()
 
+  let uid
   if (snap.empty) {
-    return { statusCode: 200, headers: { ...cors, 'Content-Type': 'application/json' }, body: JSON.stringify({ found: false }) }
+    // Número nuevo — crear doc mínimo
+    const newRef = db.collection('one_usuarios').doc()
+    uid = newRef.id
+    await newRef.set({
+      uid,
+      telefono: telefonoRaw,
+      rol: 'buyer_b2c',
+      telefonoVerificado: false,
+      creadoEn: admin.firestore.FieldValue.serverTimestamp(),
+      updatedAt: admin.firestore.FieldValue.serverTimestamp(),
+    })
+  } else {
+    uid = snap.docs[0].id
   }
 
-  const userDoc = snap.docs[0]
-  const uid = userDoc.id
   const codigo = 'CAFE-' + crypto.randomBytes(4).toString('hex').toUpperCase()
   const expira = new Date(Date.now() + 3 * 60 * 1000)
 
@@ -332,7 +343,7 @@ exports.initLogin = async (event) => {
   await enviarMensajeWa(telefonoRaw,
     `Tu código de verificación TunayWasi es:\n\n*${codigo}*\n\nExpira en 3 minutos. No lo compartas.`)
 
-  return { statusCode: 200, headers: { ...cors, 'Content-Type': 'application/json' }, body: JSON.stringify({ found: true }) }
+  return { statusCode: 200, headers: { ...cors, 'Content-Type': 'application/json' }, body: JSON.stringify({ ok: true }) }
 }
 
 // ─── POST /wa/verify-login ───────────────────────────────────────────────────
