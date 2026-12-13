@@ -200,6 +200,95 @@ exports.waCallback = async (event) => {
   return { statusCode: 200, body: 'OK' }
 }
 
+// ─── POST /wa/send-otp ───────────────────────────────────────────────────────
+// Lee el código guardado en Firestore y lo envía al teléfono del usuario por WA.
+// Requiere Authorization: Bearer <firebase-id-token>
+
+exports.sendOtp = async (event) => {
+  const cors = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'Authorization,Content-Type' }
+
+  const authHeader = event.headers?.authorization ?? event.headers?.Authorization ?? ''
+  const idToken = authHeader.replace(/^Bearer\s+/i, '')
+  if (!idToken) return { statusCode: 401, headers: cors, body: 'Unauthorized' }
+
+  const db = getDb()
+  let uid
+  try {
+    const decoded = await admin.auth(firebaseApp).verifyIdToken(idToken)
+    uid = decoded.uid
+  } catch {
+    return { statusCode: 401, headers: cors, body: 'Token inválido' }
+  }
+
+  const userDoc = await db.collection('one_usuarios').doc(uid).get()
+  if (!userDoc.exists) return { statusCode: 404, headers: cors, body: 'Usuario no encontrado' }
+
+  const { telefono, codigoWa, codigoWaExpira } = userDoc.data()
+  if (!codigoWa || !telefono) return { statusCode: 400, headers: cors, body: 'Código o teléfono no disponible' }
+
+  const expira = codigoWaExpira?.toDate?.()
+  if (expira && new Date() > expira) return { statusCode: 400, headers: cors, body: JSON.stringify({ error: 'expirado' }) }
+
+  const para = telefono.replace(/\D/g, '')
+  await enviarMensajeWa(para,
+    `Tu código de verificación TunayWasi es:\n\n*${codigoWa}*\n\nExpira en 3 minutos. No lo compartas.`)
+
+  return { statusCode: 200, headers: { ...cors, 'Content-Type': 'application/json' }, body: JSON.stringify({ ok: true }) }
+}
+
+// ─── POST /wa/verify-otp ─────────────────────────────────────────────────────
+// Verifica el código ingresado por el usuario en la app.
+// Requiere Authorization: Bearer <firebase-id-token>
+// Body: { codigo: "CAFE-XXXXXXXX" }
+
+exports.verifyOtp = async (event) => {
+  const cors = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'Authorization,Content-Type' }
+
+  const authHeader = event.headers?.authorization ?? event.headers?.Authorization ?? ''
+  const idToken = authHeader.replace(/^Bearer\s+/i, '')
+  if (!idToken) return { statusCode: 401, headers: cors, body: 'Unauthorized' }
+
+  const db = getDb()
+  let uid
+  try {
+    const decoded = await admin.auth(firebaseApp).verifyIdToken(idToken)
+    uid = decoded.uid
+  } catch {
+    return { statusCode: 401, headers: cors, body: 'Token inválido' }
+  }
+
+  let body
+  try { body = JSON.parse(event.body || '{}') } catch { return { statusCode: 400, headers: cors, body: 'Bad Request' } }
+
+  const { codigo } = body
+  if (!codigo) return { statusCode: 400, headers: cors, body: JSON.stringify({ error: 'falta codigo' }) }
+
+  const ref = db.collection('one_usuarios').doc(uid)
+  const userDoc = await ref.get()
+  if (!userDoc.exists) return { statusCode: 404, headers: cors, body: 'Usuario no encontrado' }
+
+  const data = userDoc.data()
+
+  if (data.telefonoVerificado) return { statusCode: 200, headers: { ...cors, 'Content-Type': 'application/json' }, body: JSON.stringify({ ok: true }) }
+
+  if (data.codigoWa !== codigo)
+    return { statusCode: 200, headers: { ...cors, 'Content-Type': 'application/json' }, body: JSON.stringify({ ok: false, error: 'codigo_incorrecto' }) }
+
+  const expira = data.codigoWaExpira?.toDate?.()
+  if (!expira || new Date() > expira)
+    return { statusCode: 200, headers: { ...cors, 'Content-Type': 'application/json' }, body: JSON.stringify({ ok: false, error: 'expirado' }) }
+
+  await ref.update({
+    telefonoVerificado: true,
+    codigoWa:       admin.firestore.FieldValue.delete(),
+    codigoWaExpira: admin.firestore.FieldValue.delete(),
+    codigoWaError:  admin.firestore.FieldValue.delete(),
+  })
+
+  console.log('[verifyOtp] Teléfono verificado para uid:', uid)
+  return { statusCode: 200, headers: { ...cors, 'Content-Type': 'application/json' }, body: JSON.stringify({ ok: true }) }
+}
+
 // ─── GET /wa/check-phone ──────────────────────────────────────────────────────
 // Verifica si un número de teléfono ya está asociado a una cuenta verificada.
 // Requiere Authorization: Bearer <firebase-id-token>

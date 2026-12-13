@@ -38,6 +38,18 @@ functions:
       - httpApi:
           path: /wa/callback
           method: post
+  sendOtp:
+    handler: handler.sendOtp
+    events:
+      - httpApi:
+          path: /wa/send-otp
+          method: post
+  verifyOtp:
+    handler: handler.verifyOtp
+    events:
+      - httpApi:
+          path: /wa/verify-otp
+          method: post
   checkPhone:
     handler: handler.checkPhone
     events:

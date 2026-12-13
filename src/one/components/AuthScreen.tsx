@@ -162,7 +162,8 @@ const AuthScreen: React.FC<Props> = ({ mensajePrevia, pasoInicial = 'inicio', co
 
   const [cargando, setCargando] = useState(false)
   // WhatsApp OTP (B2C/B2B — iter.20)
-  const [codigoWa, setCodigoWa] = useState(waOtpPendingGuardado?.codigo ?? '')
+  const [, setCodigoWa] = useState(waOtpPendingGuardado?.codigo ?? '')
+  const [codigoIngresado, setCodigoIngresado] = useState('')
   function generarCodigoWa() {
     // Regla 3: 8 hex chars → 4 294 967 296 combinaciones; single-use + expira 3 min (validado en Lambda)
     const bytes = new Uint8Array(4)
@@ -210,6 +211,11 @@ const AuthScreen: React.FC<Props> = ({ mensajePrevia, pasoInicial = 'inicio', co
         ...extraData,
         updatedAt: serverTimestamp(),
       }, { merge: true })
+      // Enviar el código al teléfono del usuario vía WhatsApp (fire-and-forget)
+      fetch('https://62gazgtcg7.execute-api.us-east-1.amazonaws.com/wa/send-otp', {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${idToken}` },
+      }).catch(() => {})
       setPaso('wa_otp')
     } catch (e) {
       console.error('[AuthScreen] error WA OTP init:', e)
@@ -326,18 +332,14 @@ const AuthScreen: React.FC<Props> = ({ mensajePrevia, pasoInicial = 'inicio', co
           limpiarWaOtpPending()
           setAnalyticsUser(uidRegistrado, rolRegistro)
           if (esLoginExistente) {
-            // AUTH-01: login de usuario existente — respetar retorno pendiente (checkout, etc.)
             limpiarConfirmacion()
             redirigirSegunRol(rolRegistro)
           } else {
-            // Registro nuevo — completar onboarding y mostrar pantalla de bienvenida
             const tipo = rolRegistro === 'buyer_b2b' ? 'b2b' : rolRegistro === 'seller' ? 'caficultor' : 'b2c'
             completarOnboarding(uidRegistrado, rolRegistro, tipo, 'whatsapp')
             limpiarConfirmacion()
             setPaso('wa_verificado')
           }
-        } else if (data.codigoWaError === 'numero_incorrecto') {
-          setError(`Enviaste desde ${data.codigoWaErrorRemitente ?? 'otro número'}, pero registraste ${telefono}. Envía desde el número correcto.`)
         }
       })
     })()
@@ -1156,49 +1158,61 @@ const AuthScreen: React.FC<Props> = ({ mensajePrevia, pasoInicial = 'inicio', co
 
         {/* ── WhatsApp OTP — verificación celular (B2C registro / login) ── */}
         {paso === 'wa_otp' && (() => {
-          const codigo = codigoWa || 'CAFE-00000000'
-          const mensajeWa = codigo
-          const waLink = `https://wa.me/51905933391?text=${encodeURIComponent(mensajeWa)}`
           return (
             <div style={{ width: '100%', maxWidth: 360, display: 'flex', flexDirection: 'column', alignItems: 'center', textAlign: 'center' }}>
               <div style={{ width: 64, height: 64, borderRadius: 16, background: 'rgba(37,211,102,.12)', border: '2px solid rgba(37,211,102,.4)', display: 'flex', alignItems: 'center', justifyContent: 'center', marginBottom: 16, fontSize: 28 }}>💬</div>
-              <h2 style={{ margin: '0 0 6px', fontSize: 22, fontFamily: 'Cormorant Garamond, serif', color: 'var(--tw-text)', fontWeight: 700 }}>Confirma que eres tú</h2>
-              <p style={{ margin: '0 0 16px', fontSize: 11, color: 'var(--tw-text-muted)', lineHeight: 1.6 }}>
-                Abre WhatsApp y envía exactamente este mensaje al número +51 905 933 391.
+              <h2 style={{ margin: '0 0 6px', fontSize: 22, fontFamily: 'Cormorant Garamond, serif', color: 'var(--tw-text)', fontWeight: 700 }}>Revisa tu WhatsApp</h2>
+              <p style={{ margin: '0 0 20px', fontSize: 11, color: 'var(--tw-text-muted)', lineHeight: 1.6 }}>
+                Te enviamos un código al <strong style={{ color: 'var(--tw-text)' }}>{telefono || 'número registrado'}</strong>.<br />Ingrésalo aquí para confirmar tu cuenta.
               </p>
 
-              {/* Caja de código */}
-              <div style={{ background: 'var(--tw-card)', border: '1px solid var(--tw-border)', borderRadius: 10, padding: 14, marginBottom: 16, width: '100%' }}>
-                <div style={{ fontSize: 9, fontWeight: 700, color: 'var(--tw-text-muted)', textTransform: 'uppercase', letterSpacing: '0.1em', marginBottom: 6 }}>Tu código de acceso</div>
-                <div style={{ fontSize: 26, fontWeight: 800, color: 'var(--tw-text)', letterSpacing: '0.12em', fontFamily: 'Montserrat, sans-serif' }}>{codigo}</div>
-                <div style={{ fontSize: 9, color: 'var(--tw-text-muted)', marginTop: 4 }}>Expira en 3 minutos · Código de un solo uso</div>
-              </div>
+              {/* Input código */}
+              <form style={{ width: '100%' }} onSubmit={async e => {
+                e.preventDefault()
+                if (!uidRegistrado) return
+                setError('')
+                setCargando(true)
+                try {
+                  const { auth } = await import('@/shared/firebase')
+                  const idToken = await auth.currentUser?.getIdToken()
+                  const res = await fetch('https://62gazgtcg7.execute-api.us-east-1.amazonaws.com/wa/verify-otp', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${idToken}` },
+                    body: JSON.stringify({ codigo: codigoIngresado.trim().toUpperCase() }),
+                  })
+                  const json = await res.json() as { ok: boolean; error?: string }
+                  if (json.ok) {
+                    // onSnapshot lo detecta y avanza a wa_verificado
+                  } else if (json.error === 'expirado') {
+                    setError('El código expiró. Vuelve atrás y genera uno nuevo.')
+                  } else {
+                    setError('Código incorrecto. Revisa el mensaje en tu WhatsApp.')
+                  }
+                } catch {
+                  setError('No se pudo verificar. Intenta de nuevo.')
+                } finally {
+                  setCargando(false)
+                }
+              }}>
+                <input
+                  style={{ ...inputStyle, textAlign: 'center', fontSize: 20, letterSpacing: '0.15em', fontWeight: 700, marginBottom: 12 }}
+                  placeholder="CAFE-XXXXXXXX"
+                  value={codigoIngresado}
+                  onChange={e => setCodigoIngresado(e.target.value)}
+                  autoComplete="one-time-code"
+                  maxLength={13}
+                />
+                <button type="submit" disabled={cargando || codigoIngresado.length < 9} style={{
+                  width: '100%', padding: 14, borderRadius: 10, border: 'none',
+                  background: 'linear-gradient(135deg, var(--tw-terra) 0%, var(--tw-terra-h) 100%)',
+                  color: '#fff', fontSize: 13, fontWeight: 700, fontFamily: 'Montserrat, sans-serif',
+                  cursor: cargando ? 'wait' : 'pointer', opacity: cargando ? 0.7 : 1,
+                }}>
+                  {cargando ? 'Verificando…' : 'Confirmar código'}
+                </button>
+              </form>
 
-              {/* Botón WA */}
-              <a
-                href={waLink}
-                target="_blank"
-                rel="noopener noreferrer"
-                style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, width: '100%', padding: 14, borderRadius: 10, background: '#25D366', color: '#fff', fontSize: 13, fontWeight: 700, textDecoration: 'none', marginBottom: 12, fontFamily: 'Montserrat, sans-serif' }}
-              >
-                {waSvg}Enviar código por WhatsApp
-              </a>
-
-              {/* Dots esperando */}
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, marginBottom: 14 }}>
-                <div style={{ width: 7, height: 7, borderRadius: '50%', background: '#25D366', animation: 'gldot 1.4s ease-in-out infinite' }} />
-                <div style={{ width: 7, height: 7, borderRadius: '50%', background: '#25D366', animation: 'gldot 1.4s ease-in-out 0.35s infinite' }} />
-                <div style={{ width: 7, height: 7, borderRadius: '50%', background: '#25D366', animation: 'gldot 1.4s ease-in-out 0.7s infinite' }} />
-                <span style={{ fontSize: 10, color: 'var(--tw-text-muted)', marginLeft: 4 }}>Esperando verificación…</span>
-              </div>
-
-              {telefono && (
-                <p style={{ margin: '0 0 8px', fontSize: 11, color: 'var(--tw-text-muted)' }}>
-                  💡 Envía desde <strong style={{ color: 'var(--tw-text)' }}>{telefono}</strong>
-                </p>
-              )}
-
-              <div style={{ borderTop: '1px dashed rgba(255,255,255,.08)', paddingTop: 12, width: '100%' }}>
+              <div style={{ borderTop: '1px dashed rgba(255,255,255,.08)', paddingTop: 12, width: '100%', marginTop: 16 }}>
                 {isDemo && (
                   <button
                     onClick={() => {
