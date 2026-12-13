@@ -1,5 +1,7 @@
 import React, { useState, useEffect } from 'react'
 import { navigate } from '@/router'
+import { collection, addDoc, serverTimestamp } from 'firebase/firestore'
+import { db } from '@/shared/firebase'
 
 // Paleta editorial dark-forest — misma que LandingEmprendedor (B2C)
 const CSS_B2B_GLOBAL = `
@@ -188,25 +190,42 @@ const HeroForm: React.FC<{ onActivar?: () => void }> = () => {
   const [nombre, setNombre] = useState('')
   const [empresa, setEmpresa] = useState('')
   const [email, setEmail] = useState('')
+  const [volumen, setVolumen] = useState('')
+  const [etapa, setEtapa] = useState('')
   const [enviado, setEnviado] = useState(false)
   const [loading, setLoading] = useState(false)
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
-    if (!nombre || !empresa || !email) return
+    if (!nombre || !empresa || !email || !volumen || !etapa) return
     setLoading(true)
+
+    const payload = { nombre, empresa, email, volumenMensual: volumen, etapa, segmento: 'b2b', canal: 'web' }
+
+    // Persistir en Firestore antes de llamar a tunaywasi-ai
+    try {
+      await addDoc(collection(db, 'one_leads'), {
+        ...payload,
+        createdAt: serverTimestamp(),
+        n8nStatus: 'pending',
+      })
+    } catch (err) {
+      console.warn('[LandingB2B] Firestore write failed:', err)
+    }
+
+    // Fire-and-forget a tunaywasi-ai → n8n
     try {
       await fetch(`${import.meta.env.VITE_AI_URL || 'http://localhost:3001'}/api/leads`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ nombre, empresa, email, segmento: 'b2b', canal: 'web' }),
+        body: JSON.stringify(payload),
       })
-      setEnviado(true)
     } catch {
-      setEnviado(true)
-    } finally {
-      setLoading(false)
+      // tunaywasi-ai falló pero el lead ya está en Firestore
     }
+
+    setEnviado(true)
+    setLoading(false)
   }
 
   const inputStyle: React.CSSProperties = {
@@ -252,6 +271,29 @@ const HeroForm: React.FC<{ onActivar?: () => void }> = () => {
               onFocus={e => (e.currentTarget.style.borderColor = 'var(--tw-terra)')}
               onBlur={e => (e.currentTarget.style.borderColor = 'var(--tw-border-dark)')}
             />
+            <select
+              style={{ ...inputStyle, appearance: 'none', cursor: 'pointer' }}
+              value={volumen} onChange={e => setVolumen(e.target.value)} required
+              onFocus={e => (e.currentTarget.style.borderColor = 'var(--tw-terra)')}
+              onBlur={e => (e.currentTarget.style.borderColor = 'var(--tw-border-dark)')}
+            >
+              <option value="" disabled>¿Cuánto café necesitas al mes?</option>
+              <option value="menos-10kg">Menos de 10 kg</option>
+              <option value="10-50kg">10 – 50 kg</option>
+              <option value="50-200kg">50 – 200 kg</option>
+              <option value="mas-200kg">Más de 200 kg</option>
+            </select>
+            <select
+              style={{ ...inputStyle, appearance: 'none', cursor: 'pointer' }}
+              value={etapa} onChange={e => setEtapa(e.target.value)} required
+              onFocus={e => (e.currentTarget.style.borderColor = 'var(--tw-terra)')}
+              onBlur={e => (e.currentTarget.style.borderColor = 'var(--tw-border-dark)')}
+            >
+              <option value="" disabled>¿En qué etapa estás?</option>
+              <option value="explorando">Explorando opciones</option>
+              <option value="comparando">Comparando proveedores</option>
+              <option value="listo-cotizar">Listo para cotizar esta semana</option>
+            </select>
             <button type="submit" disabled={loading} style={{
               width: '100%', padding: '14px',
               borderRadius: 999, border: '1px solid #f4ece122',
@@ -339,7 +381,7 @@ const Hero: React.FC<{ onActivar: () => void }> = ({ onActivar }) => (
         }}>
           Café peruano<br />
           <span style={{ fontStyle: 'italic', fontWeight: 500, color: 'var(--tw-terra)' }}>con trazabilidad real.</span><br />
-          <span style={{ fontStyle: 'italic', fontWeight: 500, color: 'var(--tw-sage)', fontSize: '0.75em' }}>Probalo antes de comprometerte.</span>
+          <span style={{ fontStyle: 'italic', fontWeight: 500, color: 'var(--tw-sage)', fontSize: '0.75em' }}>Pruébalo antes de comprometerte.</span>
         </h1>
 
         <p style={{
@@ -493,6 +535,7 @@ const SeccionBeneficios: React.FC = () => (
           { color: 'var(--tw-terra)', titulo: '0% de comisión — beta', texto: 'Los primeros 50 negocios en activar cuenta B2B mantienen la tarifa beta por 12 meses. Después: 5% sobre el valor neto + IGV. Cualquier cambio se comunica con 30 días de anticipación.' },
           { color: 'var(--tw-sage)', titulo: 'Muestra previa coordinada', texto: 'Pide muestra del lote antes de cerrar el volumen completo. Evalúa el perfil en taza antes de comprometerte con un volumen mayor.' },
           { color: '#c4b297', titulo: 'Información y documentación del lote', texto: 'Información proporcionada por el productor y revisada por TunayWasi. La revisión documental no constituye una certificación de calidad.' },
+          { color: 'var(--tw-sage)', titulo: 'Pago retenido hasta la conformidad', texto: 'El pago queda en escrow hasta que confirmas la entrega — o pasan 7 días del despacho. El productor despacha con el pago ya asegurado; tú recibes con la certeza de que puedes reclamar si algo no corresponde.' },
         ].map(({ color, titulo, texto }, i) => (
           <div key={titulo} style={{
             background: 'linear-gradient(180deg, var(--tw-card) 0%, var(--tw-bg) 100%)',
@@ -539,6 +582,7 @@ const SeccionProductores: React.FC = () => (
             { icono: '🗺️', texto: 'Lotes de Cajamarca, Junín, San Martín, Amazonas y más' },
             { icono: '📋', texto: 'Fichas de lote con proceso, variedad, altitud y humedad' },
             { icono: '🤝', texto: 'Chat directo con el productor al hacer tu pedido' },
+            { icono: '⭐', texto: 'Geisha Honey · 88 SCA · Finca Bello Horizonte · comprada por HELEN COFFEE' },
           ].map(({ icono, texto }) => (
             <div key={texto} style={{ display: 'flex', gap: 12, alignItems: 'flex-start' }}>
               <span style={{ fontSize: 18, flexShrink: 0 }}>{icono}</span>
@@ -783,6 +827,18 @@ const SeccionCTA: React.FC<{ onActivar: () => void }> = ({ onActivar }) => (
       <p style={{ marginTop: 20, fontFamily: 'JetBrains Mono, monospace', fontSize: 10, letterSpacing: '0.18em', textTransform: 'uppercase', color: 'var(--tw-text-faint)' }}>
         Sin contrato · Sin membresía · RUC requerido
       </p>
+      <div style={{ marginTop: 28, maxWidth: 420, margin: '28px auto 0' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 8 }}>
+          <span style={{ fontFamily: 'Montserrat, sans-serif', fontSize: 11, color: 'var(--tw-text-muted)' }}>Tarifa beta 0% — primeros 50 accesos</span>
+          <span style={{ fontFamily: 'JetBrains Mono, monospace', fontSize: 11, color: 'var(--tw-terra)', fontWeight: 700 }}>8 de 50</span>
+        </div>
+        <div style={{ height: 6, background: 'var(--tw-border)', borderRadius: 999, overflow: 'hidden' }}>
+          <div style={{ height: '100%', width: '16%', background: 'linear-gradient(90deg, var(--tw-terra) 0%, #e08060 100%)', borderRadius: 999 }} />
+        </div>
+        <p style={{ fontFamily: 'Montserrat, sans-serif', fontSize: 10, color: 'var(--tw-text-faint)', margin: '8px 0 0', textAlign: 'center' }}>
+          Quedan 42 cupos con comisión 0% · Después de la beta: 5% sobre el valor neto
+        </p>
+      </div>
     </div>
   </section>
 )

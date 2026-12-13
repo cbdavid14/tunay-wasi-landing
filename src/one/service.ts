@@ -299,6 +299,31 @@ export async function createPedido(input: CreatePedidoInput): Promise<string> {
     }
   })
 
+  // Notificar al caficultor (best-effort)
+  const _channelsUrl = import.meta.env.VITE_AI_URL ?? 'https://channels.tunaywasi.com'
+  if (input.caficultorId) {
+    getDoc(doc(db, ONE_COLLECTIONS.USUARIOS, input.caficultorId)).then(snap => {
+      if (!snap.exists()) return
+      const caficultor = snap.data() as UsuarioONE
+      if (!caficultor.email) return
+      const totalCents = input.items.reduce((a, i) => a + i.unitCents * i.qty, 0) + (input.deliveryCentsOverride ?? 0)
+      fetch(`${_channelsUrl}/api/v1/email/send`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          template: 'nuevo_pedido_caficultor',
+          to: caficultor.email,
+          data: {
+            caficultorNombre: caficultor.nombre,
+            pedidoId,
+            negocioNombre: input.negocioNombre,
+            items: input.items.map(i => `${i.productoNombre} × ${i.qty}`).join(', '),
+            totalCents: String(totalCents),
+          },
+        }),
+      }).catch(() => {})
+    }).catch(() => {})
+  }
+
   return pedidoId
 }
 
@@ -484,6 +509,22 @@ export async function verificarPago(pedidoId: string): Promise<void> {
   if (pedidoSnap.exists()) {
     await crearPagoCaficultor({ id: pedidoId, ...pedidoSnap.data() } as PedidoONE)
   }
+  // Notificar al comprador (best-effort)
+  if (pedidoSnap.exists()) {
+    const pedido = pedidoSnap.data() as PedidoONE
+    const _ch = import.meta.env.VITE_AI_URL ?? 'https://channels.tunaywasi.com'
+    const caficultorNombre = pedido.items?.[0]?.caficultorNombre ?? ''
+    fetch(`${_ch}/api/v1/email/send`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ template: 'pago_verificado', to: pedido.negocioEmail, data: { compradorNombre: pedido.negocioNombre, pedidoId, caficultorNombre } }),
+    }).catch(() => {})
+    if (pedido.negocioTelefono) {
+      fetch(`${_ch}/api/v1/notify/whatsapp`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ to: pedido.negocioTelefono, body: `✅ Tu pago del pedido ${pedidoId} fue confirmado. ${caficultorNombre} ya está preparando tu café. 🌱` }),
+      }).catch(() => {})
+    }
+  }
 }
 
 export async function verificarPagoGrupo(grupoCheckoutId: string): Promise<void> {
@@ -546,12 +587,29 @@ export async function despacharAgencia(
   } else {
     await updateDoc(doc(db, ONE_COLLECTIONS.PEDIDOS, pedidoId), base)
   }
+  // Notificar al comprador (best-effort)
+  const pedidoSnap2 = await getDoc(doc(db, ONE_COLLECTIONS.PEDIDOS, pedidoId))
+  if (pedidoSnap2.exists()) {
+    const pedido = pedidoSnap2.data() as PedidoONE
+    const _ch = import.meta.env.VITE_AI_URL ?? 'https://channels.tunaywasi.com'
+    fetch(`${_ch}/api/v1/email/send`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ template: 'pedido_en_agencia', to: pedido.negocioEmail, data: { compradorNombre: pedido.negocioNombre, pedidoId, codigoAgencia: data.codigoAgencia, agencia: data.agencia ?? '' } }),
+    }).catch(() => {})
+    if (pedido.negocioTelefono) {
+      fetch(`${_ch}/api/v1/notify/whatsapp`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ to: pedido.negocioTelefono, body: `🚚 Tu pedido ${pedidoId} está en la agencia${data.agencia ? ` ${data.agencia}` : ''}. Código de retiro: *${data.codigoAgencia}*` }),
+      }).catch(() => {})
+    }
+  }
 }
 
 export async function confirmarRecepcion(pedidoId: string, enviosCaficultorIds?: string[]): Promise<void> {
   const updates: Record<string, unknown> = {
     logisticaStatus: 'entregado',
     recepcionConfirmada: true,
+    escrowStatus: 'RELEASED',
     updatedAt: serverTimestamp(),
   }
   for (const cafId of (enviosCaficultorIds ?? [])) {
@@ -1114,6 +1172,20 @@ export async function aprobarSolicitudB2B(uid: string, adminUid: string): Promis
     'empresa.aprobadoAt': new Date().toISOString(),
     'empresa.motivoRechazo': null,
   })
+  // Notificar al comprador B2B (best-effort)
+  const snap = await getDoc(doc(db, ONE_COLLECTIONS.USUARIOS, uid)).catch(() => null)
+  if (snap?.exists()) {
+    const usuario = snap.data() as UsuarioONE
+    const _ch = import.meta.env.VITE_AI_URL ?? 'https://channels.tunaywasi.com'
+    if (usuario.email) {
+      fetch(`${_ch}/api/v1/email/send`, { method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ template: 'resultado_b2b', to: usuario.email, data: { nombre: usuario.nombre, razonSocial: usuario.empresa?.razonSocial ?? '', aprobado: 'true' } }) }).catch(() => {})
+    }
+    if (usuario.telefono) {
+      fetch(`${_ch}/api/v1/notify/whatsapp`, { method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ to: usuario.telefono, body: `✅ ¡Tu cuenta B2B de ${usuario.empresa?.razonSocial ?? 'tu empresa'} fue aprobada en TunayWasi! Ya puedes hacer pedidos mayoristas.` }) }).catch(() => {})
+    }
+  }
 }
 
 export async function rechazarSolicitudB2B(uid: string, adminUid: string, motivo: string): Promise<void> {
@@ -1123,6 +1195,20 @@ export async function rechazarSolicitudB2B(uid: string, adminUid: string, motivo
     'empresa.aprobadoAt': new Date().toISOString(),
     'empresa.motivoRechazo': motivo,
   })
+  // Notificar al comprador B2B (best-effort)
+  const snap = await getDoc(doc(db, ONE_COLLECTIONS.USUARIOS, uid)).catch(() => null)
+  if (snap?.exists()) {
+    const usuario = snap.data() as UsuarioONE
+    const _ch = import.meta.env.VITE_AI_URL ?? 'https://channels.tunaywasi.com'
+    if (usuario.email) {
+      fetch(`${_ch}/api/v1/email/send`, { method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ template: 'resultado_b2b', to: usuario.email, data: { nombre: usuario.nombre, razonSocial: usuario.empresa?.razonSocial ?? '', aprobado: 'false', motivo } }) }).catch(() => {})
+    }
+    if (usuario.telefono) {
+      fetch(`${_ch}/api/v1/notify/whatsapp`, { method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ to: usuario.telefono, body: `Tu solicitud B2B para ${usuario.empresa?.razonSocial ?? 'tu empresa'} no pudo ser aprobada. Motivo: ${motivo}` }) }).catch(() => {})
+    }
+  }
 }
 
 // ─── COTIZACIONES B2B ─────────────────────────────────────────────────────────
@@ -1341,7 +1427,8 @@ export class SinCciError extends Error {
 /** ESC-06: solo se liquida al CCI propio que el caficultor tenga registrado en este momento. */
 export async function liberarPago(pagoId: string, adminUid: string, metodoPago: string, numeroComprobante?: string): Promise<void> {
   const ref = doc(db, ONE_COLLECTIONS.PAGOS_CAFICULTOR, pagoId)
-  const caficultorId = (await getDoc(ref)).data()?.caficultorId as string | undefined
+  const pagoSnap = await getDoc(ref)
+  const caficultorId = pagoSnap.data()?.caficultorId as string | undefined
   const perfil = caficultorId ? (await getDoc(doc(db, ONE_COLLECTIONS.USUARIOS, caficultorId))).data() as UsuarioONE | undefined : undefined
   const cuentaDestino = normalizarCci(perfil?.caficultor?.cci ?? '')
   if (!esCciValido(cuentaDestino)) throw new SinCciError()
@@ -1353,6 +1440,17 @@ export async function liberarPago(pagoId: string, adminUid: string, metodoPago: 
     liberadoAt: new Date().toISOString(),
     ...(numeroComprobante ? { numeroComprobante } : {}),
   })
+  // Notificar al caficultor (best-effort)
+  if (perfil?.email) {
+    const _ch = import.meta.env.VITE_AI_URL ?? 'https://channels.tunaywasi.com'
+    const pagoData = pagoSnap.data()
+    fetch(`${_ch}/api/v1/email/send`, { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ template: 'liquidacion_caficultor', to: perfil.email, data: { caficultorNombre: perfil.nombre, pedidoId: pagoData?.pedidoRef ?? pagoId, montoCents: String(pagoData?.montoNetoCents ?? 0), metodoPago, cuentaDestino } }) }).catch(() => {})
+    if (perfil.telefono) {
+      fetch(`${_ch}/api/v1/notify/whatsapp`, { method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ to: perfil.telefono, body: `💸 Tu pago del pedido ${pagoData?.pedidoRef ?? pagoId} fue liquidado vía ${metodoPago}. S/ ${((pagoData?.montoNetoCents ?? 0) / 100).toFixed(2)}` }) }).catch(() => {})
+    }
+  }
 }
 
 // ─── EVIDENCIAS / REVIEWER ───────────────────────────────────────────────────
@@ -1383,16 +1481,31 @@ export async function fetchEvidenciasByProducto(productoId: string): Promise<Evi
 
 export async function aprobarEvidencia(input: AprobarEvidenciaInput): Promise<void> {
   const ref = doc(db, ONE_COLLECTIONS.EVIDENCIAS, input.evidenciaId)
+  const snap = await getDoc(ref)
   await updateDoc(ref, {
     estado: 'APPROVED',
     revisadoPor: input.reviewerUid,
     revisadoAt: new Date().toISOString(),
     updatedAt: new Date().toISOString(),
   })
+  // Notificar al caficultor (best-effort)
+  if (snap.exists()) {
+    const ev = snap.data() as EvidenciaONE
+    const cafSnap = await getDoc(doc(db, ONE_COLLECTIONS.USUARIOS, ev.caficultorId)).catch(() => null)
+    if (cafSnap?.exists()) {
+      const caf = cafSnap.data() as UsuarioONE
+      const _ch = import.meta.env.VITE_AI_URL ?? 'https://channels.tunaywasi.com'
+      if (caf.telefono) {
+        fetch(`${_ch}/api/v1/notify/whatsapp`, { method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ to: caf.telefono, body: `✅ Tu evidencia "${ev.titulo}" (${ev.nivel}) fue aprobada en TunayWasi.` }) }).catch(() => {})
+      }
+    }
+  }
 }
 
 export async function rechazarEvidencia(input: RechazarEvidenciaInput): Promise<void> {
   const ref = doc(db, ONE_COLLECTIONS.EVIDENCIAS, input.evidenciaId)
+  const snap = await getDoc(ref)
   await updateDoc(ref, {
     estado: 'REJECTED',
     revisadoPor: input.reviewerUid,
@@ -1400,6 +1513,19 @@ export async function rechazarEvidencia(input: RechazarEvidenciaInput): Promise<
     motivoRechazo: input.motivo,
     updatedAt: new Date().toISOString(),
   })
+  // Notificar al caficultor (best-effort)
+  if (snap.exists()) {
+    const ev = snap.data() as EvidenciaONE
+    const cafSnap = await getDoc(doc(db, ONE_COLLECTIONS.USUARIOS, ev.caficultorId)).catch(() => null)
+    if (cafSnap?.exists()) {
+      const caf = cafSnap.data() as UsuarioONE
+      const _ch = import.meta.env.VITE_AI_URL ?? 'https://channels.tunaywasi.com'
+      if (caf.telefono) {
+        fetch(`${_ch}/api/v1/notify/whatsapp`, { method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ to: caf.telefono, body: `Tu evidencia "${ev.titulo}" (${ev.nivel}) fue rechazada. Motivo: ${input.motivo}` }) }).catch(() => {})
+      }
+    }
+  }
 }
 
 export async function crearEvidencia(input: {
@@ -1434,6 +1560,20 @@ export async function createReclamo(input: CreateReclamoInput, uid: string): Pro
     createdAt: now,
     updatedAt: now,
   })
+  // Alertar al admin (best-effort)
+  const _ch = import.meta.env.VITE_AI_URL ?? 'https://channels.tunaywasi.com'
+  const adminEmail = import.meta.env.VITE_ADMIN_EMAIL ?? 'operaciones@tunaywasi.com'
+  const adminPhone = import.meta.env.VITE_ADMIN_PHONE ?? ''
+  fetch(`${_ch}/api/v1/email/send`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ template: 'disputa_abierta', to: adminEmail, data: { pedidoId: input.pedidoId, negocioNombre: input.negocioNombre ?? '', caficultorNombre: input.caficultorNombre ?? '', tipo: input.tipo ?? '', descripcion: input.descripcion ?? '', reclamoId: ref.id } }),
+  }).catch(() => {})
+  if (adminPhone) {
+    fetch(`${_ch}/api/v1/notify/whatsapp`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ to: adminPhone, body: `🔴 Nueva disputa\nPedido: ${input.pedidoId}\nComprador: ${input.negocioNombre ?? ''}\nReclamo: ${ref.id}` }),
+    }).catch(() => {})
+  }
   return ref.id
 }
 
@@ -1579,6 +1719,34 @@ export async function confirmarEjecucionFinanciera(reclamoId: string, reviewerUi
     reviewerUid,
     createdAt: now,
   })
+  // Notificar a comprador y caficultor (best-effort)
+  const _ch = import.meta.env.VITE_AI_URL ?? 'https://channels.tunaywasi.com'
+  const reclamoFull = snap.data() as ReclamoONE & { humanDecision?: { decision: string } }
+  const compradorSnap = await getDoc(doc(db, ONE_COLLECTIONS.USUARIOS, reclamoFull.negocioId)).catch(() => null)
+  const caficultorSnap = await getDoc(doc(db, ONE_COLLECTIONS.USUARIOS, reclamoFull.caficultorId)).catch(() => null)
+  const pedidoRef = reclamoFull.pedidoRef ?? reclamoId
+  if (compradorSnap?.exists()) {
+    const comprador = compradorSnap.data() as UsuarioONE
+    if (comprador.email) {
+      fetch(`${_ch}/api/v1/email/send`, { method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ template: 'disputa_resuelta', to: comprador.email, data: { nombre: comprador.nombre, pedidoId: pedidoRef, decision: estadoFinal } }) }).catch(() => {})
+    }
+    if (comprador.telefono) {
+      fetch(`${_ch}/api/v1/notify/whatsapp`, { method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ to: comprador.telefono, body: `Resolución de disputa — Pedido ${pedidoRef}: ${estadoFinal === 'RESUELTO_COMPRADOR' ? 'a favor del comprador ✅' : 'a favor del caficultor'}` }) }).catch(() => {})
+    }
+  }
+  if (caficultorSnap?.exists()) {
+    const caficultor = caficultorSnap.data() as UsuarioONE
+    if (caficultor.email) {
+      fetch(`${_ch}/api/v1/email/send`, { method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ template: 'disputa_resuelta', to: caficultor.email, data: { nombre: caficultor.nombre, pedidoId: pedidoRef, decision: estadoFinal } }) }).catch(() => {})
+    }
+    if (caficultor.telefono) {
+      fetch(`${_ch}/api/v1/notify/whatsapp`, { method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ to: caficultor.telefono, body: `Resolución de disputa — Pedido ${pedidoRef}: ${estadoFinal === 'RESUELTO_CAFICULTOR' ? 'a tu favor ✅' : 'a favor del comprador'}` }) }).catch(() => {})
+    }
+  }
 }
 
 /**
