@@ -12,6 +12,26 @@ const target = import.meta.env.VITE_APP_TARGET as string | undefined;
 
 async function bootstrap() {
   if (import.meta.env.VITE_COMING_SOON === 'true') {
+    // /padmin: acceso de prueba a la plataforma para cuentas con permiso "tester".
+    // El resto del público sigue viendo la ventana "Próximamente".
+    const padmin = await import('./padmin/PadminGate');
+    if (target === 'one' && (window.location.pathname.startsWith('/padmin') || padmin.sesionPadminActiva())) {
+      const PadminGate = padmin.default;
+      const { default: AppONE } = await import('./AppONE');
+      createRoot(root!).render(
+        <StrictMode>
+          <HelmetProvider>
+            <QueryClientProvider client={queryClient}>
+              <PadminGate>
+                <AppONE />
+              </PadminGate>
+            </QueryClientProvider>
+          </HelmetProvider>
+        </StrictMode>,
+      );
+      return;
+    }
+
     const { default: AppProximamente } = await import('./AppProximamente');
     createRoot(root!).render(
       <StrictMode>
