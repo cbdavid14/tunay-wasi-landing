@@ -1171,9 +1171,25 @@ const AuthScreen: React.FC<Props> = ({ mensajePrevia, pasoInicial = 'inicio', co
                       const { auth } = await import('@/shared/firebase')
                       const { signInWithCustomToken } = await import('firebase/auth')
                       await signInWithCustomToken(auth, json.token)
-                      if (json.rol) setRolRegistro(json.rol as RolONE)
-                      if (json.esNuevo) {
+                      const rolFinal = (json.rol as RolONE | null) ?? rolRegistro
+                      setRolRegistro(rolFinal)
+                      if (json.esNuevo && rolFinal === 'buyer_b2c') {
+                        // Nuevo usuario sin rol pre-seleccionado → elegir rol
                         setPaso('wa_rol')
+                      } else if (json.esNuevo) {
+                        // Nuevo usuario con rol ya identificado (ej. ?rol=productor) → guardar y continuar
+                        const { auth: a, db } = await import('@/shared/firebase')
+                        const { doc, updateDoc, serverTimestamp } = await import('firebase/firestore')
+                        const uid = a.currentUser?.uid
+                        if (uid) {
+                          const extra: Record<string, unknown> = { rol: rolFinal, updatedAt: serverTimestamp() }
+                          if (rolFinal === 'buyer_b2b') extra.empresa = { estadoAprobacion: 'PENDING_APPROVAL', solicitudAt: serverTimestamp() }
+                          await updateDoc(doc(db, 'one_usuarios', uid), extra)
+                          const tipo = rolFinal === 'buyer_b2b' ? 'b2b' : rolFinal === 'seller' ? 'caficultor' : 'b2c'
+                          completarOnboarding(uid, rolFinal, tipo, 'whatsapp')
+                        }
+                        limpiarConfirmacion()
+                        setPaso('wa_verificado')
                       } else {
                         setPaso('wa_verificado')
                       }
