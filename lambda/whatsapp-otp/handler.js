@@ -39,7 +39,7 @@ function verificarFirma(rawBody, headerFirma) {
 
 async function enviarMensajeWa(para, texto) {
   const url = `https://graph.facebook.com/v19.0/${process.env.WHATSAPP_PHONE_ID}/messages`
-  await fetch(url, {
+  const res = await fetch(url, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
@@ -52,6 +52,9 @@ async function enviarMensajeWa(para, texto) {
       text: { body: texto },
     }),
   })
+  const json = await res.json()
+  console.log('[WA]', res.status, JSON.stringify(json))
+  return json
 }
 
 // ─── Handler principal ────────────────────────────────────────────────────────
@@ -321,7 +324,6 @@ exports.initLogin = async (event) => {
     await newRef.set({
       uid,
       telefono: telefonoRaw,
-      rol: 'buyer_b2c',
       telefonoVerificado: false,
       creadoEn: admin.firestore.FieldValue.serverTimestamp(),
       updatedAt: admin.firestore.FieldValue.serverTimestamp(),
@@ -340,7 +342,8 @@ exports.initLogin = async (event) => {
     updatedAt: admin.firestore.FieldValue.serverTimestamp(),
   })
 
-  await enviarMensajeWa(telefonoRaw,
+  const para = telefonoRaw.startsWith('51') ? telefonoRaw : `51${telefonoRaw}`
+  await enviarMensajeWa(para,
     `Tu código de verificación TunayWasi es:\n\n*${codigo}*\n\nExpira en 3 minutos. No lo compartas.`)
 
   return { statusCode: 200, headers: { ...cors, 'Content-Type': 'application/json' }, body: JSON.stringify({ ok: true }) }
@@ -394,10 +397,11 @@ exports.verifyLogin = async (event) => {
   })
 
   const customToken = await admin.auth(firebaseApp).createCustomToken(uid)
-  const rol = data.rol ?? 'buyer_b2c'
+  const rol = data.rol ?? null
+  const esNuevo = !data.rol
 
-  console.log('[verifyLogin] Login OK para uid:', uid, 'rol:', rol)
-  return { statusCode: 200, headers: { ...cors, 'Content-Type': 'application/json' }, body: JSON.stringify({ ok: true, token: customToken, rol }) }
+  console.log('[verifyLogin] Login OK para uid:', uid, 'rol:', rol, 'esNuevo:', esNuevo)
+  return { statusCode: 200, headers: { ...cors, 'Content-Type': 'application/json' }, body: JSON.stringify({ ok: true, token: customToken, rol, esNuevo }) }
 }
 
 // ─── GET /wa/check-phone ──────────────────────────────────────────────────────

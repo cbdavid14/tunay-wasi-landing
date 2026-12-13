@@ -15,7 +15,7 @@ import { claveRuc, errorFormatoRuc, esDocumentoDuplicado, reservarDocumentos } f
 // iter.26: Solo Google y WhatsApp — sin email/contraseña en la UI.
 // 'email_login', 'email_registro', 'reset', 'seleccion_rol', 'seleccion_tipo_cliente' eliminados del tipo (AUTH-01, AUTH-06).
 // 'registro_caficultor_identidad' eliminado del tipo (AUTH-03): KYC se captura al publicar primer lote, no en el alta.
-type Paso = 'inicio' | 'wa_login' | 'wa_otp' | 'wa_verificado' | 'seleccion_rol_registro' | 'cuenta_email' | 'datos_persona' | 'datos_negocio' | 'verifica_correo' | 'cargando' | 'cargando_cuenta' | 'abriendo_google' | 'google_loading'
+type Paso = 'inicio' | 'wa_login' | 'wa_otp' | 'wa_rol' | 'wa_verificado' | 'seleccion_rol_registro' | 'cuenta_email' | 'datos_persona' | 'datos_negocio' | 'verifica_correo' | 'cargando' | 'cargando_cuenta' | 'abriendo_google' | 'google_loading'
 
 interface Props {
   onSuccess?: () => void
@@ -1166,13 +1166,17 @@ const AuthScreen: React.FC<Props> = ({ mensajePrevia, pasoInicial = 'inicio', co
                       headers: { 'Content-Type': 'application/json' },
                       body: JSON.stringify({ telefono: telefono.trim(), codigo: codigoIngresado.trim().toUpperCase() }),
                     })
-                    const json = await res.json() as { ok: boolean; token?: string; rol?: string; error?: string }
+                    const json = await res.json() as { ok: boolean; token?: string; rol?: string | null; esNuevo?: boolean; error?: string }
                     if (json.ok && json.token) {
                       const { auth } = await import('@/shared/firebase')
                       const { signInWithCustomToken } = await import('firebase/auth')
                       await signInWithCustomToken(auth, json.token)
                       if (json.rol) setRolRegistro(json.rol as RolONE)
-                      setPaso('wa_verificado')
+                      if (json.esNuevo) {
+                        setPaso('wa_rol')
+                      } else {
+                        setPaso('wa_verificado')
+                      }
                     } else if (json.error === 'expirado') {
                       setError('El código expiró. Vuelve atrás y genera uno nuevo.')
                     } else {
@@ -1276,6 +1280,58 @@ const AuthScreen: React.FC<Props> = ({ mensajePrevia, pasoInicial = 'inicio', co
             </div>
             <div style={{ fontSize: 15, fontWeight: 700, color: 'var(--tw-text)', marginBottom: 8 }}>Verificando tu cuenta…</div>
             <div style={{ fontSize: 11, color: 'var(--tw-text-muted)', lineHeight: 1.6, maxWidth: 220, margin: '0 auto' }}>Google confirmó tu identidad. Preparando tu perfil en TunayWasi.</div>
+          </div>
+        )}
+
+        {/* ── Selector de rol (usuario nuevo por WA) ── */}
+        {paso === 'wa_rol' && (
+          <div style={{ width: '100%', maxWidth: 340, display: 'flex', flexDirection: 'column' }}>
+            <h2 style={{ margin: '0 0 4px', fontSize: 26, fontFamily: 'Cormorant Garamond, serif', color: 'var(--tw-text)', fontWeight: 700 }}>¿Cómo usarás TunayWasi?</h2>
+            <div style={{ fontSize: 10, color: 'var(--tw-text-muted)', marginBottom: 24 }}>Elige tu tipo de cuenta</div>
+            {error && <p style={{ color: '#f87171', fontSize: 12, marginBottom: 14, padding: '10px 14px', background: 'rgba(248,113,113,0.1)', borderRadius: 8 }}>{error}</p>}
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+              {([
+                { rol: 'buyer_b2c' as const, emoji: '☕', title: 'Compro para mí o mi hogar', desc: 'Verde o tostado fraccionado. Boleta electrónica.', color: '#c96e4b', badge: 'B2C' },
+                { rol: 'buyer_b2b' as const, emoji: '🏪', title: 'Compro para mi negocio', desc: 'Sacos 30–69 kg. Factura electrónica.', color: '#7090c0', badge: 'B2B' },
+                { rol: 'seller' as const,    emoji: '🌿', title: 'Soy Caficultor / Productor', desc: 'Publico mis lotes y vendo directo.', color: '#8faf8a', badge: 'Seller' },
+              ]).map(({ rol: r, emoji, title, desc, color, badge }) => (
+                <button
+                  key={r}
+                  disabled={cargando}
+                  onClick={async () => {
+                    setError(null)
+                    setCargando(true)
+                    try {
+                      const { auth, db } = await import('@/shared/firebase')
+                      const { doc, updateDoc, serverTimestamp } = await import('firebase/firestore')
+                      const uid = auth.currentUser?.uid
+                      if (!uid) throw new Error('no_uid')
+                      const extraData: Record<string, unknown> = { rol: r, updatedAt: serverTimestamp() }
+                      if (r === 'buyer_b2b') extraData.empresa = { estadoAprobacion: 'PENDING_APPROVAL', solicitudAt: serverTimestamp() }
+                      await updateDoc(doc(db, 'one_usuarios', uid), extraData)
+                      setRolRegistro(r)
+                      setAnalyticsUser(uid, r)
+                      const tipo = r === 'buyer_b2b' ? 'b2b' : r === 'seller' ? 'caficultor' : 'b2c'
+                      completarOnboarding(uid, r, tipo, 'whatsapp')
+                      limpiarConfirmacion()
+                      setPaso('wa_verificado')
+                    } catch {
+                      setError('No se pudo guardar tu rol. Intenta de nuevo.')
+                    } finally {
+                      setCargando(false)
+                    }
+                  }}
+                  style={{ display: 'flex', alignItems: 'center', gap: 14, padding: 16, borderRadius: 12, border: `1px solid ${color}66`, background: `${color}10`, cursor: cargando ? 'not-allowed' : 'pointer', textAlign: 'left', fontFamily: 'Montserrat, sans-serif', width: '100%', opacity: cargando ? 0.6 : 1 }}
+                >
+                  <span style={{ fontSize: 24, flexShrink: 0 }}>{emoji}</span>
+                  <div style={{ flex: 1 }}>
+                    <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--tw-text)', marginBottom: 2 }}>{title}</div>
+                    <div style={{ fontSize: 10, color: 'var(--tw-text-muted)' }}>{desc}</div>
+                  </div>
+                  <span style={{ padding: '2px 7px', borderRadius: 6, background: `${color}20`, border: `1px solid ${color}50`, fontSize: 8, fontWeight: 700, color, flexShrink: 0 }}>{badge}</span>
+                </button>
+              ))}
+            </div>
           </div>
         )}
 
