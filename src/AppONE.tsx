@@ -692,13 +692,13 @@ function useAuthONE(isDemo = false) {
   // BUG-REG-04: también mientras el perfil es un seller a medias (sin bloque caficultor), por si
   // se pierde el aviso EVENTO_PERFIL_ACTUALIZADO al terminar el alta.
   useEffect(() => {
-    if (!user || loading || (usuarioONE && !sellerIncompleto(usuarioONE))) return
+    if (!user || loading || (usuarioONE && !!usuarioONE.rol && !sellerIncompleto(usuarioONE))) return
     let stopped = false
     const id = setInterval(async () => {
       try {
         const u = await fetchUsuario(user.uid)
         if (stopped) return
-        if (usuarioONE && sellerIncompleto(u)) return   // sigue a medias: nada que actualizar
+        if (usuarioONE && !!usuarioONE.rol && sellerIncompleto(u)) return   // sigue a medias: nada que actualizar
         setUsuarioONE(u)
         setAnalyticsUser(user.uid, u.rol)
         clearInterval(id)
@@ -745,6 +745,7 @@ function useAuthONE(isDemo = false) {
       if (firebaseUser) {
         // Quitar el splash de inmediato — el usuario ya está autenticado (sesión cacheada).
         // usuarioONE llega en background; las rutas que lo necesitan tienen su propio guard.
+        setLoadingUsuario(true)
         setLoading(false)
         try {
           const u = await fetchUsuario(firebaseUser.uid)
@@ -767,7 +768,8 @@ function useAuthONE(isDemo = false) {
   const ADMIN_EMAILS = ['tunaywasi@gmail.com']
   const isAdmin = isDemo ? false : (
     (user?.email?.endsWith('@tunaywasi.pe') ?? false) ||
-    ADMIN_EMAILS.includes(user?.email ?? '')
+    ADMIN_EMAILS.includes(user?.email ?? '') ||
+    (usuarioONE?.rol === 'admin' && !!user)
   )
 
   return { user, usuarioONE, loading, loadingUsuario, isAdmin }
@@ -1112,10 +1114,20 @@ const AppONE: React.FC = () => {
   // CHK-RETORNO-01: excluir /checkout para no limpiar el retorno mientras hay carrito activo
   useEffect(() => {
     const cleanPath = path.split('?')[0]
-    if (user && usuarioONE && !esRutaOnboarding(cleanPath) && cleanPath !== '/checkout' && cleanPath !== '/carrito') {
+    if (user && usuarioONE?.rol && !esRutaOnboarding(cleanPath) && cleanPath !== '/checkout' && cleanPath !== '/carrito') {
       limpiarRetorno(); limpiarConfirmacion()
     }
   }, [path, user, usuarioONE])
+
+  // Guard global: si el usuario está autenticado y aún no tiene rol asignado,
+  // no puede acceder a ninguna otra ruta hasta elegir su rol en /login.
+  const esRutaLogin = ruta === '/login' || ruta.startsWith('/login/')
+  useEffect(() => {
+    if (loading || loadingUsuario || isDemo || isAdmin) return
+    if (user && !usuarioONE?.rol && !esRutaLogin) {
+      navigate('/login')
+    }
+  }, [loading, loadingUsuario, isDemo, isAdmin, user, usuarioONE?.rol, esRutaLogin])
 
   if (loading || splashMinDone === false) {
     return (
@@ -1148,6 +1160,21 @@ const AppONE: React.FC = () => {
         `}</style>
       </div>
     )
+  }
+
+  // Bloqueo estricto: usuario autenticado sin rol asignado no puede entrar a ninguna ruta fuera de /login
+  if (user && !isDemo && !isAdmin && !esRutaLogin) {
+    if (loadingUsuario) {
+      return (
+        <div style={{ minHeight: '60vh', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+          <div style={{ width: 32, height: 32, border: '3px solid var(--tw-terra)', borderTopColor: 'transparent', borderRadius: '50%', animation: 'spin 0.8s linear infinite' }} />
+          <style>{`@keyframes spin{to{transform:rotate(360deg)}}`}</style>
+        </div>
+      )
+    }
+    if (!usuarioONE?.rol) {
+      return null
+    }
   }
 
   // ─── Helper: envuelve contenido con el header global ─────────────────────
@@ -1467,6 +1494,13 @@ const AppONE: React.FC = () => {
       navigate('/')
       return null
     }
+    // Usuario autenticado (p. ej. Google) sin perfil en one_usuarios → completar registro en /login
+    if (user && !usuarioONE && !isDemo) {
+      if (loadingUsuario) return <div style={{ minHeight: '60vh', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><div style={{ width: 32, height: 32, border: '3px solid var(--tw-terra)', borderTopColor: 'transparent', borderRadius: '50%', animation: 'spin 0.8s linear infinite' }} /><style>{`@keyframes spin{to{transform:rotate(360deg)}}`}</style></div>
+      guardarRetorno('/checkout')
+      irALogin()
+      return null
+    }
     trackCarritoMeta('checkout', { itemCount: carritoItems.length })
     track('checkout_inicio', { itemCount: carritoItems.length, totalCents: totalCarritoCents })
     return (hayCarrito || sessionStorage.getItem('one_pedido_confirmado'))
@@ -1683,6 +1717,7 @@ const AppONE: React.FC = () => {
   if (ruta === '/admin') {
     if (!isAdmin && !isDemo) {
       if (!user) irALogin()        // GAP-F01-23: sin sesión → login (antes al inicio)
+      else if (loadingUsuario) return <div style={{ minHeight: '60vh', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><div style={{ width: 32, height: 32, border: '3px solid var(--tw-terra)', borderTopColor: 'transparent', borderRadius: '50%', animation: 'spin 0.8s linear infinite' }} /><style>{`@keyframes spin{to{transform:rotate(360deg)}}`}</style></div>
       else navigate('/')
       return null
     }
@@ -1697,20 +1732,29 @@ const AppONE: React.FC = () => {
       : null
     if (!esRegistro) track('login_iniciado', { itemCount: carritoItems.length })
     if (user || isDemo) {
-      // GAP-F01-11: con sesión pero SIN perfil (Google nuevo / alta en curso) se completa el registro
-      // aquí mismo. Antes se comprobaba el carrito primero → /portal → guard → /login → bucle.
+      // GAP-F01-11: con sesión pero SIN rol asignado (Google o WhatsApp OTP por primera vez)
+      // se completa "¿Quién eres?" aquí mismo en /login.
       // GAP-F01-18: mientras se muestra "¡Bienvenido/a!" no se redirige; el botón decide el destino.
       // Mismo elemento <AuthScreen> en la misma posición → React conserva su estado (el paso actual).
       // BUG-REG-04: un seller sin bloque `caficultor` (alta a medias) tampoco sale: completa Finca + Identidad.
-      if (user && (!usuarioONE || confirmacionPendiente() || sellerIncompleto(usuarioONE)) && !isDemo) {
+      const sinRol = !isAdmin && !usuarioONE?.rol
+      if (user && !isDemo && (loadingUsuario || sinRol || confirmacionPendiente() || sellerIncompleto(usuarioONE))) {
+        const pasoInicialAuth = sellerIncompleto(usuarioONE)
+          ? 'wa_verificado'
+          : sinRol
+            ? (loadingUsuario ? 'cargando' : 'seleccion_rol_registro')
+            : usuarioONE?.rol
+              ? 'wa_verificado'
+              : 'cargando'
         return (
           <>
             {meta}
             <AuthScreen
               key="auth"
               onSuccess={() => { /* AuthScreen maneja la redirección directamente */ }}
-              pasoInicial={sellerIncompleto(usuarioONE) ? 'wa_verificado' : usuarioONE ? 'verifica_correo' : 'seleccion_rol_registro'}
+              pasoInicial={pasoInicialAuth}
               completarSeller={sellerIncompleto(usuarioONE)}
+              soloRolB2B={carritoConMayorista}
             />
           </>
         )

@@ -81,14 +81,23 @@
         // keys() y affectedKeys() solo devuelven claves de primer nivel; la notación de punto
         // ('empresa.estadoAprobacion') no funciona para detectar subcampos → usar diff() sobre empresa.
         function camposEscrituraSeguros() {
-          let camposDiffEmpresa = request.resource.data.get('empresa', {})
-                                    .diff(resource.data.get('empresa', {}))
-                                    .affectedKeys();
-          return !request.resource.data.diff(resource.data).affectedKeys()
+          let antesEmpresa = resource.data.get('empresa', {});
+          let nuevoEmpresa = request.resource.data.get('empresa', {});
+          let camposDiffEmpresa = nuevoEmpresa.diff(antesEmpresa).affectedKeys();
+          let aprobacionSegura = !camposDiffEmpresa.hasAny(['estadoAprobacion']) ||
+            (antesEmpresa.get('estadoAprobacion', null) == null &&
+             nuevoEmpresa.get('estadoAprobacion', null) == 'PENDING_APPROVAL');
+          let asignacionRolInicial = resource.data.get('rol', null) == null &&
+            request.resource.data.get('rol', null) in ['buyer_b2c', 'buyer_b2b', 'seller'];
+          return (!request.resource.data.diff(resource.data).affectedKeys()
             .hasAny(['rol', 'scoreConfianza', 'totalCalificaciones',
-                     'fotoDniUrl', 'fotoSelfieUrl', 'fcmTokens'])
-            && !camposDiffEmpresa.hasAny(['estadoAprobacion', 'aprobadoPor',
-                                          'aprobadoAt', 'motivoRechazo']);
+                     'fotoDniUrl', 'fotoSelfieUrl', 'fcmTokens']) ||
+            (asignacionRolInicial &&
+             !request.resource.data.diff(resource.data).affectedKeys()
+               .hasAny(['scoreConfianza', 'totalCalificaciones',
+                        'fotoDniUrl', 'fotoSelfieUrl', 'fcmTokens'])))
+            && !camposDiffEmpresa.hasAny(['aprobadoPor', 'aprobadoAt', 'motivoRechazo'])
+            && aprobacionSegura;
         }
         // get: dueño, admin, o perfil seller sin datos KYC (catálogo público)
         allow get: if esDueno() || esAdminVerificado() ||
@@ -127,7 +136,9 @@
                          !request.resource.data.keys().hasAny(
                            ['scoreConfianza', 'totalCalificaciones']) &&
                          !request.resource.data.get('empresa', {}).keys().hasAny(
-                           ['estadoAprobacion', 'aprobadoPor', 'aprobadoAt', 'motivoRechazo']) &&
+                           ['aprobadoPor', 'aprobadoAt', 'motivoRechazo']) &&
+                         (!request.resource.data.get('empresa', {}).keys().hasAny(['estadoAprobacion']) ||
+                          request.resource.data.get('empresa', {}).get('estadoAprobacion', null) == 'PENDING_APPROVAL') &&
                          (request.resource.data.get('rol', '') != 'admin' || esAdminVerificado()) &&
                          kycDelDueno();
         allow update: if (esDueno() && camposEscrituraSeguros() && kycDelDueno()) || decisionKycDelAdmin();

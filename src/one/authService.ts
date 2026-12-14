@@ -21,23 +21,26 @@ export async function loginConGoogle(): Promise<{ uid: string; esNuevo: boolean;
   const nombre = cred.user.displayName ?? ''
   const email = cred.user.email ?? ''
 
-  // Verificar si ya tiene doc en one_usuarios
+  // Verificar si ya tiene doc en one_usuarios y rol asignado
   try {
-    await fetchUsuario(uid)
-    return { uid, esNuevo: false, nombre, email }
-  } catch {
-    // Si es email admin, crear doc con rol admin automáticamente
-    if (ADMIN_EMAILS.includes(email) || email.endsWith('@tunaywasi.pe')) {
-      await crearUsuario(uid, { uid, rol: 'admin', nombre, email })
+    const u = await fetchUsuario(uid)
+    if (u.rol) {
       return { uid, esNuevo: false, nombre, email }
     }
-    // Primera vez — guardar pending en sessionStorage AQUÍ, en la misma cadena sync
-    // antes de que onAuthStateChanged dispare y desmonte el componente
-    try {
-      sessionStorage.setItem(GOOGLE_PENDING_KEY, JSON.stringify({ uid, nombre, email }))
-    } catch { /* ok */ }
-    return { uid, esNuevo: true, nombre, email }
+  } catch {
+    // Sin doc en one_usuarios aún
   }
+  // Si es email admin, crear doc con rol admin automáticamente
+  if (ADMIN_EMAILS.includes(email) || email.endsWith('@tunaywasi.pe')) {
+    await crearUsuario(uid, { uid, rol: 'admin', nombre, email })
+    return { uid, esNuevo: false, nombre, email }
+  }
+  // Primera vez o sin rol — guardar pending en sessionStorage AQUÍ, en la misma cadena sync
+  // antes de que onAuthStateChanged dispare y desmonte el componente
+  try {
+    sessionStorage.setItem(GOOGLE_PENDING_KEY, JSON.stringify({ uid, nombre, email }))
+  } catch { /* ok */ }
+  return { uid, esNuevo: true, nombre, email }
 }
 
 export async function completarRegistroGoogle(
