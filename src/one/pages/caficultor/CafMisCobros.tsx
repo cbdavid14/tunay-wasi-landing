@@ -1,6 +1,5 @@
 import React, { useState, useEffect } from 'react'
-import { collection, query, where, getDocs, orderBy } from 'firebase/firestore'
-import { db } from '../../../shared/firebase'
+import { fetchPagosByCaficultor } from '../../service'
 import type { PagoCaficultorONE } from '../../types'
 import { CafLayout, useCaficultorContext, useDrawer } from './_shared/CafLayout'
 import { NavIcon } from '@/shared/NavIcon'
@@ -243,14 +242,7 @@ const CafMisCobrosInner: React.FC<{ caficultorId: string; isDemo: boolean }> = (
   useEffect(() => {
     if (isDemo) { setLoading(false); return }
     setLoading(true)
-    getDocs(
-      query(
-        collection(db, 'one_pagos_caficultor'),
-        where('caficultorId', '==', caficultorId),
-        orderBy('createdAt', 'desc'),
-      )
-    )
-      .then(snap => setPagos(snap.docs.map(d => ({ id: d.id, ...d.data() } as PagoCaficultorONE))))
+    fetchPagosByCaficultor(caficultorId).then(setPagos)
       .catch(() => toast('Error al cargar cobros', 'error'))
       .finally(() => setLoading(false))
   }, [caficultorId, isDemo]) // eslint-disable-line react-hooks/exhaustive-deps

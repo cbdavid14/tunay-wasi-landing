@@ -344,6 +344,11 @@
         allow delete: if false;
       }
 
+      match /one_pagos_caficultor/{id} {
+        allow read: if esAdminVerificado() || (request.auth != null && resource.data.caficultorId == request.auth.uid);
+        allow create, update: if esAdminVerificado();
+      }
+
       match /{document=**} {
         allow read, write: if false;
       }
