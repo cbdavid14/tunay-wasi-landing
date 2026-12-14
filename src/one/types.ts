@@ -166,6 +166,13 @@ export interface PedidoONE {
   logisticaStatus: LogisticaStatusONE
   notasEntrega?: string
   disputaId?: string
+  // Resumen de la resolución del reclamo (lo escribe el admin al ejecutar la decisión)
+  resolucionDisputa?: {
+    estado: 'RESUELTO_COMPRADOR' | 'RESUELTO_CAFICULTOR'
+    refundPct?: number
+    montoReembolsoCents?: number
+    resueltoAt: string
+  }
 
   // Envío por agencia
   agencia?: AgenciaONE
@@ -660,7 +667,7 @@ export interface ResponderCotizacionInput {
 // ─── PAGOS CAFICULTOR ─────────────────────────────────────────────────────────
 // Registro de cada pago liberado por TW al caficultor (custodia → pago)
 
-export type EstadoPagoCaficultor = 'PENDIENTE' | 'LIBERADO' | 'RETENIDO'
+export type EstadoPagoCaficultor = 'PENDIENTE' | 'LIBERADO' | 'RETENIDO' | 'ANULADO'  // ANULADO: reclamo con reembolso total
 // ESC-05 INVARIANTE: caficultor recibe solo vía transferencia bancaria (BCP/Interbank/BN) — sin Yape
 export type MetodoPagoCaficultor = 'transferencia_bcp' | 'transferencia_interbank' | 'transferencia_bn'
 
@@ -680,6 +687,7 @@ export interface PagoCaficultorONE {
   cuentaDestino?: string             // CCI (BCP/Interbank/BN) — ESC-05: solo transferencia bancaria
   liberadoPor?: string               // UID del admin que liberó
   liberadoAt?: string                // ISO
+  reembolsoCents?: number            // descontado del cobro por un reclamo resuelto a favor del comprador
   motivo?: string                    // Si está retenido: motivo
   // Plan de pagos (Regla de los Dos Candados + Regla del Calendario)
   tipoPago?: 'B2C' | 'B2B'
@@ -778,6 +786,32 @@ export interface ReclamoONE {
   fotosUrls: string[]             // hasta 3 fotos de evidencia
   estado: EstadoReclamo
   resolucion?: ResolucionReclamo
+  // Plazo para la versión del caficultor: 24 horas hábiles (L-V, hora de Lima)
+  plazoRespuestaCaficultorAt?: string
+  plazoRespuestaCaficultorTs?: unknown   // mismo plazo como Timestamp, para las reglas de Firestore
+  respuestaCaficultor?: {
+    descripcion: string
+    fotosUrls: string[]
+    respondidoPor: string
+    respondidoAt: string
+  }
+  humanDecision?: {
+    decision: 'RESOLUCION_COMPRADOR' | 'RESOLUCION_CAFICULTOR'
+    refundPct?: number
+    notaInterna: string
+    notaComprador?: string
+    notaCaficultor?: string
+    registradoPor: string
+    registradoAt: string
+  }
+  financialExecution?: {
+    status: 'LIBERACION_PROGRAMADA' | 'REEMBOLSO_MANUAL_PENDIENTE' | 'REEMBOLSADO' | 'FALLIDA'
+    amountCents?: number
+    currency: 'PEN'
+    executedAt?: string
+    nota?: string
+    error?: string
+  }
   montoReembolsoCents?: number    // si aplica reembolso total/parcial
   notaTW?: string                 // Nota interna del admin al resolver
   creadoPor: string               // uid del negocio

@@ -98,7 +98,7 @@ const ConsumoPedidoDetalle: React.FC<{ pedidoId: string }> = ({ pedidoId }) => {
   const porCaf = itemsPorCaficultor(pedido.items ?? [])
   const metodo = metodoPagoLabel(pedido.metodoPago)
   const enCamino = pedido.logisticaStatus === 'en_agencia'
-  const enDisputa = pedido.logisticaStatus === 'en_disputa' || Boolean(pedido.disputaId)
+  const enDisputa = pedido.logisticaStatus === 'en_disputa' || (Boolean(pedido.disputaId) && !pedido.resolucionDisputa)
   const grupoMultiple = grupo.length > 1
   const montoVoucher = grupoMultiple ? grupo.reduce((s, x) => s + (x.totalCents ?? 0), 0) : pedido.totalCents
   const nombreCafs = cafis.join(', ') || '—'
@@ -235,6 +235,23 @@ const ConsumoPedidoDetalle: React.FC<{ pedidoId: string }> = ({ pedidoId }) => {
           <div className="twp-sec">⚠ Reclamo en revisión</div>
           <p className="twp-p">Recibimos tu reclamo. El pago al caficultor queda retenido hasta que se resuelva.</p>
           <div className="twp-note warn">TunayWasi te responderá en 48 h como máximo.</div>
+        </div>
+      )
+    }
+    if (pedido.resolucionDisputa) {
+      const r = pedido.resolucionDisputa
+      const aFavor = r.estado === 'RESUELTO_COMPRADOR'
+      return (
+        <div className="twp-det">
+          <div className="twp-sec">⚖️ Reclamo resuelto</div>
+          <p className="twp-p">
+            {aFavor
+              ? `TunayWasi resolvió tu reclamo a tu favor${r.montoReembolsoCents ? ` con un reembolso de ${formatCents(r.montoReembolsoCents)}` : ''}.`
+              : 'TunayWasi revisó la evidencia de ambas partes y resolvió a favor del caficultor.'}
+          </p>
+          {aFavor && r.montoReembolsoCents
+            ? <div className="twp-note info">Te transferiremos el reembolso a la cuenta que nos indiques; te avisaremos cuando se haga.</div>
+            : null}
         </div>
       )
     }

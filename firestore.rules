@@ -253,7 +253,21 @@
                        (resource.data.negocioId == request.auth.uid ||
                         resource.data.caficultorId == request.auth.uid ||
                         esAdminVerificado());
-        allow update, delete: if esAdminVerificado();
+        allow delete: if esAdminVerificado();
+        // El caficultor del reclamo da su versión una sola vez y dentro del plazo (24 h hábiles).
+        allow update: if esAdminVerificado() ||
+                         (request.auth != null &&
+                          resource.data.caficultorId == request.auth.uid &&
+                          !('respuestaCaficultor' in resource.data) &&
+                          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['respuestaCaficultor', 'updatedAt']) &&
+                          request.resource.data.respuestaCaficultor.respondidoPor == request.auth.uid &&
+                          request.resource.data.respuestaCaficultor.descripcion is string &&
+                          request.resource.data.respuestaCaficultor.descripcion.size() >= 20 &&
+                          request.resource.data.respuestaCaficultor.fotosUrls is list &&
+                          request.resource.data.respuestaCaficultor.fotosUrls.size() >= 1 &&
+                          request.resource.data.respuestaCaficultor.fotosUrls.size() <= 3 &&
+                          (!('plazoRespuestaCaficultorTs' in resource.data) ||
+                           request.time < resource.data.plazoRespuestaCaficultorTs));
       }
 
       // ── one_cotizaciones ─────────────────────────────────────────────────────

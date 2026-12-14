@@ -109,6 +109,7 @@ export const TONO_COLOR: Record<TonoEstado, string> = {
 export function estadoPedido(p: PedidoONE): { label: string; ico: string; tono: TonoEstado } {
   if (p.cancelado) return { label: 'Cancelado', ico: '✕', tono: 'error' }
   if (p.logisticaStatus === 'en_disputa') return { label: 'Reclamo en revisión', ico: '⚠', tono: 'warning' }
+  if (p.resolucionDisputa) return { label: 'Reclamo resuelto', ico: '⚖️', tono: 'sage' }
   if (esEntregado(p)) return { label: 'Entregado', ico: '✅', tono: 'sage' }
   if (p.logisticaStatus === 'en_agencia') return { label: 'En camino', ico: '🚚', tono: 'info' }
   if (p.pagoStatus === 'rechazado') return { label: 'Pago rechazado', ico: '⚠', tono: 'error' }

@@ -644,6 +644,18 @@ export async function despacharAgencia(
   }
 }
 
+/** Fecha de pago prometida al caficultor si la entrega se da por confirmada ahora (ESC-05). */
+function fechaPagoPrometidaDesdeHoy(pedido: PedidoONE): Date {
+  const esB2B = pedido.items?.some(i => i.tipoCafe === 'verde' || i.tipoCafe === 'verde_grano' || i.tipoCafe === 'cafe_verde') ?? false
+  const ahora = new Date()
+  // T_culqi: para Yape/transferencia ya estaba en la cuenta al verificar; usamos createdAt del pedido
+  const tCulqi = pedido.createdAt ? new Date(normalizeDate(pedido.createdAt)) : ahora  // createdAt llega como Timestamp de Firestore
+  const { tPago } = esB2B
+    ? calcularFechaPagoB2B(ahora, ahora, tCulqi)
+    : calcularFechaPagoB2C(ahora, tCulqi)
+  return tPago
+}
+
 export async function confirmarRecepcion(pedidoId: string, enviosCaficultorIds?: string[]): Promise<void> {
   const updates: Record<string, unknown> = {
     logisticaStatus: 'entregado',
@@ -659,13 +671,7 @@ export async function confirmarRecepcion(pedidoId: string, enviosCaficultorIds?:
   const pedidoSnap = await getDoc(doc(db, ONE_COLLECTIONS.PEDIDOS, pedidoId))
   if (pedidoSnap.exists()) {
     const pedido = pedidoSnap.data() as PedidoONE
-    const esB2B = pedido.items?.some(i => i.tipoCafe === 'verde' || i.tipoCafe === 'verde_grano' || i.tipoCafe === 'cafe_verde') ?? false
-    const ahora = new Date()
-    // T_culqi: para Yape/transferencia ya estaba en la cuenta al verificar; usamos createdAt del pedido
-    const tCulqi = pedido.createdAt ? new Date(normalizeDate(pedido.createdAt)) : ahora  // createdAt llega como Timestamp de Firestore
-    const { tPago } = esB2B
-      ? calcularFechaPagoB2B(ahora, ahora, tCulqi)
-      : calcularFechaPagoB2C(ahora, tCulqi)
+    const tPago = fechaPagoPrometidaDesdeHoy(pedido)
     // Actualizar el cobro de cada caficultor con la fecha prometida definitiva.
     // Best-effort: si el cobro no existe o ya se liberó, la recepción igual queda confirmada.
     const cafIds = [...caficultoresDelPedido({ ...pedido, id: pedidoId } as PedidoONE).keys()]
@@ -1611,12 +1617,61 @@ export async function crearEvidencia(input: {
 
 // ─── RECLAMOS / DEVOLUCIONES ─────────────────────────────────────────────────
 
+/** Plazo del caficultor para dar su versión (docs: operaciones/resolucion-disputas.md §10). */
+export const HORAS_HABILES_RESPUESTA_CAFICULTOR = 24
+const OFFSET_LIMA_MS = -5 * 60 * 60 * 1000  // Perú no usa horario de verano
+
+/**
+ * Suma horas hábiles contando solo de lunes a viernes en hora de Lima.
+ * Si empieza en fin de semana, el conteo arranca el lunes a las 00:00 de Lima.
+ */
+export function sumarHorasHabilesLima(desde: Date, horas: number): Date {
+  let t = desde.getTime()
+  let restanteMs = horas * 60 * 60 * 1000
+  const DIA = 24 * 60 * 60 * 1000
+  while (restanteMs > 0) {
+    const lima = new Date(t + OFFSET_LIMA_MS)
+    const dia = lima.getUTCDay()
+    const inicioDiaLima = Date.UTC(lima.getUTCFullYear(), lima.getUTCMonth(), lima.getUTCDate()) - OFFSET_LIMA_MS
+    if (dia === 0 || dia === 6) {
+      t = inicioDiaLima + (dia === 6 ? 2 : 1) * DIA
+      continue
+    }
+    const finDia = inicioDiaLima + DIA
+    const avance = Math.min(restanteMs, finDia - t)
+    t += avance
+    restanteMs -= avance
+  }
+  return new Date(t)
+}
+
+/** El caficultor da su versión del reclamo. Una sola vez y dentro del plazo (las reglas lo exigen). */
+export async function responderReclamo(
+  reclamoId: string,
+  input: { descripcion: string; fotosUrls: string[] },
+  caficultorUid: string,
+): Promise<void> {
+  const now = new Date().toISOString()
+  await updateDoc(doc(db, ONE_COLLECTIONS.RECLAMOS, reclamoId), {
+    respuestaCaficultor: {
+      descripcion: input.descripcion,
+      fotosUrls: input.fotosUrls,
+      respondidoPor: caficultorUid,
+      respondidoAt: now,
+    },
+    updatedAt: now,
+  })
+}
+
 export async function createReclamo(input: CreateReclamoInput, uid: string): Promise<string> {
   const now = new Date().toISOString()
+  const plazo = sumarHorasHabilesLima(new Date(), HORAS_HABILES_RESPUESTA_CAFICULTOR)
   const ref = await addDoc(collection(db, ONE_COLLECTIONS.RECLAMOS), {
     ...input,
     fotosUrls: input.fotosUrls ?? [],
     estado: 'ABIERTO',
+    plazoRespuestaCaficultorAt: plazo.toISOString(),
+    plazoRespuestaCaficultorTs: Timestamp.fromDate(plazo),
     creadoPor: uid,
     createdAt: now,
     updatedAt: now,
@@ -1766,10 +1821,24 @@ export async function confirmarEjecucionFinanciera(reclamoId: string, reviewerUi
     updatedAt: now,
   })
 
-  // En producción: await proveedorPagos.ejecutarReembolso(...)
-  // Por ahora lo marcamos resuelto directamente
+  // Efecto sobre el pedido y el cobro del caficultor (docs: disputas-y-reclamos.md, "Efecto de la resolución").
+  // Fase 1 sin proveedor de pagos: el reembolso al comprador queda como transferencia manual pendiente.
+  let efecto: Awaited<ReturnType<typeof aplicarResolucionDisputa>>
+  try {
+    efecto = await aplicarResolucionDisputa(reclamo, estadoFinal)
+  } catch (err) {
+    await updateDoc(ref, {
+      estado: 'EJECUCION_FALLIDA' as ReclamoONE['estado'],
+      financialExecution: { status: 'FALLIDA', currency: 'PEN', error: String((err as Error)?.message ?? err) },
+      updatedAt: new Date().toISOString(),
+    })
+    throw err
+  }
+
   await updateDoc(ref, {
     estado: estadoFinal as ReclamoONE['estado'],
+    ...(efecto.montoReembolsoCents !== undefined ? { montoReembolsoCents: efecto.montoReembolsoCents } : {}),
+    financialExecution: efecto.financialExecution,
     updatedAt: new Date().toISOString(),
   })
 
@@ -1777,6 +1846,9 @@ export async function confirmarEjecucionFinanciera(reclamoId: string, reviewerUi
     tipo: 'DISPUTA_EJECUTADA',
     reclamoId,
     estadoFinal,
+    pedidoAntes: efecto.pedidoAntes,
+    pagoAntes: efecto.pagoAntes,
+    pagoDespues: efecto.pagoDespues,
     reviewerUid,
     createdAt: now,
   })
@@ -1808,6 +1880,110 @@ export async function confirmarEjecucionFinanciera(reclamoId: string, reviewerUi
         body: JSON.stringify({ to: caficultor.telefono, body: `Resolución de disputa — Pedido ${pedidoRef}: ${estadoFinal === 'RESUELTO_CAFICULTOR' ? 'a tu favor ✅' : 'a favor del comprador'}` }) }).catch(() => {})
     }
   }
+}
+
+/**
+ * Aplica la decisión del reclamo al pedido y al cobro del caficultor.
+ * - A favor del caficultor: pedido entregado y el cobro recibe su fecha de pago.
+ * - A favor del comprador: se descuenta refundPct del cobro (100% → ANULADO) y el pedido queda resuelto_ok.
+ */
+async function aplicarResolucionDisputa(
+  reclamo: ReclamoONE,
+  estadoFinal: 'RESUELTO_COMPRADOR' | 'RESUELTO_CAFICULTOR',
+) {
+  const pedidoRef = doc(db, ONE_COLLECTIONS.PEDIDOS, reclamo.pedidoId)
+  const pedidoSnap = await getDoc(pedidoRef)
+  if (!pedidoSnap.exists()) throw new Error('Pedido del reclamo no encontrado')
+  const pedido = { id: pedidoSnap.id, ...pedidoSnap.data() } as PedidoONE
+  // Reintento: si la resolución ya se aplicó al pedido, no se vuelve a descontar el cobro
+  if (pedido.resolucionDisputa) {
+    return {
+      pedidoAntes: null, pagoAntes: null, pagoDespues: null,
+      montoReembolsoCents: pedido.resolucionDisputa.montoReembolsoCents,
+      financialExecution: reclamo.financialExecution ?? { status: 'LIBERACION_PROGRAMADA' as const, currency: 'PEN' as const },
+    }
+  }
+  const pagoRef = doc(db, ONE_COLLECTIONS.PAGOS_CAFICULTOR, idPagoCaficultor(reclamo.pedidoId, reclamo.caficultorId))
+  const pagoSnap = await getDoc(pagoRef)
+  const pago = pagoSnap.exists() ? (pagoSnap.data() as PagoCaficultorONE) : null
+  if (pago?.estado === 'LIBERADO') throw new Error('El cobro del caficultor ya fue liberado; resuélvelo a mano')
+
+  const ahoraIso = new Date().toISOString()
+  const tPago = fechaPagoPrometidaDesdeHoy(pedido).toISOString()
+  const pedidoAntes = { logisticaStatus: pedido.logisticaStatus, escrowStatus: pedido.escrowStatus ?? null }
+  const pagoAntes = pago ? { estado: pago.estado, montoBrutoCents: pago.montoBrutoCents, montoNetoCents: pago.montoNetoCents } : null
+
+  if (estadoFinal === 'RESUELTO_CAFICULTOR') {
+    await updateDoc(pedidoRef, {
+      logisticaStatus: 'entregado',
+      recepcionConfirmada: true,
+      escrowStatus: 'RELEASED',
+      resolucionDisputa: { estado: estadoFinal, resueltoAt: ahoraIso },
+      updatedAt: serverTimestamp(),
+    })
+    let pagoDespues = null
+    if (pago) {
+      pagoDespues = { fechaPagoPrometida: tPago }
+      await updateDoc(pagoRef, pagoDespues)
+    }
+    return {
+      pedidoAntes, pagoAntes, pagoDespues,
+      montoReembolsoCents: undefined as number | undefined,
+      financialExecution: { status: 'LIBERACION_PROGRAMADA' as const, currency: 'PEN' as const, executedAt: ahoraIso, ...(pago ? { amountCents: pago.montoNetoCents } : {}) },
+    }
+  }
+
+  // A favor del comprador
+  const refundPct = Math.min(100, Math.max(0, reclamo.humanDecision?.refundPct ?? 100))
+  const brutoCents = pago?.montoBrutoCents ?? pedido.totalCents
+  const montoReembolsoCents = Math.round(brutoCents * refundPct / 100)
+  const restoCents = brutoCents - montoReembolsoCents
+  let pagoDespues: Record<string, unknown> | null = null
+  if (pago) {
+    // Mantener el porcentaje de comisión con el que se creó el cobro
+    const pctCobro = pago.comisionPct ??
+      (pago.montoBrutoCents > 0 ? Math.round((pago.montoBrutoCents - pago.montoNetoCents) * 10000 / pago.montoBrutoCents) / 100 : 0)
+    const resto = calcularComision(restoCents, pctCobro)
+    pagoDespues = restoCents <= 0
+      ? { estado: 'ANULADO', montoBrutoCents: 0, montoNetoCents: 0, comisionCents: 0, reembolsoCents: montoReembolsoCents }
+      : { montoBrutoCents: restoCents, montoNetoCents: resto.netoCents, comisionCents: resto.comisionCents, reembolsoCents: montoReembolsoCents, fechaPagoPrometida: tPago }
+    await updateDoc(pagoRef, pagoDespues)
+  }
+  await updateDoc(pedidoRef, {
+    logisticaStatus: 'resuelto_ok',
+    recepcionConfirmada: true,
+    escrowStatus: refundPct >= 100 ? 'REFUNDED' : 'RELEASED',
+    resolucionDisputa: { estado: estadoFinal, refundPct, montoReembolsoCents, resueltoAt: ahoraIso },
+    updatedAt: serverTimestamp(),
+  })
+  return {
+    pedidoAntes, pagoAntes, pagoDespues,
+    montoReembolsoCents,
+    financialExecution: montoReembolsoCents > 0
+      ? { status: 'REEMBOLSO_MANUAL_PENDIENTE' as const, amountCents: montoReembolsoCents, currency: 'PEN' as const }
+      : { status: 'LIBERACION_PROGRAMADA' as const, currency: 'PEN' as const, executedAt: ahoraIso },
+  }
+}
+
+/** El admin registra que hizo la transferencia manual del reembolso al comprador. */
+export async function marcarReembolsoHecho(reclamoId: string, nota: string, reviewerUid: string): Promise<void> {
+  const ref = doc(db, ONE_COLLECTIONS.RECLAMOS, reclamoId)
+  const snap = await getDoc(ref)
+  if (!snap.exists()) throw new Error('Reclamo no encontrado')
+  const reclamo = snap.data() as ReclamoONE
+  const now = new Date().toISOString()
+  await updateDoc(ref, {
+    financialExecution: {
+      ...(reclamo.financialExecution ?? { currency: 'PEN' }),
+      status: 'REEMBOLSADO',
+      executedAt: now,
+      nota,
+    },
+    updatedAt: now,
+  })
+  await addDoc(collection(db, 'one_auditoria'), {
+    tipo: 'REEMBOLSO_MANUAL', reclamoId, nota, reviewerUid, createdAt: now,
+  })
 }
 
 /**

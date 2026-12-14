@@ -5,7 +5,8 @@ import type { PedidoONE, LogisticaStatusONE, PagoCaficultorONE, ReclamoONE, Tipo
 import { db } from '../../../shared/firebase'
 import { doc, getDoc, updateDoc } from 'firebase/firestore'
 import { ONE_COLLECTIONS, calcularComision } from '../../config'
-import { idPagoCaficultor, fetchReclamoById } from '../../service'
+import { idPagoCaficultor, fetchReclamoById, responderReclamo } from '../../service'
+import { subirArchivoCloudinary } from '../consumo/_shared/pedidoB2C'
 
 // ─── Tipos ────────────────────────────────────────────────────────────────────
 type FiltroEstado = 'todos' | 'despachar' | 'transito' | 'entregado' | 'reclamo'
@@ -13,6 +14,11 @@ type FiltroEstado = 'todos' | 'despachar' | 'transito' | 'entregado' | 'reclamo'
 /** Un pedido con reclamo abierto (o ya resuelto) no se trata como "por despachar". */
 function tieneReclamo(p: PedidoONE): boolean {
   return p.logisticaStatus === 'en_disputa' || Boolean(p.disputaId)
+}
+
+/** Reclamo todavía sin resolver: el pedido se lista en "Reclamos". Uno resuelto vuelve a su estado normal. */
+function reclamoActivo(p: PedidoONE): boolean {
+  return tieneReclamo(p) && !p.resolucionDisputa
 }
 
 const TIPO_RECLAMO_LABEL: Record<TipoReclamo, string> = {
@@ -40,7 +46,8 @@ function estadoReclamoLabel(e: EstadoReclamo | undefined): string {
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 function logisticaParaFiltro(p: PedidoONE): FiltroEstado {
-  if (tieneReclamo(p)) return 'reclamo'
+  if (reclamoActivo(p)) return 'reclamo'
+  if (p.logisticaStatus === 'resuelto_ok') return 'entregado'
   if (p.logisticaStatus === 'entregado') return 'entregado'
   if (p.logisticaStatus === 'en_agencia') return 'transito'
   return 'despachar'
@@ -139,7 +146,7 @@ const PedidoCard: React.FC<{ pedido: PedidoONE; onClick: () => void }> = ({ pedi
   const agenciaLabel = pedido.agencia ?? '—'
   const trackingLabel = pedido.codigoAgencia ? ` · ${pedido.codigoAgencia}` : ''
   const subLabel = `${qtyLabel} · ${agenciaLabel}${trackingLabel}`
-  const estaEnDisputa = tieneReclamo(pedido)
+  const estaEnDisputa = reclamoActivo(pedido)
 
   function handleAccionClick(e: React.MouseEvent) {
     e.stopPropagation()
@@ -275,6 +282,52 @@ const DetallePedido: React.FC<DetalleProps> = ({ pedido, caficultorId, onVolver 
     return () => { vivo = false }
   }, [pedido.disputaId])
 
+  // ── Versión del caficultor ────────────────────────────────────────────────
+  const MAX_FOTOS_RESPUESTA = 3
+  const [respDesc, setRespDesc] = useState('')
+  const [respFotos, setRespFotos] = useState<string[]>([])
+  const [subiendoFoto, setSubiendoFoto] = useState(false)
+  const [enviandoResp, setEnviandoResp] = useState(false)
+  const [respError, setRespError] = useState('')
+  const plazoMs = reclamo?.plazoRespuestaCaficultorAt ? new Date(reclamo.plazoRespuestaCaficultorAt).getTime() : null
+  const plazoVencido = plazoMs !== null && Date.now() > plazoMs
+  const reclamoAbierto = Boolean(reclamo) && !reclamo?.estado?.startsWith('RESUELTO') && reclamo?.estado !== 'CERRADO'
+  const puedeResponder = reclamoAbierto && !reclamo?.respuestaCaficultor && !plazoVencido
+
+  async function onSubirFotoRespuesta(file: File | undefined) {
+    if (!file) return
+    if (respFotos.length >= MAX_FOTOS_RESPUESTA) return
+    setSubiendoFoto(true); setRespError('')
+    try {
+      const url = await subirArchivoCloudinary(file, 'one_reclamos')
+      setRespFotos(prev => [...prev, url])
+    } catch (err) {
+      console.error('[CafMisPedidos] foto respuesta:', err)
+      setRespError('No se pudo subir la foto. Inténtalo de nuevo.')
+    } finally {
+      setSubiendoFoto(false)
+    }
+  }
+
+  async function onEnviarRespuesta() {
+    if (!reclamo || !pedido.disputaId) return
+    if (respDesc.trim().length < 20) { setRespError('Cuéntanos un poco más (mínimo 20 caracteres).'); return }
+    if (respFotos.length === 0) { setRespError('Adjunta al menos una foto como evidencia.'); return }
+    setEnviandoResp(true); setRespError('')
+    try {
+      await responderReclamo(pedido.disputaId, { descripcion: respDesc.trim(), fotosUrls: respFotos }, caficultorId)
+      setReclamo({
+        ...reclamo,
+        respuestaCaficultor: { descripcion: respDesc.trim(), fotosUrls: respFotos, respondidoPor: caficultorId, respondidoAt: new Date().toISOString() },
+      })
+    } catch (err) {
+      console.error('[CafMisPedidos] respuesta reclamo:', err)
+      setRespError('No se pudo enviar tu versión. Si el plazo ya venció, escríbenos por soporte.')
+    } finally {
+      setEnviandoResp(false)
+    }
+  }
+
   async function despacharPedido() {
     if (!tracking.trim()) return
     // Con un reclamo abierto, el tracking no se toca: cambiar a en_agencia borraría la marca de reclamo.
@@ -360,7 +413,7 @@ const DetallePedido: React.FC<DetalleProps> = ({ pedido, caficultorId, onVolver 
 
   function rightPanel() {
     if (enReclamo) {
-      const resuelto = reclamo?.estado?.startsWith('RESUELTO') || reclamo?.estado === 'CERRADO'
+      const resuelto = Boolean(pedido.resolucionDisputa) || reclamo?.estado?.startsWith('RESUELTO') || reclamo?.estado === 'CERRADO'
       return <>{detCard(<>
         {secTitle(resuelto ? '⚖️ Reclamo resuelto' : '⚠ Reclamo en revisión')}
         {reclamo ? <>
@@ -385,6 +438,59 @@ const DetallePedido: React.FC<DetalleProps> = ({ pedido, caficultorId, onVolver 
             {reclamoError ? 'No pudimos cargar el detalle del reclamo.' : pedido.disputaId ? 'Cargando reclamo…' : 'El comprador reportó un problema con este pedido.'}
           </p>
         )}
+        {reclamo && (
+          <div style={{ borderTop: '1px solid var(--tw-border)', margin: '10px 0', paddingTop: 10 }}>
+            <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--tw-text)', marginBottom: 6 }}>Tu versión</div>
+            {reclamo.respuestaCaficultor ? (
+              <>
+                <p style={{ fontSize: 11, color: 'var(--tw-text)', lineHeight: 1.6, margin: '0 0 8px', whiteSpace: 'pre-wrap' }}>
+                  “{reclamo.respuestaCaficultor.descripcion}”
+                </p>
+                <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 6 }}>
+                  {reclamo.respuestaCaficultor.fotosUrls.map((url, i) => (
+                    <a key={url} href={url} target="_blank" rel="noopener noreferrer">
+                      <img src={url} alt={`Tu evidencia ${i + 1}`} style={{ width: 60, height: 60, objectFit: 'cover', borderRadius: 8, border: '1px solid var(--tw-border)' }} />
+                    </a>
+                  ))}
+                </div>
+                <div style={{ fontSize: 10, color: 'var(--tw-sage)' }}>✓ Enviada el {fmtFecha(reclamo.respuestaCaficultor.respondidoAt)}. TunayWasi la revisará junto con la del comprador.</div>
+              </>
+            ) : puedeResponder ? (
+              <>
+                <p style={{ fontSize: 10, color: 'var(--tw-text-muted)', lineHeight: 1.5, margin: '0 0 8px' }}>
+                  Cuenta qué pasó y adjunta fotos del embalaje antes del despacho, la guía del courier o el lote.
+                  {plazoMs !== null && <> Tienes hasta el <strong>{new Date(plazoMs).toLocaleString('es-PE', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</strong>. Solo puedes enviarla una vez.</>}
+                </p>
+                <textarea
+                  style={{ ...inpStyle, minHeight: 80, resize: 'vertical' }}
+                  placeholder="Ej: el café salió sellado y en caja doble; adjunto la foto antes de entregarlo a Shalom."
+                  value={respDesc}
+                  onChange={e => setRespDesc(e.target.value)}
+                />
+                <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', margin: '4px 0 8px' }}>
+                  {respFotos.map((url, i) => (
+                    <img key={url} src={url} alt={`Evidencia ${i + 1}`} style={{ width: 60, height: 60, objectFit: 'cover', borderRadius: 8, border: '1px solid var(--tw-border)' }} />
+                  ))}
+                  {respFotos.length < MAX_FOTOS_RESPUESTA && (
+                    <label style={{ ...btnSecondary, width: 'auto', padding: '8px 12px', cursor: subiendoFoto ? 'wait' : 'pointer' }}>
+                      {subiendoFoto ? 'Subiendo…' : `+ Foto (${respFotos.length}/${MAX_FOTOS_RESPUESTA})`}
+                      <input type="file" accept="image/*" style={{ display: 'none' }} disabled={subiendoFoto}
+                        onChange={e => { void onSubirFotoRespuesta(e.target.files?.[0]); e.target.value = '' }} />
+                    </label>
+                  )}
+                </div>
+                {respError && <div style={{ fontSize: 10, color: '#ef4444', marginBottom: 6 }}>{respError}</div>}
+                <button style={{ ...btnPrimary, opacity: (enviandoResp || subiendoFoto) ? .6 : 1 }} disabled={enviandoResp || subiendoFoto} onClick={onEnviarRespuesta}>
+                  {enviandoResp ? 'Enviando…' : 'Enviar mi versión'}
+                </button>
+              </>
+            ) : reclamoAbierto ? (
+              <div style={{ fontSize: 10, color: '#ef4444' }}>El plazo para responder venció. TunayWasi decidirá con la evidencia disponible.</div>
+            ) : (
+              <div style={{ fontSize: 10, color: 'var(--tw-text-muted)' }}>No enviaste tu versión.</div>
+            )}
+          </div>
+        )}
         {detRow('Agencia', pedido.agencia ?? '—')}
         {detRow('Tracking', <span style={{ fontFamily: 'monospace' }}>{pedido.codigoAgencia ?? '—'}</span>)}
         <div style={{
@@ -393,8 +499,10 @@ const DetallePedido: React.FC<DetalleProps> = ({ pedido, caficultorId, onVolver 
           borderRadius: 9, fontSize: 10, color: 'var(--tw-text-muted)', lineHeight: 1.5,
         }}>
           {resuelto
-            ? 'TunayWasi ya resolvió este reclamo. El envío no se puede modificar.'
-            : 'Tu pago queda retenido mientras TunayWasi revisa el reclamo. El envío no se puede modificar; si necesitas aportar información, escríbenos por el chat del pedido.'}
+            ? (pedido.resolucionDisputa?.estado === 'RESUELTO_COMPRADOR'
+                ? `TunayWasi resolvió a favor del comprador${pedido.resolucionDisputa.refundPct !== undefined ? ` con reembolso del ${pedido.resolucionDisputa.refundPct}%` : ''}. Tu cobro se ajustó en Mis Cobros.`
+                : 'TunayWasi resolvió a tu favor. Tu cobro sigue el flujo normal de pago en Mis Cobros.')
+            : 'Tu pago queda retenido mientras TunayWasi revisa el reclamo. El envío no se puede modificar.'}
         </div>
       </>)}{ganadoCard}</>
     }

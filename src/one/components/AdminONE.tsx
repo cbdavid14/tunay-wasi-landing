@@ -26,6 +26,7 @@ import {
   resolverDisputa,
   confirmarEjecucionFinanciera,
   reintentarEjecucionFinanciera,
+  marcarReembolsoHecho,
   solicitarInfoDisputa,
   liberarPago,
   SinCciError,
@@ -1402,11 +1403,29 @@ const TabDisputas: React.FC<{ onToast: (t: string, tipo?: 'ok' | 'error' | 'info
     setEnviando(true)
     try {
       await confirmarEjecucionFinanciera(seleccionado.id, adminUid)
-      onToast('Ejecución confirmada', 'ok')
+      onToast('Ejecución confirmada: pedido y cobro actualizados', 'ok')
+      await cargar()
+      setSeleccionado(null)
+    } catch (err) {
+      onToast(`Error al confirmar ejecución: ${(err as Error)?.message ?? 'desconocido'}`, 'error')
+    } finally {
+      setEnviando(false)
+    }
+  }
+
+  const [notaReembolso, setNotaReembolso] = useState('')
+  async function handleMarcarReembolso() {
+    if (!seleccionado) return
+    if (notaReembolso.trim().length < 3) { onToast('Anota el número de operación de la transferencia', 'error'); return }
+    setEnviando(true)
+    try {
+      await marcarReembolsoHecho(seleccionado.id, notaReembolso.trim(), adminUid)
+      onToast('Reembolso registrado', 'ok')
+      setNotaReembolso('')
       await cargar()
       setSeleccionado(null)
     } catch {
-      onToast('Error al confirmar ejecución', 'error')
+      onToast('Error al registrar el reembolso', 'error')
     } finally {
       setEnviando(false)
     }
@@ -1622,7 +1641,24 @@ const TabDisputas: React.FC<{ onToast: (t: string, tipo?: 'ok' | 'error' | 'info
                     </div>
                     <div style={{ background: '#0d0d0d', borderRadius: 8, padding: '8px 10px', border: '1px solid var(--tw-border)' }}>
                       <div style={{ fontSize: 9, fontWeight: 800, textTransform: 'uppercase', color: 'var(--tw-text-muted)', marginBottom: 6 }}>Caficultor</div>
-                      <div style={{ fontSize: 9, color: '#ef4444', fontStyle: 'italic' }}>Sin evidencia adjunta</div>
+                      {rec.respuestaCaficultor ? (
+                        <>
+                          <div style={{ fontSize: 10, color: 'var(--tw-text-muted)', fontStyle: 'italic', lineHeight: 1.5, marginBottom: 6 }}>"{rec.respuestaCaficultor.descripcion}"</div>
+                          <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
+                            {rec.respuestaCaficultor.fotosUrls.slice(0, 3).map((url, i) => (
+                              <a key={i} href={url} target="_blank" rel="noopener noreferrer">
+                                <div style={{ width: 36, height: 36, borderRadius: 5, background: 'var(--tw-border)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 14, cursor: 'pointer' }}>📸</div>
+                              </a>
+                            ))}
+                          </div>
+                        </>
+                      ) : rec.plazoRespuestaCaficultorAt && Date.now() < new Date(rec.plazoRespuestaCaficultorAt).getTime() ? (
+                        <div style={{ fontSize: 9, color: '#c8960a', fontStyle: 'italic' }}>
+                          Esperando su versión hasta el {new Date(rec.plazoRespuestaCaficultorAt).toLocaleString('es-PE', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}
+                        </div>
+                      ) : (
+                        <div style={{ fontSize: 9, color: '#ef4444', fontStyle: 'italic' }}>Sin respuesta del caficultor{rec.plazoRespuestaCaficultorAt ? ' (plazo vencido)' : ''}</div>
+                      )}
                     </div>
                   </div>
                 </div>
@@ -1826,6 +1862,33 @@ const TabDisputas: React.FC<{ onToast: (t: string, tipo?: 'ok' | 'error' | 'info
                     </button>
                   </div>
                 </div>
+              )}
+
+              {/* ── Reembolso manual pendiente (Fase 1, sin proveedor de pagos) ── */}
+              {rec.estado === 'RESUELTO_COMPRADOR' && rec.financialExecution?.status === 'REEMBOLSO_MANUAL_PENDIENTE' && (
+                <div style={{ background: 'rgba(200,150,10,.06)', border: '1px solid rgba(200,150,10,.3)', borderRadius: 9, padding: '11px 13px' }}>
+                  <div style={{ fontSize: 11, fontWeight: 800, color: '#c8960a', marginBottom: 6 }}>
+                    💸 Reembolso pendiente: S/ {((rec.montoReembolsoCents ?? rec.financialExecution.amountCents ?? 0) / 100).toFixed(2)} a {rec.negocioNombre}
+                  </div>
+                  <div style={{ fontSize: 10, color: 'var(--tw-text-muted)', lineHeight: 1.5, marginBottom: 8 }}>
+                    Haz la transferencia al comprador y anota el número de operación. El cobro del caficultor ya se ajustó.
+                  </div>
+                  <input
+                    value={notaReembolso}
+                    onChange={e => setNotaReembolso(e.target.value)}
+                    placeholder="N.º de operación de la transferencia"
+                    style={{ width: '100%', padding: '8px 10px', borderRadius: 7, border: '1px solid var(--tw-border)', background: 'transparent', color: 'var(--tw-text)', fontSize: 12, marginBottom: 8, boxSizing: 'border-box', fontFamily: 'Montserrat, sans-serif' }}
+                  />
+                  <button
+                    onClick={handleMarcarReembolso} disabled={enviando}
+                    style={{ width: '100%', padding: '8px', borderRadius: 7, border: 'none', background: '#c8960a', color: '#fff', fontSize: 11, fontWeight: 800, cursor: enviando ? 'default' : 'pointer', opacity: enviando ? 0.6 : 1, fontFamily: 'Montserrat, sans-serif' }}
+                  >
+                    {enviando ? 'Guardando…' : 'Marcar reembolso hecho'}
+                  </button>
+                </div>
+              )}
+              {rec.financialExecution?.status === 'REEMBOLSADO' && (
+                <div style={{ fontSize: 10, color: 'var(--tw-sage)' }}>✓ Reembolso registrado{rec.financialExecution.nota ? ` · operación ${rec.financialExecution.nota}` : ''}</div>
               )}
 
             </div>

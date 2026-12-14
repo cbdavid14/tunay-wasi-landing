@@ -20,6 +20,7 @@ function fmtFechaPago(iso: string | undefined): string {
 function estadoLabel(p: PagoCaficultorONE): { label: string; color: string; bg: string; border: string } {
   if (p.estado === 'LIBERADO')  return { label: '✅ Recibido',   color: 'var(--tw-sage)',  bg: 'rgba(143,175,138,.1)', border: 'rgba(143,175,138,.25)' }
   if (p.estado === 'RETENIDO')  return { label: '⏳ Por recibir', color: 'var(--tw-terra)', bg: 'rgba(201,110,75,.08)', border: 'rgba(201,110,75,.2)' }
+  if (p.estado === 'ANULADO')   return { label: '✕ Anulado por reclamo', color: '#ef4444', bg: 'rgba(239,68,68,.08)', border: 'rgba(239,68,68,.25)' }
   return                               { label: '🕐 En cola',    color: '#c8960a',          bg: 'rgba(200,150,10,.08)', border: 'rgba(200,150,10,.2)' }
 }
 
@@ -126,6 +127,7 @@ const DetallePago: React.FC<{ pago: PagoCaficultorONE }> = ({ pago }) => {
       })()}
 
       {pago.estado === 'LIBERADO' && pago.liberadoAt && row('Liberado el', fmtFechaPago(pago.liberadoAt))}
+      {pago.reembolsoCents ? row('Reembolso al comprador (reclamo)', `− ${fmtMonto(pago.reembolsoCents)}`) : null}
     </div>
   )
 }
