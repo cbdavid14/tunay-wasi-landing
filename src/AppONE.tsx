@@ -1590,6 +1590,11 @@ const AppONE: React.FC = () => {
       return withHeader(<ConsumoMiCuenta usuarioId={uid} isDemo={isDemo} currentPath={ruta} />)
     if (ruta === '/consumo/mis-pedidos')
       return withHeader(<ConsumoMisPedidos usuarioId={uid} isDemo={isDemo} currentPath={ruta} />)
+    if (ruta.startsWith('/consumo/mis-pedidos/')) {
+      const pedidoId = decodeURIComponent(ruta.slice('/consumo/mis-pedidos/'.length).replace(/\/+$/, ''))
+      if (pedidoId) return withHeader(<ConsumoMisPedidos usuarioId={uid} isDemo={isDemo} currentPath={ruta} pedidoId={pedidoId} />)
+      navigate('/consumo/mis-pedidos'); return null
+    }
 
     navigate('/consumo/inicio'); return null
   }
