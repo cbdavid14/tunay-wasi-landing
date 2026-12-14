@@ -2,7 +2,7 @@
  * AuthScreen.tsx — Login para TunayWasi ONE
  * Opciones: Google Sign-In + WhatsApp OTP (iter.26 — sin email/contraseña en la UI)
  */
-import React, { useState, useEffect } from 'react'
+import React, { useState, useEffect, useRef } from 'react'
 import { navigate } from '@/router'
 import { loginConGoogle, logout } from '../authService'
 import { fetchUsuario } from '../service'
@@ -49,6 +49,28 @@ function limpiarGooglePending() {
   try { sessionStorage.removeItem(GOOGLE_PENDING_KEY) } catch { /* ok */ }
 }
 
+// AUTH-11c: quien llega por "Soy productor" (/login?rol=productor o legado ?rol=seller) ya dijo
+// qué rol tiene. Se recuerda en sessionStorage por si el parámetro se pierde al autenticarse,
+// y tras autenticarse se le asigna caficultor sin pasar por "¿Cómo usarás TunayWasi?".
+const ROL_INTENCION_KEY = 'one_rol_intencion'
+
+function rolIntencionDesdeUrl(): 'seller' | null {
+  const r = new URLSearchParams(window.location.search).get('rol')
+  return r === 'productor' || r === 'seller' ? 'seller' : null
+}
+
+function leerRolIntencion(): 'seller' | null {
+  try { return sessionStorage.getItem(ROL_INTENCION_KEY) === 'seller' ? 'seller' : null } catch { return null }
+}
+
+function guardarRolIntencion(rol: 'seller') {
+  try { sessionStorage.setItem(ROL_INTENCION_KEY, rol) } catch { /* ok */ }
+}
+
+function limpiarRolIntencion() {
+  try { sessionStorage.removeItem(ROL_INTENCION_KEY) } catch { /* ok */ }
+}
+
 const WA_OTP_KEY = 'one_wa_otp_pending'
 
 function leerWaOtpPending(): { uid: string; rol: RolONE; codigo?: string } | null {
@@ -85,6 +107,15 @@ const AuthScreen: React.FC<Props> = ({ mensajePrevia, pasoInicial = 'inicio', co
     : (pasoInicial ?? 'inicio')
 
   const [paso, setPaso] = useState<Paso>(pasoRestaurado)
+  // AUTH-11c: rol que el usuario ya eligió antes de autenticarse (hoy solo caficultor).
+  // Si entra al login desde cero sin ?rol=, se descarta una intención vieja de la misma pestaña.
+  const [rolIntencion] = useState<'seller' | null>(() => {
+    const desdeUrl = rolIntencionDesdeUrl()
+    if (desdeUrl) { guardarRolIntencion(desdeUrl); return desdeUrl }
+    if (pasoRestaurado === 'inicio') { limpiarRolIntencion(); return null }
+    return leerRolIntencion()
+  })
+  const autoRolIntentado = useRef(false)
   // GAP-F01-17: P3 (/registro) entra directo al formulario Persona; "Volver" regresa a la página de origen.
   const [entradaDirecta] = useState(pasoInicial === 'cuenta_email')
   function volverAlOrigen() {
@@ -563,6 +594,7 @@ const AuthScreen: React.FC<Props> = ({ mensajePrevia, pasoInicial = 'inicio', co
     try {
       const { completarRegistroGoogle } = await import('../authService')
       await completarRegistroGoogle(uid, nombre, emailGoogle, 'seller')
+      limpiarRolIntencion()
       limpiarGooglePending()
       setAnalyticsUser(uid, 'seller')
       completarOnboarding(uid, 'seller', 'caficultor', 'google')
@@ -600,6 +632,7 @@ const AuthScreen: React.FC<Props> = ({ mensajePrevia, pasoInicial = 'inicio', co
         } : {}),
       }
       await setDoc(doc(db, 'one_usuarios', uid), extraData, { merge: true })
+      limpiarRolIntencion()
       setAnalyticsUser(uid, rol)
       const tipo = rol === 'buyer_b2b' ? 'b2b' : rol === 'seller' ? 'caficultor' : 'b2c'
       completarOnboarding(uid, rol, tipo, 'whatsapp')
@@ -613,6 +646,33 @@ const AuthScreen: React.FC<Props> = ({ mensajePrevia, pasoInicial = 'inicio', co
       setPaso('seleccion_rol_registro')
     }
   }
+
+  // AUTH-11c: si ya se sabe que es caficultor, asignar el rol en cuanto se autentica en vez de
+  // mostrar "¿Cómo usarás TunayWasi?". Se intenta una sola vez: si falla, queda la pantalla
+  // con el error para que elija a mano. No aplica con carrito mayorista (soloRolB2B).
+  useEffect(() => {
+    if (paso === 'inicio') autoRolIntentado.current = false
+    if (paso !== 'seleccion_rol_registro' || rolIntencion !== 'seller' || soloRolB2B || autoRolIntentado.current) return
+    if (googlePendingTipo && pendingUid) {
+      autoRolIntentado.current = true
+      void completarRegistroSellerGoogle(pendingUid, pendingNombre, pendingEmail)
+      return
+    }
+    let cancelado = false
+    let unsub: (() => void) | undefined
+    import('@/shared/firebase').then(({ auth }) => {
+      if (cancelado) return
+      unsub = auth.onAuthStateChanged(user => {
+        if (cancelado || autoRolIntentado.current || !user || user.isAnonymous) return
+        // Google sin datos pending todavía: el efecto de hidratación los carga y este efecto vuelve a correr.
+        if (user.providerData.some(pr => pr.providerId === 'google.com')) return
+        autoRolIntentado.current = true
+        void asignarRolWhatsApp('seller')
+      })
+    }).catch(() => { /* ok */ })
+    return () => { cancelado = true; unsub?.() }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [paso, rolIntencion, soloRolB2B, googlePendingTipo, pendingUid])
 
 
 
