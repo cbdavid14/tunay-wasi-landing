@@ -166,11 +166,22 @@
       // Solo el caficultor dueño puede crear/modificar sus productos.
       // No se pueden modificar precios sin ser el dueño — impide manipulación de precio en checkout.
       match /one_productos/{id} {
+        // Checkout (createPedido): el comprador solo puede subir kgReservados de un lote activo,
+        // sin pasar de kgDisponibles. No toca precio, estado ni ningún otro campo.
+        function reservaDeStock() {
+          let antes = resource.data.get('kgReservados', 0);
+          let nuevo = request.resource.data.get('kgReservados', 0);
+          return resource.data.get('status', '') == 'activo' &&
+                 request.resource.data.diff(resource.data).affectedKeys().hasOnly(['kgReservados', 'updatedAt']) &&
+                 nuevo is number && nuevo > antes &&
+                 nuevo <= resource.data.get('kgDisponibles', 0) &&
+                 request.resource.data.get('updatedAt', null) == request.time;
+        }
         allow read: if true;  // catálogo público
         allow create: if request.auth != null &&
                          request.resource.data.caficultorId == request.auth.uid;
         allow update: if request.auth != null &&
-                         resource.data.caficultorId == request.auth.uid;
+                         (resource.data.caficultorId == request.auth.uid || reservaDeStock());
         allow delete: if request.auth != null &&
                          resource.data.caficultorId == request.auth.uid;
       }
@@ -347,6 +358,14 @@
       match /one_pagos_caficultor/{id} {
         allow read: if esAdminVerificado() || (request.auth != null && resource.data.caficultorId == request.auth.uid);
         allow create, update: if esAdminVerificado();
+        // ESC-05: al confirmar la recepción, el comprador de ESE pedido solo fija la fecha prometida
+        // de un cobro aún no liberado. No puede leer cobros ni tocar monto, estado o CCI.
+        allow update: if request.auth != null &&
+                         resource.data.estado != 'LIBERADO' &&
+                         request.resource.data.diff(resource.data).affectedKeys().hasOnly(['fechaPagoPrometida']) &&
+                         request.resource.data.fechaPagoPrometida is string &&
+                         get(/databases/$(database)/documents/one_pedidos/$(resource.data.pedidoId)).data.get('negocioId', '') == request.auth.uid &&
+                         get(/databases/$(database)/documents/one_pedidos/$(resource.data.pedidoId)).data.get('escrowStatus', '') == 'RELEASED';
       }
 
       match /{document=**} {

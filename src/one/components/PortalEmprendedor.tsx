@@ -753,7 +753,7 @@ const PortalEmprendedor: React.FC<Props> = ({ usuarioId, nombreUsuario, isDemo =
         for (const cid of cafIds) {
           if (enviosActualizados[cid]) enviosActualizados[cid] = { ...enviosActualizados[cid], logisticaStatus: 'entregado' }
         }
-        return { ...p, logisticaStatus: 'entregado', recepcionConfirmada: true, enviosCaficultor: enviosActualizados }
+        return { ...p, logisticaStatus: 'entregado', recepcionConfirmada: true, escrowStatus: 'RELEASED', enviosCaficultor: enviosActualizados }
       }))
       toast('¡Pedido recibido! Ya puedes calificarlo ★', 'ok')
     } catch {

@@ -1588,6 +1588,8 @@ const CheckoutONEv2: React.FC<Props> = ({
         negocioTelefono: usuarioTelefono, nombreLocal: estado.nombreLocal, distritoLocal: estado.distritoLocal,
         items: lineas.map(l => ({ productoId: l.producto.id, productoNombre: l.producto.nombre, caficultorId: l.producto.caficultorId, caficultorNombre: l.producto.caficultorNombre, presentacion: l.formato, qty: l.qty, unitCents: calcularPrecioFinal(l.producto.precioBaseKgCents, l.formato) })),
         metodoPago: estado.pagoMetodo, direccionEntrega: estado.activeAddr, agencia,
+        // Pedido de un solo caficultor: guardarlo arriba para notificarlo y crear su cobro al verificar
+        ...(new Set(lineas.map(l => l.producto.caficultorId).filter(Boolean)).size === 1 && { caficultorId: lineas[0].producto.caficultorId }),
         esKitProveedor: false, isReposicion: false,
         ...(esB2b && { rolComprador: 'buyer_b2b' as const, rucEmpresa: empresaRuc || rucEmpresa || undefined, razonSocialEmpresa: empresaRazon || razonSocialEmpresa || undefined, tipoComprobante: estado.tipoComprobante, fichaRucUrl: fichaRucUrl || undefined }),
       }
