@@ -42,6 +42,7 @@ import {
   demoRechazarPago,
 } from '../demoService'
 import { logout } from '../authService'
+import { ONE_CONFIG, calcularComision } from '../config'
 import { AdminKycCaficultores } from './AdminKycCaficultores'
 import ChatPedido from './ChatPedido'
 import TabEmbudoOnboarding from './TabEmbudoOnboarding'
@@ -199,7 +200,7 @@ const TabDashboard: React.FC<{
   const totalSoles = totalCents / 100
   const numPedidos = pagados.length
   const ticket     = numPedidos > 0 ? totalSoles / numPedidos : 0
-  const comision   = totalSoles * 0.05
+  const comision   = pagados.reduce((acc, p) => acc + calcularComision(p.totalCents).comisionCents, 0) / 100
 
   let revisar = 0, preparacion = 0, camino = 0, liberar = 0, entregados = 0
   lista.forEach(p => {
@@ -238,7 +239,7 @@ const TabDashboard: React.FC<{
         <StatCard label="Ventas"       value={`S/ ${totalSoles.toFixed(2)}`}   color={'var(--tw-terra)'} />
         <StatCard label="Pedidos"      value={`${numPedidos}`}                 sub={`${numPedidos !== 1 ? 'pedidos' : 'pedido'}`} color={'var(--tw-info)'} />
         <StatCard label="Ticket prom." value={`S/ ${ticket.toFixed(2)}`}       color={'var(--tw-text)'} />
-        <StatCard label="Comisión TW"  value={`S/ ${comision.toFixed(2)}`}     sub="5%" color={'var(--tw-sage)'} />
+        <StatCard label="Comisión TW"  value={`S/ ${comision.toFixed(2)}`}     sub={`${ONE_CONFIG.COMISION_PORCENTAJE}%`} color={'var(--tw-sage)'} />
       </div>
 
       {/* ADM-06: KPIs de gestión — pagos retenidos, disputas, B2B pendientes */}

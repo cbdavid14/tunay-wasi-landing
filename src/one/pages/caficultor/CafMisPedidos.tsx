@@ -1,15 +1,46 @@
-import React, { useState, type ReactNode } from 'react'
+import React, { useEffect, useState, type ReactNode } from 'react'
 import { NavIcon } from '@/shared/NavIcon'
 import { CafLayout, useCaficultorContext } from './_shared/CafLayout'
-import type { PedidoONE, LogisticaStatusONE } from '../../types'
+import type { PedidoONE, LogisticaStatusONE, PagoCaficultorONE, ReclamoONE, TipoReclamo, EstadoReclamo } from '../../types'
 import { db } from '../../../shared/firebase'
-import { doc, updateDoc } from 'firebase/firestore'
+import { doc, getDoc, updateDoc } from 'firebase/firestore'
+import { ONE_COLLECTIONS, calcularComision } from '../../config'
+import { idPagoCaficultor, fetchReclamoById } from '../../service'
 
 // ─── Tipos ────────────────────────────────────────────────────────────────────
-type FiltroEstado = 'todos' | 'despachar' | 'transito' | 'entregado'
+type FiltroEstado = 'todos' | 'despachar' | 'transito' | 'entregado' | 'reclamo'
+
+/** Un pedido con reclamo abierto (o ya resuelto) no se trata como "por despachar". */
+function tieneReclamo(p: PedidoONE): boolean {
+  return p.logisticaStatus === 'en_disputa' || Boolean(p.disputaId)
+}
+
+const TIPO_RECLAMO_LABEL: Record<TipoReclamo, string> = {
+  producto_danado: 'El café llegó dañado',
+  cantidad_incorrecta: 'Faltan unidades o kilos',
+  producto_incorrecto: 'Llegó otro producto',
+  calidad_no_corresponde: 'La calidad no corresponde',
+  'entrega_tardía': 'La entrega se demoró',
+  otro: 'Otro problema',
+}
+
+function estadoReclamoLabel(e: EstadoReclamo | undefined): string {
+  switch (e) {
+    case 'RESUELTO_COMPRADOR':
+    case 'RESUELTO_FAVOR':     return 'Resuelto a favor del comprador'
+    case 'RESUELTO_PARCIAL':   return 'Resuelto con acuerdo parcial'
+    case 'RESUELTO_CAFICULTOR':
+    case 'CERRADO':            return 'Resuelto a tu favor'
+    case 'ESPERANDO_INFO':     return 'TunayWasi pidió más información al comprador'
+    case 'DECISION_PENDIENTE':
+    case 'EJECUCION_FINANCIERA': return 'Decisión tomada, en ejecución'
+    default:                   return 'En revisión por TunayWasi'
+  }
+}
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 function logisticaParaFiltro(p: PedidoONE): FiltroEstado {
+  if (tieneReclamo(p)) return 'reclamo'
   if (p.logisticaStatus === 'entregado') return 'entregado'
   if (p.logisticaStatus === 'en_agencia') return 'transito'
   return 'despachar'
@@ -17,12 +48,14 @@ function logisticaParaFiltro(p: PedidoONE): FiltroEstado {
 
 function estadoPill(p: PedidoONE): { label: string; cls: string } {
   const f = logisticaParaFiltro(p)
+  if (f === 'reclamo')   return { label: '⚠ Reclamo',        cls: 'red' }
   if (f === 'transito')  return { label: '🚚 En tránsito',   cls: 'blue' }
   if (f === 'entregado') return { label: '✅ Entregado',      cls: 'green' }
   return                        { label: '📦 Por despachar', cls: 'orange' }
 }
 
 function pillStyle(cls: string): React.CSSProperties {
+  if (cls === 'red')    return { background: 'rgba(239,68,68,.08)', color: '#ef4444',          border: '1px solid rgba(239,68,68,.25)' }
   if (cls === 'blue')   return { background: 'rgba(112,144,192,.1)', color: '#7090c0',          border: '1px solid rgba(112,144,192,.2)' }
   if (cls === 'green')  return { background: 'rgba(143,175,138,.1)', color: 'var(--tw-sage)',   border: '1px solid rgba(143,175,138,.2)' }
   return                       { background: 'rgba(201,110,75,.1)',  color: 'var(--tw-terra)',  border: '1px solid rgba(201,110,75,.2)' }
@@ -56,7 +89,7 @@ const STEPS = [
 
 function stepIndexFor(p: PedidoONE): number {
   if (p.logisticaStatus === 'entregado') return 3
-  if (p.logisticaStatus === 'en_agencia') return 2
+  if (p.logisticaStatus === 'en_agencia' || (tieneReclamo(p) && p.codigoAgencia)) return 2
   if (p.pagoStatus === 'verificado') return 1
   return 0
 }
@@ -106,14 +139,14 @@ const PedidoCard: React.FC<{ pedido: PedidoONE; onClick: () => void }> = ({ pedi
   const agenciaLabel = pedido.agencia ?? '—'
   const trackingLabel = pedido.codigoAgencia ? ` · ${pedido.codigoAgencia}` : ''
   const subLabel = `${qtyLabel} · ${agenciaLabel}${trackingLabel}`
-  const estaEnDisputa = !!pedido.disputaId
+  const estaEnDisputa = tieneReclamo(pedido)
 
   function handleAccionClick(e: React.MouseEvent) {
     e.stopPropagation()
     onClick()
   }
 
-  const accionBtn = filtro === 'despachar'
+  const accionBtn = !estaEnDisputa && filtro === 'despachar'
     ? (
       <button onClick={handleAccionClick} style={{
         padding: '7px 14px', borderRadius: 9, border: 'none',
@@ -206,19 +239,46 @@ interface DetalleProps {
   onVolver: () => void
 }
 
-const DetallePedido: React.FC<DetalleProps> = ({ pedido, onVolver }) => {
+const DetallePedido: React.FC<DetalleProps> = ({ pedido, caficultorId, onVolver }) => {
   const [agencia, setAgencia] = useState<string>(pedido.agencia ?? 'olva')
   const [tracking, setTracking] = useState(pedido.codigoAgencia ?? '')
   const [guardando, setGuardando] = useState(false)
 
   const filtro = logisticaParaFiltro(pedido)
-  const neto  = Math.round(pedido.totalCents * 0.95)
-  const com   = pedido.totalCents - neto
+  // El monto sale del cobro real del caficultor (su parte del pedido y la comisión que quedó guardada).
+  // Mientras no exista el cobro (pago aún no verificado), se estima con la comisión vigente de config.ts.
+  const [pago, setPago] = useState<PagoCaficultorONE | null>(null)
+  useEffect(() => {
+    let vivo = true
+    getDoc(doc(db, ONE_COLLECTIONS.PAGOS_CAFICULTOR, idPagoCaficultor(pedido.id, caficultorId)))
+      .then(snap => { if (vivo && snap.exists()) setPago({ id: snap.id, ...snap.data() } as PagoCaficultorONE) })
+      .catch(() => { /* sin cobro todavía o sin permiso: se usa la estimación */ })
+    return () => { vivo = false }
+  }, [pedido.id, caficultorId])
+  const bruto = pago?.montoBrutoCents ?? pedido.totalCents
+  const estimado = calcularComision(bruto, pago?.comisionPct)
+  const neto  = pago?.montoNetoCents ?? estimado.netoCents
+  const com   = bruto - neto
+  const pct   = pago?.comisionPct ?? (bruto > 0 ? Math.round(com * 10000 / bruto) / 100 : estimado.porcentaje)
   const stepIdx = stepIndexFor(pedido)
   const stateObj = STEPS[stepIdx]
+  const enReclamo = tieneReclamo(pedido)
+
+  const [reclamo, setReclamo] = useState<ReclamoONE | null>(null)
+  const [reclamoError, setReclamoError] = useState(false)
+  useEffect(() => {
+    if (!pedido.disputaId) return
+    let vivo = true
+    fetchReclamoById(pedido.disputaId)
+      .then(r => { if (vivo) setReclamo(r) })
+      .catch(() => { if (vivo) setReclamoError(true) })
+    return () => { vivo = false }
+  }, [pedido.disputaId])
 
   async function despacharPedido() {
     if (!tracking.trim()) return
+    // Con un reclamo abierto, el tracking no se toca: cambiar a en_agencia borraría la marca de reclamo.
+    if (enReclamo) return
     setGuardando(true)
     try {
       await updateDoc(doc(db, 'one_pedidos', pedido.id), {
@@ -285,9 +345,9 @@ const DetallePedido: React.FC<DetalleProps> = ({ pedido, onVolver }) => {
       background: 'rgba(143,175,138,.08)', border: '1.5px solid rgba(143,175,138,.25)',
       borderRadius: 14, padding: 16, marginTop: 14,
     }}>
-      {detRow('Total pedido', fmtMonto(pedido.totalCents))}
+      {detRow('Total pedido', fmtMonto(bruto))}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: 8 }}>
-        <div style={{ fontSize: 10, color: 'var(--tw-text-muted)' }}>Comisión TunayWasi (5%)</div>
+        <div style={{ fontSize: 10, color: 'var(--tw-text-muted)' }}>Comisión TunayWasi ({pct}%)</div>
         <div style={{ fontSize: 11, fontWeight: 600, color: '#e95c5c' }}>− {fmtMonto(com)}</div>
       </div>
       <div style={{ height: 1, background: 'rgba(143,175,138,.25)', margin: '8px 0' }} />
@@ -299,6 +359,46 @@ const DetallePedido: React.FC<DetalleProps> = ({ pedido, onVolver }) => {
   )
 
   function rightPanel() {
+    if (enReclamo) {
+      const resuelto = reclamo?.estado?.startsWith('RESUELTO') || reclamo?.estado === 'CERRADO'
+      return <>{detCard(<>
+        {secTitle(resuelto ? '⚖️ Reclamo resuelto' : '⚠ Reclamo en revisión')}
+        {reclamo ? <>
+          {detRow('Estado', estadoReclamoLabel(reclamo.estado))}
+          {detRow('Motivo', TIPO_RECLAMO_LABEL[reclamo.tipo] ?? reclamo.tipo)}
+          {reclamo.descripcion && (
+            <p style={{ fontSize: 11, color: 'var(--tw-text)', lineHeight: 1.6, margin: '8px 0 10px', whiteSpace: 'pre-wrap' }}>
+              “{reclamo.descripcion}”
+            </p>
+          )}
+          {reclamo.fotosUrls?.length > 0 && (
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 10 }}>
+              {reclamo.fotosUrls.map((url, i) => (
+                <a key={url} href={url} target="_blank" rel="noopener noreferrer">
+                  <img src={url} alt={`Evidencia ${i + 1}`} style={{ width: 72, height: 72, objectFit: 'cover', borderRadius: 8, border: '1px solid var(--tw-border)' }} />
+                </a>
+              ))}
+            </div>
+          )}
+        </> : (
+          <p style={{ fontSize: 11, color: 'var(--tw-text-muted)', lineHeight: 1.6, marginBottom: 10 }}>
+            {reclamoError ? 'No pudimos cargar el detalle del reclamo.' : pedido.disputaId ? 'Cargando reclamo…' : 'El comprador reportó un problema con este pedido.'}
+          </p>
+        )}
+        {detRow('Agencia', pedido.agencia ?? '—')}
+        {detRow('Tracking', <span style={{ fontFamily: 'monospace' }}>{pedido.codigoAgencia ?? '—'}</span>)}
+        <div style={{
+          marginTop: 12, padding: 10,
+          background: 'rgba(239,68,68,.06)', border: '1px solid rgba(239,68,68,.2)',
+          borderRadius: 9, fontSize: 10, color: 'var(--tw-text-muted)', lineHeight: 1.5,
+        }}>
+          {resuelto
+            ? 'TunayWasi ya resolvió este reclamo. El envío no se puede modificar.'
+            : 'Tu pago queda retenido mientras TunayWasi revisa el reclamo. El envío no se puede modificar; si necesitas aportar información, escríbenos por el chat del pedido.'}
+        </div>
+      </>)}{ganadoCard}</>
+    }
+
     if (filtro === 'despachar' && pedido.pagoStatus !== 'verificado') {
       return <>{detCard(<>
         {secTitle('🕐 Esperando pago')}
@@ -367,7 +467,7 @@ const DetallePedido: React.FC<DetalleProps> = ({ pedido, onVolver }) => {
     </>)}{ganadoCard}</>
   }
 
-  const statusIcon = stepIdx === 0 ? '🕐' : stepIdx === 1 ? '💳' : stepIdx === 2 ? '🚚' : '✅'
+  const statusIcon = enReclamo ? '⚠️' : stepIdx === 0 ? '🕐' : stepIdx === 1 ? '💳' : stepIdx === 2 ? '🚚' : '✅'
 
   return (
     <div>
@@ -393,7 +493,7 @@ const DetallePedido: React.FC<DetalleProps> = ({ pedido, onVolver }) => {
             <div style={{ fontSize: 26, flexShrink: 0 }}>{statusIcon}</div>
             <div style={{ flex: 1 }}>
               <div style={{ fontSize: 14, fontWeight: 800, color: 'var(--tw-text)', fontFamily: 'Cormorant Garamond, serif' }}>
-                {stateObj.label}
+                {enReclamo ? 'Reclamo del comprador' : stateObj.label}
               </div>
               <div style={{ fontSize: 10, color: 'var(--tw-text-muted)', marginTop: 2 }}>
                 {pedido.id} · {pedido.negocioNombre} · {fmtFecha((pedido as unknown as Record<string, unknown>).creadoEn)}
@@ -402,7 +502,7 @@ const DetallePedido: React.FC<DetalleProps> = ({ pedido, onVolver }) => {
             </div>
             <div style={{ textAlign: 'right' }}>
               <div style={{ fontSize: 20, fontWeight: 800, color: 'var(--tw-sage)' }}>{fmtMonto(neto)}</div>
-              <div style={{ fontSize: 9, color: 'var(--tw-text-muted)', marginTop: 1 }}>neto caficultor (95%)</div>
+              <div style={{ fontSize: 9, color: 'var(--tw-text-muted)', marginTop: 1 }}>neto caficultor ({100 - pct}%)</div>
             </div>
           </div>
 
@@ -489,6 +589,7 @@ const ListaPedidos: React.FC<{ onVerDetalle: (p: PedidoONE) => void }> = ({ onVe
   const chips: { id: FiltroEstado; icon?: ReactNode; label: string }[] = [
     { id: 'todos',     label: 'Todos' },
     { id: 'despachar', icon: <NavIcon name="package" size={11} />, label: 'Por despachar' },
+    { id: 'reclamo',   icon: <span style={{ fontSize: 11 }}>⚠</span>,  label: 'Reclamos' },
     { id: 'transito',  icon: <NavIcon name="truck" size={11} />,   label: 'En tránsito' },
     { id: 'entregado', icon: <NavIcon name="star" size={11} />,    label: 'Entregados' },
   ]

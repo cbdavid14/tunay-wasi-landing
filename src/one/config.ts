@@ -5,6 +5,8 @@
 export const ONE_CONFIG = {
   // El caficultor fija su precioBaseKgCents ya incluyendo tueste y empaque.
   // TW no agrega costos de producción — ese costo es responsabilidad del caficultor.
+  // Único lugar donde se define la comisión de TunayWasi sobre el monto del caficultor.
+  // Todas las pantallas y el registro del cobro la leen de aquí (ver calcularComision).
   COMISION_PORCENTAJE: 0,           // Sin comisión en fase 1 (gratis usar la plataforma)
   DELIVERY_CENTS: 0,                // Envío coordina el caficultor directo al negocio
 
@@ -112,4 +114,17 @@ export const LOGISTICA_STATUS_LABELS: Record<string, string> = {
   preparando: 'Preparando',
   despachado: 'En camino',
   entregado: 'Entregado',
+}
+
+/**
+ * Calcula la comisión de TunayWasi y el neto del caficultor a partir del monto bruto.
+ * Usa ONE_CONFIG.COMISION_PORCENTAJE salvo que se pase otro porcentaje
+ * (por ejemplo, el que quedó guardado en un cobro ya creado).
+ */
+export function calcularComision(
+  brutoCents: number,
+  porcentaje: number = ONE_CONFIG.COMISION_PORCENTAJE,
+): { porcentaje: number; comisionCents: number; netoCents: number } {
+  const comisionCents = Math.round(brutoCents * porcentaje / 100)
+  return { porcentaje, comisionCents, netoCents: brutoCents - comisionCents }
 }

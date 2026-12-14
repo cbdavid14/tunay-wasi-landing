@@ -673,6 +673,8 @@ export interface PagoCaficultorONE {
   caficultorNombre?: string
   montoBrutoCents: number            // Total del pedido
   montoNetoCents: number             // Después de comisión TW (fase 1 = mismo)
+  comisionPct?: number               // % de comisión aplicado al crear el cobro (ONE_CONFIG.COMISION_PORCENTAJE)
+  comisionCents?: number             // Comisión TW en céntimos
   estado: EstadoPagoCaficultor
   metodoPago?: MetodoPagoCaficultor
   cuentaDestino?: string             // CCI (BCP/Interbank/BN) — ESC-05: solo transferencia bancaria

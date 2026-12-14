@@ -187,7 +187,14 @@
       }
 
       match /one_pedidos/{id} {
-        allow read, write: if request.auth != null;
+        allow read, create, delete: if request.auth != null;
+        // Con un reclamo abierto, solo el admin puede cambiar el estado logístico o quitar la marca
+        // de reclamo (evita que el caficultor la borre al cargar un tracking).
+        allow update: if request.auth != null &&
+                         (esAdminVerificado() ||
+                          !('disputaId' in resource.data) ||
+                          (request.resource.data.get('disputaId', null) == resource.data.disputaId &&
+                           request.resource.data.get('logisticaStatus', null) == resource.data.get('logisticaStatus', null)));
         // ── SEC-11: mensajes — solo las partes del pedido ─────────────────────
         match /mensajes/{mensajeId} {
           allow read, write: if request.auth != null &&

@@ -20,7 +20,7 @@ import {
   deleteDoc,
 } from 'firebase/firestore'
 import { db } from '../shared/firebase'
-import { ONE_COLLECTIONS, ONE_CONFIG } from './config'
+import { ONE_COLLECTIONS, ONE_CONFIG, calcularComision } from './config'
 import type {
   CaficultorONE,
   ProductoONE,
@@ -517,6 +517,7 @@ async function crearPagoCaficultor(pedido: PedidoONE): Promise<void> {
     const tipoRegistroCaficultor = caf?.caficultor?.tipoRegistroCaficultor
     // Un solo caficultor: el total del pedido (como antes). Varios: el subtotal de sus ítems.
     const montoCents = unico ? pedido.totalCents : info.subtotalCents
+    const comision = calcularComision(montoCents)
     await setDoc(ref, {
       caficultorId,
       caficultorNombre: caf?.nombre ?? info.nombre ?? '',
@@ -524,7 +525,10 @@ async function crearPagoCaficultor(pedido: PedidoONE): Promise<void> {
       pedidoRef: pedido.id,
       negocioNombre: pedido.nombreLocal,
       montoBrutoCents: montoCents,
-      montoNetoCents: montoCents,  // COM-03: 0% comisión en fase beta
+      montoNetoCents: comision.netoCents,
+      // Se guarda el porcentaje aplicado para que el cobro no cambie si luego cambia la comisión.
+      comisionPct: comision.porcentaje,
+      comisionCents: comision.comisionCents,
       estado: 'RETENIDO',
       cuentaDestino,
       tipoPago: esB2B ? 'B2B' : 'B2C',
