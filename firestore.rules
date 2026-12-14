@@ -187,14 +187,32 @@
       }
 
       match /one_pedidos/{id} {
+        // Seguro de carga (SEG-05): fuera del admin, solo se resuelve una vez desde PENDIENTE,
+        // sin tocar monto ni porcentaje, y nunca lo cambia el comprador del pedido.
+        // DECLARADO exige la foto de la guía.
+        function seguroCargaValido() {
+          let antes = resource.data.get('seguroCarga', null);
+          let nuevo = request.resource.data.get('seguroCarga', null);
+          return antes == nuevo ||
+                 (antes != null && nuevo != null &&
+                  antes.get('estado', '') == 'PENDIENTE' &&
+                  resource.data.get('negocioId', '') != request.auth.uid &&
+                  nuevo.get('pct', null) == antes.get('pct', null) &&
+                  nuevo.get('montoCents', null) == antes.get('montoCents', null) &&
+                  (nuevo.get('estado', '') == 'SIN_SERVICIO' ||
+                   (nuevo.get('estado', '') == 'DECLARADO' &&
+                    nuevo.get('fotoGuiaUrl', '') is string &&
+                    nuevo.get('fotoGuiaUrl', '').size() > 0)));
+        }
         allow read, create, delete: if request.auth != null;
         // Con un reclamo abierto, solo el admin puede cambiar el estado logístico o quitar la marca
         // de reclamo (evita que el caficultor la borre al cargar un tracking).
         allow update: if request.auth != null &&
                          (esAdminVerificado() ||
-                          !('disputaId' in resource.data) ||
-                          (request.resource.data.get('disputaId', null) == resource.data.disputaId &&
-                           request.resource.data.get('logisticaStatus', null) == resource.data.get('logisticaStatus', null)));
+                          (seguroCargaValido() &&
+                           (!('disputaId' in resource.data) ||
+                            (request.resource.data.get('disputaId', null) == resource.data.disputaId &&
+                             request.resource.data.get('logisticaStatus', null) == resource.data.get('logisticaStatus', null)))));
         // ── SEC-11: mensajes — solo las partes del pedido ─────────────────────
         match /mensajes/{mensajeId} {
           allow read, write: if request.auth != null &&
@@ -374,6 +392,12 @@
                                        'ofertaId', 'fechaEvaluada', 'updatedAt'])) ||
                           esAdminVerificado());
         allow delete: if false;
+      }
+
+      // Bitácora de decisiones del admin (disputas, reembolsos). Solo el admin escribe y lee; no se edita ni borra.
+      match /one_auditoria/{id} {
+        allow read, create: if esAdminVerificado();
+        allow update, delete: if false;
       }
 
       match /one_pagos_caficultor/{id} {

@@ -251,9 +251,10 @@ const DetallePedido: React.FC<DetalleProps> = ({ pedido, caficultorId, onVolver 
   const [tracking, setTracking] = useState(pedido.codigoAgencia ?? '')
   const [guardando, setGuardando] = useState(false)
   // Seguro de carga y embalaje al despachar (SEG-05/06/07)
-  const seguro = pedido.seguroCarga
+  // Solo se pide elegir mientras el seguro esté PENDIENTE; si ya se resolvió, las reglas no dejan cambiarlo.
+  const seguro = pedido.seguroCarga?.estado === 'PENDIENTE' ? pedido.seguroCarga : undefined
   const productosCents = pedido.subtotalCents ?? pedido.totalCents
-  const avisoB2C = !seguro && pedido.rolComprador !== 'buyer_b2b' && superaUmbralSeguro(productosCents)
+  const avisoB2C = !pedido.seguroCarga && pedido.rolComprador !== 'buyer_b2b' && superaUmbralSeguro(productosCents)
   const [opcionSeguro, setOpcionSeguro] = useState<'DECLARADO' | 'SIN_SERVICIO' | null>(null)
   const [fotoGuiaUrl, setFotoGuiaUrl] = useState('')
   const [fotoEmbalajeUrl, setFotoEmbalajeUrl] = useState('')
