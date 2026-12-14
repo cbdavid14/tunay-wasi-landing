@@ -7,7 +7,7 @@ import { navigate } from '@/router'
 import type { FormatoONE, LogisticaCaficultorONE } from '../types'
 import { createPedido, subirVoucher, fetchLogisticaCaficultor } from '../service'
 import { demoCreatePedido, demoSubirVoucher, demoUploadVoucher, demoFetchLogisticaCaficultor } from '../demoService'
-import { ONE_CONFIG, FORMATO_LABELS, calcularPrecioFinal } from '../config'
+import { ONE_CONFIG, FORMATO_LABELS, calcularPrecioFinal, calcularSeguroCarga } from '../config'
 import { track } from '../analytics'
 import type { ItemCarrito } from '../../AppONE'
 import { initCulqiEmbebido, destroyCulqiEmbebido } from '@/features/checkout/adapters/culqiAdapter'
@@ -295,6 +295,14 @@ const ResumenCard: React.FC<{
           </div>
         )
       })()}
+
+      {/* Seguro de carga B2B obligatorio desde el umbral (SEG-03). Nunca en B2C. */}
+      {esB2b && calcularSeguroCarga(subtotalBase, true) > 0 && (
+        <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, color: 'var(--tw-text-muted)', marginBottom: 6, fontFamily: 'Montserrat, sans-serif' }}>
+          <span title="Cubre daño o pérdida en ruta. El productor declara el valor en la agencia; si su agencia no ofrece valor declarado, se te devuelve.">🛡️ Seguro de carga ({ONE_CONFIG.SEGURO_CARGA_PCT}%)</span>
+          <span>{formatCents(calcularSeguroCarga(subtotalBase, true))}</span>
+        </div>
+      )}
 
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', borderTop: '1px solid var(--tw-border)', paddingTop: 10, marginTop: 4 }}>
         <span style={{ fontSize: 14, fontWeight: 700, color: 'var(--tw-text)', fontFamily: 'Montserrat, sans-serif' }}>Total</span>
@@ -1575,7 +1583,10 @@ const CheckoutONEv2: React.FC<Props> = ({
     }).catch(() => { /* fallback sin logística del vendedor */ })
   }, [items, isDemo])
 
-  const totalCents = lineas.reduce((s, l) => s + calcularPrecioFinal(l.producto.precioBaseKgCents, l.formato) * l.qty, 0) + ONE_CONFIG.DELIVERY_CENTS
+  const productosCents = lineas.reduce((s, l) => s + calcularPrecioFinal(l.producto.precioBaseKgCents, l.formato) * l.qty, 0)
+  // Seguro de carga solo B2B desde el umbral (SEG-03); createPedido lo vuelve a calcular con la misma función.
+  const seguroCargaCents = calcularSeguroCarga(productosCents, esB2b)
+  const totalCents = productosCents + ONE_CONFIG.DELIVERY_CENTS + seguroCargaCents
 
   async function confirmarPedido() {
     if (estado.pagoMetodo === 'transferencia' && !voucherUrl) return
@@ -1600,7 +1611,7 @@ const CheckoutONEv2: React.FC<Props> = ({
         const culqiResult = await culqiAdapter({
           cart: { items: lineas.map(l => ({ id: l.producto.id, sku: l.producto.id, productoId: l.producto.id, name: l.producto.nombre, weight: l.formato as string as any, grind: 'entero' as any, unitCents: calcularPrecioFinal(l.producto.precioBaseKgCents, l.formato), qty: l.qty, maxQty: l.qty, caficultor: l.producto.caficultorNombre, finca: '', producerPct: 0, badge: '' })) },
           shipping: { nombre: usuarioNombre, email: usuarioEmail ?? '', telefono: usuarioTelefono, departamento: '', provincia: '', distrito: estado.activeAddr, direccion: estado.activeAddr, referencia: '', zone: 'lima', acepta: true, olvaMode: 'domicilio', dni: '', ciudad: '' },
-          totals: { subtotalCents: totalCents - ONE_CONFIG.DELIVERY_CENTS, shippingCents: ONE_CONFIG.DELIVERY_CENTS, shippingLabel: '', shippingFlat: 0, isFreeShipping: false, remainingForFreeCents: 0, freeThresholdCents: 0, discountCents: 0, taxIncludedCents: 0, totalCents, totalQuantity: lineas.length, producerShareCents: 0 },
+          totals: { subtotalCents: productosCents, shippingCents: ONE_CONFIG.DELIVERY_CENTS + seguroCargaCents, shippingLabel: '', shippingFlat: 0, isFreeShipping: false, remainingForFreeCents: 0, freeThresholdCents: 0, discountCents: 0, taxIncludedCents: 0, totalCents, totalQuantity: lineas.length, producerShareCents: 0 },
         })
         if (!culqiResult.ok) {
           if (culqiResult.error !== 'cancelled') setError(culqiResult.error ?? 'Error en el pago con tarjeta')

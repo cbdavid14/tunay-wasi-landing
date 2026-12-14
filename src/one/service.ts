@@ -20,7 +20,7 @@ import {
   deleteDoc,
 } from 'firebase/firestore'
 import { db } from '../shared/firebase'
-import { ONE_COLLECTIONS, ONE_CONFIG, calcularComision } from './config'
+import { ONE_COLLECTIONS, ONE_CONFIG, calcularComision, calcularSeguroCarga } from './config'
 import type {
   CaficultorONE,
   ProductoONE,
@@ -221,7 +221,9 @@ export async function createPedido(input: CreatePedidoInput): Promise<string> {
 
   const subtotalCents = items.reduce((acc, item) => acc + item.subtotalCents, 0)
   const deliveryCents = input.deliveryCentsOverride ?? ONE_CONFIG.DELIVERY_CENTS
-  const totalCents = subtotalCents + deliveryCents
+  // Seguro de carga: solo B2B y desde el umbral de config (SEG-02/03). Nunca al consumidor.
+  const seguroCargaCents = calcularSeguroCarga(subtotalCents, input.rolComprador === 'buyer_b2b')
+  const totalCents = subtotalCents + deliveryCents + seguroCargaCents
 
   // Construir pedido omitiendo campos undefined
   const pedido = {
@@ -237,6 +239,11 @@ export async function createPedido(input: CreatePedidoInput): Promise<string> {
     subtotalCents,
     deliveryCents,
     totalCents,
+    ...(input.rolComprador ? { rolComprador: input.rolComprador } : {}),
+    ...(seguroCargaCents > 0 ? {
+      seguroCargaCents,
+      seguroCarga: { pct: ONE_CONFIG.SEGURO_CARGA_PCT, montoCents: seguroCargaCents, estado: 'PENDIENTE' as const },
+    } : {}),
     metodoPago: input.metodoPago,
     pagoStatus: 'pendiente' as const,
     logisticaStatus: 'preparando' as const,
@@ -515,8 +522,14 @@ async function crearPagoCaficultor(pedido: PedidoONE): Promise<void> {
     const caf = cafSnap.data() as UsuarioONE | undefined
     const cuentaDestino = caf?.caficultor?.cci ?? ''   // ESC-06: siempre el CCI del caficultor
     const tipoRegistroCaficultor = caf?.caficultor?.tipoRegistroCaficultor
-    // Un solo caficultor: el total del pedido (como antes). Varios: el subtotal de sus ítems.
-    const montoCents = unico ? pedido.totalCents : info.subtotalCents
+    // Un solo caficultor: el total del pedido sin el seguro de carga. Varios: el subtotal de sus ítems.
+    // El seguro va aparte: se suma al cobro solo si el caficultor declaró el valor (SEG-05).
+    const seguroTotal = pedido.seguroCarga?.montoCents ?? 0
+    const subtotalPedido = pedido.subtotalCents || [...caficultores.values()].reduce((s, c) => s + c.subtotalCents, 0)
+    const seguroCents = seguroTotal <= 0 ? 0
+      : unico ? seguroTotal
+      : Math.round(seguroTotal * info.subtotalCents / Math.max(subtotalPedido, 1))
+    const montoCents = unico ? pedido.totalCents - seguroTotal : info.subtotalCents
     const comision = calcularComision(montoCents)
     await setDoc(ref, {
       caficultorId,
@@ -530,6 +543,7 @@ async function crearPagoCaficultor(pedido: PedidoONE): Promise<void> {
       comisionPct: comision.porcentaje,
       comisionCents: comision.comisionCents,
       estado: 'RETENIDO',
+      ...(seguroCents > 0 ? { seguroCargaCents: seguroCents, seguroCargaEstado: 'PENDIENTE' } : {}),
       cuentaDestino,
       tipoPago: esB2B ? 'B2B' : 'B2C',
       fechaPagoEstimada: fechaPagoEstimada.toISOString(),
@@ -1499,7 +1513,23 @@ export async function liberarPago(pagoId: string, adminUid: string, metodoPago: 
   const perfil = caficultorId ? (await getDoc(doc(db, ONE_COLLECTIONS.USUARIOS, caficultorId))).data() as UsuarioONE | undefined : undefined
   const cuentaDestino = normalizarCci(perfil?.caficultor?.cci ?? '')
   if (!esCciValido(cuentaDestino)) throw new SinCciError()
+  // Seguro de carga (SEG-05): se suma al cobro solo si el caficultor subió la guía con el valor declarado.
+  const pagoData0 = pagoSnap.data() as PagoCaficultorONE | undefined
+  const seguroCents = pagoData0?.seguroCargaCents ?? 0
+  let seguroUpdate: Record<string, unknown> = {}
+  if (seguroCents > 0 && pagoData0?.seguroCargaEstado === 'PENDIENTE') {
+    const pedidoSnap = await getDoc(doc(db, ONE_COLLECTIONS.PEDIDOS, pagoData0.pedidoId))
+    const estadoSeguro = (pedidoSnap.data() as PedidoONE | undefined)?.seguroCarga?.estado
+    if (estadoSeguro === 'DECLARADO') {
+      seguroUpdate = { seguroCargaEstado: 'ABONADO', montoNetoCents: pagoData0.montoNetoCents + seguroCents }
+    } else if (estadoSeguro === 'SIN_SERVICIO') {
+      seguroUpdate = { seguroCargaEstado: 'DEVUELTO_COMPRADOR' }
+    } else {
+      throw new Error('El caficultor aún no indicó si declaró el valor del seguro de carga en la agencia.')
+    }
+  }
   await updateDoc(ref, {
+    ...seguroUpdate,
     estado: 'LIBERADO',
     metodoPago,
     cuentaDestino,
@@ -1511,11 +1541,12 @@ export async function liberarPago(pagoId: string, adminUid: string, metodoPago: 
   if (perfil?.email) {
     const _ch = import.meta.env.VITE_AI_URL ?? 'https://channels.tunaywasi.com'
     const pagoData = pagoSnap.data()
+    const netoFinal = (seguroUpdate.montoNetoCents as number | undefined) ?? pagoData?.montoNetoCents ?? 0
     fetch(`${_ch}/api/v1/email/send`, { method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ template: 'liquidacion_caficultor', to: perfil.email, data: { caficultorNombre: perfil.nombre, pedidoId: pagoData?.pedidoRef ?? pagoId, montoCents: String(pagoData?.montoNetoCents ?? 0), metodoPago, cuentaDestino } }) }).catch(() => {})
+      body: JSON.stringify({ template: 'liquidacion_caficultor', to: perfil.email, data: { caficultorNombre: perfil.nombre, pedidoId: pagoData?.pedidoRef ?? pagoId, montoCents: String(netoFinal), metodoPago, cuentaDestino } }) }).catch(() => {})
     if (perfil.telefono) {
       fetch(`${_ch}/api/v1/notify/whatsapp`, { method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ to: perfil.telefono, body: `💸 Tu pago del pedido ${pagoData?.pedidoRef ?? pagoId} fue liquidado vía ${metodoPago}. S/ ${((pagoData?.montoNetoCents ?? 0) / 100).toFixed(2)}` }) }).catch(() => {})
+        body: JSON.stringify({ to: perfil.telefono, body: `💸 Tu pago del pedido ${pagoData?.pedidoRef ?? pagoId} fue liquidado vía ${metodoPago}. S/ ${(netoFinal / 100).toFixed(2)}` }) }).catch(() => {})
     }
   }
 }
@@ -1935,7 +1966,7 @@ async function aplicarResolucionDisputa(
 
   // A favor del comprador
   const refundPct = Math.min(100, Math.max(0, reclamo.humanDecision?.refundPct ?? 100))
-  const brutoCents = pago?.montoBrutoCents ?? pedido.totalCents
+  const brutoCents = pago?.montoBrutoCents ?? (pedido.totalCents - (pedido.seguroCarga?.montoCents ?? 0))
   const montoReembolsoCents = Math.round(brutoCents * refundPct / 100)
   const restoCents = brutoCents - montoReembolsoCents
   let pagoDespues: Record<string, unknown> | null = null

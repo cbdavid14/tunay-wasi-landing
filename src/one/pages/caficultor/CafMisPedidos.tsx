@@ -4,7 +4,7 @@ import { CafLayout, useCaficultorContext } from './_shared/CafLayout'
 import type { PedidoONE, LogisticaStatusONE, PagoCaficultorONE, ReclamoONE, TipoReclamo, EstadoReclamo } from '../../types'
 import { db } from '../../../shared/firebase'
 import { doc, getDoc, updateDoc } from 'firebase/firestore'
-import { ONE_COLLECTIONS, calcularComision } from '../../config'
+import { ONE_COLLECTIONS, ONE_CONFIG, calcularComision, superaUmbralSeguro } from '../../config'
 import { idPagoCaficultor, fetchReclamoById, responderReclamo } from '../../service'
 import { subirArchivoCloudinary } from '../consumo/_shared/pedidoB2C'
 
@@ -250,6 +250,16 @@ const DetallePedido: React.FC<DetalleProps> = ({ pedido, caficultorId, onVolver 
   const [agencia, setAgencia] = useState<string>(pedido.agencia ?? 'olva')
   const [tracking, setTracking] = useState(pedido.codigoAgencia ?? '')
   const [guardando, setGuardando] = useState(false)
+  // Seguro de carga y embalaje al despachar (SEG-05/06/07)
+  const seguro = pedido.seguroCarga
+  const productosCents = pedido.subtotalCents ?? pedido.totalCents
+  const avisoB2C = !seguro && pedido.rolComprador !== 'buyer_b2b' && superaUmbralSeguro(productosCents)
+  const [opcionSeguro, setOpcionSeguro] = useState<'DECLARADO' | 'SIN_SERVICIO' | null>(null)
+  const [fotoGuiaUrl, setFotoGuiaUrl] = useState('')
+  const [fotoEmbalajeUrl, setFotoEmbalajeUrl] = useState('')
+  const [declareValor, setDeclareValor] = useState(false)
+  const [subiendoDesp, setSubiendoDesp] = useState<'guia' | 'embalaje' | null>(null)
+  const [despachoError, setDespachoError] = useState('')
 
   const filtro = logisticaParaFiltro(pedido)
   // El monto sale del cobro real del caficultor (su parte del pedido y la comisión que quedó guardada).
@@ -262,7 +272,7 @@ const DetallePedido: React.FC<DetalleProps> = ({ pedido, caficultorId, onVolver 
       .catch(() => { /* sin cobro todavía o sin permiso: se usa la estimación */ })
     return () => { vivo = false }
   }, [pedido.id, caficultorId])
-  const bruto = pago?.montoBrutoCents ?? pedido.totalCents
+  const bruto = pago?.montoBrutoCents ?? (pedido.totalCents - (pedido.seguroCarga?.montoCents ?? 0))
   const estimado = calcularComision(bruto, pago?.comisionPct)
   const neto  = pago?.montoNetoCents ?? estimado.netoCents
   const com   = bruto - neto
@@ -328,20 +338,63 @@ const DetallePedido: React.FC<DetalleProps> = ({ pedido, caficultorId, onVolver 
     }
   }
 
+  async function subirFoto(file: File | undefined, cual: 'guia' | 'embalaje') {
+    if (!file) return
+    setSubiendoDesp(cual); setDespachoError('')
+    try {
+      const url = await subirArchivoCloudinary(file, 'one_despachos')
+      if (cual === 'guia') setFotoGuiaUrl(url); else setFotoEmbalajeUrl(url)
+    } catch {
+      setDespachoError('No se pudo subir la foto. Intenta de nuevo.')
+    } finally {
+      setSubiendoDesp(null)
+    }
+  }
+
   async function despacharPedido() {
     if (!tracking.trim()) return
     // Con un reclamo abierto, el tracking no se toca: cambiar a en_agencia borraría la marca de reclamo.
     if (enReclamo) return
-    setGuardando(true)
+    // Pedido B2B con seguro de carga: subir la guía con valor declarado o marcar que la agencia no lo ofrece.
+    if (seguro) {
+      if (!opcionSeguro) { setDespachoError('Indica si declaraste el valor del seguro de carga.'); return }
+      if (opcionSeguro === 'DECLARADO' && !fotoGuiaUrl) { setDespachoError('Sube la foto de la guía donde se vea el valor declarado.'); return }
+    }
+    setGuardando(true); setDespachoError('')
     try {
+      const ahora = new Date().toISOString()
       await updateDoc(doc(db, 'one_pedidos', pedido.id), {
         logisticaStatus: 'en_agencia' as LogisticaStatusONE,
         agencia,
         codigoAgencia: tracking.trim(),
+        ...(fotoEmbalajeUrl ? { fotoEmbalajeUrl } : {}),
+        ...(seguro && opcionSeguro ? {
+          'seguroCarga.estado': opcionSeguro,
+          'seguroCarga.resueltoAt': ahora,
+          ...(opcionSeguro === 'DECLARADO' ? { 'seguroCarga.fotoGuiaUrl': fotoGuiaUrl } : {}),
+        } : {}),
+        ...(avisoB2C && declareValor ? { valorDeclaradoEnAgencia: true, valorDeclaradoAt: ahora } : {}),
       })
+    } catch {
+      setDespachoError('No se pudo despachar el pedido. Intenta de nuevo.')
     } finally {
       setGuardando(false)
     }
+  }
+
+  const fotoInput = (cual: 'guia' | 'embalaje', label: string, url: string) => (
+    <div style={{ marginBottom: 10 }}>
+      <label style={inpLabel}>{label}</label>
+      {url
+        ? <div style={{ fontSize: 11, color: 'var(--tw-sage)' }}>✓ Foto subida · <a href={url} target="_blank" rel="noreferrer" style={{ color: 'var(--tw-sage)' }}>ver</a></div>
+        : <input type="file" accept="image/*" disabled={subiendoDesp !== null}
+            onChange={e => subirFoto(e.target.files?.[0], cual)} style={{ fontSize: 11, color: 'var(--tw-text-muted)' }} />}
+      {subiendoDesp === cual && <div style={{ fontSize: 10, color: 'var(--tw-text-muted)' }}>Subiendo…</div>}
+    </div>
+  )
+  const avisoBox: React.CSSProperties = {
+    margin: '4px 0 12px', padding: 10, borderRadius: 9, fontSize: 11, lineHeight: 1.5,
+    background: 'rgba(212,168,0,.07)', border: '1px solid rgba(212,168,0,.25)', color: 'var(--tw-text)',
   }
 
   const detRow = (label: string, val: React.ReactNode) => (
@@ -534,9 +587,43 @@ const DetallePedido: React.FC<DetalleProps> = ({ pedido, caficultorId, onVolver 
           value={tracking}
           onChange={e => setTracking(e.target.value)}
         />
+        {seguro && (<>
+          <div style={avisoBox}>
+            🛡️ Este pedido incluye Seguro de carga: el comprador pagó <b>S/ {(seguro.montoCents / 100).toFixed(2)}</b>.
+            Declara el valor (S/ {(productosCents / 100).toFixed(2)}) en ventanilla y sube la foto de la guía donde se vea.
+            Ese monto se suma a tu liquidación.
+          </div>
+          <label style={{ display: 'flex', gap: 8, alignItems: 'center', fontSize: 12, color: 'var(--tw-text)', marginBottom: 8, cursor: 'pointer' }}>
+            <input type="radio" name="seguro" checked={opcionSeguro === 'DECLARADO'} onChange={() => setOpcionSeguro('DECLARADO')} />
+            Declaré el valor en agencia
+          </label>
+          {opcionSeguro === 'DECLARADO' && fotoInput('guia', 'Foto de la guía con el valor declarado', fotoGuiaUrl)}
+          <label style={{ display: 'flex', gap: 8, alignItems: 'center', fontSize: 12, color: 'var(--tw-text)', marginBottom: 10, cursor: 'pointer' }}>
+            <input type="radio" name="seguro" checked={opcionSeguro === 'SIN_SERVICIO'} onChange={() => setOpcionSeguro('SIN_SERVICIO')} />
+            Agencia sin servicio de valor declarado
+          </label>
+          {opcionSeguro === 'SIN_SERVICIO' && (
+            <div style={{ fontSize: 10, color: 'var(--tw-text-muted)', marginBottom: 10 }}>
+              El seguro se le devuelve al comprador y no se suma a tu liquidación.
+            </div>
+          )}
+        </>)}
+        {avisoB2C && (<>
+          <div style={avisoBox}>
+            🛡️ Protege tu venta: para pedidos de S/ {(ONE_CONFIG.UMBRAL_SEGURO_CARGA_CENTS / 100).toFixed(0)} o más te recomendamos declarar el valor
+            (S/ {(productosCents / 100).toFixed(2)}) en ventanilla de Olva/Shalom y embalar en doble saco/bolsa sellada.
+            Si la mercadería se daña sin valor declarado, el reembolso al comprador se descuenta de tu cobro.
+          </div>
+          <label style={{ display: 'flex', gap: 8, alignItems: 'center', fontSize: 12, color: 'var(--tw-text)', marginBottom: 10, cursor: 'pointer' }}>
+            <input type="checkbox" checked={declareValor} onChange={e => setDeclareValor(e.target.checked)} />
+            Declaré el valor en agencia
+          </label>
+        </>)}
+        {fotoInput('embalaje', 'Foto del paquete embalado (opcional, te protege en un reclamo)', fotoEmbalajeUrl)}
+        {despachoError && <div style={{ fontSize: 11, color: 'var(--tw-red, #e74c3c)', marginBottom: 8 }}>{despachoError}</div>}
         <button
-          style={{ ...btnPrimary, opacity: guardando ? .6 : 1 }}
-          disabled={guardando}
+          style={{ ...btnPrimary, opacity: guardando || subiendoDesp ? .6 : 1 }}
+          disabled={guardando || subiendoDesp !== null}
           onClick={despacharPedido}
         >
           {guardando ? 'Guardando...' : 'Despachar pedido →'}

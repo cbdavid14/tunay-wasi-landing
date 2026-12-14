@@ -10,6 +10,11 @@ export const ONE_CONFIG = {
   COMISION_PORCENTAJE: 0,           // Sin comisión en fase 1 (gratis usar la plataforma)
   DELIVERY_CENTS: 0,                // Envío coordina el caficultor directo al negocio
 
+  // Seguro de carga (business-rules SEG-01..05). Solo B2B; al consumidor (B2C) nunca se le cobra.
+  // Único lugar donde se definen: pantallas, cálculos y cobros leen de aquí (ver calcularSeguroCarga).
+  UMBRAL_SEGURO_CARGA_CENTS: 50000, // S/ 500 de productos: desde aquí el seguro B2B es obligatorio
+  SEGURO_CARGA_PCT: 1,              // % del valor de los productos
+
   // Datos de pago — leer de variables de entorno (definir en .env.local o en Firebase Hosting env)
   YAPE_NUMERO: (import.meta.env.VITE_YAPE_NUMERO as string) || '',
   BCP_CCI: (import.meta.env.VITE_BCP_CCI as string) || '',
@@ -121,6 +126,17 @@ export const LOGISTICA_STATUS_LABELS: Record<string, string> = {
  * Usa ONE_CONFIG.COMISION_PORCENTAJE salvo que se pase otro porcentaje
  * (por ejemplo, el que quedó guardado en un cobro ya creado).
  */
+/** Seguro de carga de un pedido: solo B2B y desde el umbral; 0 en cualquier otro caso (SEG-02/03/04). */
+export function calcularSeguroCarga(productosCents: number, esB2b: boolean): number {
+  if (!esB2b || productosCents < ONE_CONFIG.UMBRAL_SEGURO_CARGA_CENTS) return 0
+  return Math.round(productosCents * ONE_CONFIG.SEGURO_CARGA_PCT / 100)
+}
+
+/** El pedido supera el umbral del seguro (sirve también para el aviso al caficultor en B2C, SEG-06). */
+export function superaUmbralSeguro(productosCents: number): boolean {
+  return productosCents >= ONE_CONFIG.UMBRAL_SEGURO_CARGA_CENTS
+}
+
 export function calcularComision(
   brutoCents: number,
   porcentaje: number = ONE_CONFIG.COMISION_PORCENTAJE,

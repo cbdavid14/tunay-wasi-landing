@@ -154,7 +154,9 @@ export interface PedidoONE {
   // Totales
   subtotalCents: number
   deliveryCents: number
+  seguroCargaCents?: number       // Seguro de carga B2B (SEG-03); ya incluido en totalCents
   totalCents: number
+  rolComprador?: 'buyer_b2c' | 'buyer_b2b'
 
   // Pago
   metodoPago: 'yape' | 'transferencia' | 'culqi'
@@ -178,6 +180,17 @@ export interface PedidoONE {
   agencia?: AgenciaONE
   codigoAgencia?: string
   fotoDespacho?: string
+  fotoEmbalajeUrl?: string        // foto del paquete embalado antes de despachar (SEG-07)
+  valorDeclaradoEnAgencia?: boolean  // check opcional en B2C sobre el umbral (SEG-06)
+  valorDeclaradoAt?: string
+  // Seguro de carga B2B ≥ umbral (SEG-03/05). Lo paga el comprador; el caficultor lo compra en ventanilla.
+  seguroCarga?: {
+    pct: number
+    montoCents: number
+    estado: 'PENDIENTE' | 'DECLARADO' | 'SIN_SERVICIO'
+    fotoGuiaUrl?: string          // guía con el valor declarado
+    resueltoAt?: string
+  }
   recepcionConfirmada: boolean
 
   // DEPRECATED — modelo anterior (pedido multi-caficultor). Mantener por compatibilidad con pedidos legacy.
@@ -415,6 +428,7 @@ export interface CreatePedidoInput {
   grupoCheckoutId?: string        // ID compartido entre pedidos del mismo checkout
   subPedidoLetra?: string         // 'A', 'B', 'C'... — orden dentro del grupo
   fichaRucUrl?: string            // URL Cloudinary de la ficha RUC para validación B2B
+  rolComprador?: 'buyer_b2c' | 'buyer_b2b'  // decide si aplica el seguro de carga (SEG-02/03)
 }
 
 export interface CreateUsuarioInput {
@@ -688,6 +702,9 @@ export interface PagoCaficultorONE {
   liberadoPor?: string               // UID del admin que liberó
   liberadoAt?: string                // ISO
   reembolsoCents?: number            // descontado del cobro por un reclamo resuelto a favor del comprador
+  // Seguro de carga B2B (SEG-05): lo pagó el comprador; se suma al cobro solo si el caficultor declaró el valor
+  seguroCargaCents?: number
+  seguroCargaEstado?: 'PENDIENTE' | 'ABONADO' | 'DEVUELTO_COMPRADOR'
   motivo?: string                    // Si está retenido: motivo
   // Plan de pagos (Regla de los Dos Candados + Regla del Calendario)
   tipoPago?: 'B2C' | 'B2B'

@@ -128,6 +128,10 @@ const DetallePago: React.FC<{ pago: PagoCaficultorONE }> = ({ pago }) => {
 
       {pago.estado === 'LIBERADO' && pago.liberadoAt && row('Liberado el', fmtFechaPago(pago.liberadoAt))}
       {pago.reembolsoCents ? row('Reembolso al comprador (reclamo)', `− ${fmtMonto(pago.reembolsoCents)}`) : null}
+      {pago.seguroCargaCents ? row('Seguro de carga',
+        pago.seguroCargaEstado === 'ABONADO' ? `+ ${fmtMonto(pago.seguroCargaCents)} (incluido)`
+        : pago.seguroCargaEstado === 'DEVUELTO_COMPRADOR' ? 'Devuelto al comprador'
+        : `+ ${fmtMonto(pago.seguroCargaCents)} si declaraste el valor`) : null}
     </div>
   )
 }

@@ -29,7 +29,6 @@ import {
   marcarReembolsoHecho,
   solicitarInfoDisputa,
   liberarPago,
-  SinCciError,
   fetchIncidentesAdmin,
   aprobarIncidente,
   rechazarIncidente,
@@ -304,8 +303,8 @@ const TabPagos: React.FC<{
       const adminUid = auth.currentUser?.uid ?? 'admin'
       await liberarPago(pago.id, adminUid, banco, numComp)
       setPagosRetenidos(prev => prev.filter(p => p.id !== pago.id))
-      onToast(`Pago liberado: ${pago.negocioNombre} — S/ ${(pago.montoNetoCents / 100).toFixed(0)}`, 'ok')
-    } catch (e) { onToast(e instanceof SinCciError ? e.message : 'Error al liberar el pago', 'error') }
+      onToast(`Pago liberado: ${pago.negocioNombre}${pago.seguroCargaCents ? ' (revisa el seguro de carga en el cobro)' : ''}`, 'ok')
+    } catch (e) { onToast(e instanceof Error && e.message ? e.message : 'Error al liberar el pago', 'error') }
     finally { setLiberandoPago(null) }
   }
 
@@ -525,6 +524,7 @@ const TabPagos: React.FC<{
                         </p>
                       )}
                       {pago.motivo && <p style={{ margin: '3px 0 0', fontSize: 10, color: 'var(--tw-terra)' }}>Motivo: {pago.motivo}</p>}
+                      {pago.seguroCargaCents ? <p style={{ margin: '3px 0 0', fontSize: 10, color: 'var(--tw-text-muted)' }}>🛡️ Seguro de carga S/ {(pago.seguroCargaCents / 100).toFixed(2)}: se suma al liberar si declaró el valor; si no, devuélvelo al comprador</p> : null}
                     </div>
                     <span style={{ fontSize: 16, fontWeight: 700, color: 'var(--tw-terra)', flexShrink: 0 }}>S/ {(pago.montoNetoCents / 100).toFixed(0)}</span>
                   </div>
