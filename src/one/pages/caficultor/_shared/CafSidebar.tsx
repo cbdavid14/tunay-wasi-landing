@@ -3,13 +3,14 @@ import type { CaficultorONE } from '../../../types'
 import { navigate } from '@/router'
 import { NavIcon } from '@/shared/NavIcon'
 
-export type CafTab = 'inicio' | 'productos' | 'pedidos' | 'ofertas' | 'muestras' | 'perfil' | 'mi_cuenta' | 'configuracion'
+export type CafTab = 'inicio' | 'productos' | 'pedidos' | 'ofertas' | 'muestras' | 'cobros' | 'perfil' | 'mi_cuenta' | 'configuracion'
 
 interface Props {
   tab: CafTab
   caficultor: CaficultorONE | null
   badgeLotes?: number
   badgeVentas?: number
+  badgeCobros?: number
   preciosPergamino?: { pergaminoSolKg: number } | null
 }
 
@@ -57,7 +58,7 @@ export const CAF_SIDEBAR_CSS = `
   }
 `
 
-const CafSidebar: React.FC<Props> = ({ tab, caficultor, badgeLotes = 0, badgeVentas = 0, preciosPergamino }) => {
+const CafSidebar: React.FC<Props> = ({ tab, caficultor, badgeLotes = 0, badgeVentas = 0, badgeCobros = 0, preciosPergamino }) => {
   return (
     <aside className="caf-sidebar">
       {/* Cabecera usuario */}
@@ -91,6 +92,13 @@ const CafSidebar: React.FC<Props> = ({ tab, caficultor, badgeLotes = 0, badgeVen
       <a className={`caf-nav-item${tab === 'muestras' ? ' active' : ''}`}
         style={{ paddingLeft: 38, fontSize: 11 }} href="/mis-muestras" onClick={(e) => { e.preventDefault(); navigate('/mis-muestras') }}>
         <span className="caf-ico"><NavIcon name="lab" size={13} /></span>Muestras
+      </a>
+
+      {/* COBROS */}
+      <div className="caf-nav-section">Cobros</div>
+      <a className={`caf-nav-item${tab === 'cobros' ? ' active' : ''}`} href="/mis-cobros" onClick={(e) => { e.preventDefault(); navigate('/mis-cobros') }}>
+        <span className="caf-ico"><NavIcon name="card" size={15} /></span>Mis Cobros
+        {badgeCobros > 0 && <span className="caf-badge">{badgeCobros}</span>}
       </a>
 
       {/* MI PERFIL */}

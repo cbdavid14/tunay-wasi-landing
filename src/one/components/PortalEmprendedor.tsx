@@ -1296,25 +1296,9 @@ const PortalEmprendedor: React.FC<Props> = ({ usuarioId, nombreUsuario, isDemo =
                   </button>
                 )
               }
-              if (pedido.logisticaStatus === 'en_agencia') {
-                return (
-                  <button
-                    onClick={() => {
-                      setSubTab('reclamos')
-                      setReclamoPantalla('nuevo')
-                      setReclamoPaso(1)
-                      setReclamoForm({ pedidoId: pedido.id, pedidoRef: pedido.id, caficultorId: pedido.items[0]?.caficultorId ?? '', caficultorNombre: pedido.items[0]?.caficultorNombre ?? '', tipo: 'producto_danado', descripcion: '' })
-                    }}
-                    style={{ padding: '7px 14px', borderRadius: 8, border: '1px solid rgba(201,110,75,.35)', background: 'transparent', color: 'var(--tw-terra)', fontSize: 11, fontWeight: 700, cursor: 'pointer', fontFamily: 'Montserrat, sans-serif' }}
-                  >
-                    Reportar problema
-                  </button>
-                )
-              }
-              if (pedido.logisticaStatus === 'entregado') {
-                const msDesdeEntrega = Date.now() - new Date(pedido.updatedAt).getTime()
-                const dentroVentana = msDesdeEntrega < 72 * 60 * 60 * 1000
-                if (dentroVentana) {
+              // ENT-02: no mostrar "Reportar problema" si escrow ya fue liberado (auto-confirmado o confirmado)
+              if (pedido.escrowStatus !== 'RELEASED') {
+                if (pedido.logisticaStatus === 'en_agencia') {
                   return (
                     <button
                       onClick={() => {
@@ -1328,6 +1312,25 @@ const PortalEmprendedor: React.FC<Props> = ({ usuarioId, nombreUsuario, isDemo =
                       Reportar problema
                     </button>
                   )
+                }
+                if (pedido.logisticaStatus === 'entregado') {
+                  const msDesdeEntrega = Date.now() - new Date(pedido.updatedAt).getTime()
+                  const dentroVentana = msDesdeEntrega < 72 * 60 * 60 * 1000
+                  if (dentroVentana) {
+                    return (
+                      <button
+                        onClick={() => {
+                          setSubTab('reclamos')
+                          setReclamoPantalla('nuevo')
+                          setReclamoPaso(1)
+                          setReclamoForm({ pedidoId: pedido.id, pedidoRef: pedido.id, caficultorId: pedido.items[0]?.caficultorId ?? '', caficultorNombre: pedido.items[0]?.caficultorNombre ?? '', tipo: 'producto_danado', descripcion: '' })
+                        }}
+                        style={{ padding: '7px 14px', borderRadius: 8, border: '1px solid rgba(201,110,75,.35)', background: 'transparent', color: 'var(--tw-terra)', fontSize: 11, fontWeight: 700, cursor: 'pointer', fontFamily: 'Montserrat, sans-serif' }}
+                      >
+                        Reportar problema
+                      </button>
+                    )
+                  }
                 }
               }
               return null

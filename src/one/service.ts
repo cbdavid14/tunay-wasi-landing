@@ -1067,19 +1067,23 @@ export async function fetchUbigeos(): Promise<UbigeoONE[]> {
 }
 
 export async function fetchLogisticaCaficultor(caficultorId: string): Promise<LogisticaCaficultorONE | null> {
-  const snap = await getDoc(doc(db, ONE_COLLECTIONS.USUARIOS, caficultorId))
-  if (!snap.exists()) return null
-  const data = snap.data()
-  // Soporte para estructura nueva (caficultor.logistica) y legacy (caficultor.direccion)
-  const logistica = data?.caficultor?.logistica ?? data?.caficultor?.direccion ?? null
-  if (!logistica?.ubigeo) return null
-  // Merge con campos sueltos en caficultor raíz (legacy: campos guardados antes de la estructura logistica)
-  const caf = data?.caficultor ?? {}
-  return {
-    ...(caf.tarifaFijaAgenciaSoles !== undefined && { tarifaFijaAgenciaSoles: caf.tarifaFijaAgenciaSoles }),
-    ...(caf.tarifaFijaDomicilioSoles !== undefined && { tarifaFijaDomicilioSoles: caf.tarifaFijaDomicilioSoles }),
-    ...logistica,  // logistica gana sobre legacy si tiene el campo
-  } as LogisticaCaficultorONE
+  try {
+    const snap = await getDoc(doc(db, ONE_COLLECTIONS.USUARIOS, caficultorId))
+    if (!snap.exists()) return null
+    const data = snap.data()
+    // Soporte para estructura nueva (caficultor.logistica) y legacy (caficultor.direccion)
+    const logistica = data?.caficultor?.logistica ?? data?.caficultor?.direccion ?? null
+    if (!logistica?.ubigeo) return null
+    // Merge con campos sueltos en caficultor raíz (legacy: campos guardados antes de la estructura logistica)
+    const caf = data?.caficultor ?? {}
+    return {
+      ...(caf.tarifaFijaAgenciaSoles !== undefined && { tarifaFijaAgenciaSoles: caf.tarifaFijaAgenciaSoles }),
+      ...(caf.tarifaFijaDomicilioSoles !== undefined && { tarifaFijaDomicilioSoles: caf.tarifaFijaDomicilioSoles }),
+      ...logistica,  // logistica gana sobre legacy si tiene el campo
+    } as LogisticaCaficultorONE
+  } catch {
+    return null
+  }
 }
 
 export async function saveLogisticaCaficultor(input: SaveLogisticaInput): Promise<void> {

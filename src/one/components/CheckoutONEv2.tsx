@@ -1566,12 +1566,13 @@ const CheckoutONEv2: React.FC<Props> = ({
     const cafIds = [...new Set(items.map(i => i.producto.caficultorId).filter(Boolean))] as string[]
     if (!cafIds.length) return
     Promise.all(cafIds.map(id =>
-      (isDemo ? demoFetchLogisticaCaficultor(id) : fetchLogisticaCaficultor(id)).then(log => log ? { id, log } : null)
+      (isDemo ? demoFetchLogisticaCaficultor(id) : fetchLogisticaCaficultor(id).catch(() => null))
+        .then(log => log ? { id, log } : null)
     )).then(results => {
       const map: Record<string, LogisticaCaficultorONE> = {}
       for (const r of results) { if (r) { map[r.id] = r.log } }
       setLogisticasPorCaficultor(map)
-    })
+    }).catch(() => { /* fallback sin logística del vendedor */ })
   }, [items, isDemo])
 
   const totalCents = lineas.reduce((s, l) => s + calcularPrecioFinal(l.producto.precioBaseKgCents, l.formato) * l.qty, 0) + ONE_CONFIG.DELIVERY_CENTS

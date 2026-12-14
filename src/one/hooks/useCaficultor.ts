@@ -16,7 +16,7 @@ import type {
 } from '../types'
 import type { Muestra } from '../types'
 
-export interface ToastMsg { id: number; text: string; tipo: 'ok' | 'error' | 'info' }
+export interface ToastMsg { id: string; text: string; tipo: 'ok' | 'error' | 'info' }
 
 export interface CaficultorContextValue {
   caficultor: CaficultorONE | null
@@ -55,7 +55,7 @@ export function useCaficultor(caficultorId: string, isDemo = false, slim = false
   const [preciosPergamino, setPreciosPergamino] = useState<{ pergaminoSolKg: number } | null>(null)
 
   function toast(text: string, tipo: 'ok' | 'error' | 'info' = 'ok') {
-    const id = Date.now()
+    const id = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`
     setToasts(prev => [...prev, { id, text, tipo }])
     setTimeout(() => setToasts(prev => prev.filter(t => t.id !== id)), 3500)
   }

@@ -45,6 +45,7 @@ import CafMisLotes from '@/one/pages/caficultor/CafMisLotes'
 import CafMisPedidos from '@/one/pages/caficultor/CafMisPedidos'
 import CafMisOfertas from '@/one/pages/caficultor/CafMisOfertas'
 import CafMisMuestras from '@/one/pages/caficultor/CafMisMuestras'
+import CafMisCobros from '@/one/pages/caficultor/CafMisCobros'
 import CafMiFinca from '@/one/pages/caficultor/CafMiFinca'
 import CafMiCuenta from '@/one/pages/caficultor/CafMiCuenta'
 import CafMiConfiguracion from '@/one/pages/caficultor/CafMiConfiguracion'
@@ -558,6 +559,8 @@ function GlobalHeader({
                   navBtn('/mis-pedidos',  <NavIcon name="package" size={14} />,   'Pedidos',    38, 11),
                   navBtn('/mis-ofertas',  <NavIcon name="handshake" size={14} />, 'Ofertas B2B', 38, 11),
                   navBtn('/mis-muestras', <NavIcon name="lab" size={14} />,       'Muestras',   38, 11),
+                  sectionLabel('COBROS'),
+                  navBtn('/mis-cobros', <NavIcon name="card" />, 'Mis Cobros'),
                   sectionLabel('MI PERFIL'),
                   navBtn('/mi-finca',         <NavIcon name="wheat" />,    'Mi Finca'),
                   navBtn('/mi-cuenta',        <NavIcon name="person" />,   'Mi Cuenta'),
@@ -1340,6 +1343,15 @@ const AppONE: React.FC = () => {
     )
   }
 
+  // INV-05 (business-rules §6): PAUSED/SOLD_OUT accesibles por URL directa en solo lectura
+  if (ruta.startsWith('/lotes/')) {
+    const loteId = ruta.replace('/lotes/', '')
+    if (loteId) {
+      navigate(`/?detalle=${encodeURIComponent(loteId)}`)
+      return null
+    }
+  }
+
   if (ruta === '/docs' || ruta.startsWith('/docs/')) {
     return withHeader(
       <>
@@ -1648,7 +1660,7 @@ const AppONE: React.FC = () => {
 
   if (ruta === '/inicio' || ruta === '/portal-caficultores' || ruta === '/caficultor-portal' ||
       ruta === '/mis-lotes' || ruta === '/mis-lotes/nuevo' || ruta.startsWith('/mis-lotes/') || ruta === '/mis-pedidos' || ruta === '/mis-ofertas' ||
-      ruta === '/mis-muestras' || ruta === '/mi-finca' || ruta === '/mi-cuenta' || ruta === '/mi-configuracion') {
+      ruta === '/mis-muestras' || ruta === '/mis-cobros' || ruta === '/mi-finca' || ruta === '/mi-cuenta' || ruta === '/mi-configuracion') {
     if (!user && !isDemo) { irALogin(); return null }
     if (user && !usuarioONE && !isDemo) {
       // Si aún está cargando el perfil, mostrar spinner mínimo en vez de redirigir
@@ -1667,6 +1679,8 @@ const AppONE: React.FC = () => {
       return withHeader(<CafMisOfertas caficultorId={caficultorId} isDemo={isDemo} />)
     if (ruta === '/mis-muestras')
       return withHeader(<CafMisMuestras caficultorId={caficultorId} isDemo={isDemo} />)
+    if (ruta === '/mis-cobros')
+      return withHeader(<CafMisCobros caficultorId={caficultorId} isDemo={isDemo} />)
     if (ruta === '/mi-finca')
       return withHeader(<CafMiFinca caficultorId={caficultorId} isDemo={isDemo} />)
     if (ruta === '/mi-cuenta')

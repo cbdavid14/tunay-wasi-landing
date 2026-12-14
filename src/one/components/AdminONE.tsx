@@ -501,12 +501,27 @@ const TabPagos: React.FC<{
               {pagosRetenidos.map(pago => (
                 <div key={pago.id} style={{ background: 'var(--tw-card)', borderRadius: 12, padding: '14px 16px', border: '1px solid rgba(201,110,75,.35)' }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 8 }}>
-                    <div>
-                      <p style={{ margin: 0, fontSize: 13, fontWeight: 700, color: 'var(--tw-text)' }}>{pago.negocioNombre}</p>
-                      <p style={{ margin: '3px 0 0', fontSize: 11, color: 'var(--tw-text-muted)' }}>Pedido: {pago.pedidoRef} · Estado: RETENIDO</p>
-                      <p style={{ margin: '3px 0 0', fontSize: 11, color: 'var(--tw-text-muted)', fontFamily: 'JetBrains Mono, monospace' }}>
-                        {pago.cuentaDestino ? `CCI al crear el pago: ${pago.cuentaDestino}` : '⚠️ Sin CCI al crear el pago: se liberará solo si ya lo registró'}
+                    <div style={{ flex: 1, minWidth: 0 }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 7, marginBottom: 3 }}>
+                        <p style={{ margin: 0, fontSize: 13, fontWeight: 700, color: 'var(--tw-text)' }}>{pago.caficultorNombre ?? pago.pedidoRef}</p>
+                        {pago.tipoPago && (
+                          <span style={{ fontSize: 8, fontWeight: 700, padding: '2px 7px', borderRadius: 7, background: pago.tipoPago === 'B2B' ? 'rgba(143,175,138,.1)' : 'rgba(201,110,75,.08)', color: pago.tipoPago === 'B2B' ? 'var(--tw-sage)' : 'var(--tw-terra)', border: `1px solid ${pago.tipoPago === 'B2B' ? 'rgba(143,175,138,.2)' : 'rgba(201,110,75,.15)'}` }}>
+                            {pago.tipoPago}
+                          </span>
+                        )}
+                      </div>
+                      <p style={{ margin: '2px 0', fontSize: 11, color: 'var(--tw-text-muted)' }}>{pago.negocioNombre} · {pago.pedidoRef}</p>
+                      <p style={{ margin: '2px 0', fontSize: 11, color: 'var(--tw-text-muted)', fontFamily: 'JetBrains Mono, monospace' }}>
+                        {pago.cuentaDestino ? `→ ${pago.cuentaDestino}` : '⚠️ Sin CCI registrado'}
                       </p>
+                      {(pago.fechaPagoPrometida ?? pago.fechaPagoEstimada) && (
+                        <p style={{ margin: '4px 0 0', fontSize: 11, fontWeight: 700, color: pago.tipoPago === 'B2B' ? 'var(--tw-sage)' : 'var(--tw-terra)' }}>
+                          {pago.tipoPago === 'B2B' ? '⚡' : '📅'}{' '}
+                          {pago.fechaPagoPrometida ?? pago.fechaPagoEstimada
+                            ? new Date(pago.fechaPagoPrometida ?? pago.fechaPagoEstimada ?? '').toLocaleDateString('es-PE', { weekday: 'short', day: 'numeric', month: 'short' })
+                            : ''}
+                        </p>
+                      )}
                       {pago.motivo && <p style={{ margin: '3px 0 0', fontSize: 10, color: 'var(--tw-terra)' }}>Motivo: {pago.motivo}</p>}
                     </div>
                     <span style={{ fontSize: 16, fontWeight: 700, color: 'var(--tw-terra)', flexShrink: 0 }}>S/ {(pago.montoNetoCents / 100).toFixed(0)}</span>
