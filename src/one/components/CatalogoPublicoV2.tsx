@@ -853,7 +853,7 @@ export const CatalogoPublicoV2: React.FC<CatalogoProps> = ({
 
   useEffect(() => {
     if (isDemo) { setLoading(false); return }
-    Promise.all([fetchProductos(), fetchCaficultores()])
+    Promise.all([fetchProductos(), fetchCaficultores().catch(() => [])])
       .then(([prods, cafs]) => {
         const activos = prods.filter(p =>
           (p.status === 'activo' || p.status === 'agotado') &&

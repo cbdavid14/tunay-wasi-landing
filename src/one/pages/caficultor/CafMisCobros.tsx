@@ -29,7 +29,7 @@ type Filtro = 'todos' | 'PENDIENTE' | 'RETENIDO' | 'LIBERADO'
 
 const DetallePago: React.FC<{ pago: PagoCaficultorONE }> = ({ pago }) => {
   const est = estadoLabel(pago)
-  const candadoLogistico = pago.estado !== 'PENDIENTE'
+  const candadoLogistico = Boolean(pago.fechaPagoPrometida) || pago.estado === "LIBERADO"
   const candadoBancario  = true  // pago existe → el bancario ya fue verificado
 
   const row = (label: string, val: React.ReactNode) => (
@@ -135,7 +135,7 @@ const DetallePago: React.FC<{ pago: PagoCaficultorONE }> = ({ pago }) => {
 const PagoCard: React.FC<{ pago: PagoCaficultorONE; onClick: () => void }> = ({ pago, onClick }) => {
   const [hovered, setHovered] = useState(false)
   const est = estadoLabel(pago)
-  const candadoLogistico = pago.estado !== 'PENDIENTE'
+  const candadoLogistico = Boolean(pago.fechaPagoPrometida) || pago.estado === "LIBERADO"
   const isB2B = pago.tipoPago === 'B2B'
   const fechaIso = pago.fechaPagoPrometida ?? pago.fechaPagoEstimada
 
