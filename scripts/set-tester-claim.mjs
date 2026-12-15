@@ -3,34 +3,48 @@
  * de Firebase Auth. Con ese permiso, la cuenta puede entrar por /padmin y usar la
  * plataforma mientras producción muestra la ventana "Próximamente".
  *
- * Uso:
- *   GOOGLE_APPLICATION_CREDENTIALS=/ruta/a/service-account-tunay-wasi.json \
- *     node scripts/set-tester-claim.mjs correo@ejemplo.com            # dar acceso
- *   GOOGLE_APPLICATION_CREDENTIALS=... node scripts/set-tester-claim.mjs correo@ejemplo.com --quitar
- *   GOOGLE_APPLICATION_CREDENTIALS=... node scripts/set-tester-claim.mjs --listar
+ * Uso con tu sesión de Google (sin archivo de cuenta de servicio):
+ *   gcloud auth application-default login
+ *   gcloud auth application-default set-quota-project tunay-wasi
+ *   node scripts/set-tester-claim.mjs correo@ejemplo.com --proyecto tunay-wasi
+ *
+ * Uso con un archivo de cuenta de servicio (guárdalo fuera del repo):
+ *   GOOGLE_APPLICATION_CREDENTIALS=/ruta/cuenta-servicio.json node scripts/set-tester-claim.mjs correo@ejemplo.com
+ *
+ * Otras opciones:  --quitar  (quita el permiso)   --listar  (muestra quién lo tiene)
  *
  * - La cuenta tiene que haber entrado al menos una vez (por ejemplo, abriendo
  *   /padmin y tocando "Entrar con Google") para existir en Firebase Auth.
- * - Usa la cuenta de servicio del proyecto que corresponda (tunay-wasi para producción).
- *   No guardes ese archivo dentro del repo.
  * - Conserva los demás claims que la cuenta ya tenga.
  */
 import { readFileSync } from 'node:fs';
-import { initializeApp, cert } from 'firebase-admin/app';
+import { initializeApp, cert, applicationDefault } from 'firebase-admin/app';
 import { getAuth } from 'firebase-admin/auth';
 
+const args = process.argv.slice(2);
+const iProyecto = args.indexOf('--proyecto');
+const proyectoArg = iProyecto >= 0 ? args[iProyecto + 1] : undefined;
 const credPath = process.env.GOOGLE_APPLICATION_CREDENTIALS;
-if (!credPath) {
-  console.error('Falta GOOGLE_APPLICATION_CREDENTIALS con la ruta a la cuenta de servicio.');
+
+let projectId = proyectoArg;
+let credential;
+if (credPath) {
+  const sa = JSON.parse(readFileSync(credPath, 'utf-8'));
+  if (sa.type === 'service_account') {
+    credential = cert(sa);
+    projectId = projectId ?? sa.project_id;
+  }
+}
+if (!credential) credential = applicationDefault();
+if (!projectId) {
+  console.error('Indica el proyecto con --proyecto (por ejemplo --proyecto tunay-wasi).');
   process.exit(1);
 }
 
-const serviceAccount = JSON.parse(readFileSync(credPath, 'utf-8'));
-initializeApp({ credential: cert(serviceAccount) });
+initializeApp({ credential, projectId });
 const auth = getAuth();
-console.log(`Proyecto: ${serviceAccount.project_id}`);
+console.log(`Proyecto: ${projectId}`);
 
-const args = process.argv.slice(2);
 
 if (args.includes('--listar')) {
   let pageToken;
@@ -49,7 +63,7 @@ if (args.includes('--listar')) {
   process.exit(0);
 }
 
-const email = args.find((a) => !a.startsWith('--'));
+const email = args.find((a, i) => !a.startsWith('--') && args[i - 1] !== '--proyecto');
 if (!email) {
   console.error('Indica el correo de la cuenta. Ej: node scripts/set-tester-claim.mjs correo@ejemplo.com');
   process.exit(1);
