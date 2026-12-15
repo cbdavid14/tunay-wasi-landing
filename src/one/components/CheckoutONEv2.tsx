@@ -643,6 +643,13 @@ const PasoCarrito: React.FC<{
 }
 
 // ─── Paso 2: Envío ────────────────────────────────────────────────────────────
+/** Paso 2 listo: cada caficultor tiene modalidad y, si alguno va a domicilio, hay dirección elegida. */
+function envioListo(cafIds: string[], modalidades: Record<string, ModalidadEnvio>, activeAddr: string): boolean {
+  const todas = cafIds.every(id => modalidades[id] !== undefined)
+  const faltaDireccion = cafIds.some(id => modalidades[id]?.modo === 'domicilio') && !activeAddr.trim()
+  return todas && !faltaDireccion
+}
+
 const PasoEnvio: React.FC<{
   lineas: ItemCarrito[]
   logisticasPorCaficultor: Record<string, LogisticaCaficultorONE>
@@ -659,7 +666,8 @@ const PasoEnvio: React.FC<{
   const [modalOpen, setModalOpen] = useState(false)
   const grupos = agruparPorCaficultor(lineas)
   const cafIds = Object.keys(grupos)
-  const todoConfigurado = cafIds.every(id => modalidadPorCaficultor[id] !== undefined)
+  const todoConfigurado = envioListo(cafIds, modalidadPorCaficultor, activeAddr)
+  const faltaDireccion = cafIds.some(id => modalidadPorCaficultor[id]?.modo === 'domicilio') && !activeAddr.trim()
 
   return (
     <div>
@@ -766,6 +774,11 @@ const PasoEnvio: React.FC<{
         )
       })}
 
+      {faltaDireccion && (
+        <div style={{ fontSize: 11, color: 'var(--tw-terra)', fontFamily: 'Montserrat, sans-serif', marginBottom: 8 }}>
+          📍 Elige la dirección de entrega para continuar.
+        </div>
+      )}
       {!ocultarCTA && (
         <div style={{ display: 'flex', gap: 10 }}>
           <button onClick={onBack} style={{ flex: 1, padding: '11px 0', borderRadius: 9, border: '1px solid var(--tw-border)', background: 'transparent', color: 'var(--tw-text)', fontSize: 11, fontWeight: 600, cursor: 'pointer', fontFamily: 'Montserrat, sans-serif' }}>← Carrito</button>
@@ -1907,7 +1920,7 @@ const CheckoutONEv2: React.FC<Props> = ({
               {/* CTA paso 2 */}
               {paso === PASO_ENVIO && (() => {
                 const cafIds = Object.keys(agruparPorCaficultor(lineas))
-                const todoConfigurado = cafIds.every(id => estado.modalidadPorCaficultor[id] !== undefined)
+                const todoConfigurado = envioListo(cafIds, estado.modalidadPorCaficultor, estado.activeAddr)
                 return (
                   <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginTop: 10 }}>
                     <button
@@ -2027,7 +2040,7 @@ const CheckoutONEv2: React.FC<Props> = ({
                 )
               ) : paso === PASO_ENVIO ? (() => {
                 const cafIds = Object.keys(agruparPorCaficultor(lineas))
-                const todoConfigurado = cafIds.every(id => estado.modalidadPorCaficultor[id] !== undefined)
+                const todoConfigurado = envioListo(cafIds, estado.modalidadPorCaficultor, estado.activeAddr)
                 return (
                   <button
                     onClick={() => { track('add_shipping_info', { totalCents, itemCount: lineas.length }); setPaso(PASO_PAGO) }}
