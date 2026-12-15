@@ -3,7 +3,7 @@ import { NavIcon } from '@/shared/NavIcon'
 import { CafLayout, useCaficultorContext } from './_shared/CafLayout'
 import type { PedidoONE, LogisticaStatusONE, PagoCaficultorONE, ReclamoONE, TipoReclamo, EstadoReclamo } from '../../types'
 import { db } from '../../../shared/firebase'
-import { doc, getDoc, updateDoc } from 'firebase/firestore'
+import { doc, getDoc, onSnapshot, updateDoc } from 'firebase/firestore'
 import { ONE_COLLECTIONS, ONE_CONFIG, calcularComision, superaUmbralSeguro } from '../../config'
 import { idPagoCaficultor, fetchReclamoById, responderReclamo } from '../../service'
 import { subirArchivoCloudinary } from '../consumo/_shared/pedidoB2C'
@@ -848,10 +848,20 @@ interface Props {
 
 const CafMisPedidosInner: React.FC<{ caficultorId: string }> = ({ caficultorId }) => {
   const [pedidoDetalle, setPedidoDetalle] = useState<PedidoONE | null>(null)
+  const detalleId = pedidoDetalle?.id
+  // El detalle sigue al pedido en vivo: al despachar (o cuando el comprador confirma) la vista pasa
+  // al paso siguiente sin volver a la lista. Si no hay permiso o falla, se queda con lo que ya tenía.
+  useEffect(() => {
+    if (!detalleId) return
+    return onSnapshot(doc(db, 'one_pedidos', detalleId),
+      snap => { if (snap.exists()) setPedidoDetalle({ ...(snap.data() as PedidoONE), id: snap.id }) },
+      err => console.error('[CafMisPedidos] detalle en vivo:', err))
+  }, [detalleId])
 
   if (pedidoDetalle) {
     return (
       <DetallePedido
+        key={pedidoDetalle.id}
         pedido={pedidoDetalle}
         caficultorId={caficultorId}
         onVolver={() => setPedidoDetalle(null)}
