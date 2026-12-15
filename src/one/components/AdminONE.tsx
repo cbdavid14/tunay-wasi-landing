@@ -402,7 +402,7 @@ const TabPagos: React.FC<{
               <div>
                 <p style={{ margin: 0, fontSize: 15, fontWeight: 700, color: 'var(--tw-text)' }}>{p.nombreLocal}</p>
                 <p style={{ margin: '3px 0 0', fontSize: 12, color: 'var(--tw-text-muted)' }}>
-                  {grupo.esGrupo ? `Grupo · ${grupo.pedidos.length} pedidos` : p.id} · {p.metodoPago === 'yape' ? '📱 Yape/Plin' : '🏦 Transferencia'} · {formatFecha(p.createdAt)}
+                  {grupo.esGrupo ? `Grupo · ${grupo.pedidos.length} pedidos` : p.id} · {p.metodoPago === 'yape' ? '📱 Yape/Plin' : p.metodoPago === 'culqi' ? '💳 Tarjeta' : '🏦 Transferencia'} · {formatFecha(p.createdAt)}
                 </p>
                 {grupo.esGrupo && (
                   <div style={{ display: 'flex', gap: 4, marginTop: 4, flexWrap: 'wrap' }}>
