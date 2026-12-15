@@ -162,6 +162,10 @@ export interface PedidoONE {
   // Pago
   metodoPago: 'yape' | 'transferencia' | 'culqi'
   pagoStatus: PagoStatusONE
+  // Cobro con tarjeta: solo lo escribe la Lambda culqi-pagar
+  culqiChargeId?: string
+  culqiMontoCents?: number
+  culqiPagadoAt?: unknown
   voucherUrl?: string
 
   // Logística

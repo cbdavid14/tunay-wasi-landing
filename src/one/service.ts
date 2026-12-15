@@ -586,6 +586,11 @@ export async function revisarMontosPedido(pedido: PedidoONE): Promise<string[]> 
   if ((pedido.seguroCargaCents ?? 0) !== seguro) dif.push(`Seguro de carga ${soles(pedido.seguroCargaCents ?? 0)} y debería ser ${soles(seguro)}`)
   const total = subtotal + (pedido.deliveryCents ?? 0) + seguro
   if (total !== pedido.totalCents) dif.push(`Total ${soles(pedido.totalCents)} y debería ser ${soles(total)}`)
+  // Pago con tarjeta: tiene que haber cargo de Culqi y por el total del pedido.
+  if (pedido.metodoPago === 'culqi') {
+    if (!pedido.culqiChargeId) dif.push('Pago con tarjeta sin cargo de Culqi registrado')
+    else if (pedido.culqiMontoCents !== pedido.totalCents) dif.push(`Se cobraron ${soles(pedido.culqiMontoCents ?? 0)} con tarjeta y el total es ${soles(pedido.totalCents)}`)
+  }
   return dif
 }
 

@@ -17,6 +17,25 @@ interface CulqiInstance {
 
 let culqiInstance: CulqiInstance | null = null
 
+/** Datos que entrega el formulario de Culqi al tokenizar la tarjeta. */
+export interface CulqiTokenData { token: string; email: string }
+export type CulqiTokenHandler = (r: { ok: true; data: CulqiTokenData } | { ok: false; error: string }) => void
+
+// Quien recibe el token cuando el comprador completa el formulario embebido.
+let tokenHandler: CulqiTokenHandler | null = null
+
+/** Registra (o quita, con null) la función que recibe el token del formulario embebido. */
+export function setCulqiTokenHandler(fn: CulqiTokenHandler | null) {
+  tokenHandler = fn
+}
+
+function conectarCallback(inst: CulqiInstance) {
+  inst.culqi = () => {
+    if (inst.token) tokenHandler?.({ ok: true, data: { token: inst.token.id, email: inst.token.email } })
+    else if (inst.error) tokenHandler?.({ ok: false, error: inst.error.user_message ?? 'culqi_error' })
+  }
+}
+
 /**
  * Inicializa (o reinicializa) el formulario Culqi embebido en #culqi-container.
  * Se llama cuando el usuario selecciona "Tarjeta débito / crédito".
@@ -64,6 +83,7 @@ export function initCulqiEmbebido(payload: CheckoutPayload): boolean {
   }
 
   culqiInstance = new window.CulqiCheckout(publicKey, config)
+  conectarCallback(culqiInstance)
   culqiInstance.open()
   return true
 }
@@ -80,59 +100,50 @@ export function destroyCulqiEmbebido() {
 }
 
 /**
- * Espera a que el usuario complete el formulario embebido y dispara el pago.
- * El formulario Culqi llama a culqiInstance.culqi() al tokenizar.
- * Esta función registra ese callback y llama a la Cloud Function procesarPago.
+ * Cobra un pedido que ya existe en one_pedidos con el token de Culqi.
+ * Llama a la Lambda culqi-pagar con la sesión del comprador; la Lambda cobra el total guardado
+ * en el pedido (no el del navegador) y lo deja listo para que el admin lo verifique.
  */
-export function culqiAdapter(payload: CheckoutPayload): Promise<CheckoutResult> {
+export async function pagarPedidoConCulqi(
+  { token, email, pedidoRef }: CulqiTokenData & { pedidoRef: string },
+): Promise<CheckoutResult> {
+  const base = (import.meta.env.VITE_LAMBDA_CULQI_URL as string | undefined)?.replace(/\/$/, '')
+  if (!base) return { ok: false, error: 'El pago con tarjeta no está configurado. Usa transferencia o escríbenos.' }
+
+  const { auth } = await import('@/shared/firebase')
+  const idToken = await auth.currentUser?.getIdToken()
+  if (!idToken) return { ok: false, error: 'Inicia sesión para pagar con tarjeta.' }
+
+  try {
+    const res = await fetch(`${base}/culqi/pagar`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${idToken}` },
+      body: JSON.stringify({ token, email, pedidoRef }),
+    })
+    const data = await res.json().catch(() => ({})) as { ok?: boolean; chargeId?: string; error?: string }
+    if (res.ok && data.ok && data.chargeId) return { ok: true, orderId: data.chargeId }
+    return { ok: false, error: data.error ?? 'No se pudo procesar el pago con tu tarjeta.' }
+  } catch (err) {
+    console.error('[culqiAdapter] procesarPago error:', err)
+    return { ok: false, error: 'network_error' }
+  }
+}
+
+/**
+ * Adaptador del checkout antiguo. El cobro con tarjeta necesita un pedido creado antes
+ * (pedidoRef); sin él no se cobra.
+ */
+export async function culqiAdapter(payload: CheckoutPayload): Promise<CheckoutResult> {
+  const pedidoRef = (payload as CheckoutPayload & { pedidoRef?: string }).pedidoRef
+  if (!pedidoRef) return { ok: false, error: 'culqi_requiere_pedido' }
   return new Promise((resolve) => {
-    if (!culqiInstance) {
-      // Intentar inicializar si aún no se hizo
-      const ok = initCulqiEmbebido(payload)
-      if (!ok) { resolve({ ok: false, error: 'culqi_not_loaded' }); return }
-    }
-
-    culqiInstance!.culqi = async () => {
-      const inst = culqiInstance!
-
-      if (inst.token) {
-        const token = inst.token.id
-        const email = inst.token.email
-
-        try {
-          const { getFunctions, httpsCallable } = await import('firebase/functions')
-          const { db } = await import('@/shared/firebase')
-          const functions   = getFunctions(db.app, 'us-central1')
-          const procesarPago = httpsCallable<
-            { token: string; email: string; amount: number; pedidoRef?: string },
-            { ok: boolean; chargeId?: string; error?: string }
-          >(functions, 'procesarPago')
-
-          const result = await procesarPago({
-            token,
-            email,
-            amount:    payload.totals.totalCents,
-            pedidoRef: (payload as CheckoutPayload & { pedidoRef?: string }).pedidoRef,
-          })
-
-          destroyCulqiEmbebido()
-
-          if (result.data.ok && result.data.chargeId) {
-            resolve({ ok: true, orderId: result.data.chargeId })
-          } else {
-            resolve({ ok: false, error: result.data.error ?? 'culqi_charge_failed' })
-          }
-        } catch (err) {
-          destroyCulqiEmbebido()
-          console.error('[culqiAdapter] procesarPago error:', err)
-          resolve({ ok: false, error: 'network_error' })
-        }
-
-      } else if (inst.error) {
-        resolve({ ok: false, error: inst.error.user_message ?? 'culqi_error' })
-      } else {
-        resolve({ ok: false, error: 'cancelled' })
-      }
-    }
+    if (!culqiInstance && !initCulqiEmbebido(payload)) { resolve({ ok: false, error: 'culqi_not_loaded' }); return }
+    setCulqiTokenHandler(async (r) => {
+      setCulqiTokenHandler(null)
+      if (!r.ok) { resolve({ ok: false, error: r.error }); return }
+      const res = await pagarPedidoConCulqi({ ...r.data, pedidoRef })
+      destroyCulqiEmbebido()
+      resolve(res)
+    })
   })
 }

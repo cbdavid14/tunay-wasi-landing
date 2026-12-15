@@ -447,10 +447,17 @@ const TabPagos: React.FC<{
             {/* ADM-02: Checklist automático de validación de voucher */}
             {statusGrupo === 'voucher_subido' && (() => {
               const totalGrupoSoles = (grupo.pedidos.reduce((s, x) => s + x.totalCents, 0) / 100).toFixed(2)
-              const metodoOk = p.metodoPago === 'yape' || p.metodoPago === 'transferencia'
+              const conTarjeta = p.metodoPago === 'culqi'
+              const metodoOk = p.metodoPago === 'yape' || p.metodoPago === 'transferencia' || (conTarjeta && !!p.culqiChargeId)
               const tieneImagen = !!p.voucherUrl
               const fechaOk = (() => { try { const d = new Date(p.createdAt); return !isNaN(d.getTime()) } catch { return false } })()
-              const checks = [
+              const totalGrupoCents = grupo.pedidos.reduce((s, x) => s + x.totalCents, 0)
+              const checks = conTarjeta ? [
+                { label: p.culqiChargeId ? `Cargo Culqi ${p.culqiChargeId} (búscalo en el panel de Culqi)` : 'Sin cargo de Culqi registrado', ok: !!p.culqiChargeId },
+                { label: `Cobrado: S/ ${((p.culqiMontoCents ?? 0) / 100).toFixed(2)} · esperado S/ ${totalGrupoSoles}`, ok: p.culqiMontoCents === totalGrupoCents },
+                { label: 'Método: Tarjeta (Culqi)', ok: metodoOk },
+                { label: `Fecha del pedido válida`, ok: fechaOk },
+              ] : [
                 { label: 'Imagen del comprobante', ok: tieneImagen },
                 { label: `Monto esperado: S/ ${totalGrupoSoles}`, ok: tieneImagen },
                 { label: `Método: ${p.metodoPago === 'yape' ? 'Yape/Plin' : p.metodoPago === 'transferencia' ? 'Transferencia' : p.metodoPago ?? '—'}`, ok: metodoOk },
@@ -477,7 +484,11 @@ const TabPagos: React.FC<{
             {statusGrupo === 'voucher_subido' && (
               <div style={{ display: 'flex', gap: 10 }}>
                 <BtnAccion label="✓ Verificar" onClick={() => verificar(p.id, p.grupoCheckoutId)} color={'var(--tw-sage)'} disabled={accionando === p.id} />
-                <BtnAccion label="✕ Rechazar" onClick={() => rechazar(p.id, p.grupoCheckoutId)} color={'var(--tw-error)'} disabled={accionando === p.id} />
+                <BtnAccion label="✕ Rechazar" onClick={() => {
+                  if (p.metodoPago === 'culqi' && p.culqiChargeId &&
+                      !window.confirm('Este pedido ya se cobró con tarjeta. Si lo rechazas, tienes que devolver el dinero desde el panel de Culqi. ¿Rechazarlo?')) return
+                  rechazar(p.id, p.grupoCheckoutId)
+                }} color={'var(--tw-error)'} disabled={accionando === p.id} />
               </div>
             )}
             {statusGrupo === 'verificado' && (

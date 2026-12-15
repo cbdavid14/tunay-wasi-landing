@@ -11,7 +11,8 @@ provider:
     CULQI_SECRET_KEY: ${env:CULQI_SECRET_KEY}
     FIREBASE_PROJECT_ID: ${env:FIREBASE_PROJECT_ID}
     GOOGLE_SERVICE_ACCOUNT: ${env:GOOGLE_SERVICE_ACCOUNT}
-    ALLOWED_ORIGIN: ${env:ALLOWED_ORIGIN, '*'}
+    # Orígenes de la app separados por coma, ej: https://alpaso-mvp.web.app (sin '*')
+    ALLOWED_ORIGIN: ${env:ALLOWED_ORIGIN}
 
 functions:
   procesarPago:

@@ -10,7 +10,8 @@ import { demoCreatePedido, demoSubirVoucher, demoUploadVoucher, demoFetchLogisti
 import { ONE_CONFIG, FORMATO_LABELS, calcularPrecioFinal, calcularSeguroCarga } from '../config'
 import { track } from '../analytics'
 import type { ItemCarrito } from '../../AppONE'
-import { initCulqiEmbebido, destroyCulqiEmbebido } from '@/features/checkout/adapters/culqiAdapter'
+import { initCulqiEmbebido, destroyCulqiEmbebido, setCulqiTokenHandler, pagarPedidoConCulqi } from '@/features/checkout/adapters/culqiAdapter'
+import type { CulqiTokenHandler } from '@/features/checkout/adapters/culqiAdapter'
 
 // ─── Pasos ────────────────────────────────────────────────────────────────────
 const PASO_CARRITO = 1
@@ -763,11 +764,13 @@ const PasoPago: React.FC<{
   razonSocialEmpresa?: string | null
   onEmpresaCompletada?: (ruc: string, razonSocial: string) => void
   ocultarCTA?: boolean
+  /** Sube cuando hay que volver a mostrar el formulario de tarjeta (tras un pago fallido). */
+  culqiIntento?: number
   onVoucherSubidoChange?: (v: boolean) => void
   onEmpresaValidaChange?: (v: boolean) => void
   fichaRucUrl?: string
   onFichaRucUrlChange?: (url: string) => void
-}> = ({ items, totalCents, esVisita, esB2b, b2bAprobado, esCaficultor, tipoComprobante, pagoMetodo, cargando, error, isDemo, usuarioNombre, usuarioTelefono, onTipoComprobanteChange, onMetodoChange, onVoucherSubido, onConfirmar, onBack, onAbrirLogin, rucEmpresa, razonSocialEmpresa, onEmpresaCompletada, ocultarCTA, onVoucherSubidoChange, onEmpresaValidaChange, fichaRucUrl: fichaRucUrlProp = '', onFichaRucUrlChange }) => {
+}> = ({ items, totalCents, esVisita, esB2b, b2bAprobado, esCaficultor, tipoComprobante, pagoMetodo, cargando, error, isDemo, usuarioNombre, usuarioTelefono, onTipoComprobanteChange, onMetodoChange, onVoucherSubido, onConfirmar, onBack, onAbrirLogin, rucEmpresa, razonSocialEmpresa, onEmpresaCompletada, ocultarCTA, culqiIntento = 0, onVoucherSubidoChange, onEmpresaValidaChange, fichaRucUrl: fichaRucUrlProp = '', onFichaRucUrlChange }) => {
   const [subiendoVoucher, setSubiendoVoucher] = useState(false)
   const [voucherSubido, setVoucherSubido] = useState(false)
 
@@ -815,7 +818,7 @@ const PasoPago: React.FC<{
     } else {
       destroyCulqiEmbebido()
     }
-  }, [pagoMetodo]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [pagoMetodo, culqiIntento]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // Ajustar altura del contenedor al tamaño real del iframe que inyecta Culqi
   useEffect(() => {
@@ -1588,68 +1591,110 @@ const CheckoutONEv2: React.FC<Props> = ({
   const seguroCargaCents = calcularSeguroCarga(productosCents, esB2b)
   const totalCents = productosCents + ONE_CONFIG.DELIVERY_CENTS + seguroCargaCents
 
+  // Datos del pedido tal como se guardan en one_pedidos (transferencia y tarjeta usan los mismos).
+  function armarInputPedido() {
+    const primeraModalidad = Object.values(estado.modalidadPorCaficultor)[0]
+    const agencia = primeraModalidad?.modo === 'agencia' ? (primeraModalidad.agenciaId as import('../types').AgenciaONE) : undefined
+    return {
+      negocioId: usuarioId, negocioNombre: usuarioNombre, negocioEmail: usuarioEmail,
+      negocioTelefono: usuarioTelefono, nombreLocal: estado.nombreLocal, distritoLocal: estado.distritoLocal,
+      items: lineas.map(l => ({ productoId: l.producto.id, productoNombre: l.producto.nombre, caficultorId: l.producto.caficultorId, caficultorNombre: l.producto.caficultorNombre, presentacion: l.formato, qty: l.qty, unitCents: calcularPrecioFinal(l.producto.precioBaseKgCents, l.formato) })),
+      metodoPago: estado.pagoMetodo, direccionEntrega: estado.activeAddr, agencia,
+      // Pedido de un solo caficultor: guardarlo arriba para notificarlo y crear su cobro al verificar
+      ...(new Set(lineas.map(l => l.producto.caficultorId).filter(Boolean)).size === 1 && { caficultorId: lineas[0].producto.caficultorId }),
+      esKitProveedor: false, isReposicion: false,
+      ...(esB2b && { rolComprador: 'buyer_b2b' as const, rucEmpresa: empresaRuc || rucEmpresa || undefined, razonSocialEmpresa: empresaRazon || razonSocialEmpresa || undefined, tipoComprobante: estado.tipoComprobante, fichaRucUrl: fichaRucUrl || undefined }),
+    }
+  }
+
+  function manejarErrorPedido(e: unknown) {
+    const msg = e instanceof Error ? e.message : ''
+    // Producto eliminado de Firestore pero que aún está en el carrito local
+    const productoNoExiste = msg.match(/Producto (\S+) no existe/)
+    if (productoNoExiste) {
+      const idBad = productoNoExiste[1]
+      setLineas(prev => {
+        const limpias = prev.filter(l => l.producto.id !== idBad)
+        try { localStorage.setItem('one_carrito_items', JSON.stringify(limpias)) } catch { /* ok */ }
+        return limpias
+      })
+      setError(`El producto "${idBad.slice(0, 8)}…" ya no está disponible y fue eliminado de tu carrito. Revisa y vuelve a intentarlo.`)
+    } else {
+      setError(msg || 'Error al crear el pedido. Intenta de nuevo.')
+    }
+  }
+
+  function terminarCompra(id: string, metodoPago?: 'culqi') {
+    track('purchase', { pedidoId: id, totalCents, rolUsuario: rolUsuario ?? undefined, itemCount: lineas.length, ...(metodoPago && { metodoPago }) })
+    track('checkout_confirmado', { pedidoId: id, totalCents })
+    setPedidoId(id); setPaso(PASO_LISTO); limpiarCheckoutState(); onPedidoConfirmado?.()
+  }
+
+  // Pago con tarjeta: el pedido se crea primero (pendiente) y luego se cobra su total en el servidor.
+  // Si el cobro falla y el carrito no cambió, el siguiente intento reusa el mismo pedido.
+  const pedidoTarjetaRef = useRef<{ id: string; firma: string } | null>(null)
+  const [culqiIntento, setCulqiIntento] = useState(0)
+
+  async function pagarConTarjeta(r: Parameters<CulqiTokenHandler>[0]) {
+    if (!r.ok) { setError(r.error); return }
+    if (lineas.length > MAX_ITEMS_PEDIDO) {
+      setError(`Un pedido puede tener hasta ${MAX_ITEMS_PEDIDO} productos distintos. Divide tu compra en dos pedidos.`)
+      setCulqiIntento(n => n + 1)
+      return
+    }
+    setCargando(true); setError(null)
+    try {
+      const input = armarInputPedido()
+      const firma = JSON.stringify([input.items, input.direccionEntrega, input.agencia ?? null, totalCents])
+      let id = pedidoTarjetaRef.current?.firma === firma ? pedidoTarjetaRef.current.id : null
+      if (!id) {
+        id = isDemo ? await demoCreatePedido(input) : await createPedido(input)
+        pedidoTarjetaRef.current = { id, firma }
+      }
+      if (!isDemo) {
+        const pago = await pagarPedidoConCulqi({ ...r.data, pedidoRef: id })
+        if (!pago.ok) {
+          setError(pago.error === 'network_error' ? 'No pudimos conectar con el pago. Revisa tu conexión e intenta de nuevo.' : (pago.error ?? 'Error en el pago con tarjeta'))
+          setCulqiIntento(n => n + 1)   // el token de Culqi es de un solo uso: mostrar el formulario de nuevo
+          return
+        }
+      }
+      pedidoTarjetaRef.current = null
+      destroyCulqiEmbebido()
+      terminarCompra(id, 'culqi')
+    } catch (e: unknown) {
+      manejarErrorPedido(e)
+      setCulqiIntento(n => n + 1)
+    } finally { setCargando(false) }
+  }
+
+  const pagarConTarjetaRef = useRef(pagarConTarjeta)
+  pagarConTarjetaRef.current = pagarConTarjeta
+  useEffect(() => {
+    setCulqiTokenHandler(r => { void pagarConTarjetaRef.current(r) })
+    return () => setCulqiTokenHandler(null)
+  }, [])
+
   async function confirmarPedido() {
     if (estado.pagoMetodo === 'transferencia' && !voucherUrl) return
-    // Antes de cobrar con tarjeta: un pedido acepta hasta MAX_ITEMS_PEDIDO líneas (límite de las reglas).
+    // Con tarjeta el pedido se confirma desde el formulario de Culqi (pagarConTarjeta).
+    if (estado.pagoMetodo === 'culqi') {
+      setError('Completa los datos de tu tarjeta en el formulario para pagar.')
+      return
+    }
     if (lineas.length > MAX_ITEMS_PEDIDO) {
       setError(`Un pedido puede tener hasta ${MAX_ITEMS_PEDIDO} productos distintos. Divide tu compra en dos pedidos.`)
       return
     }
     setCargando(true); setError(null)
     try {
-      const primeraModalidad = Object.values(estado.modalidadPorCaficultor)[0]
-      const agencia = primeraModalidad?.modo === 'agencia' ? (primeraModalidad.agenciaId as import('../types').AgenciaONE) : undefined
-      const input = {
-        negocioId: usuarioId, negocioNombre: usuarioNombre, negocioEmail: usuarioEmail,
-        negocioTelefono: usuarioTelefono, nombreLocal: estado.nombreLocal, distritoLocal: estado.distritoLocal,
-        items: lineas.map(l => ({ productoId: l.producto.id, productoNombre: l.producto.nombre, caficultorId: l.producto.caficultorId, caficultorNombre: l.producto.caficultorNombre, presentacion: l.formato, qty: l.qty, unitCents: calcularPrecioFinal(l.producto.precioBaseKgCents, l.formato) })),
-        metodoPago: estado.pagoMetodo, direccionEntrega: estado.activeAddr, agencia,
-        // Pedido de un solo caficultor: guardarlo arriba para notificarlo y crear su cobro al verificar
-        ...(new Set(lineas.map(l => l.producto.caficultorId).filter(Boolean)).size === 1 && { caficultorId: lineas[0].producto.caficultorId }),
-        esKitProveedor: false, isReposicion: false,
-        ...(esB2b && { rolComprador: 'buyer_b2b' as const, rucEmpresa: empresaRuc || rucEmpresa || undefined, razonSocialEmpresa: empresaRazon || razonSocialEmpresa || undefined, tipoComprobante: estado.tipoComprobante, fichaRucUrl: fichaRucUrl || undefined }),
-      }
-
-      if (estado.pagoMetodo === 'culqi') {
-        // Culqi abre su propio modal — no necesitamos voucher
-        const { culqiAdapter } = await import('@/features/checkout/adapters/culqiAdapter')
-        const culqiResult = await culqiAdapter({
-          cart: { items: lineas.map(l => ({ id: l.producto.id, sku: l.producto.id, productoId: l.producto.id, name: l.producto.nombre, weight: l.formato as string as any, grind: 'entero' as any, unitCents: calcularPrecioFinal(l.producto.precioBaseKgCents, l.formato), qty: l.qty, maxQty: l.qty, caficultor: l.producto.caficultorNombre, finca: '', producerPct: 0, badge: '' })) },
-          shipping: { nombre: usuarioNombre, email: usuarioEmail ?? '', telefono: usuarioTelefono, departamento: '', provincia: '', distrito: estado.activeAddr, direccion: estado.activeAddr, referencia: '', zone: 'lima', acepta: true, olvaMode: 'domicilio', dni: '', ciudad: '' },
-          totals: { subtotalCents: productosCents, shippingCents: ONE_CONFIG.DELIVERY_CENTS + seguroCargaCents, shippingLabel: '', shippingFlat: 0, isFreeShipping: false, remainingForFreeCents: 0, freeThresholdCents: 0, discountCents: 0, taxIncludedCents: 0, totalCents, totalQuantity: lineas.length, producerShareCents: 0 },
-        })
-        if (!culqiResult.ok) {
-          if (culqiResult.error !== 'cancelled') setError(culqiResult.error ?? 'Error en el pago con tarjeta')
-          return
-        }
-        const id = isDemo ? await demoCreatePedido(input) : await createPedido(input)
-        track('purchase', { pedidoId: id, totalCents, rolUsuario: rolUsuario ?? undefined, itemCount: lineas.length, metodoPago: 'culqi' })
-        track('checkout_confirmado', { pedidoId: id, totalCents })
-        setPedidoId(id); setPaso(PASO_LISTO); limpiarCheckoutState(); onPedidoConfirmado?.()
-        return
-      }
-
+      const input = armarInputPedido()
       const id = isDemo ? await demoCreatePedido(input) : await createPedido(input)
       if (isDemo) await demoSubirVoucher(id, voucherUrl ?? '')
       else await subirVoucher(id, voucherUrl ?? '')
-      track('purchase', { pedidoId: id, totalCents, rolUsuario: rolUsuario ?? undefined, itemCount: lineas.length })
-      track('checkout_confirmado', { pedidoId: id, totalCents })
-      setPedidoId(id); setPaso(PASO_LISTO); limpiarCheckoutState(); onPedidoConfirmado?.()
+      terminarCompra(id)
     } catch (e: unknown) {
-      const msg = e instanceof Error ? e.message : ''
-      // Producto eliminado de Firestore pero que aún está en el carrito local
-      const productoNoExiste = msg.match(/Producto (\S+) no existe/)
-      if (productoNoExiste) {
-        const idBad = productoNoExiste[1]
-        setLineas(prev => {
-          const limpias = prev.filter(l => l.producto.id !== idBad)
-          try { localStorage.setItem('one_carrito_items', JSON.stringify(limpias)) } catch { /* ok */ }
-          return limpias
-        })
-        setError(`El producto "${idBad.slice(0, 8)}…" ya no está disponible y fue eliminado de tu carrito. Revisa y vuelve a intentarlo.`)
-      } else {
-        setError(msg || 'Error al crear el pedido. Intenta de nuevo.')
-      }
+      manejarErrorPedido(e)
     } finally { setCargando(false) }
   }
 
@@ -1755,6 +1800,7 @@ const CheckoutONEv2: React.FC<Props> = ({
                 onVoucherSubido={setVoucherUrl} onConfirmar={confirmarPedido}
                 onBack={() => setPaso(PASO_ENVIO)} onAbrirLogin={onAbrirLogin}
                 ocultarCTA={isMobile}
+                culqiIntento={culqiIntento}
                 onVoucherSubidoChange={setVoucherSubidoPaso3}
                 onEmpresaValidaChange={setEmpresaValidaPaso3}
                 fichaRucUrl={fichaRucUrl}

@@ -266,7 +266,10 @@
           return d.pagoStatus == 'pendiente' && d.logisticaStatus == 'preparando' &&
                  d.get('recepcionConfirmada', false) == false &&
                  !d.keys().hasAny(['escrowStatus', 'resolucionDisputa', 'disputaId', 'cancelado',
-                                   'voucherUrl', 'calificacionId', 'kitId', 'enviosCaficultor']);
+                                   'voucherUrl', 'calificacionId', 'kitId', 'enviosCaficultor',
+                                   // Los campos del cobro con tarjeta solo los escribe la Lambda culqi-pagar.
+                                   'culqiChargeId', 'culqiMontoCents', 'culqiPagadoAt', 'culqiIntentos',
+                                   'culqiCobroEnCursoAt']);
         }
         // Partes: 1 a maxItemsPedido() líneas; caficultorIds sin repetir (da acceso de lectura a cada
         // caficultor); caficultorId solo si hay un caficultor. Que calcen con las líneas lo revisa el admin.

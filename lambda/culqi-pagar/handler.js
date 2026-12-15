@@ -1,89 +1,50 @@
 'use strict'
 
-const { GoogleAuth } = require('google-auth-library')
-const fetch = require('node-fetch')
+// Lambda procesarPago: cobra con tarjeta (Culqi) un pedido que ya existe en one_pedidos.
+//
+// Reglas:
+// - Pide la sesión de Firebase del comprador (Authorization: Bearer <ID token>).
+// - El pedido es obligatorio, tiene que ser de quien paga, con método culqi y pendiente de pago.
+// - Cobra pedido.totalCents. El monto que mande el navegador no se usa.
+// - Un cobro a la vez por pedido, y como máximo MAX_INTENTOS intentos fallidos.
+// - Tras el cargo deja el pedido en 'voucher_subido' con culqiChargeId: el admin lo verifica en
+//   AdminONE como cualquier pago (revisa montos y crea el cobro del caficultor).
 
-// ─── CORS headers ─────────────────────────────────────────────────────────────
+const { initializeApp, cert, getApps } = require('firebase-admin/app')
+const { getAuth } = require('firebase-admin/auth')
+const { getFirestore, FieldValue } = require('firebase-admin/firestore')
 
+const CULQI_API_URL = process.env.CULQI_API_URL || 'https://api.culqi.com/v2/charges'
+const MAX_INTENTOS = 5
+const COBRO_EN_CURSO_MS = 2 * 60 * 1000
+
+// ─── Firebase ─────────────────────────────────────────────────────────────────
+
+function app() {
+  if (getApps().length) return getApps()[0]
+  const sa = process.env.GOOGLE_SERVICE_ACCOUNT
+  // Sin cuenta de servicio solo sirve contra emuladores (FIRESTORE_EMULATOR_HOST).
+  if (!sa) return initializeApp({ projectId: process.env.FIREBASE_PROJECT_ID })
+  return initializeApp({ credential: cert(JSON.parse(sa)), projectId: process.env.FIREBASE_PROJECT_ID })
+}
+
+// ─── CORS ─────────────────────────────────────────────────────────────────────
+
+// ALLOWED_ORIGIN: uno o varios orígenes separados por coma (ej. https://alpaso-mvp.web.app).
 function corsHeaders(origin) {
-  const allowed = process.env.ALLOWED_ORIGIN || '*'
-  const allowOrigin = allowed === '*' ? '*' : (origin || allowed)
+  const permitidos = (process.env.ALLOWED_ORIGIN || '').split(',').map(s => s.trim()).filter(Boolean)
+  const allowOrigin = permitidos.includes('*') ? '*' : (permitidos.includes(origin) ? origin : (permitidos[0] || ''))
   return {
     'Access-Control-Allow-Origin': allowOrigin,
     'Access-Control-Allow-Methods': 'POST, OPTIONS',
     'Access-Control-Allow-Headers': 'Content-Type, Authorization',
     'Access-Control-Max-Age': '86400',
+    'Vary': 'Origin',
   }
 }
 
-// ─── Google auth token para Firestore REST API ────────────────────────────────
-
-async function getGoogleAccessToken() {
-  const serviceAccountJson = process.env.GOOGLE_SERVICE_ACCOUNT
-  if (!serviceAccountJson) throw new Error('GOOGLE_SERVICE_ACCOUNT env var no configurada')
-
-  const credentials = JSON.parse(serviceAccountJson)
-  const auth = new GoogleAuth({
-    credentials,
-    scopes: ['https://www.googleapis.com/auth/datastore'],
-  })
-  const client = await auth.getClient()
-  const tokenResponse = await client.getAccessToken()
-  return tokenResponse.token
-}
-
-// ─── Leer pedido desde Firestore ──────────────────────────────────────────────
-
-async function leerPedido(pedidoId, authToken) {
-  const projectId = process.env.FIREBASE_PROJECT_ID
-  const url = `https://firestore.googleapis.com/v1/projects/${projectId}/databases/(default)/documents/one_pedidos/${pedidoId}`
-
-  const res = await fetch(url, {
-    headers: { 'Authorization': `Bearer ${authToken}` },
-  })
-  if (res.status === 404) return null
-  if (!res.ok) {
-    const err = await res.text()
-    throw new Error(`Firestore GET error: ${res.status} ${err.slice(0, 200)}`)
-  }
-  const doc = await res.json()
-  const f = doc.fields || {}
-  return {
-    pedidoId,
-    buyerUid:   f.buyerUid?.stringValue  || '',
-    buyerEmail: f.buyerEmail?.stringValue || '',
-    total:      parseFloat(f.total?.doubleValue || f.total?.integerValue || '0'),
-    totalCents: parseInt(f.totalCents?.integerValue || '0', 10),
-    pagoStatus: f.pagoStatus?.stringValue || '',
-    pagoMetodo: f.pagoMetodo?.stringValue || '',
-    culqiChargeId: f.culqiChargeId?.stringValue || null,
-  }
-}
-
-// ─── Actualizar pedido en Firestore tras cargo exitoso ────────────────────────
-
-async function actualizarPagoPedido(pedidoId, chargeId, authToken) {
-  const projectId = process.env.FIREBASE_PROJECT_ID
-  const url = `https://firestore.googleapis.com/v1/projects/${projectId}/databases/(default)/documents/one_pedidos/${pedidoId}?updateMask.fieldPaths=pagoStatus&updateMask.fieldPaths=culqiChargeId&updateMask.fieldPaths=pagoMetodo`
-
-  const res = await fetch(url, {
-    method: 'PATCH',
-    headers: {
-      'Authorization': `Bearer ${authToken}`,
-      'Content-Type': 'application/json',
-    },
-    body: JSON.stringify({
-      fields: {
-        pagoStatus:    { stringValue: 'verificado' },
-        culqiChargeId: { stringValue: chargeId },
-        pagoMetodo:    { stringValue: 'culqi' },
-      },
-    }),
-  })
-  if (!res.ok) {
-    const err = await res.text()
-    throw new Error(`Firestore PATCH error: ${res.status} ${err.slice(0, 200)}`)
-  }
+function respuesta(statusCode, headers, data) {
+  return { statusCode, headers: { ...headers, 'Content-Type': 'application/json' }, body: JSON.stringify(data) }
 }
 
 // ─── Cargo Culqi server-side ──────────────────────────────────────────────────
@@ -92,8 +53,7 @@ async function cobrarCulqi({ token, email, amount, pedidoId }) {
   const secretKey = process.env.CULQI_SECRET_KEY
   if (!secretKey) throw new Error('CULQI_SECRET_KEY env var no configurada')
 
-  // Culqi exige amount en centavos (integer)
-  const res = await fetch('https://api.culqi.com/v2/charges', {
+  const res = await fetch(CULQI_API_URL, {
     method: 'POST',
     headers: {
       'Authorization': `Bearer ${secretKey}`,
@@ -101,30 +61,70 @@ async function cobrarCulqi({ token, email, amount, pedidoId }) {
     },
     body: JSON.stringify({
       amount,
-      currency_code:    'PEN',
+      currency_code: 'PEN',
       email,
-      source_id:        token,
-      description:      `Pedido TunayWasi ${pedidoId}`,
+      source_id:     token,
+      description:   `Pedido TunayWasi ${pedidoId}`,
       metadata: {
-        pedido_id: pedidoId,
+        pedido_id:  pedidoId,
         plataforma: 'tunaywasi-one',
       },
     }),
   })
 
-  const data = await res.json()
+  const data = await res.json().catch(() => ({}))
 
   if (!res.ok) {
     // Culqi retorna 4xx con { object: 'error', type, merchant_message, user_message }
-    const msg = data.user_message || data.merchant_message || JSON.stringify(data).slice(0, 200)
-    throw new Error(`Culqi error ${res.status}: ${msg}`)
+    const err = new Error(`Culqi error ${res.status}: ${data.merchant_message || JSON.stringify(data).slice(0, 200)}`)
+    err.userMessage = data.user_message || 'No se pudo procesar el pago con tu tarjeta.'
+    throw err
   }
 
   if (data.outcome?.type !== 'venta_exitosa') {
-    throw new Error(`Cargo no exitoso: ${data.outcome?.user_message || data.outcome?.type}`)
+    const err = new Error(`Cargo no exitoso: ${data.outcome?.type}`)
+    err.userMessage = data.outcome?.user_message || 'No se pudo procesar el pago con tu tarjeta.'
+    throw err
   }
 
-  return { chargeId: data.id, outcome: data.outcome }
+  return { chargeId: data.id }
+}
+
+// ─── Reservar el pedido para cobrarlo ─────────────────────────────────────────
+
+class Rechazo extends Error {
+  constructor(statusCode, mensaje, extra = {}) {
+    super(mensaje)
+    this.statusCode = statusCode
+    this.extra = extra
+  }
+}
+
+// En una transacción: valida el pedido y lo marca con un cobro en curso.
+// Devuelve { yaCobrado: chargeId } si ya tenía cargo, o { totalCents }.
+async function reservarPedido(db, pedidoRef, uid) {
+  const ref = db.collection('one_pedidos').doc(pedidoRef)
+  return db.runTransaction(async (tx) => {
+    const snap = await tx.get(ref)
+    if (!snap.exists) throw new Rechazo(404, 'Pedido no encontrado')
+    const p = snap.data()
+
+    if (p.negocioId !== uid) throw new Rechazo(403, 'Este pedido no es tuyo')
+    if (p.culqiChargeId) return { yaCobrado: p.culqiChargeId }
+    if (p.metodoPago !== 'culqi') throw new Rechazo(409, 'Este pedido no se paga con tarjeta')
+    if (p.pagoStatus !== 'pendiente' || p.cancelado === true) throw new Rechazo(409, 'Este pedido ya no está pendiente de pago')
+    if (!Number.isInteger(p.totalCents) || p.totalCents <= 0) throw new Rechazo(422, 'El pedido no tiene un total válido')
+    if ((p.culqiIntentos || 0) >= MAX_INTENTOS) throw new Rechazo(429, 'Demasiados intentos de pago para este pedido. Escríbenos para ayudarte.')
+
+    const enCurso = p.culqiCobroEnCursoAt?.toMillis?.() ?? 0
+    if (enCurso && Date.now() - enCurso < COBRO_EN_CURSO_MS) throw new Rechazo(409, 'Ya estamos procesando un pago para este pedido')
+
+    tx.update(ref, {
+      culqiCobroEnCursoAt: FieldValue.serverTimestamp(),
+      culqiIntentos: FieldValue.increment(1),
+    })
+    return { totalCents: p.totalCents }
+  })
 }
 
 // ─── Handler principal ────────────────────────────────────────────────────────
@@ -134,118 +134,74 @@ module.exports.procesarPago = async (event) => {
   const headers = corsHeaders(origin)
 
   const method = event.requestContext?.http?.method || event.httpMethod || ''
-  if (method === 'OPTIONS') {
-    return { statusCode: 204, headers, body: '' }
+  if (method === 'OPTIONS') return { statusCode: 204, headers, body: '' }
+
+  // 1. Sesión del comprador
+  const authHeader = event.headers?.authorization || event.headers?.Authorization || ''
+  const idToken = authHeader.startsWith('Bearer ') ? authHeader.slice(7) : ''
+  if (!idToken) return respuesta(401, headers, { ok: false, error: 'Inicia sesión para pagar' })
+
+  let uid
+  try {
+    uid = (await getAuth(app()).verifyIdToken(idToken)).uid
+  } catch (err) {
+    console.error('Token inválido:', err.code || err.message)
+    return respuesta(401, headers, { ok: false, error: 'Tu sesión venció. Vuelve a iniciar sesión.' })
   }
 
+  // 2. Datos del pago
   let body
   try {
     body = JSON.parse(event.body || '{}')
   } catch {
-    return {
-      statusCode: 400,
-      headers,
-      body: JSON.stringify({ ok: false, error: 'Body inválido' }),
-    }
+    return respuesta(400, headers, { ok: false, error: 'Body inválido' })
+  }
+  const { token, email, pedidoRef } = body
+  if (!token || !email || typeof pedidoRef !== 'string' || !pedidoRef) {
+    return respuesta(400, headers, { ok: false, error: 'token, email y pedidoRef son requeridos' })
   }
 
-  const { token, email, amount, pedidoRef } = body
+  const db  = getFirestore(app())
+  const ref = db.collection('one_pedidos').doc(pedidoRef)
 
-  if (!token || !email || !amount) {
-    return {
-      statusCode: 400,
-      headers,
-      body: JSON.stringify({ ok: false, error: 'token, email y amount son requeridos' }),
-    }
+  // 3. Validar y reservar el pedido
+  let reserva
+  try {
+    reserva = await reservarPedido(db, pedidoRef, uid)
+  } catch (err) {
+    if (err instanceof Rechazo) return respuesta(err.statusCode, headers, { ok: false, error: err.message })
+    console.error('Error leyendo pedido:', err)
+    return respuesta(500, headers, { ok: false, error: 'No pudimos leer tu pedido. Intenta de nuevo.' })
+  }
+  if (reserva.yaCobrado) {
+    return respuesta(200, headers, { ok: true, chargeId: reserva.yaCobrado, cached: true })
   }
 
-  if (!Number.isInteger(amount) || amount <= 0) {
-    return {
-      statusCode: 400,
-      headers,
-      body: JSON.stringify({ ok: false, error: 'amount debe ser un entero positivo en centavos' }),
-    }
-  }
-
-  console.log('procesarPago pedidoRef:', pedidoRef, 'amount:', amount)
-
-  // Si viene pedidoRef, verificar idempotencia y consistencia de monto
-  let authToken
-  let pedido = null
-
-  if (pedidoRef) {
-    try {
-      authToken = await getGoogleAccessToken()
-    } catch (err) {
-      console.error('Error obteniendo token Google:', err)
-      return {
-        statusCode: 500,
-        headers,
-        body: JSON.stringify({ ok: false, error: 'Error autenticando con Firebase' }),
-      }
-    }
-
-    try {
-      pedido = await leerPedido(pedidoRef, authToken)
-    } catch (err) {
-      console.error('Error leyendo pedido:', err)
-      return {
-        statusCode: 404,
-        headers,
-        body: JSON.stringify({ ok: false, error: `Pedido no encontrado: ${pedidoRef}` }),
-      }
-    }
-
-    // Idempotencia — si ya fue cobrado, retornar el chargeId existente
-    if (pedido?.culqiChargeId) {
-      console.log('Pago ya procesado para pedido:', pedidoRef)
-      return {
-        statusCode: 200,
-        headers,
-        body: JSON.stringify({ ok: true, chargeId: pedido.culqiChargeId, cached: true }),
-      }
-    }
-
-    // Validar que el monto coincide con el pedido (evitar manipulación de precio en cliente)
-    if (pedido?.totalCents && pedido.totalCents !== amount) {
-      console.error(`Monto manipulado: pedido=${pedido.totalCents} request=${amount}`)
-      return {
-        statusCode: 422,
-        headers,
-        body: JSON.stringify({ ok: false, error: 'Monto no coincide con el pedido' }),
-      }
-    }
-  }
-
-  // Cobrar en Culqi
+  // 4. Cobrar el total del pedido
   let chargeId
   try {
-    const result = await cobrarCulqi({ token, email, amount, pedidoId: pedidoRef || 'sin-ref' })
-    chargeId = result.chargeId
-    console.log('Cargo Culqi exitoso:', chargeId)
+    chargeId = (await cobrarCulqi({ token, email, amount: reserva.totalCents, pedidoId: pedidoRef })).chargeId
+    console.log('Cargo Culqi exitoso:', pedidoRef, chargeId, reserva.totalCents)
   } catch (err) {
-    console.error('Error Culqi:', err.message)
-    return {
-      statusCode: 402,
-      headers,
-      body: JSON.stringify({ ok: false, error: err.message }),
-    }
+    console.error('Error Culqi:', pedidoRef, err.message)
+    await ref.update({ culqiCobroEnCursoAt: FieldValue.delete() }).catch(() => {})
+    return respuesta(402, headers, { ok: false, error: err.userMessage || 'No se pudo procesar el pago con tu tarjeta.' })
   }
 
-  // Actualizar Firestore si viene pedidoRef
-  if (pedidoRef && authToken) {
-    try {
-      await actualizarPagoPedido(pedidoRef, chargeId, authToken)
-      console.log('Pedido actualizado en Firestore:', pedidoRef)
-    } catch (err) {
-      // El cargo ya se hizo — no revertir. Loguear para conciliar manualmente.
-      console.error('Error actualizando Firestore (cargo ya realizado):', err.message)
-    }
+  // 5. Dejar el pedido listo para que el admin lo verifique
+  try {
+    await ref.update({
+      culqiChargeId: chargeId,
+      culqiMontoCents: reserva.totalCents,
+      culqiPagadoAt: FieldValue.serverTimestamp(),
+      culqiCobroEnCursoAt: FieldValue.delete(),
+      pagoStatus: 'voucher_subido',
+      updatedAt: FieldValue.serverTimestamp(),
+    })
+  } catch (err) {
+    // El cargo ya se hizo: no revertir. Queda en los logs para conciliar a mano.
+    console.error('CONCILIAR: cargo hecho pero no se guardó en el pedido', pedidoRef, chargeId, err.message)
   }
 
-  return {
-    statusCode: 200,
-    headers,
-    body: JSON.stringify({ ok: true, chargeId }),
-  }
+  return respuesta(200, headers, { ok: true, chargeId })
 }
