@@ -1,0 +1,13 @@
+{
+  "name": "tunaywasi-culqi-pagar",
+  "version": "1.0.0",
+  "description": "Lambda AWS — procesa pagos con tarjeta Culqi (reemplaza Cloud Function procesarPago)",
+  "main": "handler.js",
+  "dependencies": {
+    "google-auth-library": "^9.14.0",
+    "node-fetch": "^2.7.0"
+  },
+  "devDependencies": {
+    "serverless": "^3.40.0"
+  }
+}

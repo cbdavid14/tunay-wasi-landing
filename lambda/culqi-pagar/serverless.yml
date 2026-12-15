@@ -1,0 +1,25 @@
+service: tunaywasi-culqi-pagar
+frameworkVersion: '3'
+
+provider:
+  name: aws
+  runtime: nodejs20.x
+  region: us-east-1
+  timeout: 30
+  memorySize: 256
+  environment:
+    CULQI_SECRET_KEY: ${env:CULQI_SECRET_KEY}
+    FIREBASE_PROJECT_ID: ${env:FIREBASE_PROJECT_ID}
+    GOOGLE_SERVICE_ACCOUNT: ${env:GOOGLE_SERVICE_ACCOUNT}
+    ALLOWED_ORIGIN: ${env:ALLOWED_ORIGIN, '*'}
+
+functions:
+  procesarPago:
+    handler: handler.procesarPago
+    events:
+      - httpApi:
+          path: /culqi/pagar
+          method: POST
+      - httpApi:
+          path: /culqi/pagar
+          method: OPTIONS
