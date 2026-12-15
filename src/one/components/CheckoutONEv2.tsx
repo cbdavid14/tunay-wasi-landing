@@ -193,13 +193,13 @@ function nudgeEnvioCarrito(log: LogisticaCaficultorONE | undefined, kg: number):
     .map(modo => ({ modo, e: calcularEnvio(log, modo, kg) }))
     .filter(o => o.e.gratisDesdeKg !== undefined)
   const gratis = opciones.filter(o => o.e.estado === 'gratis')
-  if (gratis.length === 2) return { texto: 'Gratis ✓', gratis: true }
+  if (gratis.length === 2) return { texto: 'Gratis a agencia y domicilio ✓', gratis: true }
   if (gratis.length === 1) return { texto: `Gratis a ${gratis[0].modo} ✓`, gratis: true }
   if (opciones.length) {
     const cerca = opciones.reduce((a, b) => (a.e.gratisDesdeKg! <= b.e.gratisDesdeKg! ? a : b))
     const falta = cerca.e.gratisDesdeKg! - kg
     const ambos = opciones.length === 2 && opciones[0].e.gratisDesdeKg === opciones[1].e.gratisDesdeKg
-    return { texto: `faltan ${falta.toFixed(falta % 1 === 0 ? 0 : 2)} kg para envío gratis${ambos ? '' : ` a ${cerca.modo}`}`, gratis: false }
+    return { texto: `faltan ${falta.toFixed(falta % 1 === 0 ? 0 : 2)} kg para envío gratis a ${ambos ? 'agencia y domicilio' : cerca.modo}`, gratis: false }
   }
   if (log && (log.tarifaFijaDomicilioSoles || log.tarifaFijaAgenciaSoles)) return { texto: 'Se calcula al elegir el envío', gratis: false }
   return { texto: 'A coordinar con el productor', gratis: false }
