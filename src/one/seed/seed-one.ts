@@ -86,7 +86,7 @@ async function seedColeccion(
 // ─── Main ─────────────────────────────────────────────────────────────────────
 
 // Cuentas para probar el flujo completo en emuladores (nunca en QA ni prod): admin verifica el pago,
-// caficultor despacha y ve su cobro. Contraseña de todas: emulador123
+// caficultor despacha y ve su cobro.
 const CUENTAS_EMULADOR = [
   { uid: 'user-admin-001', email: 'admin@tunaywasi.pe', displayName: 'Admin Tunay Wasi' },
   { uid: 'caficultor-001', email: 'caficultor1@emulador.test', displayName: 'Segundo Rojas Herrera' },
@@ -98,9 +98,15 @@ async function crearCuentasEmulador() {
   const auth = getAuth()
   for (const c of CUENTAS_EMULADOR) {
     try { await auth.deleteUser(c.uid) } catch { /* no existía */ }
-    await auth.createUser({ ...c, password: 'emulador123', emailVerified: true })
   }
-  console.log(`  ✓ ${CUENTAS_EMULADOR.length} cuentas de prueba en el emulador de Auth (contraseña emulador123)`)
+  // Se crean como cuentas de Google del emulador: en la app, "Continuar con Google" las lista y
+  // al elegir una entras con ese uid (el login de la app es solo Google o WhatsApp).
+  const r = await auth.importUsers(CUENTAS_EMULADOR.map(c => ({
+    ...c, emailVerified: true,
+    providerData: [{ uid: `google-${c.uid}`, email: c.email, displayName: c.displayName, providerId: 'google.com' }],
+  })))
+  if (r.failureCount) console.warn('⚠️  Cuentas del emulador con error:', r.errors.map(e => e.error.message))
+  console.log(`  ✓ ${CUENTAS_EMULADOR.length - r.failureCount} cuentas de prueba en el emulador (entra con "Continuar con Google")`)
 }
 
 async function main() {
