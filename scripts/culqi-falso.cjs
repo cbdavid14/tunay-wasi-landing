@@ -13,7 +13,9 @@ process.env.FIREBASE_PROJECT_ID = projectId
 process.env.GCLOUD_PROJECT = projectId
 process.env.CULQI_SECRET_KEY = 'sk_test_falsa'
 process.env.CULQI_API_URL = 'http://127.0.0.1:8999/v2/charges'
+// Vite usa otro puerto si 5173 está ocupado: se acepta cualquier origen local (ver más abajo).
 process.env.ALLOWED_ORIGIN = 'http://localhost:5173,http://127.0.0.1:5173'
+const ORIGEN_LOCAL = /^http:\/\/(localhost|127\.0\.0\.1):\d+$/
 delete process.env.GOOGLE_SERVICE_ACCOUNT
 
 const http = require('http')
@@ -42,6 +44,7 @@ http.createServer((req, res) => {
   let b = ''
   req.on('data', c => { b += c })
   req.on('end', async () => {
+    process.env.ALLOWED_ORIGIN = ORIGEN_LOCAL.test(req.headers.origin || '') ? req.headers.origin : 'http://localhost:5173'
     const r = await procesarPago({
       requestContext: { http: { method: req.method } },
       headers: { origin: req.headers.origin, authorization: req.headers.authorization },

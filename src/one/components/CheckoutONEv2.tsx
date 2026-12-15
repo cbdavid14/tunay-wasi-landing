@@ -198,7 +198,8 @@ function nudgeEnvioCarrito(log: LogisticaCaficultorONE | undefined, kg: number):
   if (opciones.length) {
     const cerca = opciones.reduce((a, b) => (a.e.gratisDesdeKg! <= b.e.gratisDesdeKg! ? a : b))
     const falta = cerca.e.gratisDesdeKg! - kg
-    return { texto: `faltan ${falta.toFixed(falta % 1 === 0 ? 0 : 2)} kg para envío gratis a ${cerca.modo}`, gratis: false }
+    const ambos = opciones.length === 2 && opciones[0].e.gratisDesdeKg === opciones[1].e.gratisDesdeKg
+    return { texto: `faltan ${falta.toFixed(falta % 1 === 0 ? 0 : 2)} kg para envío gratis${ambos ? '' : ` a ${cerca.modo}`}`, gratis: false }
   }
   if (log && (log.tarifaFijaDomicilioSoles || log.tarifaFijaAgenciaSoles)) return { texto: 'Se calcula al elegir el envío', gratis: false }
   return { texto: 'A coordinar con el productor', gratis: false }
@@ -457,14 +458,16 @@ const PasoCarrito: React.FC<{
   lineas: ItemCarrito[]
   esCaficultor: boolean
   propiosCaficultorId?: string
+  logisticasPorCaficultor: Record<string, LogisticaCaficultorONE>
   onLineasChange: (l: ItemCarrito[]) => void
   onNext: () => void
   onVerDetalle?: (item: ItemCarrito) => void
-}> = ({ lineas, esCaficultor, propiosCaficultorId, onLineasChange, onVerDetalle }) => {
+}> = ({ lineas, esCaficultor, propiosCaficultorId, logisticasPorCaficultor, onLineasChange, onVerDetalle }) => {
   const lineasBloqueadas = propiosCaficultorId ? lineas.filter(l => l.producto.caficultorId === propiosCaficultorId) : []
   const lineasVisibles = propiosCaficultorId ? lineas.filter(l => l.producto.caficultorId !== propiosCaficultorId) : lineas
   const [checkedIds, setCheckedIds] = useState<Set<number>>(() => new Set(lineasVisibles.map((_, i) => i)))
   const regionGroups = agruparPorRegion(lineasVisibles)
+  const kgPorCaficultor = kgPorCaficultorDe(lineasVisibles)
 
   const avatarColors = ['rgba(143,175,138,.25)', 'rgba(201,110,75,.2)', 'rgba(100,140,220,.18)']
   function hashColor(str: string) { return Math.abs(str.split('').reduce((s, c) => s + c.charCodeAt(0), 0)) % 3 }
@@ -513,6 +516,7 @@ const PasoCarrito: React.FC<{
               {/* Tarjeta por caficultor */}
               {Object.entries(region.caficultores).map(([cafId, caf]) => {
                 const colorIdx = hashColor(cafId)
+                const nudge = nudgeEnvioCarrito(logisticasPorCaficultor[cafId], kgPorCaficultor[cafId] ?? 0)
                 return (
                   <div key={cafId} style={{ background: 'var(--tw-card)', border: '1px solid var(--tw-border)', borderRadius: 12, padding: '14px 16px', marginBottom: 10 }}>
                     {/* Header caficultor */}
@@ -522,7 +526,7 @@ const PasoCarrito: React.FC<{
                         <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--tw-text)', fontFamily: 'Montserrat, sans-serif' }}>{caf.nombre}</div>
                         <div style={{ fontSize: 9, color: 'var(--tw-text-muted)', fontFamily: 'Montserrat, sans-serif' }}>{region.emoji} {region.nombre}</div>
                       </div>
-                      <div style={{ fontSize: 10, color: '#6d9767', fontFamily: 'Montserrat, sans-serif', fontWeight: 600 }}>✓ Envío gratis</div>
+                      <div style={{ fontSize: 10, color: nudge.gratis ? '#6d9767' : 'var(--tw-text-muted)', fontFamily: 'Montserrat, sans-serif', fontWeight: 600, textAlign: 'right', maxWidth: 160 }}>🚚 {nudge.texto}</div>
                     </div>
 
                     {/* Items del caficultor */}
@@ -1819,6 +1823,7 @@ const CheckoutONEv2: React.FC<Props> = ({
             <Stepper paso={paso} />
             {paso === PASO_CARRITO && (
               <PasoCarrito lineas={lineas} esCaficultor={esCaficultor} propiosCaficultorId={usuarioId}
+                logisticasPorCaficultor={logisticasPorCaficultor}
                 onLineasChange={newLineas => setLineas(consolidarLineas(newLineas))}
                 onVerDetalle={onVerDetalle}
                 onNext={() => {
