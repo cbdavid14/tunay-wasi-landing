@@ -274,6 +274,7 @@ export async function createPedido(input: CreatePedidoInput): Promise<string> {
     isReposicion: input.isReposicion ?? false,
     ...(input.reposicionIds?.length ? { reposicionIds: input.reposicionIds } : {}),
     ...(input.fichaRucUrl ? { fichaRucUrl: input.fichaRucUrl } : {}),
+    ...(input.validacionB2b ? { validacionB2b: input.validacionB2b } : {}),
     // ORD-02: expiresAt = 24h para B2C (comprador tiene 24h para subir voucher)
     expiresAt: new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString(),
     createdAt: new Date().toISOString(),
@@ -1269,6 +1270,26 @@ export async function guardarEmpresaB2B(uid: string, ruc: string, razonSocial: s
     'empresa.dirFiscal': '',
     'empresa.dirEnvio': '',
   }, { merge: true })
+}
+
+/**
+ * B2B-06: datos de la empresa que el comprador envía con su primer pedido. Solo los guarda: la
+ * validación (SUNAT + Ficha RUC) y la aprobación las hace el job nocturno `scripts/activacion-b2b`.
+ * `estadoAprobacion` solo se pone si aún no existe (las reglas no dejan al dueño cambiarlo).
+ */
+export async function guardarEmpresaParaValidacion(
+  uid: string,
+  datos: { ruc: string; razonSocial: string; fichaRucUrl: string },
+): Promise<void> {
+  const ref = doc(db, ONE_COLLECTIONS.USUARIOS, uid)
+  const actual = (await getDoc(ref)).data()?.empresa as Partial<EmpresaB2B> | undefined
+  await updateDoc(ref, {
+    'empresa.ruc': datos.ruc,
+    'empresa.razonSocial': datos.razonSocial,
+    'empresa.fichaRucUrl': datos.fichaRucUrl,
+    'empresa.solicitudAt': new Date().toISOString(),
+    ...(actual?.estadoAprobacion ? {} : { 'empresa.estadoAprobacion': 'PENDING_APPROVAL' }),
+  })
 }
 
 export async function guardarBancoB2B(uid: string, cuenta: Omit<CuentaBancariaB2B, 'guardadoAt'>): Promise<void> {

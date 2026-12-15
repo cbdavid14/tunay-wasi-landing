@@ -1,66 +1,74 @@
 name: Activación B2B — Job nocturno
 
+# Valida las empresas B2B que enviaron su primer pedido desde el checkout (B2B-06).
+# Revisa el RUC en el padrón de SUNAT y lee la Ficha RUC; aprueba solo los casos claros,
+# rechaza solo si el RUC no existe y deja el resto al admin (B2B-08). No cobra nada.
+# El horario solo se activa cuando este archivo está en la rama por defecto (main).
+# El repo es público: la salida muestra únicamente totales y códigos de motivo.
 on:
   schedule:
-    # 03:00 Lima (UTC-5) = 08:00 UTC
-    - cron: '0 8 * * *'
+    - cron: '0 8 * * *'   # 03:00 Lima (UTC-5)
   workflow_dispatch:
     inputs:
-      dry_run:
-        description: 'Dry run (no escribe a Firestore)'
-        required: false
-        default: 'false'
-        type: choice
-        options: ['false', 'true']
+      aplicar:
+        description: 'Aprobar o rechazar de verdad (desmarcado = simulación)'
+        type: boolean
+        default: false
+      fichas_en_simulacion:
+        description: 'Leer las Fichas RUC aunque sea simulación (AWS cobra por imagen)'
+        type: boolean
+        default: false
+      maximo:
+        description: 'Máximo de empresas a revisar'
+        type: string
+        default: '5'
       uid:
-        description: 'UID específico (opcional — solo procesa esa cuenta)'
-        required: false
+        description: 'Solo esta cuenta (opcional)'
+        type: string
         default: ''
 
+permissions:
+  contents: read
+
+concurrency:
+  group: activacion-b2b
+  cancel-in-progress: false
+
 jobs:
-  activacion-b2b:
-    name: Revisar documentos B2B
+  validar:
     runs-on: ubuntu-latest
     timeout-minutes: 30
-
+    defaults:
+      run:
+        working-directory: scripts/activacion-b2b
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
         with:
           ref: qa_one
 
-      - name: Setup Node.js 22
-        uses: actions/setup-node@v4
+      - uses: actions/setup-node@v4
         with:
           node-version: '22'
-          cache: 'npm'
 
-      - name: Install dependencies
-        run: npm ci
-        working-directory: scripts/activacion-b2b
+      # También usa padron.mjs y reglas.mjs de scripts/kyc, que no tienen dependencias
+      - name: Instalar dependencias
+        run: npm install --omit=dev --no-audit --no-fund
 
-      - name: Self-test
-        run: npm test -- --reporter=dot
-        working-directory: scripts/activacion-b2b
+      - name: Probar criterios
+        run: npm test
+
+      - name: Validar
+        run: npm run validar
         env:
-          NODE_ENV: test
-
-      - name: Run activacion-b2b
-        run: |
-          ARGS=""
-          if [ "${{ github.event.inputs.dry_run }}" = "true" ]; then ARGS="$ARGS --dry-run"; fi
-          if [ -n "${{ github.event.inputs.uid }}" ]; then ARGS="$ARGS --uid ${{ github.event.inputs.uid }}"; fi
-          node index.js $ARGS
-        working-directory: scripts/activacion-b2b
-        env:
-          FIREBASE_PROJECT_ID: ${{ secrets.FIREBASE_PROJECT_ID }}
-          FIREBASE_CLIENT_EMAIL: ${{ secrets.FIREBASE_CLIENT_EMAIL }}
-          FIREBASE_PRIVATE_KEY: ${{ secrets.FIREBASE_PRIVATE_KEY }}
-          CLOUDINARY_CLOUD_NAME: ${{ secrets.CLOUDINARY_CLOUD_NAME }}
-          CLOUDINARY_API_KEY: ${{ secrets.CLOUDINARY_API_KEY }}
-          CLOUDINARY_API_SECRET: ${{ secrets.CLOUDINARY_API_SECRET }}
-          AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
-          AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          # La ejecución nocturna aplica solo si la variable B2B_APLICAR del repo es "true"
+          B2B_APLICAR: ${{ (github.event_name == 'schedule' && vars.B2B_APLICAR == 'true') || (github.event_name == 'workflow_dispatch' && inputs.aplicar) }}
+          B2B_FICHAS_EN_SIMULACION: ${{ inputs.fichas_en_simulacion || false }}
+          # La nocturna usa el valor por defecto del job; la manual, el indicado
+          B2B_MAXIMO: ${{ inputs.maximo }}
+          B2B_UID: ${{ inputs.uid }}
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_ALPASO }}
+          FIRESTORE_DATABASE: '(default)'
+          CLOUDINARY_CLOUD_NAME: ${{ vars.CLOUDINARY_CLOUD_NAME }}
+          AWS_ACCESS_KEY_ID: ${{ secrets.AWS_KYC_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_KYC_SECRET_ACCESS_KEY }}
           AWS_REGION: us-east-1
-          WHATSAPP_NOTIFY_TOKEN: ${{ secrets.WHATSAPP_NOTIFY_TOKEN }}
-          SUNAT_PADRON_URL: https://www.sunat.gob.pe/descargaPRR/mrc137_padron_reducido.html

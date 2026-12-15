@@ -435,6 +435,8 @@ export interface CreatePedidoInput {
   subPedidoLetra?: string         // 'A', 'B', 'C'... — orden dentro del grupo
   fichaRucUrl?: string            // URL Cloudinary de la ficha RUC para validación B2B
   rolComprador?: 'buyer_b2c' | 'buyer_b2b'  // decide si aplica el seguro de carga (SEG-02/03)
+  // B2B-06: primer pedido de una empresa aún no aprobada. No se cobra hasta que el job nocturno la valide.
+  validacionB2b?: 'PENDIENTE_VALIDACION'
 }
 
 export interface CreateUsuarioInput {

@@ -1,0 +1,17 @@
+{
+  "name": "tunay-wasi-activacion-b2b",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "validar": "node main.mjs",
+    "test": "node --test test/reglas.test.mjs",
+    "test:emulador": "node --test --test-concurrency=1 test/job.emulador.test.mjs"
+  },
+  "dependencies": {
+    "@aws-sdk/client-rekognition": "3.1161.0",
+    "firebase-admin": "13.10.0"
+  }
+}

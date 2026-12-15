@@ -5,7 +5,7 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react'
 import { navigate } from '@/router'
 import type { FormatoONE, LogisticaCaficultorONE } from '../types'
-import { createPedido, subirVoucher, fetchLogisticaCaficultor, MAX_ITEMS_PEDIDO } from '../service'
+import { createPedido, subirVoucher, fetchLogisticaCaficultor, guardarEmpresaParaValidacion, MAX_ITEMS_PEDIDO } from '../service'
 import { calcularEnvio, kgDePresentacion, solesEnvio, textoEnvio, type EnvioCalculado } from '../envio'
 import { demoCreatePedido, demoSubirVoucher, demoUploadVoucher, demoFetchLogisticaCaficultor } from '../demoService'
 import { ONE_CONFIG, FORMATO_LABELS, calcularPrecioFinal, calcularSeguroCarga } from '../config'
@@ -1671,7 +1671,13 @@ const CheckoutONEv2: React.FC<Props> = ({
           costoCents: esB2b ? 0 : e.costoCents, gratis: e.estado === 'gratis',
         }]
       })),
-      ...(esB2b && { rolComprador: 'buyer_b2b' as const, rucEmpresa: empresaRuc || rucEmpresa || undefined, razonSocialEmpresa: empresaRazon || razonSocialEmpresa || undefined, tipoComprobante: estado.tipoComprobante, fichaRucUrl: fichaRucUrl || undefined }),
+      ...(esB2b && {
+        rolComprador: 'buyer_b2b' as const,
+        negocioRuc: empresaRuc || rucEmpresa || undefined,
+        negocioRazonSocial: empresaRazon || razonSocialEmpresa || undefined,
+        tipoComprobante: estado.tipoComprobante, fichaRucUrl: fichaRucUrl || undefined,
+        ...(!b2bAprobado && { validacionB2b: 'PENDIENTE_VALIDACION' as const }),
+      }),
     }
   }
 
@@ -1743,7 +1749,30 @@ const CheckoutONEv2: React.FC<Props> = ({
     return () => setCulqiTokenHandler(null)
   }, [])
 
+  // B2B-06: el primer pedido de una empresa no aprobada se envía a validación, sin voucher ni tarjeta.
+  // Aquí no se valida nada: lo hace el job nocturno (scripts/activacion-b2b).
+  async function enviarPedidoAValidacion() {
+    const ruc = (empresaRuc || rucEmpresa || '').trim()
+    const razon = (empresaRazon || razonSocialEmpresa || '').trim()
+    if (!ruc || !razon) { setError('Completa el RUC y la razón social de tu empresa.'); return }
+    if (!fichaRucUrl) { setError('Adjunta la Ficha RUC de tu empresa para enviar el pedido.'); return }
+    if (lineas.length > MAX_ITEMS_PEDIDO) {
+      setError(`Un pedido puede tener hasta ${MAX_ITEMS_PEDIDO} productos distintos. Divide tu compra en dos pedidos.`)
+      return
+    }
+    setCargando(true); setError(null)
+    try {
+      const input = armarInputPedido()
+      if (!isDemo) await guardarEmpresaParaValidacion(usuarioId, { ruc, razonSocial: razon, fichaRucUrl })
+      const id = isDemo ? await demoCreatePedido(input) : await createPedido(input)
+      terminarCompra(id)
+    } catch (e: unknown) {
+      manejarErrorPedido(e)
+    } finally { setCargando(false) }
+  }
+
   async function confirmarPedido() {
+    if (esB2b && !b2bAprobado) { await enviarPedidoAValidacion(); return }
     if (estado.pagoMetodo === 'transferencia' && !voucherUrl) return
     // Con tarjeta el pedido se confirma desde el formulario de Culqi (pagarConTarjeta).
     if (estado.pagoMetodo === 'culqi') {
