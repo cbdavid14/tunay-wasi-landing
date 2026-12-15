@@ -38,3 +38,17 @@ if (siguen.length) {
   console.error(`   Mira quién es con: lsof -nP ${siguen.map(p => `-iTCP:${p}`).join(' ')} -sTCP:LISTEN`)
   process.exit(1)
 }
+
+// Vite de este mismo proyecto que quedó abierto de corridas anteriores (5173-5199): se cierra para
+// que la app vuelva a abrir en http://localhost:5173. No toca servidores de otras carpetas.
+const VITE = Array.from({ length: 27 }, (_, i) => 5173 + i)
+const r = spawnSync(LSOF, ['-nP', '-t', ...VITE.map(p => `-iTCP:${p}`), '-sTCP:LISTEN'], { encoding: 'utf8' })
+const viejos = [...new Set((r.stdout || '').split('\n').map(Number).filter(Boolean))].filter(pid => {
+  const c = spawnSync(LSOF, ['-a', '-p', String(pid), '-d', 'cwd', '-Fn'], { encoding: 'utf8' })
+  return (c.stdout || '').split('\n').some(l => l === 'n' + process.cwd())
+})
+if (viejos.length) {
+  console.log(`Cerrando ${viejos.length} servidor(es) Vite anteriores de este proyecto (PID ${viejos.join(', ')})`)
+  matar(viejos, 'SIGTERM')
+  await esperar(1000)
+}

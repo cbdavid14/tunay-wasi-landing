@@ -24,6 +24,8 @@ const USE_EMULATOR = process.env.VITE_USE_EMULATOR === 'true' || !process.env.FI
 
 if (USE_EMULATOR) {
   process.env.FIRESTORE_EMULATOR_HOST = 'localhost:8181'
+  // Algunas versiones de firebase-tools no la pasan al script de emulators:exec
+  process.env.FIREBASE_AUTH_EMULATOR_HOST ||= 'localhost:9099'
   console.log('🔵 Usando emulador Firestore en localhost:8181')
 } else {
   console.log(`🟡 Usando proyecto: ${process.env.FIREBASE_PROJECT}`)
@@ -118,7 +120,7 @@ async function main() {
   await seedColeccion('one_pedidos', pedidos, 'id')
   await seedColeccion('one_kits', kits, 'id')
   if (USE_EMULATOR) await seedColeccion('one_usuarios', logisticaEmulador, 'uid')
-  if (USE_EMULATOR && process.env.FIREBASE_AUTH_EMULATOR_HOST) await crearCuentasEmulador()
+  if (USE_EMULATOR) await crearCuentasEmulador()
 
   console.log('\n✨ Seed completado.\n')
   console.log('Datos cargados:')
