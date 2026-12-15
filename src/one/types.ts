@@ -150,6 +150,7 @@ export interface PedidoONE {
   distritoLocal: string           // "Miraflores"
 
   items: ItemPedidoONE[]
+  caficultorIds?: string[]        // caficultores de las líneas; las reglas dejan leer el pedido a cada uno
 
   // Totales
   subtotalCents: number
@@ -173,6 +174,7 @@ export interface PedidoONE {
     estado: 'RESUELTO_COMPRADOR' | 'RESUELTO_CAFICULTOR'
     refundPct?: number
     montoReembolsoCents?: number
+    seguroDevueltoCents?: number  // seguro de carga que vuelve al comprador (agencia sin servicio o sin indicar)
     resueltoAt: string
   }
 
@@ -823,7 +825,8 @@ export interface ReclamoONE {
   }
   financialExecution?: {
     status: 'LIBERACION_PROGRAMADA' | 'REEMBOLSO_MANUAL_PENDIENTE' | 'REEMBOLSADO' | 'FALLIDA'
-    amountCents?: number
+    amountCents?: number            // total a devolver al comprador (reembolso + seguro de carga si aplica)
+    seguroCargaCents?: number       // parte de amountCents que es el seguro de carga devuelto
     currency: 'PEN'
     executedAt?: string
     nota?: string

@@ -19,8 +19,8 @@ import {
   writeBatch,
   deleteDoc,
 } from 'firebase/firestore'
-import { db } from '../shared/firebase'
-import { ONE_COLLECTIONS, ONE_CONFIG, calcularComision, calcularSeguroCarga } from './config'
+import { db, auth } from '../shared/firebase'
+import { ONE_COLLECTIONS, ONE_CONFIG, calcularComision, calcularPrecioFinal, calcularSeguroCarga } from './config'
 import type {
   CaficultorONE,
   ProductoONE,
@@ -203,7 +203,20 @@ export async function fetchProductosByIds(ids: string[]): Promise<ProductoONE[]>
 
 // ─── PEDIDOS ─────────────────────────────────────────────────────────────────
 
+/** Máximo de líneas por pedido. Las reglas de Firestore revisan cada línea y tienen un límite de
+ *  1000 expresiones por escritura: con más de 10 líneas un pedido válido sería rechazado.
+ *  Debe ser igual a maxItemsPedido() en firestore.rules. */
+export const MAX_ITEMS_PEDIDO = 10
+
+/** Caficultores de las líneas, sin repetir. Las reglas dejan leer el pedido a cada uno de ellos. */
+function caficultorIdsDeItems(items: { caficultorId?: string }[]): string[] {
+  return [...new Set(items.map(i => i.caficultorId).filter((c): c is string => !!c))]
+}
+
 export async function createPedido(input: CreatePedidoInput): Promise<string> {
+  if (input.items.length > MAX_ITEMS_PEDIDO) {
+    throw new Error(`Un pedido puede tener hasta ${MAX_ITEMS_PEDIDO} productos distintos. Divide tu compra en dos pedidos.`)
+  }
   const pedidoId = generarIdPedido()
 
   // Calcular items con subtotales — omitir menuId si es undefined
@@ -236,6 +249,7 @@ export async function createPedido(input: CreatePedidoInput): Promise<string> {
     nombreLocal: input.nombreLocal,
     distritoLocal: input.distritoLocal,
     items,
+    caficultorIds: caficultorIdsDeItems(items),
     subtotalCents,
     deliveryCents,
     totalCents,
@@ -395,35 +409,19 @@ export async function fetchPedidosByNegocio(uid: string): Promise<PedidoONE[]> {
 }
 
 export async function fetchPedidosByCaficultor(caficultorId: string): Promise<PedidoONE[]> {
-  // Intentar primero query por caficultorId en raíz (modelo nuevo — más eficiente)
-  const snapNuevo = await getDocs(
-    query(
-      collection(db, ONE_COLLECTIONS.PEDIDOS),
-      where('caficultorId', '==', caficultorId),
-      orderBy('createdAt', 'desc')
-    )
-  )
-  const pedidosNuevos = snapNuevo.docs.map((d) => {
+  // Las reglas solo dejan listar pedidos donde el caficultor participa: por caficultorId en raíz
+  // (pedidos de un caficultor) o por caficultorIds (pedidos con varios caficultores).
+  // Los pedidos antiguos sin caficultorIds se completan con scripts/backfill-caficultor-ids.mjs.
+  const [snapRaiz, snapLista] = await Promise.all([
+    getDocs(query(collection(db, ONE_COLLECTIONS.PEDIDOS), where('caficultorId', '==', caficultorId))),
+    getDocs(query(collection(db, ONE_COLLECTIONS.PEDIDOS), where('caficultorIds', 'array-contains', caficultorId))),
+  ])
+  const porId = new Map<string, PedidoONE>()
+  for (const d of [...snapRaiz.docs, ...snapLista.docs]) {
     const data = d.data()
-    return { id: d.id, ...data, createdAt: normalizeDate(data.createdAt), updatedAt: normalizeDate(data.updatedAt) } as PedidoONE
-  })
-
-  // Fallback: pedidos legacy donde el caficultor aparece en items[].caficultorId (sin caficultorId en raíz)
-  const snapAll = await getDocs(
-    query(
-      collection(db, ONE_COLLECTIONS.PEDIDOS),
-      orderBy('createdAt', 'desc')
-    )
-  )
-  const idsNuevos = new Set(pedidosNuevos.map(p => p.id))
-  const pedidosLegacy = snapAll.docs
-    .map((d) => {
-      const data = d.data()
-      return { id: d.id, ...data, createdAt: normalizeDate(data.createdAt), updatedAt: normalizeDate(data.updatedAt) } as PedidoONE
-    })
-    .filter((p) => !idsNuevos.has(p.id) && !p.caficultorId && p.items.some((item) => item.caficultorId === caficultorId))
-
-  return [...pedidosNuevos, ...pedidosLegacy].sort((a, b) => (b.createdAt ?? '').localeCompare(a.createdAt ?? ''))
+    porId.set(d.id, { id: d.id, ...data, createdAt: normalizeDate(data.createdAt), updatedAt: normalizeDate(data.updatedAt) } as PedidoONE)
+  }
+  return [...porId.values()].sort((a, b) => (b.createdAt ?? '').localeCompare(a.createdAt ?? ''))
 }
 
 export async function fetchPedidosAdmin(): Promise<PedidoONE[]> {
@@ -452,13 +450,13 @@ export async function subirVoucher(pedidoId: string, url: string): Promise<void>
   })
 }
 
-// Obtener todos los pedidos de un grupo de checkout
-export async function fetchPedidosByGrupo(grupoCheckoutId: string): Promise<PedidoONE[]> {
+// Obtener todos los pedidos de un grupo de checkout.
+// Con negocioId (comprador) la consulta queda dentro de lo que las reglas le dejan leer; sin él, solo el admin.
+export async function fetchPedidosByGrupo(grupoCheckoutId: string, negocioId?: string): Promise<PedidoONE[]> {
   const snap = await getDocs(
-    query(
-      collection(db, ONE_COLLECTIONS.PEDIDOS),
-      where('grupoCheckoutId', '==', grupoCheckoutId)
-    )
+    negocioId
+      ? query(collection(db, ONE_COLLECTIONS.PEDIDOS), where('grupoCheckoutId', '==', grupoCheckoutId), where('negocioId', '==', negocioId))
+      : query(collection(db, ONE_COLLECTIONS.PEDIDOS), where('grupoCheckoutId', '==', grupoCheckoutId))
   )
   return snap.docs
     .map((d) => {
@@ -475,7 +473,7 @@ export async function fetchPedidosByGrupo(grupoCheckoutId: string): Promise<Pedi
 
 // Subir voucher a todos los pedidos de un grupo (el comprobante cubre todos los sub-pedidos)
 export async function subirVoucherGrupo(grupoCheckoutId: string, url: string): Promise<void> {
-  const pedidos = await fetchPedidosByGrupo(grupoCheckoutId)
+  const pedidos = await fetchPedidosByGrupo(grupoCheckoutId, auth.currentUser?.uid)
   await Promise.all(
     pedidos.map((p) =>
       updateDoc(doc(db, ONE_COLLECTIONS.PEDIDOS, p.id), {
@@ -553,8 +551,58 @@ async function crearPagoCaficultor(pedido: PedidoONE): Promise<void> {
   }
 }
 
-export async function verificarPago(pedidoId: string): Promise<void> {
+/**
+ * SEC-P02: revisa los montos de un pedido contra el catálogo antes de verificar el pago.
+ * Las reglas solo comprueban que los montos sumen (subtotal = líneas, seguro 1% B2B ≥ umbral, total);
+ * el precio de cada línea contra su lote, el caficultor del lote y los caficultores del pedido se
+ * revisan aquí, en el navegador del admin, porque es el único paso por donde pasa el dinero.
+ * Devuelve las diferencias en texto (vacío = todo calza).
+ */
+export async function revisarMontosPedido(pedido: PedidoONE): Promise<string[]> {
+  const dif: string[] = []
+  const soles = (c: number) => `S/ ${(c / 100).toFixed(2)}`
+  const items = pedido.items ?? []
+  const esCotizacion = !!(pedido as PedidoONE & { origenCotizacion?: string }).origenCotizacion
+  const productos = await Promise.all(items.map(it =>
+    getDoc(doc(db, ONE_COLLECTIONS.PRODUCTOS, it.productoId)).then(s => (s.exists() ? s.data() as ProductoONE : null)).catch(() => null)))
+  items.forEach((it, i) => {
+    const nombre = `${it.productoNombre ?? it.productoId} ${it.presentacion ?? ''}`.trim()
+    if (!Number.isInteger(it.qty) || it.qty <= 0) dif.push(`${nombre}: cantidad no válida (${it.qty})`)
+    if (it.subtotalCents !== it.unitCents * it.qty) dif.push(`${nombre}: el subtotal no es precio × cantidad`)
+    const lote = productos[i]
+    if (!lote) { dif.push(`${nombre}: el lote ya no existe en el catálogo`); return }
+    if (lote.caficultorId !== it.caficultorId) dif.push(`${nombre}: el lote es de otro caficultor`)
+    if (!esCotizacion) {
+      const esperado = calcularPrecioFinal(lote.precioBaseKgCents, it.presentacion as Parameters<typeof calcularPrecioFinal>[1])
+      if (esperado !== it.unitCents) dif.push(`${nombre}: ${soles(it.unitCents)} en el pedido, ${soles(esperado)} en el catálogo hoy`)
+    }
+  })
+  const cafs = caficultorIdsDeItems(items)
+  const ids = pedido.caficultorIds ?? (pedido.caficultorId ? [pedido.caficultorId] : [])
+  if (ids.length !== cafs.length || !cafs.every(c => ids.includes(c))) dif.push('Los caficultores del pedido no calzan con sus productos')
+  const subtotal = items.reduce((a, it) => a + it.subtotalCents, 0)
+  if (subtotal !== pedido.subtotalCents) dif.push(`Subtotal ${soles(pedido.subtotalCents)} y la suma de productos da ${soles(subtotal)}`)
+  const seguro = calcularSeguroCarga(subtotal, pedido.rolComprador === 'buyer_b2b')
+  if ((pedido.seguroCargaCents ?? 0) !== seguro) dif.push(`Seguro de carga ${soles(pedido.seguroCargaCents ?? 0)} y debería ser ${soles(seguro)}`)
+  const total = subtotal + (pedido.deliveryCents ?? 0) + seguro
+  if (total !== pedido.totalCents) dif.push(`Total ${soles(pedido.totalCents)} y debería ser ${soles(total)}`)
+  return dif
+}
+
+/** Error de verificarPago cuando los montos no calzan con el catálogo; trae la lista para mostrarla. */
+export class MontosDistintosError extends Error {
+  constructor(public diferencias: string[]) {
+    super('Los montos del pedido no calzan con el catálogo')
+    this.name = 'MontosDistintosError'
+  }
+}
+
+export async function verificarPago(pedidoId: string, opciones: { aceptarDiferencias?: boolean } = {}): Promise<void> {
   const pedidoSnap = await getDoc(doc(db, ONE_COLLECTIONS.PEDIDOS, pedidoId))
+  if (pedidoSnap.exists() && !opciones.aceptarDiferencias) {
+    const dif = await revisarMontosPedido({ id: pedidoId, ...pedidoSnap.data() } as PedidoONE)
+    if (dif.length) throw new MontosDistintosError(dif)
+  }
   await updateDoc(doc(db, ONE_COLLECTIONS.PEDIDOS, pedidoId), {
     pagoStatus: 'verificado',
     updatedAt: serverTimestamp(),
@@ -580,8 +628,12 @@ export async function verificarPago(pedidoId: string): Promise<void> {
   }
 }
 
-export async function verificarPagoGrupo(grupoCheckoutId: string): Promise<void> {
+export async function verificarPagoGrupo(grupoCheckoutId: string, opciones: { aceptarDiferencias?: boolean } = {}): Promise<void> {
   const pedidos = await fetchPedidosByGrupo(grupoCheckoutId)
+  if (!opciones.aceptarDiferencias) {
+    const dif = (await Promise.all(pedidos.map(async p => (await revisarMontosPedido(p)).map(d => `${p.id}: ${d}`)))).flat()
+    if (dif.length) throw new MontosDistintosError(dif)
+  }
   await Promise.all(pedidos.map(async p => {
     await updateDoc(doc(db, ONE_COLLECTIONS.PEDIDOS, p.id), {
       pagoStatus: 'verificado',
@@ -1418,7 +1470,10 @@ export async function createPedidoFromCotizacion(cotizacionId: string): Promise<
   const ultimaRonda = cot.rondas[cot.rondas.length - 1]
   const kgSolicitados = ultimaRonda.kgSolicitados
   const precioKgCents = ultimaRonda.precioOfertadoCents
-  const totalCents = Math.round(precioKgCents * kgSolicitados)
+  const subtotalCents = Math.round(precioKgCents * kgSolicitados)
+  // Pedido B2B: lleva seguro de carga desde el umbral, igual que en el checkout (SEG-02/03).
+  const seguroCargaCents = calcularSeguroCarga(subtotalCents, true)
+  const totalCents = subtotalCents + seguroCargaCents
 
   const pedidoId = generarIdPedido()
   const now = new Date().toISOString()
@@ -1441,13 +1496,18 @@ export async function createPedidoFromCotizacion(cotizacionId: string): Promise<
         caficultorNombre: cot.caficultorNombre,
         presentacion: `${kgSolicitados}kg` as FormatoONE,
         qty: 1,
-        unitCents: totalCents,
-        subtotalCents: totalCents,
+        unitCents: subtotalCents,
+        subtotalCents,
       },
     ],
-    subtotalCents: totalCents,
+    caficultorIds: [cot.caficultorId],
+    subtotalCents,
     deliveryCents: 0,
     totalCents,
+    ...(seguroCargaCents > 0 ? {
+      seguroCargaCents,
+      seguroCarga: { pct: ONE_CONFIG.SEGURO_CARGA_PCT, montoCents: seguroCargaCents, estado: 'PENDIENTE' as const },
+    } : {}),
     metodoPago: 'transferencia' as const,
     pagoStatus: 'pendiente' as const,
     logisticaStatus: 'preparando' as const,
@@ -1969,6 +2029,20 @@ async function aplicarResolucionDisputa(
   const brutoCents = pago?.montoBrutoCents ?? (pedido.totalCents - (pedido.seguroCarga?.montoCents ?? 0))
   const montoReembolsoCents = Math.round(brutoCents * refundPct / 100)
   const restoCents = brutoCents - montoReembolsoCents
+  // Seguro de carga (SEG-05): si el caficultor no lo usó (marcó "agencia sin servicio de valor declarado"
+  // o nunca llegó a indicarlo), vuelve al comprador dentro del mismo reembolso manual.
+  // Si declaró el valor en la agencia, el seguro sigue en su cobro como hasta ahora.
+  const seguroDelCobroCents = pago
+    ? (pago.seguroCargaCents ?? 0)
+    : (caficultoresDelPedido(pedido).size <= 1 ? (pedido.seguroCarga?.montoCents ?? 0) : 0)
+  const estadoSeguro = pedido.seguroCarga?.estado
+  const seguroDevueltoCents =
+    seguroDelCobroCents > 0 &&
+    (estadoSeguro === 'SIN_SERVICIO' || estadoSeguro === 'PENDIENTE') &&
+    (!pago || pago.seguroCargaEstado === undefined || pago.seguroCargaEstado === 'PENDIENTE')
+      ? seguroDelCobroCents : 0
+  const totalADevolverCents = montoReembolsoCents + seguroDevueltoCents
+  const seguroEnCobro = seguroDevueltoCents > 0 ? { seguroCargaEstado: 'DEVUELTO_COMPRADOR' } : {}
   let pagoDespues: Record<string, unknown> | null = null
   if (pago) {
     // Mantener el porcentaje de comisión con el que se creó el cobro
@@ -1976,22 +2050,28 @@ async function aplicarResolucionDisputa(
       (pago.montoBrutoCents > 0 ? Math.round((pago.montoBrutoCents - pago.montoNetoCents) * 10000 / pago.montoBrutoCents) / 100 : 0)
     const resto = calcularComision(restoCents, pctCobro)
     pagoDespues = restoCents <= 0
-      ? { estado: 'ANULADO', montoBrutoCents: 0, montoNetoCents: 0, comisionCents: 0, reembolsoCents: montoReembolsoCents }
-      : { montoBrutoCents: restoCents, montoNetoCents: resto.netoCents, comisionCents: resto.comisionCents, reembolsoCents: montoReembolsoCents, fechaPagoPrometida: tPago }
+      ? { estado: 'ANULADO', montoBrutoCents: 0, montoNetoCents: 0, comisionCents: 0, reembolsoCents: montoReembolsoCents, ...seguroEnCobro }
+      : { montoBrutoCents: restoCents, montoNetoCents: resto.netoCents, comisionCents: resto.comisionCents, reembolsoCents: montoReembolsoCents, fechaPagoPrometida: tPago, ...seguroEnCobro }
     await updateDoc(pagoRef, pagoDespues)
   }
   await updateDoc(pedidoRef, {
     logisticaStatus: 'resuelto_ok',
     recepcionConfirmada: true,
     escrowStatus: refundPct >= 100 ? 'REFUNDED' : 'RELEASED',
-    resolucionDisputa: { estado: estadoFinal, refundPct, montoReembolsoCents, resueltoAt: ahoraIso },
+    resolucionDisputa: {
+      estado: estadoFinal, refundPct, montoReembolsoCents, resueltoAt: ahoraIso,
+      ...(seguroDevueltoCents > 0 ? { seguroDevueltoCents } : {}),
+    },
     updatedAt: serverTimestamp(),
   })
   return {
     pedidoAntes, pagoAntes, pagoDespues,
     montoReembolsoCents,
-    financialExecution: montoReembolsoCents > 0
-      ? { status: 'REEMBOLSO_MANUAL_PENDIENTE' as const, amountCents: montoReembolsoCents, currency: 'PEN' as const }
+    financialExecution: totalADevolverCents > 0
+      ? {
+          status: 'REEMBOLSO_MANUAL_PENDIENTE' as const, amountCents: totalADevolverCents, currency: 'PEN' as const,
+          ...(seguroDevueltoCents > 0 ? { seguroCargaCents: seguroDevueltoCents } : {}),
+        }
       : { status: 'LIBERACION_PROGRAMADA' as const, currency: 'PEN' as const, executedAt: ahoraIso },
   }
 }

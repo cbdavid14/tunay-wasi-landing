@@ -5,7 +5,7 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react'
 import { navigate } from '@/router'
 import type { FormatoONE, LogisticaCaficultorONE } from '../types'
-import { createPedido, subirVoucher, fetchLogisticaCaficultor } from '../service'
+import { createPedido, subirVoucher, fetchLogisticaCaficultor, MAX_ITEMS_PEDIDO } from '../service'
 import { demoCreatePedido, demoSubirVoucher, demoUploadVoucher, demoFetchLogisticaCaficultor } from '../demoService'
 import { ONE_CONFIG, FORMATO_LABELS, calcularPrecioFinal, calcularSeguroCarga } from '../config'
 import { track } from '../analytics'
@@ -1590,6 +1590,11 @@ const CheckoutONEv2: React.FC<Props> = ({
 
   async function confirmarPedido() {
     if (estado.pagoMetodo === 'transferencia' && !voucherUrl) return
+    // Antes de cobrar con tarjeta: un pedido acepta hasta MAX_ITEMS_PEDIDO líneas (límite de las reglas).
+    if (lineas.length > MAX_ITEMS_PEDIDO) {
+      setError(`Un pedido puede tener hasta ${MAX_ITEMS_PEDIDO} productos distintos. Divide tu compra en dos pedidos.`)
+      return
+    }
     setCargando(true); setError(null)
     try {
       const primeraModalidad = Object.values(estado.modalidadPorCaficultor)[0]

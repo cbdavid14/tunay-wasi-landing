@@ -187,6 +187,166 @@
       }
 
       match /one_pedidos/{id} {
+        // ── SEC-P01: quién lee y quién cambia un pedido ────────────────────────
+        // Leen: el comprador (negocioId), los caficultores del pedido (caficultorId o caficultorIds) y el admin.
+        // Cada parte solo cambia los campos de su paso del flujo; montos, líneas y partes no los cambia nadie
+        // salvo el admin. Borrar: solo el admin.
+        function esCompradorDelPedido() {
+          return request.auth != null && resource.data.negocioId == request.auth.uid;
+        }
+        function esCaficultorDelPedido() {
+          return request.auth != null &&
+                 (resource.data.get('caficultorId', '') == request.auth.uid ||
+                  request.auth.uid in resource.data.get('caficultorIds', []));
+        }
+        function cambios() { return request.resource.data.diff(resource.data).affectedKeys(); }
+        function sinCambio(campo) { return !cambios().hasAny([campo]); }
+        function cambiaA(campo, valores) { return sinCambio(campo) || request.resource.data.get(campo, null) in valores; }
+
+        // ── SEC-P02: montos calculados en el navegador ─────────────────────────
+        // Deben ser iguales a ONE_CONFIG en src/one/config.ts (DELIVERY_CENTS, UMBRAL_SEGURO_CARGA_CENTS,
+        // SEGURO_CARGA_PCT). La prueba de reglas revisa que calcen.
+        function deliveryCentsConfig() { return 0; }
+        function umbralSeguroCargaCents() { return 50000; }
+        function seguroCargaPct() { return 1; }
+        function maxItemsPedido() { return 10; }   // = MAX_ITEMS_PEDIDO en src/one/service.ts
+        function seguroEsperado(subtotal, esB2b) {
+          return esB2b && subtotal >= umbralSeguroCargaCents()
+            ? math.round(subtotal * seguroCargaPct() / 100.0) : 0;
+        }
+        // Las reglas de Firestore cortan en 1000 expresiones por escritura y no guardan los `let`: cada uso
+        // los vuelve a evaluar. Por eso aquí cada línea se revisa con lo mínimo (subtotal positivo y igual a
+        // precio × cantidad) y el máximo de líneas es maxItemsPedido(). El precio de cada línea contra el
+        // catálogo lo revisa el admin al verificar el pago (revisarMontosPedido en service.ts).
+        function lineaOk(n, i) {
+          return n <= i ||
+                 (request.resource.data.items[i].subtotalCents > 0 &&
+                  request.resource.data.items[i].subtotalCents == request.resource.data.items[i].unitCents * request.resource.data.items[i].qty);
+        }
+        function lineasOk(n) {
+          return lineaOk(n, 0) &&
+                 lineaOk(n, 1) &&
+                 lineaOk(n, 2) &&
+                 lineaOk(n, 3) &&
+                 lineaOk(n, 4) &&
+                 lineaOk(n, 5) &&
+                 lineaOk(n, 6) &&
+                 lineaOk(n, 7) &&
+                 lineaOk(n, 8) &&
+                 lineaOk(n, 9);
+        }
+        function sub(n, i) { return n > i ? request.resource.data.items[i].subtotalCents : 0; }
+        function sumaLineas(n) {
+          return sub(n, 0) +
+                 sub(n, 1) +
+                 sub(n, 2) +
+                 sub(n, 3) +
+                 sub(n, 4) +
+                 sub(n, 5) +
+                 sub(n, 6) +
+                 sub(n, 7) +
+                 sub(n, 8) +
+                 sub(n, 9);
+        }
+        // Montos: subtotal = suma de líneas, delivery y seguro de config, total = subtotal + delivery + seguro.
+        function totalesCoherentes(esB2b) {
+          let d = request.resource.data;
+          let seguro = seguroEsperado(d.subtotalCents, esB2b);
+          return d.subtotalCents is int && d.subtotalCents == sumaLineas(d.items.size()) &&
+                 d.deliveryCents == deliveryCentsConfig() &&
+                 d.get('seguroCargaCents', 0) == seguro &&
+                 (seguro == 0
+                   ? !d.keys().hasAny(['seguroCarga'])
+                   : d.get('seguroCarga', {}) == {'pct': seguroCargaPct(), 'montoCents': seguro, 'estado': 'PENDIENTE'}) &&
+                 d.totalCents == d.subtotalCents + d.deliveryCents + seguro;
+        }
+        // Un pedido nace pendiente de pago, sin despacho, reclamo ni resolución.
+        function estadoInicial() {
+          let d = request.resource.data;
+          return d.pagoStatus == 'pendiente' && d.logisticaStatus == 'preparando' &&
+                 d.get('recepcionConfirmada', false) == false &&
+                 !d.keys().hasAny(['escrowStatus', 'resolucionDisputa', 'disputaId', 'cancelado',
+                                   'voucherUrl', 'calificacionId', 'kitId', 'enviosCaficultor']);
+        }
+        // Partes: 1 a maxItemsPedido() líneas; caficultorIds sin repetir (da acceso de lectura a cada
+        // caficultor); caficultorId solo si hay un caficultor. Que calcen con las líneas lo revisa el admin.
+        function partesCoherentes() {
+          let d = request.resource.data;
+          return d.items is list && d.items.size() >= 1 && d.items.size() <= maxItemsPedido() &&
+                 d.get('caficultorIds', null) is list && d.caficultorIds.size() >= 1 &&
+                 d.caficultorIds.size() <= d.items.size() &&
+                 d.caficultorIds.toSet().size() == d.caficultorIds.size() &&
+                 (!('caficultorId' in d) || d.caficultorIds == [d.caficultorId]) &&
+                 lineasOk(d.items.size());
+        }
+        function rolDe(uid) {
+          let ruta = /databases/$(database)/documents/one_usuarios/$(uid);
+          return exists(ruta) ? get(ruta).data.get('rol', '') : '';
+        }
+        // Checkout: el comprador crea su propio pedido; si su cuenta es B2B, el pedido es B2B (con seguro).
+        // El rol se consulta una sola vez (ver nota de las 1000 expresiones).
+        function creaDesdeCheckout() {
+          let d = request.resource.data;
+          return d.negocioId == request.auth.uid &&
+                 !('origenCotizacion' in d) &&
+                 (rolDe(request.auth.uid) == 'buyer_b2b'
+                   ? d.get('rolComprador', '') == 'buyer_b2b' && totalesCoherentes(true)
+                   : d.get('rolComprador', '') != 'buyer_b2b' && totalesCoherentes(false));
+        }
+        // Cotización aceptada: lo crea el comprador o el caficultor de la cotización, una sola vez,
+        // al precio de la última ronda, y en la misma escritura que marca la cotización.
+        function creaDesdeCotizacion() {
+          let d = request.resource.data;
+          let ruta = /databases/$(database)/documents/one_cotizaciones/$(d.origenCotizacion);
+          let antes = get(ruta).data;
+          let cot = getAfter(ruta).data;
+          let ronda = cot.rondas[cot.rondas.size() - 1];
+          let it = d.items[0];
+          return (request.auth.uid == cot.negocioId || request.auth.uid == cot.caficultorId) &&
+                 cot.estado == 'ACEPTADA' && cot.get('pedidoId', '') == id && antes.get('pedidoId', '') == '' &&
+                 d.negocioId == cot.negocioId && d.get('caficultorId', '') == cot.caficultorId &&
+                 d.get('rolComprador', '') == 'buyer_b2b' && d.items.size() == 1 &&
+                 it.productoId == cot.productoId && it.caficultorId == cot.caficultorId &&
+                 it.qty == 1 && it.subtotalCents == it.unitCents &&
+                 it.unitCents == math.round(ronda.precioOfertadoCents * ronda.kgSolicitados) &&
+                 totalesCoherentes(true);
+        }
+
+        // Comprador: comprobante, recepción, reclamo, calificación, kit y cancelación (US-447).
+        function cambioDelComprador() {
+          let n = request.resource.data;
+          return esCompradorDelPedido() &&
+                 cambios().hasOnly(['voucherUrl', 'pagoStatus', 'logisticaStatus', 'recepcionConfirmada',
+                                    'escrowStatus', 'enviosCaficultor', 'disputaId', 'calificado', 'calificacionId',
+                                    'kitGenerado', 'kitId', 'reposicionIds',
+                                    'cancelado', 'motivoCancelacion', 'canceladoAt', 'updatedAt']) &&
+                 (sinCambio('pagoStatus') ||
+                  (n.pagoStatus == 'voucher_subido' && resource.data.pagoStatus in ['pendiente', 'rechazado'])) &&
+                 cambiaA('logisticaStatus', ['entregado', 'en_disputa']) &&
+                 cambiaA('recepcionConfirmada', [true]) &&
+                 (sinCambio('escrowStatus') ||
+                  (n.escrowStatus == 'RELEASED' && n.logisticaStatus == 'entregado' && n.recepcionConfirmada == true)) &&
+                 (sinCambio('disputaId') || n.logisticaStatus == 'en_disputa') &&
+                 cambiaA('calificado', [true]) &&
+                 cambiaA('kitGenerado', [true]) &&
+                 (sinCambio('cancelado') ||
+                  (n.cancelado == true && resource.data.get('cancelado', false) != true &&
+                   resource.data.pagoStatus == 'verificado' && resource.data.logisticaStatus == 'preparando'));
+        }
+        // Caficultor: revisar el comprobante, despachar y resolver el seguro de carga (solo su envío).
+        function cambioDelCaficultor() {
+          let n = request.resource.data;
+          return esCaficultorDelPedido() &&
+                 cambios().hasOnly(['pagoStatus', 'voucherRevisadoAt', 'logisticaStatus', 'agencia', 'codigoAgencia',
+                                    'fotoDespacho', 'fotoEmbalajeUrl', 'enviosCaficultor', 'seguroCarga',
+                                    'valorDeclaradoEnAgencia', 'valorDeclaradoAt', 'updatedAt']) &&
+                 (sinCambio('pagoStatus') ||
+                  (n.pagoStatus == 'voucher_revisado_caficultor' && resource.data.pagoStatus == 'voucher_subido')) &&
+                 (sinCambio('logisticaStatus') ||
+                  (n.logisticaStatus == 'en_agencia' && resource.data.logisticaStatus in ['preparando', 'en_agencia'])) &&
+                 n.get('enviosCaficultor', {}).diff(resource.data.get('enviosCaficultor', {})).affectedKeys()
+                   .hasOnly([request.auth.uid]);
+        }
         // Seguro de carga (SEG-05): fuera del admin, solo se resuelve una vez desde PENDIENTE,
         // sin tocar monto ni porcentaje, y nunca lo cambia el comprador del pedido.
         // DECLARADO exige la foto de la guía.
@@ -204,15 +364,24 @@
                     nuevo.get('fotoGuiaUrl', '') is string &&
                     nuevo.get('fotoGuiaUrl', '').size() > 0)));
         }
-        allow read, create, delete: if request.auth != null;
         // Con un reclamo abierto, solo el admin puede cambiar el estado logístico o quitar la marca
         // de reclamo (evita que el caficultor la borre al cargar un tracking).
-        allow update: if request.auth != null &&
-                         (esAdminVerificado() ||
-                          (seguroCargaValido() &&
-                           (!('disputaId' in resource.data) ||
-                            (request.resource.data.get('disputaId', null) == resource.data.disputaId &&
-                             request.resource.data.get('logisticaStatus', null) == resource.data.get('logisticaStatus', null)))));
+        function respetaReclamo() {
+          return !('disputaId' in resource.data) ||
+                 (request.resource.data.get('disputaId', null) == resource.data.disputaId &&
+                  request.resource.data.get('logisticaStatus', null) == resource.data.get('logisticaStatus', null));
+        }
+
+        allow read: if esAdminVerificado() || esCompradorDelPedido() || esCaficultorDelPedido();
+        allow create: if request.auth != null &&
+                         estadoInicial() &&
+                         partesCoherentes() &&
+                         (creaDesdeCheckout() ||
+                          ('origenCotizacion' in request.resource.data && creaDesdeCotizacion()));
+        allow update: if esAdminVerificado() ||
+                         ((cambioDelComprador() || cambioDelCaficultor()) &&
+                          seguroCargaValido() && respetaReclamo());
+        allow delete: if esAdminVerificado();
         // ── SEC-11: mensajes — solo las partes del pedido ─────────────────────
         match /mensajes/{mensajeId} {
           allow read, write: if request.auth != null &&

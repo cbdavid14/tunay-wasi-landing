@@ -14,6 +14,7 @@ import {
   fetchPedidosAdmin,
   verificarPago,
   verificarPagoGrupo,
+  MontosDistintosError,
   rechazarPago,
   rechazarPagoGrupo,
   fetchSolicitudesB2B,
@@ -310,11 +311,20 @@ const TabPagos: React.FC<{
 
   async function verificar(pedidoId: string, grupoCheckoutId?: string) {
     setAccionando(pedidoId)
+    const hacer = (aceptarDiferencias: boolean) => grupoCheckoutId
+      ? (isDemo ? demoVerificarPago(pedidoId) : verificarPagoGrupo(grupoCheckoutId, { aceptarDiferencias }))
+      : (isDemo ? demoVerificarPago(pedidoId) : verificarPago(pedidoId, { aceptarDiferencias }))
     try {
-      if (grupoCheckoutId) {
-        await (isDemo ? demoVerificarPago(pedidoId) : verificarPagoGrupo(grupoCheckoutId))
-      } else {
-        await (isDemo ? demoVerificarPago(pedidoId) : verificarPago(pedidoId))
+      try {
+        await hacer(false)
+      } catch (e) {
+        // SEC-P02: los montos no calzan con el catálogo (precio cambiado o pedido creado fuera de la app).
+        if (!(e instanceof MontosDistintosError)) throw e
+        const ok = window.confirm(
+          `Este pedido no calza con el catálogo:\n\n- ${e.diferencias.join('\n- ')}\n\n` +
+          'Revisa que el comprobante cubra el total del pedido. ¿Verificar el pago igual?')
+        if (!ok) { onToast('Pago sin verificar: los montos no calzan', 'info'); return }
+        await hacer(true)
       }
       onToast('Pago verificado', 'ok')
       onAccion()
@@ -1868,8 +1878,13 @@ const TabDisputas: React.FC<{ onToast: (t: string, tipo?: 'ok' | 'error' | 'info
               {rec.estado === 'RESUELTO_COMPRADOR' && rec.financialExecution?.status === 'REEMBOLSO_MANUAL_PENDIENTE' && (
                 <div style={{ background: 'rgba(200,150,10,.06)', border: '1px solid rgba(200,150,10,.3)', borderRadius: 9, padding: '11px 13px' }}>
                   <div style={{ fontSize: 11, fontWeight: 800, color: '#c8960a', marginBottom: 6 }}>
-                    💸 Reembolso pendiente: S/ {((rec.montoReembolsoCents ?? rec.financialExecution.amountCents ?? 0) / 100).toFixed(2)} a {rec.negocioNombre}
+                    💸 Reembolso pendiente: S/ {((rec.financialExecution.amountCents ?? rec.montoReembolsoCents ?? 0) / 100).toFixed(2)} a {rec.negocioNombre}
                   </div>
+                  {(rec.financialExecution.seguroCargaCents ?? 0) > 0 && (
+                    <div style={{ fontSize: 10, color: '#c8960a', marginBottom: 6 }}>
+                      🛡️ Incluye S/ {((rec.financialExecution.seguroCargaCents ?? 0) / 100).toFixed(2)} del seguro de carga, que el caficultor no usó en la agencia.
+                    </div>
+                  )}
                   <div style={{ fontSize: 10, color: 'var(--tw-text-muted)', lineHeight: 1.5, marginBottom: 8 }}>
                     Haz la transferencia al comprador y anota el número de operación. El cobro del caficultor ya se ajustó.
                   </div>
