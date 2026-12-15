@@ -204,9 +204,11 @@
         function cambiaA(campo, valores) { return sinCambio(campo) || request.resource.data.get(campo, null) in valores; }
 
         // ── SEC-P02: montos calculados en el navegador ─────────────────────────
-        // Deben ser iguales a ONE_CONFIG en src/one/config.ts (DELIVERY_CENTS, UMBRAL_SEGURO_CARGA_CENTS,
+        // Deben ser iguales a ONE_CONFIG en src/one/config.ts (MAX_DELIVERY_CENTS, UMBRAL_SEGURO_CARGA_CENTS,
         // SEGURO_CARGA_PCT). La prueba de reglas revisa que calcen.
-        function deliveryCentsConfig() { return 0; }
+        // Envío (SHP-03): lo pone cada caficultor (gratis desde X kg o tarifa fija). Aquí solo se acota;
+        // el costo de cada caficultor contra su configuración lo revisa el admin (revisarMontosPedido).
+        function maxDeliveryCents() { return 200000; }
         function umbralSeguroCargaCents() { return 50000; }
         function seguroCargaPct() { return 1; }
         function maxItemsPedido() { return 10; }   // = MAX_ITEMS_PEDIDO en src/one/service.ts
@@ -248,12 +250,14 @@
                  sub(n, 8) +
                  sub(n, 9);
         }
-        // Montos: subtotal = suma de líneas, delivery y seguro de config, total = subtotal + delivery + seguro.
+        // Montos: subtotal = suma de líneas, envío acotado (B2B = 0, flete se cotiza aparte), seguro de config,
+        // total = subtotal + envío + seguro.
         function totalesCoherentes(esB2b) {
           let d = request.resource.data;
           let seguro = seguroEsperado(d.subtotalCents, esB2b);
           return d.subtotalCents is int && d.subtotalCents == sumaLineas(d.items.size()) &&
-                 d.deliveryCents == deliveryCentsConfig() &&
+                 d.deliveryCents is int && d.deliveryCents >= 0 &&
+                 d.deliveryCents <= (esB2b ? 0 : maxDeliveryCents()) &&
                  d.get('seguroCargaCents', 0) == seguro &&
                  (seguro == 0
                    ? !d.keys().hasAny(['seguroCarga'])

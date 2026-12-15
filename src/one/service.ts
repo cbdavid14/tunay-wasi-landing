@@ -2,6 +2,7 @@
 // Noviembre 2026 — alineado al esquema Android
 import { esCciValido, normalizarCci } from './documentos'
 import { calcularFechaPagoB2C, calcularFechaPagoB2B } from './pagos'
+import { calcularEnvio, kgDePresentacion, type ModoEnvio } from './envio'
 import {
   collection,
   doc,
@@ -584,6 +585,8 @@ export async function revisarMontosPedido(pedido: PedidoONE): Promise<string[]> 
   if (subtotal !== pedido.subtotalCents) dif.push(`Subtotal ${soles(pedido.subtotalCents)} y la suma de productos da ${soles(subtotal)}`)
   const seguro = calcularSeguroCarga(subtotal, pedido.rolComprador === 'buyer_b2b')
   if ((pedido.seguroCargaCents ?? 0) !== seguro) dif.push(`Seguro de carga ${soles(pedido.seguroCargaCents ?? 0)} y debería ser ${soles(seguro)}`)
+  // Envío (SHP-03): el costo de cada caficultor contra su configuración de hoy.
+  dif.push(...await revisarEnvioPedido(pedido, cafs, soles))
   const total = subtotal + (pedido.deliveryCents ?? 0) + seguro
   if (total !== pedido.totalCents) dif.push(`Total ${soles(pedido.totalCents)} y debería ser ${soles(total)}`)
   // Pago con tarjeta: tiene que haber cargo de Culqi y por el total del pedido.
@@ -591,6 +594,34 @@ export async function revisarMontosPedido(pedido: PedidoONE): Promise<string[]> 
     if (!pedido.culqiChargeId) dif.push('Pago con tarjeta sin cargo de Culqi registrado')
     else if (pedido.culqiMontoCents !== pedido.totalCents) dif.push(`Se cobraron ${soles(pedido.culqiMontoCents ?? 0)} con tarjeta y el total es ${soles(pedido.totalCents)}`)
   }
+  return dif
+}
+
+async function revisarEnvioPedido(pedido: PedidoONE, cafs: string[], soles: (c: number) => string): Promise<string[]> {
+  const dif: string[] = []
+  const delivery = pedido.deliveryCents ?? 0
+  const detalle = (pedido as PedidoONE & { envioDetalle?: Record<string, { tipo: ModoEnvio; costoCents: number }> }).envioDetalle
+  if (pedido.rolComprador === 'buyer_b2b' || (pedido as PedidoONE & { origenCotizacion?: string }).origenCotizacion) {
+    if (delivery !== 0) dif.push(`Envío ${soles(delivery)} en un pedido B2B (el flete se cotiza aparte)`)
+    return dif
+  }
+  if (!detalle) {
+    if (delivery !== 0) dif.push(`Envío ${soles(delivery)} sin detalle por caficultor`)
+    return dif
+  }
+  let suma = 0
+  for (const cafId of cafs) {
+    const d = detalle[cafId]
+    if (!d) { dif.push(`Falta el envío del caficultor ${cafId}`); continue }
+    suma += d.costoCents ?? 0
+    const kg = (pedido.items ?? []).filter(it => it.caficultorId === cafId)
+      .reduce((a, it) => a + kgDePresentacion(it.presentacion ?? '', it.qty), 0)
+    const esperado = calcularEnvio(await fetchLogisticaCaficultor(cafId), d.tipo, kg)
+    if (esperado.costoCents !== d.costoCents) {
+      dif.push(`Envío de ${cafId} (${d.tipo}, ${kg} kg): ${soles(d.costoCents)} en el pedido, ${esperado.estado === 'coordinar' ? 'a coordinar' : soles(esperado.costoCents)} con su configuración hoy`)
+    }
+  }
+  if (suma !== delivery) dif.push(`Envío ${soles(delivery)} y la suma por caficultor da ${soles(suma)}`)
   return dif
 }
 

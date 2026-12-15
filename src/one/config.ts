@@ -9,6 +9,7 @@ export const ONE_CONFIG = {
   // Todas las pantallas y el registro del cobro la leen de aquí (ver calcularComision).
   COMISION_PORCENTAJE: 0,           // Sin comisión en fase 1 (gratis usar la plataforma)
   DELIVERY_CENTS: 0,                // Envío coordina el caficultor directo al negocio
+  MAX_DELIVERY_CENTS: 200_000,      // Tope del envío de un pedido (= maxDeliveryCents en firestore.rules)
 
   // Seguro de carga (business-rules SEG-01..05). Solo B2B; al consumidor (B2C) nunca se le cobra.
   // Único lugar donde se definen: pantallas, cálculos y cobros leen de aquí (ver calcularSeguroCarga).

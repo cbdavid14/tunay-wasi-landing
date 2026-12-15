@@ -991,7 +991,7 @@ export const CatalogoPublicoV2: React.FC<CatalogoProps> = ({
       const caf = caficultores.get(p.caficultorId)
       // Tipo
       if (adv.tipo === 'verde' && !esVerde(p)) return false
-      if (adv.tipo === 'tostado' && esVerde(p)) return false
+      if (adv.tipo === 'tostado' && (esVerde(p) || esMolido(p))) return false  // Tostado = en grano (TYPE_B); molido va aparte
       if (adv.tipo === 'molido' && !esMolido(p)) return false
       // Región
       if (adv.region !== 'all' && caf?.region !== adv.region) return false

@@ -56,6 +56,9 @@ const productos = leerJson<Record<string, unknown>>('one_productos.json')
 const usuarios = leerJson<Record<string, unknown>>('one_usuarios.json')
 const pedidos = leerJson<Record<string, unknown>>('one_pedidos.json')
 const kits = leerJson<Record<string, unknown>>('one_kits.json')
+// Reglas de envío de prueba (SHP-03), solo en emuladores: 001 gratis desde 2 kg, 002 gratis a agencia
+// desde 5 kg y a domicilio desde 15 kg (si no S/ 25), 003 sin reglas (flete a coordinar).
+const logisticaEmulador = leerJson<Record<string, unknown>>('one_logistica_emulador.json')
 
 // ─── Cargar colección ────────────────────────────────────────────────────────
 
@@ -89,6 +92,7 @@ async function main() {
   await seedColeccion('one_usuarios', usuarios, 'uid')
   await seedColeccion('one_pedidos', pedidos, 'id')
   await seedColeccion('one_kits', kits, 'id')
+  if (USE_EMULATOR) await seedColeccion('one_usuarios', logisticaEmulador, 'uid')
 
   console.log('\n✨ Seed completado.\n')
   console.log('Datos cargados:')

@@ -6,6 +6,7 @@ import React, { useState, useEffect, useCallback, useRef } from 'react'
 import { navigate } from '@/router'
 import type { FormatoONE, LogisticaCaficultorONE } from '../types'
 import { createPedido, subirVoucher, fetchLogisticaCaficultor, MAX_ITEMS_PEDIDO } from '../service'
+import { calcularEnvio, kgDePresentacion, solesEnvio, textoEnvio, type EnvioCalculado } from '../envio'
 import { demoCreatePedido, demoSubirVoucher, demoUploadVoucher, demoFetchLogisticaCaficultor } from '../demoService'
 import { ONE_CONFIG, FORMATO_LABELS, calcularPrecioFinal, calcularSeguroCarga } from '../config'
 import { track } from '../analytics'
@@ -167,30 +168,62 @@ const Stepper: React.FC<{ paso: number }> = ({ paso }) => (
 )
 
 // ─── Resumen sidebar (mockup .sum-card) ──────────────────────────────────────
-const KGS_POR_FORMATO: Record<string, number> = { '250g': 0.25, '500g': 0.5, '1kg': 1, '5kg': 5, '10kg': 10, '20kg': 20, '1quintal': 46, '1saco': 60 }
-const FREE_KG_THRESHOLD = 2 // kg mínimos para envío gratis por caficultor (igual que en mockup)
+/** kg por caficultor del carrito (para sus reglas de envío gratis, SHP-03) */
+function kgPorCaficultorDe(items: ItemCarrito[]): Record<string, number> {
+  const kg: Record<string, number> = {}
+  for (const item of items) {
+    const cafId = item.producto.caficultorId ?? 'sin-caficultor'
+    kg[cafId] = (kg[cafId] ?? 0) + kgDePresentacion(item.formato, item.qty)
+  }
+  return kg
+}
+
+/** Texto de cada opción en el paso Envío, con el costo que aplica a este pedido (SHP-03). */
+function textoOpcionEnvio(log: LogisticaCaficultorONE | undefined, modo: 'agencia' | 'domicilio', kg: number): { sub: string; badge: string } {
+  const e = calcularEnvio(log, modo, kg)
+  const desde = e.gratisDesdeKg !== undefined ? `gratis desde ${e.gratisDesdeKg} kg` : ''
+  if (e.estado === 'gratis') return { sub: `Gratis para este pedido (${desde})`, badge: 'GRATIS' }
+  if (e.estado === 'tarifa') return { sub: desde ? `${solesEnvio(e.costoCents)} · ${desde}` : solesEnvio(e.costoCents), badge: solesEnvio(e.costoCents) }
+  return { sub: desde ? `Flete a coordinar con el productor · ${desde}` : 'Costo de flete a coordinar con el productor', badge: '' }
+}
+
+/** Paso carrito: aún no hay modalidad elegida; se muestra la regla de envío gratis más cercana del caficultor. */
+function nudgeEnvioCarrito(log: LogisticaCaficultorONE | undefined, kg: number): { texto: string; gratis: boolean } {
+  const opciones = (['agencia', 'domicilio'] as const)
+    .map(modo => ({ modo, e: calcularEnvio(log, modo, kg) }))
+    .filter(o => o.e.gratisDesdeKg !== undefined)
+  const gratis = opciones.filter(o => o.e.estado === 'gratis')
+  if (gratis.length === 2) return { texto: 'Gratis ✓', gratis: true }
+  if (gratis.length === 1) return { texto: `Gratis a ${gratis[0].modo} ✓`, gratis: true }
+  if (opciones.length) {
+    const cerca = opciones.reduce((a, b) => (a.e.gratisDesdeKg! <= b.e.gratisDesdeKg! ? a : b))
+    const falta = cerca.e.gratisDesdeKg! - kg
+    return { texto: `faltan ${falta.toFixed(falta % 1 === 0 ? 0 : 2)} kg para envío gratis a ${cerca.modo}`, gratis: false }
+  }
+  if (log && (log.tarifaFijaDomicilioSoles || log.tarifaFijaAgenciaSoles)) return { texto: 'Se calcula al elegir el envío', gratis: false }
+  return { texto: 'A coordinar con el productor', gratis: false }
+}
 
 const ResumenCard: React.FC<{
   items: ItemCarrito[]
   modalidadPorCaficultor: Record<string, ModalidadEnvio>
   totalCents: number
+  logisticasPorCaficultor: Record<string, LogisticaCaficultorONE>
+  envioPorCaficultor: Record<string, EnvioCalculado>
+  deliveryCents: number
   esB2b?: boolean
   esB2bPendiente?: boolean
   esCaficultor?: boolean
   paso?: number
-}> = ({ items, modalidadPorCaficultor, totalCents, esB2b, esB2bPendiente, esCaficultor, paso }) => {
+}> = ({ items, modalidadPorCaficultor, totalCents, logisticasPorCaficultor, envioPorCaficultor, deliveryCents, esB2b, esB2bPendiente, esCaficultor, paso }) => {
   const grupos = agruparPorCaficultor(items)
   const totalUds = items.reduce((s, l) => s + l.qty, 0)
 
   // Subtotal (precio lista — el caficultor ya fijó su precio, no hay descuento B2B automático)
   const subtotalBase = items.reduce((s, l) => s + calcularPrecioFinal(l.producto.precioBaseKgCents, l.formato) * l.qty, 0)
 
-  // kg acumulados por caficultor (para el cálculo de envío gratis)
-  const kgPorCaficultor: Record<string, number> = {}
-  for (const item of items) {
-    const cafId = item.producto.caficultorId ?? 'sin-caficultor'
-    kgPorCaficultor[cafId] = (kgPorCaficultor[cafId] ?? 0) + (KGS_POR_FORMATO[item.formato] ?? 1) * item.qty
-  }
+  // kg acumulados por caficultor (para sus reglas de envío gratis)
+  const kgPorCaficultor = kgPorCaficultorDe(items)
 
   const esPaso1 = paso === PASO_CARRITO || paso === undefined
 
@@ -225,7 +258,8 @@ const ResumenCard: React.FC<{
         const subFinal = sub
         const modalidad = modalidadPorCaficultor[cafId]
         const kgCaf = kgPorCaficultor[cafId] ?? 0
-        const envioGratis = kgCaf >= FREE_KG_THRESHOLD
+        const nudge = nudgeEnvioCarrito(logisticasPorCaficultor[cafId], kgCaf)
+        const envioCaf = envioPorCaficultor[cafId]
         return (
           <div key={cafId} style={{ marginBottom: 12, paddingBottom: 12, borderBottom: '1px solid var(--tw-border)' }}>
             <div style={{ fontSize: 10, fontWeight: 700, color: 'var(--tw-text-muted)', marginBottom: 6, fontFamily: 'Montserrat, sans-serif' }}>☕ {nombre}</div>
@@ -239,15 +273,16 @@ const ResumenCard: React.FC<{
             {esPaso1 && (
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 10, fontFamily: 'Montserrat, sans-serif', marginBottom: 4 }}>
                 <span style={{ color: 'var(--tw-text-muted)' }}>🚚 Envío · {kgCaf.toFixed(kgCaf % 1 === 0 ? 0 : 2)} kg</span>
-                {envioGratis
-                  ? <span style={{ color: '#25D366', fontWeight: 700 }}>Gratis ✓</span>
-                  : <span style={{ color: 'var(--tw-text-muted)' }}>faltan {(FREE_KG_THRESHOLD - kgCaf).toFixed(2)} kg</span>
+                {nudge.gratis
+                  ? <span style={{ color: '#25D366', fontWeight: 700 }}>{nudge.texto}</span>
+                  : <span style={{ color: 'var(--tw-text-muted)', textAlign: 'right' }}>{nudge.texto}</span>
                 }
               </div>
             )}
             {modalidad && !esPaso1 && (
-              <div style={{ fontSize: 9, color: 'var(--tw-text-muted)', marginTop: 4, fontFamily: 'Montserrat, sans-serif' }}>
-                🚚 {modalidad.modo === 'agencia' ? `Agencia ${modalidad.agenciaId}` : 'Domicilio'}
+              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 9, color: 'var(--tw-text-muted)', marginTop: 4, fontFamily: 'Montserrat, sans-serif' }}>
+                <span>🚚 {modalidad.modo === 'agencia' ? `Agencia ${modalidad.agenciaId}` : 'Domicilio'}</span>
+                {!esB2b && envioCaf && <span style={{ fontWeight: 700, color: envioCaf.estado === 'gratis' ? '#25D366' : 'var(--tw-text-muted)' }}>{textoEnvio(envioCaf)}</span>}
               </div>
             )}
             <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, fontWeight: 700, color: 'var(--tw-text)', marginTop: 5, fontFamily: 'Montserrat, sans-serif' }}>
@@ -257,7 +292,7 @@ const ResumenCard: React.FC<{
         )
       })}
 
-      {/* Fila envío contextual (pasos 2–3) */}
+      {/* Fila envío contextual (pasos 2–3): suma de las reglas de cada caficultor (SHP-03) */}
       {!esPaso1 && (() => {
         const hayDomicilio = Object.values(modalidadPorCaficultor).some(m => m.modo === 'domicilio')
         if (esB2b && hayDomicilio) {
@@ -268,32 +303,28 @@ const ResumenCard: React.FC<{
             </div>
           )
         }
-        if (hayDomicilio && ONE_CONFIG.DELIVERY_CENTS > 0) {
+        const envios = Object.keys(grupos).map(id => envioPorCaficultor[id]).filter(Boolean)
+        if (esB2b || envios.length === 0) {
           return (
             <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, color: 'var(--tw-text-muted)', marginBottom: 6, fontFamily: 'Montserrat, sans-serif' }}>
-              <span>🚚 Delivery</span><span>{formatCents(ONE_CONFIG.DELIVERY_CENTS)}</span>
+              <span>🚚 Envío</span><span>{esB2b ? 'A coordinar con el productor' : 'Por confirmar en paso 2'}</span>
             </div>
           )
         }
-        if (hayDomicilio) {
-          return (
-            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, color: 'var(--tw-text-muted)', marginBottom: 6, fontFamily: 'Montserrat, sans-serif' }}>
-              <span>🚚 Delivery</span><span>A coordinar</span>
-            </div>
-          )
-        }
-        const hayAgencia = Object.values(modalidadPorCaficultor).some(m => m.modo === 'agencia')
-        if (hayAgencia) {
-          return (
-            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, color: 'var(--tw-sage)', marginBottom: 6, fontFamily: 'Montserrat, sans-serif' }}>
-              <span>🏢 Retiro en agencia</span><span style={{ fontWeight: 700 }}>Gratis</span>
-            </div>
-          )
-        }
+        const todoGratis = envios.every(e => e.estado === 'gratis')
+        const hayCoordinar = envios.some(e => e.estado === 'coordinar')
         return (
-          <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, color: 'var(--tw-text-muted)', marginBottom: 6, fontFamily: 'Montserrat, sans-serif' }}>
-            <span>🚚 Envío</span><span>Por confirmar en paso 2</span>
-          </div>
+          <>
+            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, color: todoGratis ? 'var(--tw-sage)' : 'var(--tw-text-muted)', marginBottom: 6, fontFamily: 'Montserrat, sans-serif' }}>
+              <span>🚚 Envío</span>
+              <span style={{ fontWeight: 700 }}>{todoGratis ? 'Gratis' : deliveryCents > 0 ? formatCents(deliveryCents) : 'A coordinar con el productor'}</span>
+            </div>
+            {hayCoordinar && deliveryCents > 0 && (
+              <div style={{ fontSize: 9, color: 'var(--tw-text-muted)', marginTop: -4, marginBottom: 6, fontFamily: 'Montserrat, sans-serif' }}>
+                Más el flete que coordines con los productores sin tarifa.
+              </div>
+            )}
+          </>
         )
       })()}
 
@@ -637,6 +668,9 @@ const PasoEnvio: React.FC<{
         const items = grupos[cafId]
         const nombre = items[0].producto.caficultorNombre ?? cafId
         const log = logisticasPorCaficultor[cafId]
+        const kgCaf = kgPorCaficultorDe(items)[cafId] ?? 0
+        const optAgencia = textoOpcionEnvio(log, 'agencia', kgCaf)
+        const optDomicilio = textoOpcionEnvio(log, 'domicilio', kgCaf)
         const agencias = log ? Object.keys(log.agenciasActivas ?? {}).filter(id => (log.agenciasActivas as Record<string, boolean>)[id]) : []
         const modalidad = modalidadPorCaficultor[cafId]
         const avatarColors = ['rgba(143,175,138,.25)', 'rgba(201,110,75,.2)', 'rgba(100,140,220,.18)']
@@ -669,9 +703,9 @@ const PasoEnvio: React.FC<{
                     <span style={{ fontSize: 15 }}>🏢</span>
                     <div style={{ flex: 1 }}>
                       <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--tw-text)', fontFamily: 'Montserrat, sans-serif' }}>Retiro en agencia</div>
-                      <div style={{ fontSize: 9, color: 'var(--tw-text-muted)', fontFamily: 'Montserrat, sans-serif' }}>{log?.gratisAgenciaActivo ? `Gratis a partir de ${log.gratisAgenciaKg} kg` : 'Costo según agencia'}</div>
+                      <div style={{ fontSize: 9, color: 'var(--tw-text-muted)', fontFamily: 'Montserrat, sans-serif' }}>{optAgencia.sub}</div>
                     </div>
-                    <span style={{ fontSize: 11, fontWeight: 600, color: 'var(--tw-sage)', fontFamily: 'Montserrat, sans-serif' }}>{log?.gratisAgenciaActivo ? 'GRATIS' : ''}</span>
+                    <span style={{ fontSize: 11, fontWeight: 600, color: 'var(--tw-sage)', fontFamily: 'Montserrat, sans-serif' }}>{optAgencia.badge}</span>
                   </div>
                   {modalidad?.modo === 'agencia' && agencias.length > 0 && (
                     <div style={{ borderTop: '1px solid var(--tw-border)', padding: '11px 13px', background: 'rgba(201,110,75,.02)' }}>
@@ -709,8 +743,9 @@ const PasoEnvio: React.FC<{
                   <span style={{ fontSize: 15 }}>🏠</span>
                   <div style={{ flex: 1 }}>
                     <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--tw-text)', fontFamily: 'Montserrat, sans-serif' }}>Entrega a domicilio</div>
-                    <div style={{ fontSize: 9, color: 'var(--tw-text-muted)', fontFamily: 'Montserrat, sans-serif' }}>{log?.gratisDomicilioActivo ? `Gratis a partir de ${log.gratisDomicilioKg} kg` : log?.tarifaFijaDomicilioSoles ? `S/ ${log.tarifaFijaDomicilioSoles}` : 'Coordinar con el productor'}</div>
+                    <div style={{ fontSize: 9, color: 'var(--tw-text-muted)', fontFamily: 'Montserrat, sans-serif' }}>{optDomicilio.sub}</div>
                   </div>
+                  <span style={{ fontSize: 11, fontWeight: 600, color: 'var(--tw-sage)', fontFamily: 'Montserrat, sans-serif' }}>{optDomicilio.badge}</span>
                 </div>
                 {modalidad?.modo === 'domicilio' && (
                   <div style={{ borderTop: '1px solid var(--tw-border)', padding: '11px 13px', background: 'rgba(201,110,75,.02)' }}>
@@ -1589,7 +1624,15 @@ const CheckoutONEv2: React.FC<Props> = ({
   const productosCents = lineas.reduce((s, l) => s + calcularPrecioFinal(l.producto.precioBaseKgCents, l.formato) * l.qty, 0)
   // Seguro de carga solo B2B desde el umbral (SEG-03); createPedido lo vuelve a calcular con la misma función.
   const seguroCargaCents = calcularSeguroCarga(productosCents, esB2b)
-  const totalCents = productosCents + ONE_CONFIG.DELIVERY_CENTS + seguroCargaCents
+  // Envío por caficultor según su configuración (SHP-03). B2B: flete se cotiza aparte (no se cobra aquí).
+  const kgPorCaf = kgPorCaficultorDe(lineas)
+  const envioPorCaficultor: Record<string, EnvioCalculado> = {}
+  for (const [cafId, m] of Object.entries(estado.modalidadPorCaficultor)) {
+    if (!m?.modo || kgPorCaf[cafId] === undefined) continue
+    envioPorCaficultor[cafId] = calcularEnvio(logisticasPorCaficultor[cafId], m.modo, kgPorCaf[cafId])
+  }
+  const deliveryCents = esB2b ? 0 : Object.values(envioPorCaficultor).reduce((s, e) => s + e.costoCents, 0)
+  const totalCents = productosCents + deliveryCents + seguroCargaCents
 
   // Datos del pedido tal como se guardan en one_pedidos (transferencia y tarjeta usan los mismos).
   function armarInputPedido() {
@@ -1603,6 +1646,14 @@ const CheckoutONEv2: React.FC<Props> = ({
       // Pedido de un solo caficultor: guardarlo arriba para notificarlo y crear su cobro al verificar
       ...(new Set(lineas.map(l => l.producto.caficultorId).filter(Boolean)).size === 1 && { caficultorId: lineas[0].producto.caficultorId }),
       esKitProveedor: false, isReposicion: false,
+      deliveryCentsOverride: deliveryCents,
+      envioDetalle: Object.fromEntries(Object.entries(envioPorCaficultor).map(([cafId, e]) => {
+        const m = estado.modalidadPorCaficultor[cafId]
+        return [cafId, {
+          tipo: m.modo, ...(m.modo === 'agencia' && m.agenciaId ? { agencia: m.agenciaId } : {}),
+          costoCents: esB2b ? 0 : e.costoCents, gratis: e.estado === 'gratis',
+        }]
+      })),
       ...(esB2b && { rolComprador: 'buyer_b2b' as const, rucEmpresa: empresaRuc || rucEmpresa || undefined, razonSocialEmpresa: empresaRazon || razonSocialEmpresa || undefined, tipoComprobante: estado.tipoComprobante, fichaRucUrl: fichaRucUrl || undefined }),
     }
   }
@@ -1645,7 +1696,7 @@ const CheckoutONEv2: React.FC<Props> = ({
     setCargando(true); setError(null)
     try {
       const input = armarInputPedido()
-      const firma = JSON.stringify([input.items, input.direccionEntrega, input.agencia ?? null, totalCents])
+      const firma = JSON.stringify([input.items, input.direccionEntrega, input.agencia ?? null, input.envioDetalle, totalCents])
       let id = pedidoTarjetaRef.current?.firma === firma ? pedidoTarjetaRef.current.id : null
       if (!id) {
         id = isDemo ? await demoCreatePedido(input) : await createPedido(input)
@@ -1815,6 +1866,9 @@ const CheckoutONEv2: React.FC<Props> = ({
                 items={lineas}
                 modalidadPorCaficultor={estado.modalidadPorCaficultor}
                 totalCents={totalCents}
+                logisticasPorCaficultor={logisticasPorCaficultor}
+                envioPorCaficultor={envioPorCaficultor}
+                deliveryCents={deliveryCents}
                 esB2b={esB2b}
                 esB2bPendiente={esB2b && !b2bAprobado}
                 esCaficultor={esCaficultor}

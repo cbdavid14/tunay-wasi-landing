@@ -1,0 +1,95 @@
+[
+  {
+    "uid": "caficultor-001",
+    "rol": "seller",
+    "nombre": "Segundo Rojas Herrera",
+    "caficultor": {
+      "caficultorId": "caficultor-001",
+      "activo": true,
+      "logistica": {
+        "ubigeo": "060000",
+        "departamento": "Cajamarca",
+        "provincia": "",
+        "distrito": "La Coipa",
+        "origenTexto": "La Coipa, Cajamarca",
+        "agencias": [
+          "shalom",
+          "olva"
+        ],
+        "agenciasMap": {
+          "shalom": "Shalom",
+          "olva": "Olva Courier"
+        },
+        "agenciasActivas": {
+          "shalom": true,
+          "olva": true
+        },
+        "gratisAgenciaActivo": true,
+        "gratisAgenciaKg": 2,
+        "gratisDomicilioActivo": true,
+        "gratisDomicilioKg": 2
+      }
+    }
+  },
+  {
+    "uid": "caficultor-002",
+    "rol": "seller",
+    "nombre": "Nelly Díaz Castillo",
+    "caficultor": {
+      "caficultorId": "caficultor-002",
+      "activo": true,
+      "logistica": {
+        "ubigeo": "060000",
+        "departamento": "Cajamarca",
+        "provincia": "",
+        "distrito": "San Ignacio",
+        "origenTexto": "San Ignacio, Cajamarca",
+        "agencias": [
+          "shalom",
+          "olva"
+        ],
+        "agenciasMap": {
+          "shalom": "Shalom",
+          "olva": "Olva Courier"
+        },
+        "agenciasActivas": {
+          "shalom": true,
+          "olva": true
+        },
+        "gratisAgenciaActivo": true,
+        "gratisAgenciaKg": 5,
+        "gratisDomicilioActivo": true,
+        "gratisDomicilioKg": 15,
+        "tarifaFijaDomicilioSoles": 25
+      }
+    }
+  },
+  {
+    "uid": "caficultor-003",
+    "rol": "seller",
+    "nombre": "Pedro Humberto Llatas Quiroz",
+    "caficultor": {
+      "caficultorId": "caficultor-003",
+      "activo": true,
+      "logistica": {
+        "ubigeo": "060000",
+        "departamento": "Cajamarca",
+        "provincia": "",
+        "distrito": "Jaén",
+        "origenTexto": "Jaén, Cajamarca",
+        "agencias": [
+          "shalom",
+          "olva"
+        ],
+        "agenciasMap": {
+          "shalom": "Shalom",
+          "olva": "Olva Courier"
+        },
+        "agenciasActivas": {
+          "shalom": true,
+          "olva": true
+        }
+      }
+    }
+  }
+]
