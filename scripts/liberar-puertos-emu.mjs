@@ -2,7 +2,7 @@
 // (npm run dev:emu). Solo procesos en LISTEN: no toca navegadores conectados.
 import { execSync } from 'node:child_process'
 
-const PUERTOS = [8181, 9099, 4400, 4500]
+const PUERTOS = [8181, 9099, 4400, 4500, 8998, 8999] // 8998-8999: Lambda y Culqi falsos
 
 function pidsEscuchando() {
   const args = PUERTOS.map(p => `-iTCP:${p}`).join(' ')

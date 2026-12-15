@@ -17,6 +17,9 @@ interface CulqiInstance {
 
 let culqiInstance: CulqiInstance | null = null
 
+// Solo en `npm run dev:emu` (local): formulario de prueba en lugar del de Culqi; nunca en un build.
+const CULQI_FALSO = import.meta.env.DEV && import.meta.env.VITE_CULQI_FALSO === 'true'
+
 /** Datos que entrega el formulario de Culqi al tokenizar la tarjeta. */
 export interface CulqiTokenData { token: string; email: string }
 export type CulqiTokenHandler = (r: { ok: true; data: CulqiTokenData } | { ok: false; error: string }) => void
@@ -42,6 +45,7 @@ function conectarCallback(inst: CulqiInstance) {
  * Retorna false si CulqiCheckout no está cargado.
  */
 export function initCulqiEmbebido(payload: CheckoutPayload): boolean {
+  if (CULQI_FALSO) return montarCulqiFalso(payload)
   if (typeof window.CulqiCheckout === 'undefined') return false
 
   const publicKey = import.meta.env.VITE_CULQI_PUBLIC_KEY as string
@@ -85,6 +89,35 @@ export function initCulqiEmbebido(payload: CheckoutPayload): boolean {
   culqiInstance = new window.CulqiCheckout(publicKey, config)
   conectarCallback(culqiInstance)
   culqiInstance.open()
+  return true
+}
+
+/** Formulario de prueba para emuladores: entrega un token falso a la Lambda local (scripts/culqi-falso.cjs). */
+function montarCulqiFalso(payload: CheckoutPayload): boolean {
+  const container = document.getElementById('culqi-container')
+  if (!container) return false
+  const email = payload.shipping?.email || 'cliente@tunaywasi.com'
+  container.innerHTML = ''
+  const caja = document.createElement('div')
+  caja.style.cssText = 'border:2px dashed #c96e4b;border-radius:12px;padding:20px;margin:8px 16px;max-width:420px;width:100%;font-family:inherit;background:#fff8f4;color:#3a2a20'
+  const titulo = document.createElement('p')
+  titulo.style.cssText = 'margin:0 0 6px;font-weight:700'
+  titulo.textContent = 'Culqi falso (solo local)'
+  const monto = document.createElement('p')
+  monto.style.cssText = 'margin:0 0 14px;font-size:14px'
+  monto.textContent = `Se cobraría S/ ${(payload.totals.totalCents / 100).toFixed(2)}. No se usa ninguna tarjeta real.`
+  caja.append(titulo, monto)
+  const boton = (texto: string, token: string, color: string) => {
+    const b = document.createElement('button')
+    b.type = 'button'
+    b.textContent = texto
+    b.style.cssText = `display:block;width:100%;margin-top:8px;padding:12px;border:0;border-radius:8px;font-weight:600;cursor:pointer;color:#fff;background:${color}`
+    b.onclick = () => tokenHandler?.({ ok: true, data: { token, email } })
+    return b
+  }
+  caja.append(boton('Pagar con tarjeta aprobada', 'tkn_test_falso_ok', '#c96e4b'), boton('Simular tarjeta rechazada', 'tkn_test_falso_rechazo', '#7a6a60'))
+  container.appendChild(caja)
+  culqiInstance = { open: () => {}, close: () => { container.innerHTML = '' }, culqi: () => {} }
   return true
 }
 

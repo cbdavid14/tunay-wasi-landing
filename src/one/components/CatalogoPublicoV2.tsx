@@ -483,6 +483,10 @@ type AdvFilters = {
   orden: 'relevancia' | 'precio_asc' | 'precio_desc'
 }
 
+// tipoCafe llega con varios nombres según quién creó el lote (ver TipoCafeONE)
+const esVerde = (p: ProductoONE) => p.tipoCafe === 'verde' || p.tipoCafe === 'verde_grano' || p.tipoCafe === 'cafe_verde'
+const esMolido = (p: ProductoONE) => !esVerde(p) && (p.presentacion === 'tostado_molido' || p.tipoCafe === 'tostado_molido' || p.tipoCafe === 'molido')
+
 const FOTOS = {
   bolsaDark: 'https://images.unsplash.com/photo-1559056199-641a0ac8b55e?auto=format&fit=crop&w=900&q=80',
   bolsaKraft: 'https://images.unsplash.com/photo-1587049352851-8d4e89133924?auto=format&fit=crop&w=900&q=80',
@@ -861,7 +865,7 @@ export const CatalogoPublicoV2: React.FC<CatalogoProps> = ({
           !/\bqa\b|test|e2e|prueba|demo/i.test((p as any).caficultorNombre ?? '')
         )
         // Mocks preview lotes verdes — se muestran solo si no hay ningún verde real
-        const hayVerdes = activos.some(p => p.tipoCafe === 'verde')
+        const hayVerdes = activos.some(esVerde)
         const mockVerdes: ProductoONE[] = hayVerdes ? [] : [
           {
             id: '__mock_verde_1', caficultorId: '__mock_caf_1',
@@ -986,9 +990,9 @@ export const CatalogoPublicoV2: React.FC<CatalogoProps> = ({
     let result = productos.filter(p => {
       const caf = caficultores.get(p.caficultorId)
       // Tipo
-      if (adv.tipo === 'verde' && p.tipoCafe !== 'verde') return false
-      if (adv.tipo === 'tostado' && p.tipoCafe === 'verde') return false
-      if (adv.tipo === 'molido' && (p as any).presentacion !== 'molido') return false
+      if (adv.tipo === 'verde' && !esVerde(p)) return false
+      if (adv.tipo === 'tostado' && esVerde(p)) return false
+      if (adv.tipo === 'molido' && !esMolido(p)) return false
       // Región
       if (adv.region !== 'all' && caf?.region !== adv.region) return false
       // Variedad
