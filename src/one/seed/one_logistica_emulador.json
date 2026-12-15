@@ -28,8 +28,10 @@
         "gratisAgenciaKg": 2,
         "gratisDomicilioActivo": true,
         "gratisDomicilioKg": 2
-      }
-    }
+      },
+      "cci": "00219300000000000001"
+    },
+    "email": "caficultor1@emulador.test"
   },
   {
     "uid": "caficultor-002",
@@ -61,8 +63,10 @@
         "gratisDomicilioActivo": true,
         "gratisDomicilioKg": 15,
         "tarifaFijaDomicilioSoles": 25
-      }
-    }
+      },
+      "cci": "00219300000000000002"
+    },
+    "email": "caficultor2@emulador.test"
   },
   {
     "uid": "caficultor-003",
@@ -89,7 +93,9 @@
           "shalom": true,
           "olva": true
         }
-      }
-    }
+      },
+      "cci": "00219300000000000003"
+    },
+    "email": "caficultor3@emulador.test"
   }
 ]

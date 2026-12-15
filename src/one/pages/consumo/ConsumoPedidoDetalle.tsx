@@ -16,7 +16,7 @@ import {
 import { demoConfirmarRecepcion, demoSubirVoucher, demoSubirVoucherGrupo } from '../../demoService'
 import { ONE_CONFIG } from '../../config'
 import ChatPedido from '../../components/ChatPedido'
-import type { ItemPedidoONE, PedidoONE, TipoReclamo } from '../../types'
+import type { AgenciaONE, ItemPedidoONE, PedidoONE, TipoReclamo } from '../../types'
 
 const TIPOS_RECLAMO: { id: TipoReclamo; label: string }[] = [
   { id: 'producto_danado', label: 'El café llegó dañado' },
@@ -489,7 +489,13 @@ const ConsumoPedidoDetalle: React.FC<{ pedidoId: string }> = ({ pedidoId }) => {
           {/* Envío */}
           <div className="twp-det">
             <div className="twp-sec">🚚 Envío</div>
-            <Kv k="Agencia" v={agenciaLabel(pedido.agencia) || 'Por coordinar con el caficultor'} />
+            {(() => {
+              const elegido = Object.values(pedido.envioDetalle ?? {})[0]
+              if (pedido.agencia) return <Kv k="Agencia" v={agenciaLabel(pedido.agencia)} />
+              if (elegido?.tipo === 'domicilio') return <Kv k="Modalidad" v="Envío a domicilio" />
+              if (elegido?.agencia) return <Kv k="Agencia" v={`${agenciaLabel(elegido.agencia as AgenciaONE)} (la que elegiste)`} />
+              return <Kv k="Agencia" v="Por coordinar con el caficultor" />
+            })()}
             {pedido.codigoAgencia && <Kv k="Código de seguimiento" v={pedido.codigoAgencia} mono />}
             {enviosLegacy.map(([cafId, env]) => (
               <Kv key={cafId}
@@ -498,7 +504,8 @@ const ConsumoPedidoDetalle: React.FC<{ pedidoId: string }> = ({ pedidoId }) => {
             ))}
             <Kv k="Dirección destino" v={pedido.direccionEntrega || pedido.distritoLocal || '—'} />
             {pedido.notasEntrega && <Kv k="Notas" v={pedido.notasEntrega} />}
-            <Kv k="Costo de envío" v={pedido.deliveryCents ? formatCents(pedido.deliveryCents) : 'Gratis'} last />
+            <Kv k="Costo de envío" v={pedido.deliveryCents ? formatCents(pedido.deliveryCents)
+              : Object.values(pedido.envioDetalle ?? {}).some(e => !e.gratis) ? 'A coordinar con el productor' : 'Gratis'} last />
           </div>
 
           {/* Mensajes */}

@@ -247,7 +247,9 @@ interface DetalleProps {
 }
 
 const DetallePedido: React.FC<DetalleProps> = ({ pedido, caficultorId, onVolver }) => {
-  const [agencia, setAgencia] = useState<string>(pedido.agencia ?? 'olva')
+  // Lo que eligió el comprador en el checkout (SHP-03): modalidad, agencia y si el envío es gratis.
+  const envioElegido = pedido.envioDetalle?.[caficultorId]
+  const [agencia, setAgencia] = useState<string>(pedido.agencia ?? envioElegido?.agencia ?? 'olva')
   const [tracking, setTracking] = useState(pedido.codigoAgencia ?? '')
   const [guardando, setGuardando] = useState(false)
   // Seguro de carga y embalaje al despachar (SEG-05/06/07)
@@ -736,7 +738,7 @@ const DetallePedido: React.FC<DetalleProps> = ({ pedido, caficultorId, onVolver 
 
           {detCard(<>
             {secTitle('💳 Medio de pago')}
-            {detRow('Método', pedido.metodoPago === 'yape' ? '📲 Yape' : '🏦 Transferencia')}
+            {detRow('Método', pedido.metodoPago === 'yape' ? '📲 Yape' : pedido.metodoPago === 'culqi' ? '💳 Tarjeta' : '🏦 Transferencia')}
             {detRow('Estado', (
               <span style={{
                 display: 'inline-flex', alignItems: 'center', gap: 4,
@@ -757,7 +759,13 @@ const DetallePedido: React.FC<DetalleProps> = ({ pedido, caficultorId, onVolver 
 
           {detCard(<>
             {secTitle('🚚 Configuración de envío')}
-            {detRow('Agencia', pedido.agencia ?? 'Por confirmar')}
+            {pedido.agencia
+              ? detRow('Agencia', pedido.agencia)
+              : envioElegido?.tipo === 'domicilio'
+                ? detRow('Modalidad', 'Envío a domicilio (lo eligió el comprador)')
+                : detRow('Agencia', envioElegido?.agencia ? `${envioElegido.agencia} (la eligió el comprador)` : 'Por confirmar')}
+            {envioElegido && detRow('Costo de envío', envioElegido.gratis ? 'Gratis (lo asumes tú)'
+              : envioElegido.costoCents > 0 ? `S/ ${(envioElegido.costoCents / 100).toFixed(2)} (lo pagó el comprador)` : 'A coordinar con el comprador')}
             {pedido.codigoAgencia && detRow('Tracking', <span style={{ fontFamily: 'monospace' }}>{pedido.codigoAgencia}</span>)}
             {detRow('Dirección destino', pedido.direccionEntrega ?? '—')}
             {pedido.notasEntrega && detRow('Referencia', pedido.notasEntrega)}

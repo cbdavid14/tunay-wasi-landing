@@ -11,6 +11,7 @@
  */
 import { initializeApp, getApps } from 'firebase-admin/app'
 import { getFirestore } from 'firebase-admin/firestore'
+import { getAuth } from 'firebase-admin/auth'
 import { readFileSync } from 'fs'
 import { resolve, dirname } from 'path'
 import { fileURLToPath } from 'url'
@@ -84,6 +85,24 @@ async function seedColeccion(
 
 // ─── Main ─────────────────────────────────────────────────────────────────────
 
+// Cuentas para probar el flujo completo en emuladores (nunca en QA ni prod): admin verifica el pago,
+// caficultor despacha y ve su cobro. Contraseña de todas: emulador123
+const CUENTAS_EMULADOR = [
+  { uid: 'user-admin-001', email: 'admin@tunaywasi.pe', displayName: 'Admin Tunay Wasi' },
+  { uid: 'caficultor-001', email: 'caficultor1@emulador.test', displayName: 'Segundo Rojas Herrera' },
+  { uid: 'caficultor-002', email: 'caficultor2@emulador.test', displayName: 'Caficultor 002' },
+  { uid: 'caficultor-003', email: 'caficultor3@emulador.test', displayName: 'Caficultor 003' },
+]
+
+async function crearCuentasEmulador() {
+  const auth = getAuth()
+  for (const c of CUENTAS_EMULADOR) {
+    try { await auth.deleteUser(c.uid) } catch { /* no existía */ }
+    await auth.createUser({ ...c, password: 'emulador123', emailVerified: true })
+  }
+  console.log(`  ✓ ${CUENTAS_EMULADOR.length} cuentas de prueba en el emulador de Auth (contraseña emulador123)`)
+}
+
 async function main() {
   console.log('\n🌱 Iniciando seed TunayWasi ONE...\n')
 
@@ -93,6 +112,7 @@ async function main() {
   await seedColeccion('one_pedidos', pedidos, 'id')
   await seedColeccion('one_kits', kits, 'id')
   if (USE_EMULATOR) await seedColeccion('one_usuarios', logisticaEmulador, 'uid')
+  if (USE_EMULATOR && process.env.FIREBASE_AUTH_EMULATOR_HOST) await crearCuentasEmulador()
 
   console.log('\n✨ Seed completado.\n')
   console.log('Datos cargados:')
