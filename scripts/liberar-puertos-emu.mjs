@@ -1,27 +1,40 @@
 // Cierra lo que esté escuchando en los puertos de los emuladores antes de levantarlos
 // (npm run dev:emu). Solo procesos en LISTEN: no toca navegadores conectados.
-import { execSync } from 'node:child_process'
+import { execSync, spawnSync } from 'node:child_process'
+import { createServer } from 'node:net'
 
 const PUERTOS = [8181, 9099, 4400, 4500, 8998, 8999] // 8998-8999: Lambda y Culqi falsos
 
+const LSOF = ['/usr/sbin/lsof', '/usr/bin/lsof'].find(f => { try { execSync(`test -x ${f}`); return true } catch { return false } }) ?? 'lsof'
+
 function pidsEscuchando() {
-  const args = PUERTOS.map(p => `-iTCP:${p}`).join(' ')
-  try {
-    return [...new Set(execSync(`lsof -nP -t ${args} -sTCP:LISTEN`, { encoding: 'utf8' }).split('\n').map(Number).filter(Boolean))]
-      .filter(pid => pid !== process.pid)
-  } catch {
-    return [] // lsof sale con código 1 cuando no encuentra nada
-  }
+  const args = ['-nP', '-t', ...PUERTOS.map(p => `-iTCP:${p}`), '-sTCP:LISTEN']
+  // lsof sale con código 1 si algún puerto de la lista está libre, aunque encuentre otros: leer stdout igual
+  const r = spawnSync(LSOF, args, { encoding: 'utf8' })
+  return [...new Set((r.stdout || '').split('\n').map(Number).filter(Boolean))].filter(pid => pid !== process.pid)
 }
 
 const matar = (pids, senal) => pids.forEach(pid => { try { process.kill(pid, senal) } catch {} })
 const esperar = ms => new Promise(r => setTimeout(r, ms))
 
+// Comprueba de verdad que el puerto se puede abrir, como hace el emulador (lsof no ve todo).
+const libre = port => new Promise(r => {
+  const srv = createServer().once('error', () => r(false)).once('listening', () => srv.close(() => r(true)))
+  srv.listen(port, '0.0.0.0')
+})
+const ocupados = async () => (await Promise.all(PUERTOS.map(async p => (await libre(p)) ? null : p))).filter(Boolean)
+
 let pids = pidsEscuchando()
-if (pids.length === 0) process.exit(0)
-console.log(`Cerrando emuladores anteriores en ${PUERTOS.join(', ')} (PID ${pids.join(', ')})`)
-matar(pids, 'SIGTERM')
-for (let i = 0; i < 20 && pidsEscuchando().length; i++) await esperar(500)
-pids = pidsEscuchando()
-if (pids.length) { matar(pids, 'SIGKILL'); await esperar(1000) }
-if (pidsEscuchando().length) { console.error('No se pudieron liberar los puertos de los emuladores.'); process.exit(1) }
+if (pids.length) {
+  console.log(`Cerrando emuladores anteriores en ${PUERTOS.join(', ')} (PID ${pids.join(', ')})`)
+  matar(pids, 'SIGTERM')
+  for (let i = 0; i < 20 && pidsEscuchando().length; i++) await esperar(500)
+  pids = pidsEscuchando()
+  if (pids.length) { matar(pids, 'SIGKILL'); await esperar(1000) }
+}
+const siguen = await ocupados()
+if (siguen.length) {
+  console.error(`❌ Siguen ocupados los puertos ${siguen.join(', ')} y no pude cerrar lo que los usa.`)
+  console.error(`   Mira quién es con: lsof -nP ${siguen.map(p => `-iTCP:${p}`).join(' ')} -sTCP:LISTEN`)
+  process.exit(1)
+}
