@@ -718,6 +718,15 @@
                          get(/databases/$(database)/documents/one_pedidos/$(resource.data.pedidoId)).data.get('escrowStatus', '') == 'RELEASED';
       }
 
+      // Acceso de prueba a /padmin mientras producción muestra "Próximamente".
+      // El ID del documento es el correo en minúsculas; se crea desde la consola.
+      // Cada cuenta solo puede leer su propio documento y nadie escribe desde la app.
+      match /padmin_testers/{email} {
+        allow get: if request.auth != null && request.auth.token.email_verified == true &&
+                      request.auth.token.email.lower() == email;
+        allow list, write: if false;
+      }
+
       match /{document=**} {
         allow read, write: if false;
       }

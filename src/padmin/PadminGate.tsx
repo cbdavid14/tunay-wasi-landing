@@ -1,16 +1,20 @@
 // Acceso de prueba a la plataforma mientras producción muestra "Próximamente".
 //
 // Solo se usa cuando el build tiene VITE_COMING_SOON=true. Quien entra por /padmin
-// inicia sesión con Google y, si su cuenta tiene el permiso (custom claim)
-// `tester: true` en Firebase Auth, ve la plataforma completa (AppONE).
-// El permiso se da o se quita con scripts/set-tester-claim.mjs.
+// inicia sesión con Google y ve la plataforma completa (AppONE) si su cuenta tiene
+// acceso de prueba. Hay dos formas de darlo:
+//  - Desde la consola de Firebase: en Firestore, colección `padmin_testers`, un
+//    documento cuyo ID es el correo en minúsculas (para quitarlo, borra el documento
+//    o pon el campo `activo` en false).
+//  - Con scripts/set-tester-claim.mjs (custom claim `tester: true`).
 //
 // Ojo: esto solo oculta la plataforma al público. Lo que protege los datos son
 // las reglas de Firestore, que tienen que estar desplegadas antes de probar.
 import { useEffect, useState, type CSSProperties, type ReactNode } from 'react';
 import { Helmet } from 'react-helmet-async';
 import { onAuthStateChanged, signInWithPopup, signOut, GoogleAuthProvider, type User } from 'firebase/auth';
-import { auth } from '@/shared/firebase';
+import { doc, getDoc } from 'firebase/firestore';
+import { auth, db } from '@/shared/firebase';
 
 export const PADMIN_SESSION_KEY = 'tw_padmin';
 
@@ -23,7 +27,15 @@ type Estado =
 async function tienePermisoTester(user: User): Promise<boolean> {
   // true = fuerza refrescar el token para leer un claim recién asignado
   const token = await user.getIdTokenResult(true);
-  return token.claims.tester === true;
+  if (token.claims.tester === true) return true;
+  const email = user.email?.toLowerCase();
+  if (!email || !user.emailVerified) return false;
+  try {
+    const snap = await getDoc(doc(db, 'padmin_testers', email));
+    return snap.exists() && snap.data()?.activo !== false;
+  } catch {
+    return false; // sin documento o sin permiso de lectura
+  }
 }
 
 function marcarSesion(valor: boolean) {
