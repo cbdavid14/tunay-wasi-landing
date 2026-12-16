@@ -102,7 +102,8 @@
         // get: dueño, admin, o perfil seller sin datos KYC (catálogo público)
         allow get: if esDueno() || esAdminVerificado() ||
                       (resource.data.rol == 'seller' &&
-                       !resource.data.keys().hasAny(['fotoDniUrl', 'fotoSelfieUrl']));
+                       !resource.data.keys().hasAny(['fotoDniUrl', 'fotoSelfieUrl']) &&
+                       !resource.data.get('caficultor', {}).keys().hasAny(['habilitacionTostado']));
         // SEC-01: solo el admin puede listar toda la colección. Nunca allow list sin restricción
         // porque expone PII (DNI, fotos KYC, tokens FCM) de todos los usuarios.
         allow list: if esAdminVerificado();
@@ -129,6 +130,39 @@
                  getAfter(revision).data.uid == uid &&
                  getAfter(revision).data.resultado == (nuevo.estadoKyc == 'ACTIVO' ? 'APROBADO' : 'RECHAZADO');
         }
+        // TRIB-01: habilitación de tostado/molido. El dueño solo puede enviarla (PENDING_REVIEW) con sus
+        // propios datos y el certificado en su ruta privada; nunca aprobarse ni tocarla después.
+        function tostadoDelDueno() {
+          let antesCaf = resource == null ? {} : resource.data.get('caficultor', {});
+          let nuevoCaf = request.resource.data.get('caficultor', {});
+          let antesSt = antesCaf.get('tostadoValidationStatus', null);
+          let nuevoSt = nuevoCaf.get('tostadoValidationStatus', null);
+          let hab = nuevoCaf.get('habilitacionTostado', {});
+          return (nuevoSt == antesSt &&
+                  nuevoCaf.get('habilitacionTostado', null) == antesCaf.get('habilitacionTostado', null)) ||
+                 (nuevoSt == 'PENDING_REVIEW' && antesSt != 'PENDING_REVIEW' &&
+                  hab.keys().hasAll(['ruc', 'razonSocial', 'registroSanitarioDigesa', 'certificadoPath', 'enviadoAt']) &&
+                  hab.keys().hasOnly(['ruc', 'razonSocial', 'registroSanitarioDigesa', 'certificadoPath',
+                                      'certificadoTipo', 'sunatEstado', 'sunatCondicion', 'enviadoAt']) &&
+                  hab.ruc is string && hab.ruc.matches('^(10|20)[0-9]{9}$') &&
+                  hab.razonSocial is string && hab.razonSocial.size() >= 3 && hab.razonSocial.size() <= 200 &&
+                  hab.registroSanitarioDigesa is string && hab.registroSanitarioDigesa.size() >= 5 &&
+                  hab.registroSanitarioDigesa.size() <= 40 &&
+                  hab.certificadoPath is string && hab.certificadoPath.matches('privado/digesa/' + uid + '/[^/]+') &&
+                  hab.enviadoAt == request.time);
+        }
+        // TRIB-01: el admin aprueba o rechaza una solicitud en revisión (o retira una aprobación).
+        function decisionTostadoDelAdmin() {
+          let antesCaf = resource.data.get('caficultor', {});
+          let nuevoCaf = request.resource.data.get('caficultor', {});
+          let antesSt = antesCaf.get('tostadoValidationStatus', null);
+          let nuevoSt = nuevoCaf.get('tostadoValidationStatus', null);
+          return esAdminVerificado() &&
+                 request.resource.data.diff(resource.data).affectedKeys().hasOnly(['caficultor', 'updatedAt']) &&
+                 nuevoCaf.diff(antesCaf).affectedKeys().hasOnly(['tostadoValidationStatus', 'habilitacionTostado']) &&
+                 nuevoSt in ['APPROVED', 'REJECTED'] &&
+                 (antesSt == 'PENDING_REVIEW' || (antesSt == 'APPROVED' && nuevoSt == 'REJECTED'));
+        }
         // KYC-P09: allow create verifica campos anidados de empresa con .get(...).keys().hasAny()
         // en lugar de notación de punto que no funciona en keys() de primer nivel.
         allow create: if esDueno() &&
@@ -140,8 +174,9 @@
                          (!request.resource.data.get('empresa', {}).keys().hasAny(['estadoAprobacion']) ||
                           request.resource.data.get('empresa', {}).get('estadoAprobacion', null) == 'PENDING_APPROVAL') &&
                          (request.resource.data.get('rol', '') != 'admin' || esAdminVerificado()) &&
-                         kycDelDueno();
-        allow update: if (esDueno() && camposEscrituraSeguros() && kycDelDueno()) || decisionKycDelAdmin();
+                         kycDelDueno() && tostadoDelDueno();
+        allow update: if (esDueno() && camposEscrituraSeguros() && kycDelDueno() && tostadoDelDueno()) ||
+                         decisionKycDelAdmin() || decisionTostadoDelAdmin();
         allow delete: if false;
       }
 
@@ -177,11 +212,27 @@
                  nuevo <= resource.data.get('kgDisponibles', 0) &&
                  request.resource.data.get('updatedAt', null) == request.time;
         }
+        // TRIB-01: un lote de tostado o molido puede guardarse como borrador, pero solo sale de borrador
+        // (o de rechazado) si el dueño tiene la habilitación de tostado APPROVED.
+        function tostadoPermitido() {
+          let nuevo = request.resource.data;
+          let procesado = nuevo.get('tipoCafe', '') in ['tostado', 'tostado_grano', 'tostado_molido', 'molido'] ||
+                          nuevo.get('tipo', '') in ['TYPE_B', 'TYPE_C'];
+          // La web escribe 'borrador'/'rechazado'; la app Android escribe 'draft'/'rejected'.
+          let sale = !(nuevo.get('status', 'borrador') in ['borrador', 'draft']) &&
+                     (resource == null ||
+                      resource.data.get('status', 'borrador') in ['borrador', 'draft', 'rechazado', 'rejected'] ||
+                      resource.data.get('tipoCafe', '') != nuevo.get('tipoCafe', ''));
+          return !procesado || !sale ||
+                 get(/databases/$(database)/documents/one_usuarios/$(request.auth.uid))
+                   .data.get('caficultor', {}).get('tostadoValidationStatus', null) == 'APPROVED';
+        }
         allow read: if true;  // catálogo público
         allow create: if request.auth != null &&
-                         request.resource.data.caficultorId == request.auth.uid;
+                         request.resource.data.caficultorId == request.auth.uid &&
+                         tostadoPermitido();
         allow update: if request.auth != null &&
-                         (resource.data.caficultorId == request.auth.uid || reservaDeStock());
+                         ((resource.data.caficultorId == request.auth.uid && tostadoPermitido()) || reservaDeStock());
         allow delete: if request.auth != null &&
                          resource.data.caficultorId == request.auth.uid;
       }

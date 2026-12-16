@@ -6,6 +6,7 @@ import { storage, db } from '@/shared/firebase'
 import { ref as storageRef, uploadBytes, getDownloadURL } from 'firebase/storage'
 import { doc, updateDoc, serverTimestamp } from 'firebase/firestore'
 import { NavIcon } from '@/shared/NavIcon'
+import { HabilitarTostadoDrawer, ctaHabilitarTostado } from './_shared/HabilitarTostadoDrawer'
 
 // ─── Estilos comunes para formularios del drawer ──────────────────────────────
 const dFi: React.CSSProperties = {
@@ -292,6 +293,56 @@ const DrawerEnvios: React.FC<{ onDone: () => void }> = ({ onDone }) => {
   )
 }
 
+// ─── 5.º paso opcional: vender café tostado o molido (TRIB-01) ───────────────
+const PasoTostado: React.FC = () => {
+  const { perfilFiscal } = useCaficultorContext()
+  const [abierto, setAbierto] = useState(false)
+  const status = perfilFiscal?.tostadoValidationStatus ?? null
+  const aprobado = status === 'APPROVED'
+  const enRevision = status === 'PENDING_REVIEW'
+  return (
+    <>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 10, margin: '18px 0 10px' }}>
+        <div style={{ flex: 1, borderTop: '1px dashed var(--tw-border)' }} />
+        <span style={{ fontSize: 9, fontWeight: 700, color: 'var(--tw-text-muted)', textTransform: 'uppercase', letterSpacing: '.06em' }}>Opcional</span>
+        <div style={{ flex: 1, borderTop: '1px dashed var(--tw-border)' }} />
+      </div>
+      <div
+        onClick={() => setAbierto(true)}
+        style={{
+          display: 'flex', alignItems: 'center', gap: 14, padding: '14px 16px', borderRadius: 12, marginBottom: 10,
+          background: aprobado ? 'rgba(143,175,138,.08)' : 'var(--tw-card)',
+          border: `1px dashed ${aprobado ? 'var(--tw-sage)' : 'var(--tw-border)'}`, cursor: 'pointer',
+        }}
+      >
+        <div style={{ width: 32, height: 32, borderRadius: '50%', flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 14, background: 'var(--tw-border)' }}>🏷</div>
+        <div style={{ flex: 1 }}>
+          <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--tw-text)' }}>
+            Vender café tostado o molido <span style={{ fontWeight: 500, color: 'var(--tw-text-muted)', fontSize: 11 }}>(Opcional — solo si vendes procesado)</span>
+          </div>
+          <div style={{ fontSize: 11, color: 'var(--tw-text-muted)' }}>
+            Registra tu RUC propio (10 o 20) y Registro Sanitario DIGESA. (Para café verde basta con tu DNI).
+          </div>
+          {status === 'REJECTED' && perfilFiscal?.habilitacionTostado?.motivoRechazo && (
+            <div style={{ fontSize: 11, color: '#c95a4b', marginTop: 4 }}>Por corregir: {perfilFiscal.habilitacionTostado.motivoRechazo}</div>
+          )}
+        </div>
+        <button
+          onClick={e => { e.stopPropagation(); setAbierto(true) }}
+          style={{
+            padding: '8px 14px', borderRadius: 8, fontSize: 11, fontWeight: 700, cursor: 'pointer',
+            fontFamily: 'Montserrat, sans-serif', whiteSpace: 'nowrap',
+            border: aprobado || enRevision ? '1px solid var(--tw-border)' : 'none',
+            background: aprobado || enRevision ? 'transparent' : 'var(--tw-terra)',
+            color: aprobado ? 'var(--tw-sage)' : enRevision ? '#c9a060' : '#fff',
+          }}
+        >{ctaHabilitarTostado(status)}</button>
+      </div>
+      <HabilitarTostadoDrawer open={abierto} onClose={() => setAbierto(false)} />
+    </>
+  )
+}
+
 // ─── Vista onboarding (PENDING_REVIEW) ───────────────────────────────────────
 const InicioRevision: React.FC = () => {
   const { caficultor, caficultorId } = useCaficultorContext()
@@ -368,6 +419,7 @@ const InicioRevision: React.FC = () => {
       {chkItem('🪪', 'Validar mi identidad', 'Foto de DNI (anverso + reverso) y selfie con DNI', () => openDrawer(<DrawerIdentidad onDone={closeDrawer} caficultorId={caficultorId} />, '🪪 Validar identidad', 'Paso 2 de 3'), 'Subir fotos →', true)}
       {chkItem('🌾', 'Datos de mi finca', 'Nombre, región, altitud y variedades · Obligatorio para publicar', () => openDrawer(<DrawerFinca onDone={closeDrawer} />, '🌾 Datos de mi finca'), 'Registrar →', true)}
       {chkItem('🚚', 'Configurar envíos', 'Agencia(s) de salida, cobertura y tarifas · Obligatorio para despachar', () => openDrawer(<DrawerEnvios onDone={closeDrawer} />, '🚚 Configurar envíos', 'Origen · Agencias · Modalidades'), 'Configurar →', false)}
+      <PasoTostado />
 
       {/* Mientras esperas */}
       <div style={{ fontSize: 10, fontWeight: 700, color: 'var(--tw-text-muted)', textTransform: 'uppercase', letterSpacing: '.06em', marginBottom: 12, marginTop: 24 }}>
@@ -399,7 +451,7 @@ const InicioRevision: React.FC = () => {
 
 // ─── Vista inicio ACTIVO — resumen del portal ─────────────────────────────────
 const InicioActivo: React.FC = () => {
-  const { caficultor, productos, pedidos } = useCaficultorContext()
+  const { caficultor, productos, pedidos, perfilFiscal } = useCaficultorContext()
   const pedidosActivos = pedidos.filter(p => p.logisticaStatus === 'preparando' || p.logisticaStatus === 'en_agencia')
   const nombre = caficultor?.nombre?.split(' ')[0] ?? 'Caficultor'
 
@@ -433,6 +485,10 @@ const InicioActivo: React.FC = () => {
           <div style={{ fontSize: 11, color: 'var(--tw-text-muted)' }}>Total ventas</div>
         </a>
       </div>
+
+      {perfilFiscal?.tostadoValidationStatus !== 'APPROVED' && (
+        <div style={{ marginBottom: 24 }}><PasoTostado /></div>
+      )}
 
       {/* Widget precio */}
       <div style={{ maxWidth: 300 }}>

@@ -34,6 +34,29 @@ export type NivelTuesteONE = 'claro' | 'medio' | 'oscuro'
 // tipoCafe — campo Firestore para distinguir café verde (sin tostar) de tostado/molido
 export type TipoCafeONE = 'verde' | 'verde_grano' | 'cafe_verde' | 'tostado' | 'tostado_grano' | 'tostado_molido' | 'molido'
 
+/** TRIB-01: tipos que exigen RUC propio (10 o 20) y Registro Sanitario DIGESA aprobados (TYPE_B / TYPE_C). */
+export const TIPOS_CAFE_PROCESADO: readonly TipoCafeONE[] = ['tostado', 'tostado_grano', 'tostado_molido', 'molido']
+export function esCafeProcesado(tipo?: TipoCafeONE | null): boolean {
+  return !!tipo && TIPOS_CAFE_PROCESADO.includes(tipo)
+}
+
+export type TostadoValidationStatus = 'PENDING_REVIEW' | 'APPROVED' | 'REJECTED'
+
+/** Datos que el caficultor envía una sola vez para vender café tostado o molido (TRIB-01). */
+export interface HabilitacionTostado {
+  ruc: string                       // RUC 10 (persona con negocio) o RUC 20
+  razonSocial: string               // nombre o razón social según SUNAT
+  registroSanitarioDigesa: string   // código del Registro Sanitario DIGESA
+  certificadoPath: string           // ruta privada en Firebase Storage (privado/digesa/{uid}/...)
+  certificadoTipo?: string          // image/jpeg | application/pdf
+  sunatEstado?: string              // ACTIVO, si se pudo consultar al enviar
+  sunatCondicion?: string           // HABIDO, si se pudo consultar al enviar
+  enviadoAt?: unknown
+  motivoRechazo?: string            // solo cuando el admin la rechaza
+  revisadoPor?: string
+  revisadoAt?: unknown
+}
+
 // Costos privados del caficultor — no se exponen al comprador
 export interface CostosProductoONE {
   precioVerdeKgCents: number      // Lo que paga al productor por kg verde
@@ -358,6 +381,10 @@ export interface UsuarioONE {
     tipoRegistroCaficultor?: TipoRegistroCaficultor
     ruc?: string                                   // solo RUC_PROPIO — reservado (RUC_)
     rucCooperativa?: string                        // solo COOPERATIVA — RUC 20 compartido, NO reservado (REG-03)
+    // TRIB-01: habilitación progresiva para vender café tostado (TYPE_B) o molido (TYPE_C).
+    // El dueño solo puede dejarla en PENDING_REVIEW; APPROVED/REJECTED los pone el admin.
+    tostadoValidationStatus?: TostadoValidationStatus
+    habilitacionTostado?: HabilitacionTostado
   }
 
   createdAt: string

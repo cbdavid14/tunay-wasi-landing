@@ -1,9 +1,10 @@
 // Admin → KYC Sellers: historial por fecha de lo que aprobó o rechazó el job (y los admins),
 // con los criterios de cada revisión y la decisión manual con mensaje de auditoría.
 import React, { useCallback, useEffect, useState } from 'react'
-import { auth, db } from '@/shared/firebase'
+import { auth, db, storage } from '@/shared/firebase'
 import { cargarKyc, resolverKyc, requiereMensaje, MENSAJE_MINIMO, NOMBRE_PASO, TEXTO_MOTIVO, type EstadoPaso, type ResultadoKyc, type RevisionKyc } from '../kyc'
 import type { UsuarioONE } from '../types'
+import { decidirHabilitacionTostado, urlCertificado } from '../habilitacionTostado'
 
 type Filtro = 'TODOS' | ResultadoKyc
 const FILTROS: { id: Filtro; label: string }[] = [
@@ -63,6 +64,61 @@ const Decision: React.FC<{
   )
 }
 
+// TRIB-01: habilitación para vender café tostado o molido (RUC propio + Registro Sanitario DIGESA)
+const HabilitacionTostado: React.FC<{
+  caficultor: UsuarioONE
+  onToast: (t: string, tipo?: 'ok' | 'error' | 'info') => void
+  onHecho: () => void
+}> = ({ caficultor, onToast, onHecho }) => {
+  const h = caficultor.caficultor?.habilitacionTostado
+  const [motivo, setMotivo] = useState('')
+  const [ocupado, setOcupado] = useState(false)
+  if (!h) return null
+
+  async function verCertificado() {
+    try { window.open(await urlCertificado(storage, h!.certificadoPath), '_blank', 'noopener,noreferrer') }
+    catch (e) { console.error(e); onToast('No se pudo abrir el certificado', 'error') }
+  }
+  async function decidir(resultado: 'APPROVED' | 'REJECTED') {
+    const admin = auth.currentUser
+    if (!admin?.email) { onToast('Inicia sesión como admin', 'error'); return }
+    setOcupado(true)
+    try {
+      await decidirHabilitacionTostado(db, { uid: caficultor.uid, habilitacion: h!, resultado, motivo, adminEmail: admin.email })
+      onToast(resultado === 'APPROVED' ? 'Venta de tostado habilitada' : 'Rechazo registrado', resultado === 'APPROVED' ? 'ok' : 'info')
+      onHecho()
+    } catch (e) {
+      console.error(e)
+      onToast(e instanceof Error ? e.message : 'No se pudo guardar la decisión', 'error')
+    } finally {
+      setOcupado(false)
+    }
+  }
+  const rucDni = h.ruc.startsWith('10') && caficultor.caficultor?.dni && h.ruc.slice(2, 10) !== caficultor.caficultor.dni
+  return (
+    <article style={caja} data-uid={caficultor.uid}>
+      <p style={{ margin: 0, fontWeight: 700, color: 'var(--tw-text)', fontSize: 14 }}>{caficultor.nombre}</p>
+      <p style={tenue}>
+        RUC: {h.ruc} · {h.razonSocial} · DIGESA: {h.registroSanitarioDigesa}
+        {h.sunatEstado ? ` · SUNAT: ${h.sunatEstado}${h.sunatCondicion ? ` / ${h.sunatCondicion}` : ''}` : ' · SUNAT sin consultar (verificar en el padrón)'}
+      </p>
+      {rucDni && <p style={{ ...tenue, color: '#ef4444' }}>El RUC 10 no coincide con el DNI registrado ({caficultor.caficultor?.dni}).</p>}
+      <button onClick={verCertificado} style={{ marginTop: 8, background: 'none', border: '1px solid var(--tw-border)', borderRadius: 8, padding: '5px 10px', fontSize: 11, color: 'var(--tw-text)', cursor: 'pointer' }}>
+        Ver certificado DIGESA
+      </button>
+      <label style={{ display: 'block', fontSize: 11, color: 'var(--tw-text-muted)', margin: '10px 0 4px' }}>Motivo (obligatorio para rechazar; el caficultor lo verá)</label>
+      <textarea aria-label={`Motivo para ${caficultor.nombre}`} value={motivo} onChange={e => setMotivo(e.target.value)} rows={2}
+        style={{ width: '100%', boxSizing: 'border-box', borderRadius: 8, border: '1px solid var(--tw-border)', background: 'var(--tw-bg)', color: 'var(--tw-text)', padding: 8, fontSize: 12, fontFamily: 'inherit', marginBottom: 8 }} />
+      <div style={{ display: 'flex', gap: 8 }}>
+        <button disabled={ocupado} onClick={() => decidir('APPROVED')}
+          style={{ padding: '7px 16px', borderRadius: 8, border: 'none', background: COLOR.APROBADO, color: '#fff', fontSize: 12, fontWeight: 700, cursor: 'pointer', opacity: ocupado ? .5 : 1 }}>Habilitar tostado</button>
+        <button disabled={ocupado || motivo.trim().length < 10} onClick={() => decidir('REJECTED')}
+          style={{ padding: '7px 16px', borderRadius: 8, border: `1px solid ${COLOR.RECHAZADO}`, background: 'none', color: COLOR.RECHAZADO, fontSize: 12, fontWeight: 700, cursor: 'pointer', opacity: ocupado || motivo.trim().length < 10 ? .5 : 1 }}>Rechazar</button>
+      </div>
+    </article>
+  )
+}
+
 export const AdminKycCaficultores: React.FC<{ onToast: (t: string, tipo?: 'ok' | 'error' | 'info') => void }> = ({ onToast }) => {
   const [revisiones, setRevisiones] = useState<RevisionKyc[]>([])
   const [caficultores, setCaficultores] = useState<UsuarioONE[]>([])
@@ -106,6 +162,7 @@ export const AdminKycCaficultores: React.FC<{ onToast: (t: string, tipo?: 'ok' |
   const porUid = new Map(caficultores.map(c => [c.uid, c]))
   const ultima = new Map<string, RevisionKyc>()
   for (const r of revisiones) if (!ultima.has(r.uid)) ultima.set(r.uid, r)   // vienen de la más nueva a la más antigua
+  const tostadoPendientes = caficultores.filter(c => c.caficultor?.tostadoValidationStatus === 'PENDING_REVIEW')
   const sinRevision = caficultores.filter(c => c.estadoKyc === 'PENDING_REVIEW' && !ultima.has(c.uid))
   const visibles = revisiones.filter(r => (filtro === 'TODOS' || r.resultado === filtro) && (!fecha || dia(r) === fecha))
   const dias = [...new Set(visibles.map(dia))]
@@ -148,6 +205,13 @@ export const AdminKycCaficultores: React.FC<{ onToast: (t: string, tipo?: 'ok' |
       </div>
 
       {loading && <p style={{ color: 'var(--tw-text-muted)', fontSize: 13 }}>Cargando...</p>}
+
+      {!loading && tostadoPendientes.length > 0 && (
+        <section>
+          <h3 style={{ fontSize: 13, color: 'var(--tw-text)' }}>🏷 Venta de café tostado y molido por revisar ({tostadoPendientes.length})</h3>
+          {tostadoPendientes.map(c => <HabilitacionTostado key={c.uid} caficultor={c} onToast={onToast} onHecho={cargar} />)}
+        </section>
+      )}
 
       {!loading && !fecha && (filtro === 'TODOS' || filtro === 'PENDIENTE') && sinRevision.length > 0 && (
         <section>

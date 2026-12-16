@@ -3,7 +3,8 @@ import { CafLayout, useCaficultorContext } from './_shared/CafLayout'
 import { navigate } from '@/router'
 import { db } from '@/shared/firebase'
 import { collection, addDoc, serverTimestamp } from 'firebase/firestore'
-import type { ProcesoONE, StatusProductoONE, TipoCafeONE } from '../../types'
+import { esCafeProcesado, type ProcesoONE, type StatusProductoONE, type TipoCafeONE } from '../../types'
+import { HabilitarTostadoDrawer } from './_shared/HabilitarTostadoDrawer'
 
 // ─── Constantes ───────────────────────────────────────────────────────────────
 
@@ -89,14 +90,18 @@ function Toggle({ on, onToggle }: { on: boolean; onToggle: () => void }) {
 // ─── Formulario interior ──────────────────────────────────────────────────────
 
 const AgregarLoteForm: React.FC = () => {
-  const { caficultor, caficultorId, estadoKyc, loading: _loading, toast } = useCaficultorContext()
+  const { caficultor, caficultorId, estadoKyc, perfilFiscal, loading: _loading, toast } = useCaficultorContext()
   const enRevision = estadoKyc !== 'ACTIVO'
 
-  // TRIB-01: SOLO_DNI solo puede publicar café verde (persona natural sin RUC no emite comprobante para tostado)
-  const esSoloDni = (caficultor as any)?.tipoRegistroCaficultor === 'SOLO_DNI'
-
   // Campos principales
-  const [tipoCafe, setTipoCafe] = useState<TipoCafeONE>(esSoloDni ? 'cafe_verde' : 'tostado_grano')
+  const [tipoCafe, setTipoCafe] = useState<TipoCafeONE>('cafe_verde')
+
+  // TRIB-01: tostado (TYPE_B) y molido (TYPE_C) exigen RUC propio + Registro Sanitario DIGESA aprobados.
+  // Sin aprobación el lote se guarda como borrador; solo se bloquea publicarlo.
+  const [habilitarAbierto, setHabilitarAbierto] = useState(false)
+  const statusTostado = perfilFiscal?.tostadoValidationStatus ?? null
+  const bloqueoTostado = esCafeProcesado(tipoCafe) && statusTostado !== 'APPROVED'
+  const soloBorrador = enRevision || bloqueoTostado
   const [nombre, setNombre] = useState('')
   const [variedad, setVariedad] = useState('Bourbon')
   const [proceso, setProceso] = useState<ProcesoONE>('lavado')
@@ -201,7 +206,7 @@ const AgregarLoteForm: React.FC = () => {
 
   async function guardar(publicar: boolean) {
     if (!nombre.trim()) { toast('Escribe un nombre para el lote', 'error'); return }
-    if (fotos.length < 2 && publicar && !enRevision) { toast('Sube al menos 2 fotos', 'error'); return }
+    if (fotos.length < 2 && publicar && !soloBorrador) { toast('Sube al menos 2 fotos', 'error'); return }
 
     setGuardando(true)
     try {
@@ -223,8 +228,8 @@ const AgregarLoteForm: React.FC = () => {
       setSubiendo(0)
 
       const precioBaseKgCents = Math.round(precioKgNum * 100)
-      // El estado lo determina el flujo (KYC + fotos), no el caficultor
-      const statusFinal: StatusProductoONE = enRevision ? 'borrador' : (publicar ? 'en_revision' : 'borrador')
+      // El estado lo determina el flujo (KYC + fotos + TRIB-01), no el caficultor
+      const statusFinal: StatusProductoONE = soloBorrador ? 'borrador' : (publicar ? 'en_revision' : 'borrador')
 
       const docData: Record<string, unknown> = {
         caficultorId,
@@ -412,7 +417,6 @@ const AgregarLoteForm: React.FC = () => {
             <div style={fl}>Tipo de café</div>
             <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
               {(['cafe_verde', 'tostado_grano', 'tostado_molido'] as TipoCafeONE[])
-                .filter(t => !esSoloDni || t === 'cafe_verde')
                 .map(t => (
                 <Chip
                   key={t}
@@ -423,11 +427,32 @@ const AgregarLoteForm: React.FC = () => {
                 />
               ))}
             </div>
-            {esSoloDni && (
-              <div style={{ fontSize: 10, color: 'var(--tw-text-muted)', marginTop: 6 }}>
-                Con registro Solo DNI solo puedes publicar café verde. Para publicar tostado, registra tu RUC.
+            {bloqueoTostado && (
+              <div role="status" style={{
+                marginTop: 10, padding: '10px 12px', borderRadius: 9, fontSize: 11, lineHeight: 1.5,
+                background: statusTostado === 'PENDING_REVIEW' ? 'rgba(232,184,75,.08)' : 'rgba(201,110,75,.06)',
+                border: `1px solid ${statusTostado === 'PENDING_REVIEW' ? 'rgba(232,184,75,.35)' : 'rgba(201,110,75,.3)'}`,
+                color: 'var(--tw-text)',
+              }}>
+                {statusTostado === 'PENDING_REVIEW' ? (
+                  <>⏳ Tu RUC y Registro Sanitario están en revisión. Puedes guardar este lote como borrador; lo podrás publicar cuando estén aprobados.</>
+                ) : (
+                  <>
+                    <div style={{ marginBottom: 8 }}>
+                      🏷 Para vender café tostado o molido necesitas tu <strong>RUC propio (10 o 20)</strong> y tu <strong>Registro Sanitario DIGESA</strong>. Mientras tanto, este lote se guarda como borrador.
+                      {statusTostado === 'REJECTED' && perfilFiscal?.habilitacionTostado?.motivoRechazo && (
+                        <span style={{ display: 'block', color: '#c95a4b', marginTop: 4 }}>Por corregir: {perfilFiscal.habilitacionTostado.motivoRechazo}</span>
+                      )}
+                    </div>
+                    <button type="button" onClick={() => setHabilitarAbierto(true)}
+                      style={{ padding: '7px 12px', borderRadius: 8, border: 'none', background: 'var(--tw-terra)', color: '#fff', fontSize: 11, fontWeight: 700, cursor: 'pointer', fontFamily: 'Montserrat, sans-serif' }}>
+                      Completar RUC y Registro Sanitario →
+                    </button>
+                  </>
+                )}
               </div>
             )}
+            <HabilitarTostadoDrawer open={habilitarAbierto} onClose={() => setHabilitarAbierto(false)} />
           </div>
 
           {/* ¿Cómo vendes este lote? — solo tostados */}
@@ -812,16 +837,18 @@ const AgregarLoteForm: React.FC = () => {
               display: 'inline-flex', alignItems: 'center', gap: 6,
               padding: '5px 12px', borderRadius: 20, fontSize: 11, fontWeight: 700,
               border: '1px solid',
-              ...(enRevision
+              ...(soloBorrador
                 ? { background: 'rgba(201,110,75,.08)', borderColor: 'rgba(201,110,75,.35)', color: 'var(--tw-terra)' }
                 : { background: 'rgba(143,175,138,.12)', borderColor: 'var(--tw-sage)', color: 'var(--tw-sage)' }),
               marginBottom: 8,
             }}>
-              {enRevision ? '📋 Borrador' : '🔍 En revisión tras publicar'}
+              {soloBorrador ? '📋 Borrador' : '🔍 En revisión tras publicar'}
             </div>
             <div style={{ fontSize: 10, color: 'var(--tw-text-muted)', lineHeight: 1.5 }}>
               {enRevision
                 ? 'Tu cuenta está en revisión. El lote se guardará como borrador hasta que se apruebe tu identidad.'
+                : bloqueoTostado
+                ? 'El lote se guardará como borrador hasta que aprobemos tu RUC y Registro Sanitario DIGESA.'
                 : 'Al publicar, el equipo TunayWasi revisará el lote antes de que sea visible en el catálogo (1–2 días hábiles).'}
             </div>
           </div>
@@ -898,7 +925,7 @@ const AgregarLoteForm: React.FC = () => {
           </div>
 
           {/* Botón publicar / guardar */}
-          {enRevision ? (
+          {soloBorrador ? (
             <div>
               <div style={{
                 display: 'flex', alignItems: 'flex-start', gap: 8, padding: '10px 13px',
@@ -906,7 +933,9 @@ const AgregarLoteForm: React.FC = () => {
               }}>
                 <span style={{ fontSize: 16, flexShrink: 0 }}>⚠️</span>
                 <div style={{ fontSize: 11, color: '#ca8a04', lineHeight: 1.5 }}>
-                  Tu cuenta aún está en revisión. Puedes guardar tu lote como borrador y se publicará apenas validemos tu identidad.
+                  {enRevision
+                    ? 'Tu cuenta aún está en revisión. Puedes guardar tu lote como borrador y se publicará apenas validemos tu identidad.'
+                    : 'Puedes guardar este lote como borrador. Podrás enviarlo a revisión cuando aprobemos tu RUC y Registro Sanitario DIGESA.'}
                 </div>
               </div>
               <button
@@ -923,7 +952,7 @@ const AgregarLoteForm: React.FC = () => {
               >
                 {guardando ? (subiendo > 0 ? `Subiendo foto ${subiendo}/${fotosCount}...` : 'Guardando...') : '💾 Guardar lote en borrador'}
               </button>
-              <div style={{ fontSize: 10, color: 'var(--tw-text-muted)', textAlign: 'center' }}>Se publicará automáticamente al aprobar tu cuenta</div>
+              <div style={{ fontSize: 10, color: 'var(--tw-text-muted)', textAlign: 'center' }}>{enRevision ? 'Se publicará automáticamente al aprobar tu cuenta' : 'Lo encontrarás en Mis lotes como borrador'}</div>
             </div>
           ) : (
             <div>

@@ -1,0 +1,38 @@
+rules_version = '2';
+// Firebase Storage — reglas versionadas en el repo.
+// OJO antes de enlazarlo en firebase.json ("storage": { "rules": "storage.rules" }): compara con las
+// reglas que hoy están en la consola de cada proyecto, porque al desplegar se reemplazan completas.
+service firebase.storage {
+  match /b/{bucket}/o {
+    function esAdminVerificado() {
+      return request.auth != null && request.auth.token.email_verified == true &&
+             (request.auth.token.email.matches('.*@tunaywasi\\.pe') ||
+              request.auth.token.email == 'tunaywasi@gmail.com');
+    }
+    function esDueno(uid) { return request.auth != null && request.auth.uid == uid; }
+
+    // KYC del caficultor (CafInicio → DrawerIdentidad): fotos de DNI y selfie.
+    match /kyc/{uid}/{archivo=**} {
+      allow read: if esDueno(uid) || esAdminVerificado();
+      allow create: if esDueno(uid) &&
+                       request.resource.size < 10 * 1024 * 1024 &&
+                       request.resource.contentType.matches('image/.*');
+      allow update, delete: if false;
+    }
+
+    // TRIB-01: certificado del Registro Sanitario DIGESA. Ruta privada: solo el dueño y el admin la leen;
+    // nadie la reemplaza ni la borra desde el cliente.
+    match /privado/digesa/{uid}/{archivo} {
+      allow read: if esDueno(uid) || esAdminVerificado();
+      allow create: if esDueno(uid) &&
+                       request.resource.size < 5 * 1024 * 1024 &&
+                       (request.resource.contentType.matches('image/.*') ||
+                        request.resource.contentType == 'application/pdf');
+      allow update, delete: if false;
+    }
+
+    match /{rutas=**} {
+      allow read, write: if false;
+    }
+  }
+}

@@ -16,6 +16,10 @@ import type {
 } from '../types'
 import type { Muestra } from '../types'
 
+/** Datos fiscales del caficultor (one_usuarios). Incluye la habilitación de tostado (TRIB-01). */
+export type PerfilFiscalCaficultor = Pick<NonNullable<UsuarioONE['caficultor']>,
+  'dni' | 'tipoRegistroCaficultor' | 'ruc' | 'rucCooperativa' | 'tostadoValidationStatus' | 'habilitacionTostado'>
+
 export interface ToastMsg { id: string; text: string; tipo: 'ok' | 'error' | 'info' }
 
 export interface CaficultorContextValue {
@@ -23,7 +27,8 @@ export interface CaficultorContextValue {
   setCaficultor: React.Dispatch<React.SetStateAction<CaficultorONE | null>>
   estadoKyc: 'PENDING_REVIEW' | 'ACTIVO' | 'RECHAZADO' | null
   setEstadoKyc: React.Dispatch<React.SetStateAction<'PENDING_REVIEW' | 'ACTIVO' | 'RECHAZADO' | null>>
-  perfilFiscal: Pick<NonNullable<UsuarioONE['caficultor']>, 'dni' | 'tipoRegistroCaficultor' | 'ruc' | 'rucCooperativa'> | null
+  perfilFiscal: PerfilFiscalCaficultor | null
+  setPerfilFiscal: React.Dispatch<React.SetStateAction<PerfilFiscalCaficultor | null>>
   pedidos: PedidoONE[]
   setPedidos: React.Dispatch<React.SetStateAction<PedidoONE[]>>
   productos: ProductoONE[]
@@ -43,7 +48,7 @@ export interface CaficultorContextValue {
 
 export function useCaficultor(caficultorId: string, isDemo = false, slim = false): CaficultorContextValue {
   const [caficultor, setCaficultor] = useState<CaficultorONE | null>(null)
-  const [perfilFiscal, setPerfilFiscal] = useState<Pick<NonNullable<UsuarioONE['caficultor']>, 'dni' | 'tipoRegistroCaficultor' | 'ruc' | 'rucCooperativa'> | null>(null)
+  const [perfilFiscal, setPerfilFiscal] = useState<PerfilFiscalCaficultor | null>(null)
   const [estadoKyc, setEstadoKyc] = useState<'PENDING_REVIEW' | 'ACTIVO' | 'RECHAZADO' | null>(null)
   const [pedidos, setPedidos] = useState<PedidoONE[]>([])
   const [productos, setProductos] = useState<ProductoONE[]>([])
@@ -79,6 +84,8 @@ export function useCaficultor(caficultorId: string, isDemo = false, slim = false
               tipoRegistroCaficultor: usuario.caficultor?.tipoRegistroCaficultor,
               ruc: usuario.caficultor?.ruc,
               rucCooperativa: usuario.caficultor?.rucCooperativa,
+              tostadoValidationStatus: usuario.caficultor?.tostadoValidationStatus,
+              habilitacionTostado: usuario.caficultor?.habilitacionTostado,
             })
           }
           return
@@ -110,6 +117,8 @@ export function useCaficultor(caficultorId: string, isDemo = false, slim = false
             tipoRegistroCaficultor: usuario.caficultor?.tipoRegistroCaficultor,
             ruc: usuario.caficultor?.ruc,
             rucCooperativa: usuario.caficultor?.rucCooperativa,
+            tostadoValidationStatus: usuario.caficultor?.tostadoValidationStatus,
+            habilitacionTostado: usuario.caficultor?.habilitacionTostado,
           })
         }
       } catch (e) {
@@ -132,7 +141,7 @@ export function useCaficultor(caficultorId: string, isDemo = false, slim = false
   return {
     caficultor, setCaficultor,
     estadoKyc, setEstadoKyc,
-    perfilFiscal,
+    perfilFiscal, setPerfilFiscal,
     pedidos, setPedidos,
     productos, setProductos,
     calificaciones,
