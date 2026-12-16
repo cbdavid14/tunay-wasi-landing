@@ -167,6 +167,24 @@
                  nuevoSt in ['APPROVED', 'REJECTED'] &&
                  (antesSt == 'PENDING_REVIEW' || (antesSt == 'APPROVED' && nuevoSt == 'REJECTED'));
         }
+        // B2B-08: el admin aprueba o rechaza la empresa desde el panel. Solo cambia la decisión y deja su
+        // revisión en one_b2b_revisiones en la misma operación (como el KYC). Rechazar exige un motivo.
+        function decisionB2bDelAdmin() {
+          let antes = resource.data.get('empresa', {});
+          let nuevo = request.resource.data.get('empresa', {});
+          let revision = /databases/$(database)/documents/one_b2b_revisiones/$(nuevo.get('revisionId', 'sin-revision'));
+          return esAdminVerificado() &&
+                 request.resource.data.diff(resource.data).affectedKeys().hasOnly(['empresa', 'updatedAt']) &&
+                 nuevo.diff(antes).affectedKeys().hasOnly(['estadoAprobacion', 'aprobadoPor', 'aprobadoAt', 'motivoRechazo', 'revisionId']) &&
+                 antes.get('estadoAprobacion', null) in ['PENDING_APPROVAL', 'REJECTED'] &&
+                 nuevo.get('estadoAprobacion', null) in ['APPROVED', 'REJECTED'] &&
+                 nuevo.get('aprobadoPor', null) == request.auth.uid &&
+                 (nuevo.estadoAprobacion == 'APPROVED' || nuevo.get('motivoRechazo', '').size() >= 10) &&
+                 nuevo.get('revisionId', null) != antes.get('revisionId', null) &&
+                 !exists(revision) &&
+                 getAfter(revision).data.uid == uid &&
+                 getAfter(revision).data.resultado == (nuevo.estadoAprobacion == 'APPROVED' ? 'APROBADO' : 'RECHAZADO');
+        }
         // KYC-P09: allow create verifica campos anidados de empresa con .get(...).keys().hasAny()
         // en lugar de notación de punto que no funciona en keys() de primer nivel.
         allow create: if esDueno() &&
@@ -180,7 +198,7 @@
                          (request.resource.data.get('rol', '') != 'admin' || esAdminVerificado()) &&
                          kycDelDueno() && tostadoDelDueno();
         allow update: if (esDueno() && camposEscrituraSeguros() && kycDelDueno() && tostadoDelDueno()) ||
-                         decisionKycDelAdmin() || decisionTostadoDelAdmin();
+                         decisionKycDelAdmin() || decisionTostadoDelAdmin() || decisionB2bDelAdmin();
         allow delete: if false;
       }
 
@@ -201,6 +219,22 @@
         allow update, delete: if false;
       }
 
+      // ── B2B: historial de revisiones de empresas (job nocturno y admin). Solo admins; nadie edita ni borra.
+      // El job escribe con la cuenta de servicio; desde el navegador solo el admin, con su decisión.
+      match /one_b2b_revisiones/{revisionId} {
+        allow read: if esAdminVerificado();
+        allow create: if esAdminVerificado() &&
+                         request.resource.data.origen == 'ADMIN' &&
+                         request.resource.data.adminUid == request.auth.uid &&
+                         request.resource.data.adminEmail == request.auth.token.email &&
+                         request.resource.data.fecha == request.time &&
+                         request.resource.data.resultado in ['APROBADO', 'RECHAZADO'] &&
+                         request.resource.data.mensaje is string &&
+                         (request.resource.data.resultado == 'APROBADO' || request.resource.data.mensaje.size() >= 10) &&
+                         getAfter(/databases/$(database)/documents/one_usuarios/$(request.resource.data.uid))
+                           .data.empresa.revisionId == revisionId;
+        allow update, delete: if false;
+      }
       // ── SEC-PRD/05: one_productos ─────────────────────────────────────────────
       // Solo el caficultor dueño puede crear/modificar sus productos.
       // No se pueden modificar precios sin ser el dueño — impide manipulación de precio en checkout.
