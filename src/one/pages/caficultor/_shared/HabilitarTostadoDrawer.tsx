@@ -45,7 +45,7 @@ const chip = (color: string): React.CSSProperties => ({
 
 /** Texto del botón del 5.º paso y del aviso en Nuevo lote, según el estado. */
 export function ctaHabilitarTostado(status?: TostadoValidationStatus | null): string {
-  if (status === 'APPROVED') return '✓ Habilitado'
+  if (status === 'APPROVED') return '✓ RUC Aprobado'
   if (status === 'PENDING_REVIEW') return '⏳ En revisión'
   if (status === 'REJECTED') return 'Corregir →'
   return 'Habilitar →'
@@ -179,13 +179,13 @@ export const HabilitarTostadoDrawer: React.FC<Props> = ({ open, onClose }) => {
                   : { background: 'rgba(232,184,75,.08)', border: '1px solid rgba(232,184,75,.35)', color: '#c9a060' }),
               }}>
                 {status === 'APPROVED'
-                  ? '✓ Ya puedes publicar café tostado y molido.'
+                  ? '✓ RUC aprobado · Habilitado para Café Verde, Tostado y Molido. Ya puedes publicar lotes de café verde, tostado y molido.'
                   : '⏳ Recibimos tus datos. El equipo TunayWasi los revisa y te avisa. Mientras tanto puedes guardar lotes de tostado como borrador.'}
               </div>
-              {[['RUC', previo.ruc], ['Razón social', previo.razonSocial], ['Registro Sanitario DIGESA', previo.registroSanitarioDigesa], ['Certificado', previo.certificadoPath ? 'Recibido' : '—']].map(([k, v]) => (
+              {[['RUC', status === 'APPROVED' ? `✓ ${previo.ruc} · Aprobado` : previo.ruc], ['Razón social', previo.razonSocial], ['Registro Sanitario DIGESA', previo.registroSanitarioDigesa], ['Certificado', previo.certificadoPath ? 'Recibido' : '—']].map(([k, v]) => (
                 <div key={k} style={{ display: 'flex', justifyContent: 'space-between', gap: 12, padding: '8px 0', borderBottom: '1px solid var(--tw-border)', fontSize: 12 }}>
                   <span style={{ color: 'var(--tw-text-muted)' }}>{k}</span>
-                  <span style={{ color: 'var(--tw-text)', fontWeight: 700, textAlign: 'right' }}>{v}</span>
+                  <span style={{ color: k === 'RUC' && status === 'APPROVED' ? 'var(--tw-sage)' : 'var(--tw-text)', fontWeight: 700, textAlign: 'right' }}>{v}</span>
                 </div>
               ))}
             </div>
