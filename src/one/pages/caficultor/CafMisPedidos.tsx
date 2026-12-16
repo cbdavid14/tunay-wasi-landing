@@ -1,12 +1,12 @@
 import React, { useEffect, useState, type ReactNode } from 'react'
 import { NavIcon } from '@/shared/NavIcon'
 import { CafLayout, useCaficultorContext } from './_shared/CafLayout'
-import type { PedidoONE, LogisticaStatusONE, PagoCaficultorONE, ReclamoONE, TipoReclamo, EstadoReclamo } from '../../types'
+import type { AgenciaONE, PedidoONE, LogisticaStatusONE, PagoCaficultorONE, ReclamoONE, TipoReclamo, EstadoReclamo } from '../../types'
 import { db } from '../../../shared/firebase'
 import { doc, getDoc, onSnapshot, updateDoc } from 'firebase/firestore'
 import { ONE_COLLECTIONS, ONE_CONFIG, calcularComision, superaUmbralSeguro } from '../../config'
 import { idPagoCaficultor, fetchReclamoById, responderReclamo } from '../../service'
-import { subirArchivoCloudinary } from '../consumo/_shared/pedidoB2C'
+import { agenciaLabel, subirArchivoCloudinary } from '../consumo/_shared/pedidoB2C'
 
 // ─── Tipos ────────────────────────────────────────────────────────────────────
 type FiltroEstado = 'todos' | 'despachar' | 'transito' | 'entregado' | 'reclamo'
@@ -136,16 +136,17 @@ const Stepper: React.FC<{ pedido: PedidoONE }> = ({ pedido }) => {
 }
 
 // ─── Tarjeta de pedido (lista) ────────────────────────────────────────────────
-const PedidoCard: React.FC<{ pedido: PedidoONE; onClick: () => void }> = ({ pedido, onClick }) => {
+const PedidoCard: React.FC<{ pedido: PedidoONE; caficultorId: string; onClick: () => void }> = ({ pedido, caficultorId, onClick }) => {
   const [hovered, setHovered] = useState(false)
   const pill = estadoPill(pedido)
   const filtro = logisticaParaFiltro(pedido)
   const primerItem = pedido.items[0]
   const qty = pedido.items.reduce((s, i) => s + i.qty, 0)
   const qtyLabel = `${qty} ${qty === 1 ? 'unidad' : 'unid.'}`
-  const agenciaLabel = pedido.agencia ?? '—'
+  // Sin despachar aún: la agencia que eligió el comprador en el checkout.
+  const agenciaTexto = agenciaLabel(pedido.agencia ?? pedido.envioDetalle?.[caficultorId]?.agencia as AgenciaONE | undefined) || '—'
   const trackingLabel = pedido.codigoAgencia ? ` · ${pedido.codigoAgencia}` : ''
-  const subLabel = `${qtyLabel} · ${agenciaLabel}${trackingLabel}`
+  const subLabel = `${qtyLabel} · ${agenciaTexto}${trackingLabel}`
   const estaEnDisputa = reclamoActivo(pedido)
 
   function handleAccionClick(e: React.MouseEvent) {
@@ -547,7 +548,7 @@ const DetallePedido: React.FC<DetalleProps> = ({ pedido, caficultorId, onVolver 
             )}
           </div>
         )}
-        {detRow('Agencia', pedido.agencia ?? '—')}
+        {detRow('Agencia', agenciaLabel(pedido.agencia) || '—')}
         {detRow('Tracking', <span style={{ fontFamily: 'monospace' }}>{pedido.codigoAgencia ?? '—'}</span>)}
         <div style={{
           marginTop: 12, padding: 10,
@@ -638,7 +639,7 @@ const DetallePedido: React.FC<DetalleProps> = ({ pedido, caficultorId, onVolver 
     if (filtro === 'transito') {
       return <>{detCard(<>
         {secTitle('🚚 En tránsito')}
-        {detRow('Agencia', pedido.agencia ?? '—')}
+        {detRow('Agencia', agenciaLabel(pedido.agencia) || '—')}
         {detRow('Tracking', <span style={{ fontFamily: 'monospace' }}>{pedido.codigoAgencia ?? '—'}</span>)}
         <div style={{
           marginTop: 12, padding: 10,
@@ -760,10 +761,10 @@ const DetallePedido: React.FC<DetalleProps> = ({ pedido, caficultorId, onVolver 
           {detCard(<>
             {secTitle('🚚 Configuración de envío')}
             {pedido.agencia
-              ? detRow('Agencia', pedido.agencia)
+              ? detRow('Agencia', agenciaLabel(pedido.agencia))
               : envioElegido?.tipo === 'domicilio'
                 ? detRow('Modalidad', 'Envío a domicilio (lo eligió el comprador)')
-                : detRow('Agencia', envioElegido?.agencia ? `${envioElegido.agencia} (la eligió el comprador)` : 'Por confirmar')}
+                : detRow('Agencia', envioElegido?.agencia ? `${agenciaLabel(envioElegido.agencia as AgenciaONE)} (la eligió el comprador)` : 'Por confirmar')}
             {envioElegido && detRow('Costo de envío', envioElegido.gratis ? 'Gratis (lo asumes tú)'
               : envioElegido.costoCents > 0 ? `S/ ${(envioElegido.costoCents / 100).toFixed(2)} (lo pagó el comprador)` : 'A coordinar con el comprador')}
             {pedido.codigoAgencia && detRow('Tracking', <span style={{ fontFamily: 'monospace' }}>{pedido.codigoAgencia}</span>)}
@@ -782,7 +783,7 @@ const DetallePedido: React.FC<DetalleProps> = ({ pedido, caficultorId, onVolver 
 }
 
 // ─── Vista lista ──────────────────────────────────────────────────────────────
-const ListaPedidos: React.FC<{ onVerDetalle: (p: PedidoONE) => void }> = ({ onVerDetalle }) => {
+const ListaPedidos: React.FC<{ caficultorId: string; onVerDetalle: (p: PedidoONE) => void }> = ({ caficultorId, onVerDetalle }) => {
   const { pedidos } = useCaficultorContext()
   const [filtro, setFiltro] = useState<FiltroEstado>('todos')
 
@@ -833,7 +834,7 @@ const ListaPedidos: React.FC<{ onVerDetalle: (p: PedidoONE) => void }> = ({ onVe
         </div>
       ) : (
         filtrados.map(p => (
-          <PedidoCard key={p.id} pedido={p} onClick={() => onVerDetalle(p)} />
+          <PedidoCard key={p.id} pedido={p} caficultorId={caficultorId} onClick={() => onVerDetalle(p)} />
         ))
       )}
     </div>
@@ -869,7 +870,7 @@ const CafMisPedidosInner: React.FC<{ caficultorId: string }> = ({ caficultorId }
     )
   }
 
-  return <ListaPedidos onVerDetalle={setPedidoDetalle} />
+  return <ListaPedidos caficultorId={caficultorId} onVerDetalle={setPedidoDetalle} />
 }
 
 const CafMisPedidos: React.FC<Props> = ({ caficultorId, isDemo = false }) => {
