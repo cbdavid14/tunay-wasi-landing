@@ -89,20 +89,24 @@
              nuevoEmpresa.get('estadoAprobacion', null) == 'PENDING_APPROVAL');
           let asignacionRolInicial = resource.data.get('rol', null) == null &&
             request.resource.data.get('rol', null) in ['buyer_b2c', 'buyer_b2b', 'seller'];
+          // Fotos KYC: el dueño solo las pone al enviar su verificación (sin estado -> PENDING_REVIEW)
+          let fotosKycSeguras = !request.resource.data.diff(resource.data).affectedKeys()
+              .hasAny(['fotoDniUrl', 'fotoSelfieUrl', 'kycDocs']) ||
+            (resource.data.get('estadoKyc', null) == null &&
+             request.resource.data.get('estadoKyc', null) == 'PENDING_REVIEW');
           return (!request.resource.data.diff(resource.data).affectedKeys()
-            .hasAny(['rol', 'scoreConfianza', 'totalCalificaciones',
-                     'fotoDniUrl', 'fotoSelfieUrl', 'fcmTokens']) ||
+            .hasAny(['rol', 'scoreConfianza', 'totalCalificaciones', 'fcmTokens']) ||
             (asignacionRolInicial &&
              !request.resource.data.diff(resource.data).affectedKeys()
-               .hasAny(['scoreConfianza', 'totalCalificaciones',
-                        'fotoDniUrl', 'fotoSelfieUrl', 'fcmTokens'])))
+               .hasAny(['scoreConfianza', 'totalCalificaciones', 'fcmTokens'])))
             && !camposDiffEmpresa.hasAny(['aprobadoPor', 'aprobadoAt', 'motivoRechazo'])
-            && aprobacionSegura;
+            && aprobacionSegura
+            && fotosKycSeguras;
         }
         // get: dueño, admin, o perfil seller sin datos KYC (catálogo público)
         allow get: if esDueno() || esAdminVerificado() ||
                       (resource.data.rol == 'seller' &&
-                       !resource.data.keys().hasAny(['fotoDniUrl', 'fotoSelfieUrl']) &&
+                       !resource.data.keys().hasAny(['fotoDniUrl', 'fotoSelfieUrl', 'kycDocs']) &&
                        !resource.data.get('caficultor', {}).keys().hasAny(['habilitacionTostado']));
         // SEC-01: solo el admin puede listar toda la colección. Nunca allow list sin restricción
         // porque expone PII (DNI, fotos KYC, tokens FCM) de todos los usuarios.
