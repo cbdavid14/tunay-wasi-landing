@@ -9,7 +9,7 @@
     "validar": "node main.mjs",
     "cuentas": "node crear-cuentas-main.mjs",
     "test": "node --test test/reglas.test.mjs test/padron.test.mjs",
-    "test:emulador": "node --test --test-concurrency=1 test/job.emulador.test.mjs test/reglas-firestore.emulador.test.mjs"
+    "test:emulador": "node --test --test-concurrency=1 test/job.emulador.test.mjs test/reglas-firestore.emulador.test.mjs test/kyc-lotes-firestore.emulador.test.mjs"
   },
   "dependencies": {
     "@aws-sdk/client-rekognition": "3.1161.0",
