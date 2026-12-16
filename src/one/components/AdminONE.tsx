@@ -20,6 +20,7 @@ import {
   fetchSolicitudesB2B,
   aprobarSolicitudB2B,
   rechazarSolicitudB2B,
+  MOTIVO_RECHAZO_B2B_MINIMO,
   fetchEvidenciasPendientes,
   aprobarEvidencia,
   rechazarEvidencia,
@@ -931,32 +932,41 @@ const TabCuentasB2B: React.FC<{ onToast: (t: string, tipo?: 'ok'|'error'|'info')
 
   useEffect(() => { cargar() }, [filtro]) // eslint-disable-line react-hooks/exhaustive-deps
 
+  function adminActual() {
+    const u = auth.currentUser
+    return u?.uid && u.email ? { uid: u.uid, email: u.email } : null
+  }
+
   async function handleAprobar(uid: string) {
-    const adminUid = auth.currentUser?.uid ?? 'admin'
+    const admin = adminActual()
+    if (!admin) { onToast('Vuelve a iniciar sesión como admin', 'error'); return }
     setAccionando(true)
     try {
-      await aprobarSolicitudB2B(uid, adminUid)
+      await aprobarSolicitudB2B(uid, admin)
       onToast('Cuenta B2B aprobada', 'ok')
       await cargar()
-    } catch {
-      onToast('Error al aprobar', 'error')
+    } catch (e) {
+      onToast(e instanceof Error && !/permission/i.test(e.message) ? e.message : 'Error al aprobar', 'error')
     } finally {
       setAccionando(false)
     }
   }
 
   async function handleRechazar(uid: string) {
-    if (!motivoRechazo.trim()) { onToast('Ingresa un motivo de rechazo', 'error'); return }
-    const adminUid = auth.currentUser?.uid ?? 'admin'
+    if (motivoRechazo.trim().length < MOTIVO_RECHAZO_B2B_MINIMO) {
+      onToast(`Escribe el motivo del rechazo (mínimo ${MOTIVO_RECHAZO_B2B_MINIMO} caracteres)`, 'error'); return
+    }
+    const admin = adminActual()
+    if (!admin) { onToast('Vuelve a iniciar sesión como admin', 'error'); return }
     setAccionando(true)
     try {
-      await rechazarSolicitudB2B(uid, adminUid, motivoRechazo.trim())
+      await rechazarSolicitudB2B(uid, admin, motivoRechazo.trim())
       onToast('Solicitud rechazada', 'info')
       setModalUid(null)
       setMotivoRechazo('')
       await cargar()
-    } catch {
-      onToast('Error al rechazar', 'error')
+    } catch (e) {
+      onToast(e instanceof Error && !/permission/i.test(e.message) ? e.message : 'Error al rechazar', 'error')
     } finally {
       setAccionando(false)
     }

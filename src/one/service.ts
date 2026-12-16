@@ -19,6 +19,7 @@ import {
   runTransaction,
   writeBatch,
   deleteDoc,
+  deleteField,
 } from 'firebase/firestore'
 import { db, auth } from '../shared/firebase'
 import { ONE_COLLECTIONS, ONE_CONFIG, calcularComision, calcularPrecioFinal, calcularSeguroCarga } from './config'
@@ -1355,13 +1356,58 @@ export async function fetchSolicitudesB2B(estado?: EmpresaB2B['estadoAprobacion'
     .filter((s): s is SolicitudB2B => s !== null)
 }
 
-export async function aprobarSolicitudB2B(uid: string, adminUid: string): Promise<void> {
-  await updateDoc(doc(db, ONE_COLLECTIONS.USUARIOS, uid), {
-    'empresa.estadoAprobacion': 'APPROVED',
-    'empresa.aprobadoPor': adminUid,
-    'empresa.aprobadoAt': new Date().toISOString(),
-    'empresa.motivoRechazo': null,
+/** Horas que tiene el comprador para pagar el pedido en validación una vez aprobada su empresa (igual que el job). */
+export const HORAS_PARA_PAGAR_B2B = 48
+export const MOTIVO_RECHAZO_B2B_MINIMO = 10
+
+/**
+ * B2B-08: el admin decide desde el panel. En una sola operación deja su revisión en
+ * one_b2b_revisiones, cambia el estado de la empresa y mueve sus pedidos en validación,
+ * igual que el job nocturno. Las reglas solo aceptan esta escritura junto con la revisión.
+ */
+async function decidirSolicitudB2B(
+  uid: string,
+  admin: { uid: string; email: string },
+  resultado: 'APROBADO' | 'RECHAZADO',
+  motivo = '',
+): Promise<void> {
+  const mensaje = motivo.trim()
+  if (resultado === 'RECHAZADO' && mensaje.length < MOTIVO_RECHAZO_B2B_MINIMO) {
+    throw new Error(`Escribe el motivo del rechazo (mínimo ${MOTIVO_RECHAZO_B2B_MINIMO} caracteres).`)
+  }
+  const pedidos = await getDocs(query(collection(db, ONE_COLLECTIONS.PEDIDOS),
+    where('negocioId', '==', uid), where('validacionB2b', '==', 'PENDIENTE_VALIDACION')))
+  const revision = doc(collection(db, 'one_b2b_revisiones'))
+  const ahora = new Date().toISOString()
+  const lote = writeBatch(db)
+  lote.set(revision, {
+    uid,
+    origen: 'ADMIN',
+    resultado,
+    mensaje,
+    pedidos: pedidos.docs.map(p => p.id),
+    adminUid: admin.uid,
+    adminEmail: admin.email,
+    fecha: serverTimestamp(),
   })
+  lote.update(doc(db, ONE_COLLECTIONS.USUARIOS, uid), {
+    'empresa.estadoAprobacion': resultado === 'APROBADO' ? 'APPROVED' : 'REJECTED',
+    'empresa.aprobadoPor': admin.uid,
+    'empresa.aprobadoAt': ahora,
+    'empresa.motivoRechazo': resultado === 'APROBADO' ? deleteField() : mensaje,
+    'empresa.revisionId': revision.id,
+    updatedAt: serverTimestamp(),
+  })
+  for (const p of pedidos.docs) {
+    lote.update(p.ref, resultado === 'APROBADO'
+      ? { validacionB2b: 'APROBADA', expiresAt: new Date(Date.now() + HORAS_PARA_PAGAR_B2B * 3600_000).toISOString(), updatedAt: serverTimestamp() }
+      : { validacionB2b: 'RECHAZADA', updatedAt: serverTimestamp() })
+  }
+  await lote.commit()
+}
+
+export async function aprobarSolicitudB2B(uid: string, admin: { uid: string; email: string }): Promise<void> {
+  await decidirSolicitudB2B(uid, admin, 'APROBADO')
   // Notificar al comprador B2B (best-effort)
   const snap = await getDoc(doc(db, ONE_COLLECTIONS.USUARIOS, uid)).catch(() => null)
   if (snap?.exists()) {
@@ -1378,13 +1424,8 @@ export async function aprobarSolicitudB2B(uid: string, adminUid: string): Promis
   }
 }
 
-export async function rechazarSolicitudB2B(uid: string, adminUid: string, motivo: string): Promise<void> {
-  await updateDoc(doc(db, ONE_COLLECTIONS.USUARIOS, uid), {
-    'empresa.estadoAprobacion': 'REJECTED',
-    'empresa.aprobadoPor': adminUid,
-    'empresa.aprobadoAt': new Date().toISOString(),
-    'empresa.motivoRechazo': motivo,
-  })
+export async function rechazarSolicitudB2B(uid: string, admin: { uid: string; email: string }, motivo: string): Promise<void> {
+  await decidirSolicitudB2B(uid, admin, 'RECHAZADO', motivo)
   // Notificar al comprador B2B (best-effort)
   const snap = await getDoc(doc(db, ONE_COLLECTIONS.USUARIOS, uid)).catch(() => null)
   if (snap?.exists()) {
