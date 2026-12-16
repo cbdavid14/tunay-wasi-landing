@@ -537,7 +537,7 @@ async function crearPagoCaficultor(pedido: PedidoONE): Promise<void> {
       caficultorNombre: caf?.nombre ?? info.nombre ?? '',
       pedidoId: pedido.id,
       pedidoRef: pedido.id,
-      negocioNombre: pedido.nombreLocal,
+      negocioNombre: pedido.nombreLocal || pedido.negocioNombre || '',
       montoBrutoCents: montoCents,
       montoNetoCents: comision.netoCents,
       // Se guarda el porcentaje aplicado para que el cobro no cambie si luego cambia la comisión.
@@ -1663,8 +1663,18 @@ export class SinCciError extends Error {
   constructor() { super('El caficultor no tiene un CCI válido registrado. Pídele que lo añada en Cobros.') }
 }
 
-/** ESC-06: solo se liquida al CCI propio que el caficultor tenga registrado en este momento. */
-export async function liberarPago(pagoId: string, adminUid: string, metodoPago: string, numeroComprobante?: string): Promise<void> {
+/**
+ * ESC-06: solo se liquida al CCI propio que el caficultor tenga registrado en este momento.
+ * Sin la constancia de la transferencia no se libera: el caficultor la ve en Mis cobros.
+ */
+export async function liberarPago(
+  pagoId: string,
+  adminUid: string,
+  metodoPago: string,
+  numeroComprobante: string | undefined,
+  constancia: { url: string; numeroOperacion?: string },
+): Promise<void> {
+  if (!constancia?.url) throw new Error('Adjunta la constancia de la transferencia antes de liberar el pago.')
   const ref = doc(db, ONE_COLLECTIONS.PAGOS_CAFICULTOR, pagoId)
   const pagoSnap = await getDoc(ref)
   const caficultorId = pagoSnap.data()?.caficultorId as string | undefined
@@ -1694,6 +1704,8 @@ export async function liberarPago(pagoId: string, adminUid: string, metodoPago: 
     liberadoPor: adminUid,
     liberadoAt: new Date().toISOString(),
     ...(numeroComprobante ? { numeroComprobante } : {}),
+    constanciaUrl: constancia.url,
+    ...(constancia.numeroOperacion ? { numeroOperacion: constancia.numeroOperacion } : {}),
   })
   // Notificar al caficultor (best-effort)
   if (perfil?.email) {

@@ -127,6 +127,12 @@ const DetallePago: React.FC<{ pago: PagoCaficultorONE }> = ({ pago }) => {
       })()}
 
       {pago.estado === 'LIBERADO' && pago.liberadoAt && row('Liberado el', fmtFechaPago(pago.liberadoAt))}
+      {pago.estado === 'LIBERADO' && pago.numeroOperacion && row('N.º de operación', (
+        <span style={{ fontFamily: 'JetBrains Mono, monospace' }}>{pago.numeroOperacion}</span>
+      ))}
+      {pago.estado === 'LIBERADO' && pago.constanciaUrl && row('Constancia', (
+        <a href={pago.constanciaUrl} target="_blank" rel="noopener noreferrer" style={{ color: 'var(--tw-terra)' }}>Ver constancia</a>
+      ))}
       {pago.reembolsoCents ? row('Reembolso al comprador (reclamo)', `− ${fmtMonto(pago.reembolsoCents)}`) : null}
       {pago.seguroCargaCents ? row('Seguro de carga',
         pago.seguroCargaEstado === 'ABONADO' ? `+ ${fmtMonto(pago.seguroCargaCents)} (incluido)`

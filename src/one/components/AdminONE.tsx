@@ -45,6 +45,7 @@ import {
 } from '../demoService'
 import { logout } from '../authService'
 import { ONE_CONFIG, calcularComision } from '../config'
+import { subirArchivoCloudinary } from '../pages/consumo/_shared/pedidoB2C'
 import { AdminKycCaficultores } from './AdminKycCaficultores'
 import ChatPedido from './ChatPedido'
 import TabEmbudoOnboarding from './TabEmbudoOnboarding'
@@ -283,6 +284,10 @@ const TabPagos: React.FC<{
   const [bancoSeleccionado, setBancoSeleccionado] = useState<Record<string, 'transferencia_bcp' | 'transferencia_interbank' | 'transferencia_bn'>>({})
   // TRIB-03: número de Liquidación de Compra para caficultores SOLO_DNI
   const [numeroComprobante, setNumeroComprobante] = useState<Record<string, string>>({})
+  // Constancia de la transferencia (obligatoria) y n.º de operación (opcional) por pago
+  const [constanciaUrl, setConstanciaUrl] = useState<Record<string, string>>({})
+  const [numeroOperacion, setNumeroOperacion] = useState<Record<string, string>>({})
+  const [subiendoConstancia, setSubiendoConstancia] = useState<Record<string, boolean>>({})
 
   useEffect(() => {
     if (isDemo) return
@@ -296,6 +301,15 @@ const TabPagos: React.FC<{
       .finally(() => setPagosRetenidosLoading(false))
   }, [isDemo])
 
+  async function handleConstancia(pagoId: string, file: File) {
+    setSubiendoConstancia(prev => ({ ...prev, [pagoId]: true }))
+    try {
+      const url = await subirArchivoCloudinary(file, 'one_constancias_caficultor')
+      setConstanciaUrl(prev => ({ ...prev, [pagoId]: url }))
+    } catch (e) { onToast(e instanceof Error && e.message ? e.message : 'No se pudo subir la constancia', 'error') }
+    finally { setSubiendoConstancia(prev => ({ ...prev, [pagoId]: false })) }
+  }
+
   // ESC-05 INVARIANTE: caficultor recibe solo vía transferencia bancaria (BCP/Interbank/BN)
   async function handleLiberarPago(pago: PagoCaficultorONE) {
     const banco = bancoSeleccionado[pago.id] ?? 'transferencia_bcp'
@@ -303,7 +317,10 @@ const TabPagos: React.FC<{
     setLiberandoPago(pago.id)
     try {
       const adminUid = auth.currentUser?.uid ?? 'admin'
-      await liberarPago(pago.id, adminUid, banco, numComp)
+      await liberarPago(pago.id, adminUid, banco, numComp, {
+        url: constanciaUrl[pago.id] ?? '',
+        numeroOperacion: numeroOperacion[pago.id]?.trim() || undefined,
+      })
       setPagosRetenidos(prev => prev.filter(p => p.id !== pago.id))
       onToast(`Pago liberado: ${pago.negocioNombre}${pago.seguroCargaCents ? ' (revisa el seguro de carga en el cobro)' : ''}`, 'ok')
     } catch (e) { onToast(e instanceof Error && e.message ? e.message : 'Error al liberar el pago', 'error') }
@@ -548,7 +565,7 @@ const TabPagos: React.FC<{
                       {pago.motivo && <p style={{ margin: '3px 0 0', fontSize: 10, color: 'var(--tw-terra)' }}>Motivo: {pago.motivo}</p>}
                       {pago.seguroCargaCents ? <p style={{ margin: '3px 0 0', fontSize: 10, color: 'var(--tw-text-muted)' }}>🛡️ Seguro de carga S/ {(pago.seguroCargaCents / 100).toFixed(2)}: se suma al liberar si declaró el valor; si no, devuélvelo al comprador</p> : null}
                     </div>
-                    <span style={{ fontSize: 16, fontWeight: 700, color: 'var(--tw-terra)', flexShrink: 0 }}>S/ {(pago.montoNetoCents / 100).toFixed(0)}</span>
+                    <span style={{ fontSize: 16, fontWeight: 700, color: 'var(--tw-terra)', flexShrink: 0 }}>S/ {(pago.montoNetoCents / 100).toFixed(2)}</span>
                   </div>
                   {/* ESC-05: selector de banco — solo BCP/Interbank/BN, sin Yape */}
                   <select
@@ -575,11 +592,51 @@ const TabPagos: React.FC<{
                       />
                     </div>
                   )}
+                  {/* Constancia de la transferencia: obligatoria para liberar */}
+                  <div style={{ marginBottom: 8, fontSize: 11, color: 'var(--tw-text-muted)' }}>
+                    <div style={{ marginBottom: 4, fontWeight: 600 }}>Constancia de la transferencia</div>
+                    {subiendoConstancia[pago.id] ? (
+                      <span>Subiendo…</span>
+                    ) : (
+                      <>
+                        {constanciaUrl[pago.id] && (
+                          <span style={{ color: 'var(--tw-sage)', fontWeight: 700 }}>
+                            ✓ Adjunta ·{' '}
+                            <a href={constanciaUrl[pago.id]} target="_blank" rel="noopener noreferrer" style={{ color: 'var(--tw-terra)' }}>ver</a>
+                            {' · '}
+                          </span>
+                        )}
+                        <label style={{ color: 'var(--tw-terra)', fontWeight: 700, textDecoration: 'underline', cursor: 'pointer' }}>
+                          {constanciaUrl[pago.id] ? 'cambiar' : '📎 Adjuntar imagen o PDF'}
+                          <input
+                            type="file"
+                            accept="image/*,application/pdf"
+                            aria-label={`Constancia de la transferencia ${pago.pedidoRef}`}
+                            disabled={liberandoPago === pago.id}
+                            onChange={e => {
+                              const file = e.target.files?.[0]
+                              e.target.value = ''
+                              if (file) handleConstancia(pago.id, file)
+                            }}
+                            style={{ position: 'absolute', width: 1, height: 1, opacity: 0, overflow: 'hidden' }}
+                          />
+                        </label>
+                      </>
+                    )}
+                  </div>
+                  <input
+                    type="text"
+                    placeholder="N.º de operación (opcional)"
+                    aria-label={`N.º de operación ${pago.pedidoRef}`}
+                    value={numeroOperacion[pago.id] ?? ''}
+                    onChange={e => setNumeroOperacion(prev => ({ ...prev, [pago.id]: e.target.value }))}
+                    style={{ width: '100%', marginBottom: 8, padding: '8px 10px', borderRadius: 8, border: '1px solid var(--tw-border)', background: 'var(--tw-bg)', color: 'var(--tw-text)', fontSize: 12, fontFamily: 'Montserrat, sans-serif', boxSizing: 'border-box' }}
+                  />
                   <BtnAccion
                     label="💸 Liberar pago"
                     onClick={() => handleLiberarPago(pago)}
                     color={'var(--tw-sage)'}
-                    disabled={liberandoPago === pago.id}
+                    disabled={liberandoPago === pago.id || !constanciaUrl[pago.id] || !!subiendoConstancia[pago.id]}
                   />
                 </div>
               ))}

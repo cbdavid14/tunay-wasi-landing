@@ -736,6 +736,8 @@ export interface PagoCaficultorONE {
   cuentaDestino?: string             // CCI (BCP/Interbank/BN) — ESC-05: solo transferencia bancaria
   liberadoPor?: string               // UID del admin que liberó
   liberadoAt?: string                // ISO
+  constanciaUrl?: string             // Constancia de la transferencia (imagen o PDF), obligatoria al liberar
+  numeroOperacion?: string           // N.º de operación bancaria de la transferencia
   reembolsoCents?: number            // descontado del cobro por un reclamo resuelto a favor del comprador
   // Seguro de carga B2B (SEG-05): lo pagó el comprador; se suma al cobro solo si el caficultor declaró el valor
   seguroCargaCents?: number
