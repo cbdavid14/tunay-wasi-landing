@@ -798,7 +798,10 @@
                         esAdminVerificado());
         allow create: if request.auth != null &&
                          request.resource.data.empresaId == request.auth.uid &&
-                         request.resource.data.get('caficultorId', '') != request.auth.uid;   // B2B-09
+                         request.resource.data.get('caficultorId', '') != request.auth.uid &&   // B2B-09
+                         // MUE-01: solo un comprador B2B aprobado pide muestras
+                         get(/databases/$(database)/documents/one_usuarios/$(request.auth.uid))
+                           .data.get('empresa', {}).get('estadoAprobacion', '') == 'APPROVED';
         allow update: if request.auth != null &&
                          ((resource.data.caficultorId == request.auth.uid &&
                            request.resource.data.diff(resource.data).affectedKeys()

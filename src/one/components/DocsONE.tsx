@@ -257,9 +257,9 @@ const SECCIONES: Seccion[] = [
             notaTipo: 'info',
           },
           {
-            titulo: 'Sube al menos 4 fotos del lote',
-            texto: 'La app requiere un mínimo de 4 fotos para publicar: plantas, proceso de beneficio, secado, producto final, zona de cultivo. Las fotos de alta calidad aumentan significativamente las conversiones.',
-            nota: 'No puedes publicar el lote con menos de 4 fotos. Asegúrate de tener imágenes reales y bien iluminadas.',
+            titulo: 'Sube al menos 2 fotos del lote',
+            texto: 'La app requiere un mínimo de 2 fotos para publicar: plantas, proceso de beneficio, secado, producto final, zona de cultivo. Las fotos de alta calidad aumentan significativamente las conversiones.',
+            nota: 'No puedes publicar el lote con menos de 2 fotos. Asegúrate de tener imágenes reales y bien iluminadas.',
             notaTipo: 'advertencia',
           },
           {
