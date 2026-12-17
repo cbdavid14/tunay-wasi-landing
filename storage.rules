@@ -59,6 +59,15 @@ service firebase.storage {
       allow update, delete: if false;
     }
 
+    // Fotos de un pedido que ven las dos partes y el admin: evidencias del reclamo (comprador y
+    // caficultor), guía con valor declarado y foto del embalaje. La ruta lleva a los dos: solo
+    // ellos leen; sube cualquiera de los dos, nunca un tercero.
+    match /privado/pedidos/{compradorId}/{caficultorId}/{archivo} {
+      allow read: if esDueno(compradorId) || esDueno(caficultorId) || esAdminVerificado();
+      allow create: if resource == null && (esDueno(compradorId) || esDueno(caficultorId)) && esImagenOPdf(10);
+      allow update, delete: if false;
+    }
+
     // Foto de perfil del caficultor (CafMiCuenta): pública, la cambia el dueño.
     match /caficultores/{uid}/{archivo} {
       allow read: if true;

@@ -34,6 +34,19 @@ export async function subirArchivoPrivado(file: File, carpeta: CarpetaPrivada, d
   return snap.ref.toString()
 }
 
+/**
+ * Foto de un pedido que deben ver el comprador, el caficultor y el admin (reclamo, guía, embalaje).
+ * Va a privado/pedidos/{comprador}/{caficultor}/… y devuelve su ruta gs://.
+ */
+export async function subirArchivoPedido(file: File, compradorId: string, caficultorId: string): Promise<string> {
+  const problema = problemaArchivoPrivado(file)
+  if (problema) throw new Error(problema)
+  if (!compradorId || !caficultorId) throw new Error('Falta el comprador o el caficultor del pedido')
+  const ruta = `privado/pedidos/${compradorId}/${caficultorId}/${Date.now()}_${nombreSeguro(file.name)}`
+  const snap = await uploadBytes(storageRef(storage, ruta), file, { contentType: file.type })
+  return snap.ref.toString()
+}
+
 export function esRutaStorage(url: string | undefined | null): boolean {
   return !!url && url.startsWith('gs://')
 }

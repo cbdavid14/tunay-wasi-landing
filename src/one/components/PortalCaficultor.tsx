@@ -2,6 +2,7 @@
  * PortalCaficultor.tsx — Dashboard del caficultor
  * Dark mode Netflix-style con sidebar navigation, CRUD de productos, toast
  */
+import { ImagenArchivo } from './EnlaceArchivo'
 import React, { useEffect, useState, useRef, type ReactNode } from 'react'
 import { NavIcon } from '@/shared/NavIcon'
 import { navigate } from '@/router'
@@ -953,7 +954,7 @@ const PortalCaficultor: React.FC<Props> = ({ usuarioId: _usuarioId, caficultorId
                     {r.fotosUrls && r.fotosUrls.length > 0 && (
                       <div style={{ display: 'flex', gap: 6, marginTop: 8, flexWrap: 'wrap' }}>
                         {r.fotosUrls.map((url: string, i: number) => (
-                          <img key={i} src={url} alt={`evidencia-${i + 1}`} style={{ width: 60, height: 60, objectFit: 'cover', borderRadius: 4, border: '1px solid var(--tw-border)' }} />
+                          <ImagenArchivo key={i} url={url} alt={`evidencia-${i + 1}`} style={{ width: 60, height: 60, objectFit: 'cover', borderRadius: 4, border: '1px solid var(--tw-border)' }} />
                         ))}
                       </div>
                     )}

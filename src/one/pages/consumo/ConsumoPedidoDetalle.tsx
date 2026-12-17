@@ -3,15 +3,15 @@
 // la acción que toca según el estado (subir voucher, confirmar recepción, reportar problema).
 import React, { useMemo, useRef, useState } from 'react'
 import { auth } from '../../../shared/firebase'
-import { subirArchivoPrivado } from '../../archivosPrivados'
-import { EnlaceArchivo } from '../../components/EnlaceArchivo'
+import { subirArchivoPrivado, subirArchivoPedido } from '../../archivosPrivados'
+import { EnlaceArchivo, ImagenArchivo } from '../../components/EnlaceArchivo'
 import { navigate } from '@/router'
 import { useConsumoContext } from './_shared/ConsumoLayout'
 import { PEDIDOS_B2C_CSS } from './_shared/pedidosB2CStyles'
 import {
   agenciaLabel, caficultoresDe, esEntregado, estadoPedido, formatCents, formatFechaCorta, formatFechaHora,
   metodoPagoLabel, PASOS, pasoActual, pedidoIdVisible, presentacionLabel, puedeSubirVoucher,
-  RUTA_MIS_PEDIDOS, subirArchivoCloudinary, TONO_COLOR,
+  RUTA_MIS_PEDIDOS, TONO_COLOR,
 } from './_shared/pedidoB2C'
 import {
   confirmarRecepcion, createReclamo, marcarEnDisputa, subirVoucher, subirVoucherGrupo,
@@ -177,7 +177,8 @@ const ConsumoPedidoDetalle: React.FC<{ pedidoId: string }> = ({ pedidoId }) => {
     if (reclamoFotos.length >= MAX_FOTOS) { toast(`Puedes adjuntar hasta ${MAX_FOTOS} fotos`, 'info'); return }
     setSubiendoFoto(true)
     try {
-      const url = isDemo ? URL.createObjectURL(file) : await subirArchivoCloudinary(file, 'one_reclamos')
+      const cafId = (porCaf.find(g => g.caficultorId === reclamoCafId) ?? porCaf[0])?.caficultorId ?? ''
+      const url = isDemo ? URL.createObjectURL(file) : await subirArchivoPedido(file, pedido.negocioId, cafId)
       setReclamoFotos(prev => [...prev, url])
     } catch (err) {
       console.error('[ConsumoPedidoDetalle] foto reclamo:', err)
@@ -274,7 +275,7 @@ const ConsumoPedidoDetalle: React.FC<{ pedidoId: string }> = ({ pedidoId }) => {
           <div className="twp-sec">🚚 Tu pedido está en camino</div>
           {agencia && <Kv k="Agencia" v={agencia} />}
           {pedido.codigoAgencia && <Kv k="Código de seguimiento" v={pedido.codigoAgencia} mono />}
-          {pedido.fotoDespacho && <Kv k="Foto del despacho" v={<a href={pedido.fotoDespacho} target="_blank" rel="noopener noreferrer" style={{ color: 'var(--tw-terra)' }}>Ver foto</a>} />}
+          {pedido.fotoDespacho && <Kv k="Foto del despacho" v={<EnlaceArchivo url={pedido.fotoDespacho} style={{ color: 'var(--tw-terra)' }}>Ver foto</EnlaceArchivo>} />}
           {pedido.codigoAgencia && (
             <div className="twp-note info">📦 Puedes seguir tu envío en la web de {agencia || 'la agencia'} con este código.</div>
           )}
@@ -380,7 +381,7 @@ const ConsumoPedidoDetalle: React.FC<{ pedidoId: string }> = ({ pedidoId }) => {
               placeholder="Ej.: llegaron 2 bolsas de 500g y pedí 3; una venía abierta." style={{ resize: 'vertical' }} />
             <label className="twp-label">Fotos de evidencia ({reclamoFotos.length}/{MAX_FOTOS})</label>
             <div className="twp-fotos">
-              {reclamoFotos.map((f, i) => <img key={f} src={f} alt={`Evidencia ${i + 1}`} className="twp-foto" />)}
+              {reclamoFotos.map((f, i) => isDemo ? <img key={f} src={f} alt={`Evidencia ${i + 1}`} className="twp-foto" /> : <ImagenArchivo key={f} url={f} alt={`Evidencia ${i + 1}`} className="twp-foto" />)}
               {reclamoFotos.length < MAX_FOTOS && (
                 <button className="twp-ghost" style={{ width: 56, height: 56, padding: 0 }} disabled={subiendoFoto} onClick={() => fotoRef.current?.click()}>
                   {subiendoFoto ? '…' : '+ 📷'}

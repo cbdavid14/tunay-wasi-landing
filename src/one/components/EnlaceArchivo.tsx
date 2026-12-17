@@ -19,13 +19,14 @@ export const ImagenArchivo: React.FC<{
   url: string | undefined | null
   alt: string
   style?: React.CSSProperties
+  className?: string
   onClick?: (enlace: string) => void
-}> = ({ url, alt, style, onClick }) => {
+}> = ({ url, alt, style, className, onClick }) => {
   const { enlace, cargando, error } = useEnlaceArchivo(url)
   if (!url) return null
   if (cargando) return <div style={{ ...style, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 11, opacity: 0.6 }}>cargando…</div>
   if (error || !enlace) return <div style={{ ...style, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 11, opacity: 0.6 }}>sin acceso</div>
   const esPdf = /\.pdf$/i.test(url.split('?')[0])
   if (esPdf) return <a href={enlace} target="_blank" rel="noopener noreferrer" style={{ fontSize: 12 }}>Ver PDF</a>
-  return <img src={enlace} alt={alt} style={style} onClick={onClick ? () => onClick(enlace) : undefined} />
+  return <img src={enlace} alt={alt} style={style} className={className} onClick={onClick ? () => onClick(enlace) : undefined} />
 }

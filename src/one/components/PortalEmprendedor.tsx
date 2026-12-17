@@ -35,8 +35,8 @@ import {
 } from '../demoService'
 import { cerrarSesion, resetPassword } from '../authService'
 import { auth } from '@/shared/firebase'
-import { subirArchivoPrivado } from '../archivosPrivados'
-import { EnlaceArchivo } from './EnlaceArchivo'
+import { subirArchivoPrivado, subirArchivoPedido } from '../archivosPrivados'
+import { EnlaceArchivo, ImagenArchivo } from './EnlaceArchivo'
 import { ONE_CONFIG, calcularPrecioFinal } from '../config'
 import type { PedidoONE, UsuarioONE, FormatoONE, CotizacionONE, ReclamoONE, TipoReclamo, DireccionEnvioONE } from '../types'
 import CatalogoPublicoV2 from './CatalogoPublicoV2'
@@ -2632,23 +2632,17 @@ const PortalEmprendedor: React.FC<Props> = ({ usuarioId, nombreUsuario, isDemo =
                   const file = e.target.files?.[0]
                   e.target.value = ''
                   if (!file || reclamoFotos.length >= 3) return
-                  const cloudName = import.meta.env.VITE_CLOUDINARY_CLOUD_NAME
-                  const uploadPreset = import.meta.env.VITE_CLOUDINARY_UPLOAD_PRESET
+                  // Evidencia privada: solo la ven el comprador, el caficultor del pedido y el admin.
+                  const ped = pedidos.find(p => p.id === reclamoForm.pedidoId)
+                  const cafId = ped?.items[0]?.caficultorId ?? reclamoForm.caficultorId
+                  if (!cafId) { toast('Primero elige el pedido del reclamo', 'error'); return }
                   setReclamoSubiendoFoto(true)
                   try {
-                    if (!cloudName || !uploadPreset) {
-                      const reader = new FileReader()
-                      reader.onload = ev => setReclamoFotos(f => [...f, ev.target?.result as string])
-                      reader.readAsDataURL(file)
-                    } else {
-                      const fd = new FormData()
-                      fd.append('file', file)
-                      fd.append('upload_preset', uploadPreset)
-                      const res = await fetch(`https://api.cloudinary.com/v1_1/${cloudName}/image/upload`, { method: 'POST', body: fd })
-                      const data = await res.json()
-                      if (data.secure_url) setReclamoFotos(f => [...f, data.secure_url])
-                    }
-                  } catch { /* silencioso */ } finally { setReclamoSubiendoFoto(false) }
+                    const ruta = await subirArchivoPedido(file, usuarioId, cafId)
+                    setReclamoFotos(f => [...f, ruta])
+                  } catch (err) {
+                    toast(err instanceof Error && err.message ? err.message : 'No se pudo subir la foto. Inténtalo de nuevo.', 'error')
+                  } finally { setReclamoSubiendoFoto(false) }
                 }} />
                 {reclamoFotos.length < 3 && (
                   <div onClick={() => !reclamoSubiendoFoto && reclamoFileRef.current?.click()}
@@ -2664,7 +2658,7 @@ const PortalEmprendedor: React.FC<Props> = ({ usuarioId, nombreUsuario, isDemo =
                   <div style={{ display: 'flex', gap: 7, flexWrap: 'wrap', marginTop: 8 }}>
                     {reclamoFotos.map((url, i) => (
                       <div key={i} style={{ position: 'relative' }}>
-                        <img src={url} alt={`foto ${i+1}`} style={{ width: 56, height: 56, objectFit: 'cover', borderRadius: 8, border: '1.5px solid var(--tw-terra)', display: 'block' }} />
+                        <ImagenArchivo url={url} alt={`foto ${i+1}`} style={{ width: 56, height: 56, objectFit: 'cover', borderRadius: 8, border: '1.5px solid var(--tw-terra)', display: 'block' }} />
                         <button onClick={() => setReclamoFotos(f => f.filter((_, j) => j !== i))}
                           style={{ position: 'absolute', top: -6, right: -6, width: 18, height: 18, borderRadius: '50%', background: '#ef4444', border: 'none', color: '#fff', fontSize: 10, fontWeight: 700, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', lineHeight: 1 }}>×</button>
                       </div>

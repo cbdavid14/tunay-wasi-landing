@@ -1733,9 +1733,9 @@ const TabDisputas: React.FC<{ onToast: (t: string, tipo?: 'ok' | 'error' | 'info
                       <div style={{ fontSize: 9, fontWeight: 800, textTransform: 'uppercase', color: '#4a90c4', marginBottom: 6 }}>Comprador</div>
                       <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
                         {rec.fotosUrls.slice(0, 3).map((url, i) => (
-                          <a key={i} href={url} target="_blank" rel="noopener noreferrer">
+                          <EnlaceArchivo key={i} url={url}>
                             <div style={{ width: 36, height: 36, borderRadius: 5, background: 'var(--tw-border)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 14, cursor: 'pointer' }}>📸</div>
-                          </a>
+                          </EnlaceArchivo>
                         ))}
                       </div>
                     </div>
@@ -1746,9 +1746,9 @@ const TabDisputas: React.FC<{ onToast: (t: string, tipo?: 'ok' | 'error' | 'info
                           <div style={{ fontSize: 10, color: 'var(--tw-text-muted)', fontStyle: 'italic', lineHeight: 1.5, marginBottom: 6 }}>"{rec.respuestaCaficultor.descripcion}"</div>
                           <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
                             {rec.respuestaCaficultor.fotosUrls.slice(0, 3).map((url, i) => (
-                              <a key={i} href={url} target="_blank" rel="noopener noreferrer">
+                              <EnlaceArchivo key={i} url={url}>
                                 <div style={{ width: 36, height: 36, borderRadius: 5, background: 'var(--tw-border)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 14, cursor: 'pointer' }}>📸</div>
-                              </a>
+                              </EnlaceArchivo>
                             ))}
                           </div>
                         </>

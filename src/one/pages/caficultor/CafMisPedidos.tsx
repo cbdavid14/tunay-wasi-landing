@@ -6,7 +6,9 @@ import { db } from '../../../shared/firebase'
 import { doc, getDoc, onSnapshot, serverTimestamp, updateDoc } from 'firebase/firestore'
 import { ONE_COLLECTIONS, ONE_CONFIG, calcularComision, superaUmbralSeguro } from '../../config'
 import { idPagoCaficultor, fetchReclamoById, responderReclamo } from '../../service'
-import { agenciaLabel, subirArchivoCloudinary } from '../consumo/_shared/pedidoB2C'
+import { agenciaLabel } from '../consumo/_shared/pedidoB2C'
+import { subirArchivoPedido } from '../../archivosPrivados'
+import { EnlaceArchivo, ImagenArchivo } from '../../components/EnlaceArchivo'
 
 // ─── Tipos ────────────────────────────────────────────────────────────────────
 type FiltroEstado = 'todos' | 'despachar' | 'transito' | 'entregado' | 'reclamo'
@@ -339,7 +341,7 @@ const DetallePedido: React.FC<DetalleProps> = ({ pedido, caficultorId, onVolver 
     if (respFotos.length >= MAX_FOTOS_RESPUESTA) return
     setSubiendoFoto(true); setRespError('')
     try {
-      const url = await subirArchivoCloudinary(file, 'one_reclamos')
+      const url = await subirArchivoPedido(file, pedido.negocioId, caficultorId)
       setRespFotos(prev => [...prev, url])
     } catch (err) {
       console.error('[CafMisPedidos] foto respuesta:', err)
@@ -372,7 +374,7 @@ const DetallePedido: React.FC<DetalleProps> = ({ pedido, caficultorId, onVolver 
     if (!file) return
     setSubiendoDesp(cual); setDespachoError('')
     try {
-      const url = await subirArchivoCloudinary(file, 'one_despachos')
+      const url = await subirArchivoPedido(file, pedido.negocioId, caficultorId)
       if (cual === 'guia') setFotoGuiaUrl(url); else setFotoEmbalajeUrl(url)
     } catch {
       setDespachoError('No se pudo subir la foto. Intenta de nuevo.')
@@ -429,7 +431,7 @@ const DetallePedido: React.FC<DetalleProps> = ({ pedido, caficultorId, onVolver 
     <div style={{ marginBottom: 10 }}>
       <label style={inpLabel}>{label}</label>
       {url
-        ? <div style={{ fontSize: 11, color: 'var(--tw-sage)' }}>✓ Foto subida · <a href={url} target="_blank" rel="noreferrer" style={{ color: 'var(--tw-sage)' }}>ver</a></div>
+        ? <div style={{ fontSize: 11, color: 'var(--tw-sage)' }}>✓ Foto subida · <EnlaceArchivo url={url} style={{ color: 'var(--tw-sage)' }}>ver</EnlaceArchivo></div>
         : <input type="file" accept="image/*" disabled={subiendoDesp !== null}
             onChange={e => subirFoto(e.target.files?.[0], cual)} style={{ fontSize: 11, color: 'var(--tw-text-muted)' }} />}
       {subiendoDesp === cual && <div style={{ fontSize: 10, color: 'var(--tw-text-muted)' }}>Subiendo…</div>}
@@ -523,9 +525,9 @@ const DetallePedido: React.FC<DetalleProps> = ({ pedido, caficultorId, onVolver 
           {reclamo.fotosUrls?.length > 0 && (
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 10 }}>
               {reclamo.fotosUrls.map((url, i) => (
-                <a key={url} href={url} target="_blank" rel="noopener noreferrer">
-                  <img src={url} alt={`Evidencia ${i + 1}`} style={{ width: 72, height: 72, objectFit: 'cover', borderRadius: 8, border: '1px solid var(--tw-border)' }} />
-                </a>
+                <EnlaceArchivo key={url} url={url}>
+                  <ImagenArchivo url={url} alt={`Evidencia ${i + 1}`} style={{ width: 72, height: 72, objectFit: 'cover', borderRadius: 8, border: '1px solid var(--tw-border)' }} />
+                </EnlaceArchivo>
               ))}
             </div>
           )}
@@ -544,9 +546,9 @@ const DetallePedido: React.FC<DetalleProps> = ({ pedido, caficultorId, onVolver 
                 </p>
                 <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 6 }}>
                   {reclamo.respuestaCaficultor.fotosUrls.map((url, i) => (
-                    <a key={url} href={url} target="_blank" rel="noopener noreferrer">
-                      <img src={url} alt={`Tu evidencia ${i + 1}`} style={{ width: 60, height: 60, objectFit: 'cover', borderRadius: 8, border: '1px solid var(--tw-border)' }} />
-                    </a>
+                    <EnlaceArchivo key={url} url={url}>
+                      <ImagenArchivo url={url} alt={`Tu evidencia ${i + 1}`} style={{ width: 60, height: 60, objectFit: 'cover', borderRadius: 8, border: '1px solid var(--tw-border)' }} />
+                    </EnlaceArchivo>
                   ))}
                 </div>
                 <div style={{ fontSize: 10, color: 'var(--tw-sage)' }}>✓ Enviada el {fmtFecha(reclamo.respuestaCaficultor.respondidoAt)}. TunayWasi la revisará junto con la del comprador.</div>
@@ -565,7 +567,7 @@ const DetallePedido: React.FC<DetalleProps> = ({ pedido, caficultorId, onVolver 
                 />
                 <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', margin: '4px 0 8px' }}>
                   {respFotos.map((url, i) => (
-                    <img key={url} src={url} alt={`Evidencia ${i + 1}`} style={{ width: 60, height: 60, objectFit: 'cover', borderRadius: 8, border: '1px solid var(--tw-border)' }} />
+                    <ImagenArchivo key={url} url={url} alt={`Evidencia ${i + 1}`} style={{ width: 60, height: 60, objectFit: 'cover', borderRadius: 8, border: '1px solid var(--tw-border)' }} />
                   ))}
                   {respFotos.length < MAX_FOTOS_RESPUESTA && (
                     <label style={{ ...btnSecondary, width: 'auto', padding: '8px 12px', cursor: subiendoFoto ? 'wait' : 'pointer' }}>
