@@ -1,10 +1,10 @@
-import React, { useState, useRef } from 'react'
+import React, { useState, useRef, useEffect } from 'react'
 import { CafLayout, useCaficultorContext, useDrawer } from './_shared/CafLayout'
 import PrecioPergaminoWidget from '../../components/PrecioPergaminoWidget'
 import { navigate } from '@/router'
 import { storage, db } from '@/shared/firebase'
 import { ref as storageRef, uploadBytes } from 'firebase/storage'
-import { doc, updateDoc, serverTimestamp } from 'firebase/firestore'
+import { doc, updateDoc, serverTimestamp, onSnapshot } from 'firebase/firestore'
 import { NavIcon } from '@/shared/NavIcon'
 import { KYC_CONSENTIMIENTO_TEXTO, registroConsentimientoKyc } from '../../kycConsentimiento'
 import { HabilitarTostadoDrawer, ctaHabilitarTostado } from './_shared/HabilitarTostadoDrawer'
@@ -205,110 +205,6 @@ const DrawerIdentidad: React.FC<{ onDone: () => void; caficultorId: string }> = 
   )
 }
 
-// ─── Contenido drawer: Datos de finca ────────────────────────────────────────
-const DrawerFinca: React.FC<{ onDone: () => void }> = ({ onDone }) => {
-  const REGIONES = ['Cajamarca', 'Cusco', 'Junín', 'Puno', 'San Martín', 'Amazonas', 'Huánuco', 'Loreto']
-  return (
-    <div>
-      <div style={dRow}>
-        <label style={dFl}>Nombre de la finca</label>
-        <input style={dFi} type="text" placeholder="ej. Finca Vista Hermosa" />
-      </div>
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, marginBottom: 14 }}>
-        <div>
-          <label style={dFl}>Región</label>
-          <select style={dFi}>{REGIONES.map(r => <option key={r}>{r}</option>)}</select>
-        </div>
-        <div>
-          <label style={dFl}>Altitud (msnm)</label>
-          <input style={dFi} type="number" placeholder="1800" />
-        </div>
-      </div>
-      <div style={dRow}>
-        <label style={dFl}>Área cultivada (hectáreas)</label>
-        <input style={dFi} type="number" placeholder="4.5" step="0.1" />
-      </div>
-      <div style={dRow}>
-        <label style={dFl}>Variedades principales</label>
-        <input style={dFi} type="text" placeholder="ej. Caturra, Bourbon, Geisha" />
-      </div>
-      <div style={{ marginBottom: 16 }}>
-        <label style={dFl}>Descripción breve (para tu perfil)</label>
-        <textarea style={{ ...dFi, resize: 'vertical' }} rows={3} placeholder="Cuéntale a los compradores sobre tu finca y tu café..." />
-      </div>
-      <button style={dBtnTerra} onClick={onDone}>Guardar datos de finca</button>
-      <button style={dBtnOutline} onClick={() => navigate('/mi-finca')}>Ir a Mi Finca (vista completa) →</button>
-    </div>
-  )
-}
-
-// ─── Contenido drawer: Configurar envíos ─────────────────────────────────────
-const DrawerEnvios: React.FC<{ onDone: () => void }> = ({ onDone }) => {
-  const [agencias, setAgencias] = useState({ olva: true, shalom: false, grt: true })
-  const toggle = (k: keyof typeof agencias) => setAgencias(p => ({ ...p, [k]: !p[k] }))
-
-  return (
-    <div>
-      <div style={{ fontSize: 10, fontWeight: 700, color: 'var(--tw-text-muted)', textTransform: 'uppercase', letterSpacing: '.08em', marginBottom: 10 }}>Distrito de origen</div>
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, marginBottom: 14 }}>
-        <div>
-          <label style={dFl}>Departamento</label>
-          <select style={dFi}><option>Cajamarca</option><option>Cusco</option><option>Puno</option><option>San Martín</option><option>Junín</option></select>
-        </div>
-        <div>
-          <label style={dFl}>Provincia</label>
-          <select style={dFi}><option>Jaén</option><option>San Ignacio</option><option>Cajamarca</option></select>
-        </div>
-      </div>
-      <div style={{ marginBottom: 16 }}>
-        <label style={dFl}>Distrito</label>
-        <select style={dFi}><option>Jaén</option><option>Bellavista</option><option>Colasay</option></select>
-      </div>
-
-      <div style={{ fontSize: 10, fontWeight: 700, color: 'var(--tw-text-muted)', textTransform: 'uppercase', letterSpacing: '.08em', marginBottom: 10 }}>Agencias disponibles</div>
-      {([
-        { k: 'olva', nombre: 'OLVA Courier', dir: 'Av. Principal 234 · Lun–Sáb 8am–6pm' },
-        { k: 'shalom', nombre: 'Shalom', dir: 'Jr. Comercio 56 · Lun–Dom 7am–8pm' },
-        { k: 'grt', nombre: 'GRT Express', dir: 'Jr. Bolívar 89 · Lun–Dom 7am–8pm' },
-      ] as { k: keyof typeof agencias; nombre: string; dir: string }[]).map(a => (
-        <div
-          key={a.k}
-          onClick={() => toggle(a.k)}
-          style={{
-            display: 'flex', alignItems: 'center', gap: 10,
-            padding: '10px 12px', borderRadius: 9, marginBottom: 8, cursor: 'pointer',
-            border: `1px solid ${agencias[a.k] ? 'var(--tw-terra)' : 'var(--tw-border)'}`,
-            background: agencias[a.k] ? 'rgba(201,110,75,.05)' : 'var(--tw-bg)',
-            transition: 'all .15s',
-          }}
-        >
-          <div style={{
-            width: 18, height: 18, borderRadius: '50%', flexShrink: 0,
-            border: `1.5px solid ${agencias[a.k] ? 'var(--tw-terra)' : 'var(--tw-border)'}`,
-            display: 'flex', alignItems: 'center', justifyContent: 'center',
-            fontSize: 10, color: 'var(--tw-terra)', fontWeight: 800,
-          }}>{agencias[a.k] ? '✓' : ''}</div>
-          <div style={{ flex: 1 }}>
-            <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--tw-text)' }}>{a.nombre}</div>
-            <div style={{ fontSize: 9, color: 'var(--tw-text-muted)' }}>{a.dir}</div>
-          </div>
-        </div>
-      ))}
-
-      <div style={{ padding: '10px 12px', borderRadius: 9, background: 'rgba(201,110,75,.06)', border: '1px solid rgba(201,110,75,.2)', marginTop: 4, marginBottom: 16 }}>
-        <div style={{ fontSize: 9, fontWeight: 700, color: 'var(--tw-terra)', textTransform: 'uppercase', letterSpacing: '.07em', marginBottom: 6 }}>Qué desbloquea este paso</div>
-        <div style={{ fontSize: 10, color: 'var(--tw-text-muted)', lineHeight: 1.6 }}>
-          <div style={{ marginBottom: 3 }}><strong style={{ color: 'var(--tw-text)' }}>Precio por lote</strong> — asocia cada lote a estas agencias</div>
-          <div style={{ marginBottom: 3 }}><strong style={{ color: 'var(--tw-text)' }}>Courier y modalidad</strong> — el negocio verá exactamente tus opciones</div>
-          <div><strong style={{ color: 'var(--tw-text)' }}>Umbrales gratis</strong> — reglas aplican por cada agencia activa</div>
-        </div>
-      </div>
-      <button style={dBtnTerra} onClick={onDone}>Guardar y continuar →</button>
-      <button style={dBtnOutline} onClick={() => navigate('/mi-configuracion')}>Configuración completa →</button>
-    </div>
-  )
-}
-
 // ─── 5.º paso opcional: vender café tostado o molido (TRIB-01) ───────────────
 const PasoTostado: React.FC = () => {
   const { perfilFiscal } = useCaficultorContext()
@@ -363,12 +259,38 @@ const PasoTostado: React.FC = () => {
 const InicioRevision: React.FC = () => {
   const { caficultor, caficultorId } = useCaficultorContext()
   const { openDrawer, closeDrawer } = useDrawer()
-  const nombre = caficultor?.nombre ?? 'Hola'
+  const nombre = caficultor?.nombre?.trim() || 'caficultor'
+
+  // Estado real de cada paso, leído del perfil (antes la lista era fija y no cambiaba al completar un paso).
+  const [pasos, setPasos] = useState({ identidad: false, finca: false, envios: false })
+  useEffect(() => {
+    if (!caficultorId) return
+    return onSnapshot(doc(db, 'one_usuarios', caficultorId), snap => {
+      const u = snap.data() as { kycDocs?: { selfie?: string }; caficultor?: { region?: string; altitudMsnm?: number; logistica?: unknown } } | undefined
+      setPasos({
+        identidad: !!u?.kycDocs?.selfie,
+        finca: !!u?.caficultor?.region && (u?.caficultor?.altitudMsnm ?? 0) > 0,
+        envios: !!u?.caficultor?.logistica,
+      })
+    }, () => { /* sin permiso o sin conexión: se queda la lista sin marcar */ })
+  }, [caficultorId])
 
   const chkItem = (
     ico: string, titulo: string, sub: string,
-    onOpen: () => void, btnLabel: string, terra: boolean
-  ) => (
+    onOpen: () => void, btnLabel: string, terra: boolean, hecho?: string
+  ) => hecho ? (
+    <div
+      onClick={onOpen}
+      style={{ display: 'flex', alignItems: 'center', gap: 14, padding: '14px 16px', borderRadius: 12, marginBottom: 10, background: 'rgba(37,211,102,.06)', border: '1px solid rgba(37,211,102,.2)', cursor: 'pointer' }}
+    >
+      <div style={{ width: 32, height: 32, borderRadius: '50%', flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 13, fontWeight: 800, background: '#25D366', color: '#fff' }}>✓</div>
+      <div style={{ flex: 1 }}>
+        <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--tw-text)' }}>{titulo}</div>
+        <div style={{ fontSize: 11, color: 'var(--tw-text-muted)' }}>{sub}</div>
+      </div>
+      <span style={{ fontSize: 10, fontWeight: 700, color: 'var(--tw-sage)', background: 'rgba(143,175,138,.12)', border: '1px solid rgba(143,175,138,.3)', borderRadius: 6, padding: '2px 8px', whiteSpace: 'nowrap' }}>{hecho}</span>
+    </div>
+  ) : (
     <div
       onClick={onOpen}
       style={{
@@ -432,9 +354,9 @@ const InicioRevision: React.FC = () => {
         <span style={{ fontSize: 10, fontWeight: 700, color: 'var(--tw-sage)', background: 'rgba(143,175,138,.12)', border: '1px solid rgba(143,175,138,.3)', borderRadius: 6, padding: '2px 8px' }}>✓ Listo</span>
       </div>
 
-      {chkItem('🪪', 'Validar mi identidad', 'Foto de DNI (anverso + reverso) y selfie con DNI', () => openDrawer(<DrawerIdentidad onDone={closeDrawer} caficultorId={caficultorId} />, '🪪 Validar identidad', 'Paso 2 de 3'), 'Subir fotos →', true)}
-      {chkItem('🌾', 'Datos de mi finca', 'Nombre, región, altitud y variedades · Obligatorio para publicar', () => openDrawer(<DrawerFinca onDone={closeDrawer} />, '🌾 Datos de mi finca'), 'Registrar →', true)}
-      {chkItem('🚚', 'Configurar envíos', 'Agencia(s) de salida, cobertura y tarifas · Obligatorio para despachar', () => openDrawer(<DrawerEnvios onDone={closeDrawer} />, '🚚 Configurar envíos', 'Origen · Agencias · Modalidades'), 'Configurar →', false)}
+      {chkItem('🪪', 'Validar mi identidad', pasos.identidad ? 'Fotos enviadas · el equipo las revisa' : 'Foto de DNI (anverso + reverso) y selfie con DNI', () => openDrawer(<DrawerIdentidad onDone={closeDrawer} caficultorId={caficultorId} />, '🪪 Validar identidad', 'Paso 2 de 3'), 'Subir fotos →', true, pasos.identidad ? 'En revisión' : undefined)}
+      {chkItem('🌾', 'Datos de mi finca', 'Región, distrito, altitud e historia · Obligatorio para publicar', () => navigate('/mi-finca'), 'Registrar →', true, pasos.finca ? '✓ Listo' : undefined)}
+      {chkItem('🚚', 'Configurar envíos', 'Agencia(s) de salida, cobertura y tarifas · Obligatorio para despachar', () => navigate('/mi-configuracion?tab=envio'), 'Configurar →', false, pasos.envios ? '✓ Listo' : undefined)}
       <PasoTostado />
 
       {/* Mientras esperas */}

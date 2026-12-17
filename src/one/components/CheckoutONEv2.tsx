@@ -855,8 +855,9 @@ const PasoPago: React.FC<{
   const [identGenero, setIdentGenero] = useState('No Especifica')
   const [identMkt, setIdentMkt] = useState(false)
   const [identPerfil, setIdentPerfil] = useState(false)
-  // Si ya vienen datos del usuario, mostrar en modo "guardado" (editable pero colapsado)
-  const [identGuardado, setIdentGuardado] = useState(() => !!(usuarioNombre?.trim()))
+  // El documento no se guarda en el perfil: el formulario empieza abierto (nombre ya llenado)
+  // para que el comprador escriba su DNI; antes se colapsaba con el documento vacío y no podía pagar.
+  const [identGuardado, setIdentGuardado] = useState(false)
 
   const [rucLocal, setRucLocal] = useState(rucEmpresa ?? '')
   const [razonLocal, setRazonLocal] = useState(razonSocialEmpresa ?? '')

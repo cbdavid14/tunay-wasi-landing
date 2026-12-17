@@ -438,7 +438,10 @@ const TabSeguridad: React.FC = () => (
 
 // ─── Vista principal ──────────────────────────────────────────────────────────
 const ConfigView: React.FC = () => {
-  const [tab, setTab] = useState<TabId>('cobros')
+  const [tab, setTab] = useState<TabId>(() => {
+    const pedida = new URLSearchParams(window.location.search).get('tab')
+    return TABS.some(t => t.id === pedida) ? pedida as TabId : 'cobros'
+  })
 
   return (
     <div>

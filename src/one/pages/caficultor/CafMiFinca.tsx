@@ -51,9 +51,16 @@ const ParcelaRow: React.FC<{ parcela: Parcela }> = ({ parcela }) => (
   </div>
 )
 
+const CERTIFICACIONES: Record<string, string> = {
+  organico: 'Orgánico · SENASA',
+  comercio_justo: 'Comercio Justo · FLO',
+  rainforest: 'Rainforest Alliance',
+  utz: 'UTZ Certified',
+}
+
 // ─── Vista principal ──────────────────────────────────────────────────────────
 const FincaView: React.FC = () => {
-  const { caficultor, caficultorId } = useCaficultorContext()
+  const { caficultor, setCaficultor, caficultorId, toast } = useCaficultorContext()
   const [editando, setEditando] = useState(false)
 
   // Leer datos existentes del caficultor
@@ -63,21 +70,18 @@ const FincaView: React.FC = () => {
   const historiaActual  = caficultor?.historia ?? ''
 
   // Formulario local
-  const [fNombre,     setFNombre]     = useState(caficultor?.nombre ?? '')
+  const [fNombre,     setFNombre]     = useState(caficultor?.nombreFinca ?? '')
   const [fRegion,     setFRegion]     = useState(regionActual)
   const [fDistrito,   setFDistrito]   = useState(distritoActual)
   const [fAltitud,    setFAltitud]    = useState(String(altitudActual || ''))
-  const [fVariedades, setFVariedades] = useState('')
-  const [fHectareas,  setFHectareas]  = useState('')
-  const [fCertif,     setFCertif]     = useState('')
+  const [fVariedades, setFVariedades] = useState(caficultor?.variedades ?? '')
+  const [fHectareas,  setFHectareas]  = useState(caficultor?.hectareas ? String(caficultor.hectareas) : '')
+  const [fCertif,     setFCertif]     = useState(caficultor?.certificacion ?? '')
   const [fDescripcion,setFDescripcion]= useState(historiaActual)
   const [guardando,   setGuardando]   = useState(false)
 
-  // Parcelas de ejemplo (fixture — en el futuro vendrán de Firestore)
-  const parcelas: Parcela[] = [
-    { nombre: 'Parcela 1 — Bloque norte', ha: 1.8, variedades: 'Caturra + Bourbon', activa: true },
-    { nombre: 'Parcela 2 — Bloque sur',   ha: 2.7, variedades: 'Geisha + Typica',   activa: true },
-  ]
+  // Parcelas: aún no se guardan en Firestore; antes se mostraban dos de ejemplo a todos los caficultores.
+  const parcelas: Parcela[] = []
 
   const ubicacion = [regionActual, distritoActual].filter(Boolean).join(' · ') || '—'
   const altitudStr = altitudActual ? `${altitudActual.toLocaleString()} msnm` : '—'
@@ -85,14 +89,26 @@ const FincaView: React.FC = () => {
   async function guardarFinca() {
     setGuardando(true)
     try {
-      await updateDoc(doc(db, 'one_usuarios', caficultorId), {
-        'caficultor.region':     fRegion,
-        'caficultor.distrito':   fDistrito,
-        'caficultor.altitudMsnm': Number(fAltitud) || 0,
-        'caficultor.historia':   fDescripcion,
-        nombre: fNombre || undefined,
-      })
+      // El nombre de la finca va en caficultor.nombreFinca: antes sobrescribía el nombre de la persona
+      // y, si quedaba vacío, Firestore rechazaba el guardado por el valor undefined.
+      const cambios = {
+        region: fRegion,
+        distrito: fDistrito.trim(),
+        altitudMsnm: Number(fAltitud) || 0,
+        historia: fDescripcion.trim(),
+        nombreFinca: fNombre.trim(),
+        variedades: fVariedades.trim(),
+        hectareas: Number(fHectareas) || 0,
+        certificacion: fCertif,
+      }
+      await updateDoc(doc(db, 'one_usuarios', caficultorId), Object.fromEntries(
+        Object.entries(cambios).map(([k, v]) => [`caficultor.${k}`, v])))
+      setCaficultor(prev => prev ? { ...prev, ...cambios } : prev)
+      toast('Datos de la finca guardados', 'ok')
       setEditando(false)
+    } catch (e) {
+      console.error('guardarFinca', e)
+      toast('No se pudieron guardar los datos de la finca', 'error')
     } finally {
       setGuardando(false)
     }
@@ -204,30 +220,23 @@ const FincaView: React.FC = () => {
 
       {/* Grid de tarjetas de datos */}
       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16, marginBottom: 20 }}>
-        <FincaCard ico={<NavIcon name="plant" size={18} />}    val={caficultor?.nombre ?? '—'} lbl="Nombre de la finca" />
+        <FincaCard ico={<NavIcon name="plant" size={18} />}    val={caficultor?.nombreFinca || '—'} lbl="Nombre de la finca" />
         <FincaCard ico={<NavIcon name="pin" size={18} />}      val={ubicacion} lbl="Región · Distrito" />
         <FincaCard ico={<NavIcon name="mountain" size={18} />} val={altitudStr} lbl="Altitud promedio" />
-        <FincaCard ico={<NavIcon name="coffee" size={18} />}   val="—" lbl="Variedades cultivadas" />
-        <FincaCard ico={<NavIcon name="wheat" size={18} />}    val="—" lbl="Área cultivada" />
-        <FincaCard ico={<NavIcon name="star" size={18} />}     val="No certificada aún" lbl="Certificaciones" />
+        <FincaCard ico={<NavIcon name="coffee" size={18} />}   val={caficultor?.variedades || '—'} lbl="Variedades cultivadas" />
+        <FincaCard ico={<NavIcon name="wheat" size={18} />}    val={caficultor?.hectareas ? `${caficultor.hectareas} ha` : '—'} lbl="Área cultivada" />
+        <FincaCard ico={<NavIcon name="star" size={18} />}     val={CERTIFICACIONES[caficultor?.certificacion ?? ''] ?? 'No certificada aún'} lbl="Certificaciones" />
       </div>
 
-      {/* Parcelas */}
-      <div style={{ fontSize: 9, fontWeight: 700, color: 'var(--tw-text-muted)', textTransform: 'uppercase', letterSpacing: '.1em', marginBottom: 12 }}>
-        Parcelas registradas
-      </div>
-
-      {parcelas.map((p, i) => <ParcelaRow key={i} parcela={p} />)}
-
-      <button style={{
-        padding: '9px 16px', borderRadius: 9,
-        border: '1px solid var(--tw-border)', background: 'transparent',
-        color: 'var(--tw-text)', fontSize: 11, fontWeight: 600,
-        cursor: 'pointer', fontFamily: 'Montserrat, sans-serif', marginTop: 4,
-        transition: 'border-color .15s, color .15s',
-      }}>
-        + Agregar parcela
-      </button>
+      {/* Parcelas: se mostrarán cuando se guarden en Firestore */}
+      {parcelas.length > 0 && (
+        <>
+          <div style={{ fontSize: 9, fontWeight: 700, color: 'var(--tw-text-muted)', textTransform: 'uppercase', letterSpacing: '.1em', marginBottom: 12 }}>
+            Parcelas registradas
+          </div>
+          {parcelas.map((p, i) => <ParcelaRow key={i} parcela={p} />)}
+        </>
+      )}
     </div>
   )
 }

@@ -13,6 +13,10 @@ export interface CaficultorONE {
   distrito: string                // "San Ignacio"
   altitudMsnm: number             // 1800
   historia: string                // Texto corto ~100 palabras
+  nombreFinca?: string            // caficultor.nombreFinca (Mi Finca)
+  variedades?: string             // texto libre: "Caturra, Bourbon"
+  hectareas?: number
+  certificacion?: string          // organico | comercio_justo | rainforest | utz
   coordenadas?: {
     lat: number
     lng: number
