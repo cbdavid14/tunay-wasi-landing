@@ -17,6 +17,7 @@ import { track } from '../analytics'
 import type { ItemCarrito } from '../../AppONE'
 import { initCulqiEmbebido, destroyCulqiEmbebido, setCulqiTokenHandler, pagarPedidoConCulqi, CULQI_CONFIGURADO } from '@/features/checkout/adapters/culqiAdapter'
 import type { CulqiTokenHandler } from '@/features/checkout/adapters/culqiAdapter'
+import { CHECKOUT_STATE_KEY, limpiarCheckoutState } from '../checkoutEstado'
 
 // ─── Pasos ────────────────────────────────────────────────────────────────────
 const PASO_CARRITO = 1
@@ -26,7 +27,6 @@ const PASO_LISTO   = 4
 const STEP_LABELS  = ['Carrito', 'Envío', 'Pago', 'Listo']
 
 // ─── Persistencia ─────────────────────────────────────────────────────────────
-const CHECKOUT_STATE_KEY = 'one_checkout_v2_state'
 
 interface ModalidadEnvio { modo: 'agencia' | 'domicilio'; agenciaId: string }
 
@@ -57,9 +57,7 @@ function guardarCheckoutState(s: CheckoutState) {
   try { localStorage.setItem(CHECKOUT_STATE_KEY, JSON.stringify(s)) } catch { /* ok */ }
 }
 
-export function limpiarCheckoutState() {
-  try { localStorage.removeItem(CHECKOUT_STATE_KEY) } catch { /* ok */ }
-}
+export { limpiarCheckoutState }
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 /** Datos de la cuenta para transferir: salen de VITE_BCP_* (nunca datos de ejemplo). */

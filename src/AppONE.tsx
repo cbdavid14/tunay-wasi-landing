@@ -21,7 +21,7 @@
  *   /mi-configuracion     → CafMiConfiguracion
  *   /admin                → AdminONE (requiere auth + admin)
  */
-import React, { useState, useEffect, useRef } from 'react'
+import React, { useState, useEffect, useRef, lazy, Suspense } from 'react'
 import { NavIcon } from '@/shared/NavIcon'
 import { Helmet } from 'react-helmet-async'
 import { onAuthStateChanged } from 'firebase/auth'
@@ -36,48 +36,49 @@ import { esRutaOnboarding, EVENTO_PERFIL_ACTUALIZADO, iniciarOnboarding, puertaD
 import { confirmacionPendiente, destinoTrasAcceso, guardarCheckoutMayorista, guardarRetorno, irALogin, limpiarCheckoutMayorista, limpiarConfirmacion, limpiarRetorno } from '@/one/retorno'
 
 import CatalogoPublicoV2 from '@/one/components/CatalogoPublicoV2'
-import CheckoutONEv2, { limpiarCheckoutState } from '@/one/components/CheckoutONEv2'
-import AuthScreen from '@/one/components/AuthScreen'
-import AdminONE from '@/one/components/AdminONE'
-import PortalEmprendedor from '@/one/components/PortalEmprendedor'
-import CafInicio from '@/one/pages/caficultor/CafInicio'
-import CafMisLotes from '@/one/pages/caficultor/CafMisLotes'
-import CafMisPedidos from '@/one/pages/caficultor/CafMisPedidos'
-import CafMisOfertas from '@/one/pages/caficultor/CafMisOfertas'
-import CafMisMuestras from '@/one/pages/caficultor/CafMisMuestras'
-import CafMisCobros from '@/one/pages/caficultor/CafMisCobros'
-import CafMiFinca from '@/one/pages/caficultor/CafMiFinca'
-import CafMiCuenta from '@/one/pages/caficultor/CafMiCuenta'
-import CafMiConfiguracion from '@/one/pages/caficultor/CafMiConfiguracion'
-import CafAgregarLote from '@/one/pages/caficultor/CafAgregarLote'
-import CafLoteDetalle from '@/one/pages/caficultor/CafLoteDetalle'
-import PortalCaficultor from '@/one/components/PortalCaficultor'
-import ConsumoInicio from '@/one/pages/consumo/ConsumoInicio'
-import ConsumoFavoritos from '@/one/pages/consumo/ConsumoFavoritos'
-import ConsumoMiCuenta from '@/one/pages/consumo/ConsumoMiCuenta'
-import ConsumoPerfilB2C from '@/one/pages/consumo/ConsumoPerfilB2C'
-import ConsumoMisPedidos from '@/one/pages/consumo/ConsumoMisPedidos'
-import NegocioInicio from '@/one/pages/negocio/NegocioInicio'
-import NegocioMiCuenta from '@/one/pages/negocio/NegocioMiCuenta'
-import NegocioMiConfiguracion from '@/one/pages/negocio/NegocioMiConfiguracion'
+const CheckoutONEv2 = lazy(() => import('@/one/components/CheckoutONEv2'))
+import { limpiarCheckoutState } from '@/one/checkoutEstado'
+const AuthScreen = lazy(() => import('@/one/components/AuthScreen'))
+const AdminONE = lazy(() => import('@/one/components/AdminONE'))
+const PortalEmprendedor = lazy(() => import('@/one/components/PortalEmprendedor'))
+const CafInicio = lazy(() => import('@/one/pages/caficultor/CafInicio'))
+const CafMisLotes = lazy(() => import('@/one/pages/caficultor/CafMisLotes'))
+const CafMisPedidos = lazy(() => import('@/one/pages/caficultor/CafMisPedidos'))
+const CafMisOfertas = lazy(() => import('@/one/pages/caficultor/CafMisOfertas'))
+const CafMisMuestras = lazy(() => import('@/one/pages/caficultor/CafMisMuestras'))
+const CafMisCobros = lazy(() => import('@/one/pages/caficultor/CafMisCobros'))
+const CafMiFinca = lazy(() => import('@/one/pages/caficultor/CafMiFinca'))
+const CafMiCuenta = lazy(() => import('@/one/pages/caficultor/CafMiCuenta'))
+const CafMiConfiguracion = lazy(() => import('@/one/pages/caficultor/CafMiConfiguracion'))
+const CafAgregarLote = lazy(() => import('@/one/pages/caficultor/CafAgregarLote'))
+const CafLoteDetalle = lazy(() => import('@/one/pages/caficultor/CafLoteDetalle'))
+const PortalCaficultor = lazy(() => import('@/one/components/PortalCaficultor'))
+const ConsumoInicio = lazy(() => import('@/one/pages/consumo/ConsumoInicio'))
+const ConsumoFavoritos = lazy(() => import('@/one/pages/consumo/ConsumoFavoritos'))
+const ConsumoMiCuenta = lazy(() => import('@/one/pages/consumo/ConsumoMiCuenta'))
+const ConsumoPerfilB2C = lazy(() => import('@/one/pages/consumo/ConsumoPerfilB2C'))
+const ConsumoMisPedidos = lazy(() => import('@/one/pages/consumo/ConsumoMisPedidos'))
+const NegocioInicio = lazy(() => import('@/one/pages/negocio/NegocioInicio'))
+const NegocioMiCuenta = lazy(() => import('@/one/pages/negocio/NegocioMiCuenta'))
+const NegocioMiConfiguracion = lazy(() => import('@/one/pages/negocio/NegocioMiConfiguracion'))
 import NegocioBellNotificaciones from '@/one/pages/negocio/_shared/NegocioBellNotificaciones'
 import NegocioCuentaDropdown from '@/one/pages/negocio/_shared/NegocioCuentaDropdown'
 import CuentaDropdownGenerico from '@/one/pages/negocio/_shared/CuentaDropdownGenerico'
-import NegocioMuestras from '@/one/pages/negocio/NegocioMuestras'
-import NegocioMisOfertas from '@/one/pages/negocio/NegocioMisOfertas'
-import NegocioMisDirecciones from '@/one/pages/negocio/NegocioMisDirecciones'
-import PerfilCaficultor from '@/one/components/PerfilCaficultor'
-import LandingCaficultores from '@/one/components/LandingCaficultores'
-import LandingEmprendedor from '@/one/components/LandingEmprendedor'
-import SelectorComprador from '@/one/components/SelectorComprador'
-import LandingCompradorB2B from '@/one/components/LandingCompradorB2B'
-import LandingCafeVerde from '@/one/components/LandingCafeVerde'
-import DocsONE from '@/one/components/DocsONE'
-import SoporteONE from '@/one/components/SoporteONE'
-import TerminosONE from '@/one/components/TerminosONE'
-import ContratoCompradorONE from '@/one/components/ContratoCompradorONE'
-import PrivacidadONE from '@/one/components/PrivacidadONE'
-import LibroReclamacionesONE from '@/one/components/LibroReclamacionesONE'
+const NegocioMuestras = lazy(() => import('@/one/pages/negocio/NegocioMuestras'))
+const NegocioMisOfertas = lazy(() => import('@/one/pages/negocio/NegocioMisOfertas'))
+const NegocioMisDirecciones = lazy(() => import('@/one/pages/negocio/NegocioMisDirecciones'))
+const PerfilCaficultor = lazy(() => import('@/one/components/PerfilCaficultor'))
+const LandingCaficultores = lazy(() => import('@/one/components/LandingCaficultores'))
+const LandingEmprendedor = lazy(() => import('@/one/components/LandingEmprendedor'))
+const SelectorComprador = lazy(() => import('@/one/components/SelectorComprador'))
+const LandingCompradorB2B = lazy(() => import('@/one/components/LandingCompradorB2B'))
+const LandingCafeVerde = lazy(() => import('@/one/components/LandingCafeVerde'))
+const DocsONE = lazy(() => import('@/one/components/DocsONE'))
+const SoporteONE = lazy(() => import('@/one/components/SoporteONE'))
+const TerminosONE = lazy(() => import('@/one/components/TerminosONE'))
+const ContratoCompradorONE = lazy(() => import('@/one/components/ContratoCompradorONE'))
+const PrivacidadONE = lazy(() => import('@/one/components/PrivacidadONE'))
+const LibroReclamacionesONE = lazy(() => import('@/one/components/LibroReclamacionesONE'))
 import Footer from '@/components/layout/Footer'
 import { DEMO_USER } from '@/one/demoService'
 import { useTheme, setTheme as applyTheme, getStoredTheme } from '@/shared/useTheme'
@@ -906,6 +907,13 @@ function PageMeta({ title, description, image, canonical, breadcrumb, schema }: 
 
 const SPLASH_MIN_MS = 300
 
+/** Mientras se baja el código de una pantalla. */
+const CargandoPantalla: React.FC = () => (
+  <div role="status" aria-live="polite" style={{ minHeight: '60vh', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--tw-text-muted)', fontFamily: 'Montserrat, sans-serif', fontSize: 13 }}>
+    Cargando…
+  </div>
+)
+
 const AppONE: React.FC = () => {
   useTheme()
   const isDemo = !import.meta.env.PROD && new URLSearchParams(window.location.search).get('demo') === '1'
@@ -1190,7 +1198,9 @@ const AppONE: React.FC = () => {
   // Rutas que no muestran el header (fullscreen)
   const sinHeader = ruta === '/login' || ruta.startsWith('/login') || ruta === '/registro' || ruta === '/para-caficultores' || ruta === '/para-compradores' || ruta === '/para-compras-b2c' || ruta === '/para-compras-b2b' || ruta === '/cafe-verde-peru' || ruta === '/soporte' || ruta === '/docs' || ruta.startsWith('/docs/')
 
-  function withHeader(content: React.ReactNode) {
+  function withHeader(contenido: React.ReactNode) {
+    // Las pantallas se bajan al abrirlas (lazy); el header queda visible mientras carga
+    const content = <Suspense fallback={<CargandoPantalla />}>{contenido}</Suspense>
     if (sinHeader) return <>{content}</>
     return (
       <>
@@ -1895,4 +1905,10 @@ const AppONE: React.FC = () => {
   )
 }
 
-export default AppONE
+const AppONEConCarga: React.FC = () => (
+  <Suspense fallback={<CargandoPantalla />}>
+    <AppONE />
+  </Suspense>
+)
+
+export default AppONEConCarga
