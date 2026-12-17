@@ -1,0 +1,10 @@
+{
+  "name": "tunaywasi-facturacion-comprobante",
+  "version": "1.0.0",
+  "description": "Lambda para emitir comprobantes electrónicos SUNAT via FactuFlash",
+  "main": "handler.js",
+  "dependencies": {
+    "google-auth-library": "^9.0.0",
+    "node-fetch": "^2.7.0"
+  }
+}

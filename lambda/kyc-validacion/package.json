@@ -1,0 +1,17 @@
+{
+  "name": "kyc-validacion",
+  "version": "1.0.0",
+  "type": "module",
+  "description": "Lambda KYC — reutiliza scripts/kyc/ sin duplicar lógica",
+  "main": "handler.mjs",
+  "scripts": {
+    "deploy:qa":   "npx serverless deploy --stage qa",
+    "deploy:prod": "npx serverless deploy --stage prod",
+    "invoke:qa":   "npx serverless invoke -f validarCaficultores --stage qa",
+    "logs:qa":     "npx serverless logs -f validarCaficultores --stage qa --tail",
+    "dryrun:qa":   "npx serverless invoke -f validarCaficultores --stage qa --data '{\"aplicar\":false}'"
+  },
+  "dependencies": {
+    "firebase-admin": "^12.0.0"
+  }
+}
