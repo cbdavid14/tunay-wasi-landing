@@ -9,6 +9,9 @@ export const ONE_CONFIG = {
   // (campo porcentaje), igual que en Android: ver obtenerComisionPct en comision.ts.
   // Este 0 solo se usa si ese documento no existe o no se puede leer.
   COMISION_PORCENTAJE: 0,           // Beta sin comisión (decidido el 2026-12-14)
+  // Registro como socio de cooperativa: apagado mientras no se trabaja con cooperativas (17 dic 2026).
+  // Quien ya se registró así la sigue viendo.
+  COOPERATIVA_HABILITADA: false,
   DELIVERY_CENTS: 0,                // Envío coordina el caficultor directo al negocio
   MAX_DELIVERY_CENTS: 200_000,      // Tope del envío de un pedido (= maxDeliveryCents en firestore.rules)
 

@@ -7,6 +7,7 @@ import { ref as storageRef, uploadBytes } from 'firebase/storage'
 import { doc, updateDoc, serverTimestamp, onSnapshot, deleteField } from 'firebase/firestore'
 import { errorFormatoRuc, esCciValido, normalizarCci } from '../../documentos'
 import type { TipoRegistroCaficultor } from '../../types'
+import { ONE_CONFIG } from '../../config'
 import { NavIcon } from '@/shared/NavIcon'
 import { KYC_CONSENTIMIENTO_TEXTO, registroConsentimientoKyc } from '../../kycConsentimiento'
 import { HabilitarTostadoDrawer, ctaHabilitarTostado } from './_shared/HabilitarTostadoDrawer'
@@ -196,7 +197,7 @@ const DrawerIdentidad: React.FC<{ onDone: () => void; caficultorId: string }> = 
       </div>
       <div style={dRow}>
         <label style={dFl}>¿Cómo vendes tu café?</label>
-        {MODALIDADES.map(m => (
+        {MODALIDADES.filter(m => m.id !== 'COOPERATIVA' || ONE_CONFIG.COOPERATIVA_HABILITADA || perfilFiscal?.tipoRegistroCaficultor === 'COOPERATIVA').map(m => (
           <label key={m.id} style={{ display: 'flex', gap: 8, alignItems: 'flex-start', fontSize: 11, color: 'var(--tw-text)', lineHeight: 1.4, marginBottom: 6, cursor: 'pointer' }}>
             <input type="radio" name="modalidad-kyc" checked={modalidad === m.id} onChange={() => setModalidad(m.id)} style={{ marginTop: 2 }} />
             <span><strong>{m.etiqueta}</strong> · <span style={{ color: 'var(--tw-text-muted)' }}>{m.ayuda}</span></span>
