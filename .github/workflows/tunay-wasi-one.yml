@@ -71,6 +71,24 @@ jobs:
           VITE_ADMIN_EMAIL: tunaywasi@gmail.com
           VITE_ADMIN_PHONE: "+51905933391"
 
+      # Reglas de Firestore (base 'default') y de Storage, junto con la web, para que
+      # el código nuevo nunca corra con reglas viejas. Para saltar este paso, crear la
+      # variable de repositorio DEPLOY_REGLAS_PROD con valor 'false'.
+      - name: Autenticar con la cuenta de servicio de tunay-wasi
+        if: ${{ vars.DEPLOY_REGLAS_PROD != 'false' }}
+        uses: google-github-actions/auth@v2
+        with:
+          credentials_json: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_TUNAY_WASI }}
+
+      - name: Deploy reglas e índices → tunay-wasi
+        if: ${{ vars.DEPLOY_REGLAS_PROD != 'false' }}
+        run: >
+          npx --yes firebase-tools@latest deploy
+          --config firebase.prod-firestore.json
+          --only firestore:default,storage
+          --project tunay-wasi
+          --non-interactive
+
       - name: Deploy → tunay-wasi-mvp.web.app
         uses: FirebaseExtended/action-hosting-deploy@v0
         with:
