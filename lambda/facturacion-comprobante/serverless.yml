@@ -1,4 +1,5 @@
 service: tunaywasi-facturacion-comprobante
+frameworkVersion: '3'
 
 provider:
   name: aws
@@ -7,12 +8,19 @@ provider:
   memorySize: 256
   timeout: 30
   environment:
-    FACTUFLASH_API_KEY: ${env:FACTUFLASH_API_KEY}
-    FACTUFLASH_RUC: ${env:FACTUFLASH_RUC}
+    FACTUFLASH_API_KEY:   ${env:FACTUFLASH_API_KEY}
+    FACTUFLASH_RUC:       ${env:FACTUFLASH_RUC}
     FACTUFLASH_SHARD_URL: ${env:FACTUFLASH_SHARD_URL, 'https://api.factuflash.pe'}
     GOOGLE_SERVICE_ACCOUNT: ${env:GOOGLE_SERVICE_ACCOUNT}
-    FIREBASE_PROJECT_ID: ${env:FIREBASE_PROJECT_ID}
-    ALLOWED_ORIGIN: ${env:ALLOWED_ORIGIN, '*'}
+    FIREBASE_PROJECT_ID:  ${env:FIREBASE_PROJECT_ID}
+    # QA (alpaso-app) '(default)'; prod (tunay-wasi) 'default'
+    FIRESTORE_DATABASE:   ${env:FIRESTORE_DATABASE, '(default)'}
+    # Orígenes de la app separados por coma, ej: https://alpaso-mvp.web.app (sin '*')
+    ALLOWED_ORIGIN:       ${env:ALLOWED_ORIGIN}
+
+package:
+  patterns:
+    - '!.env*'
 
 functions:
   emitirComprobante:
@@ -20,7 +28,7 @@ functions:
     events:
       - httpApi:
           path: /facturacion/emitir
-          method: post
+          method: POST
       - httpApi:
           path: /facturacion/emitir
-          method: options
+          method: OPTIONS

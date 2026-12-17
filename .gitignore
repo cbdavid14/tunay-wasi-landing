@@ -24,3 +24,6 @@ firebase-debug.log
 
 # Resultados locales de Playwright (pueden traer datos de cuentas de prueba)
 test-results/
+
+# Copia de scripts/kyc que arma la Lambda al desplegar
+lambda/kyc-validacion/kyc/

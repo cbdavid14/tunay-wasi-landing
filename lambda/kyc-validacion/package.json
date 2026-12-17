@@ -1,17 +1,26 @@
 {
   "name": "kyc-validacion",
-  "version": "1.0.0",
+  "version": "1.1.0",
+  "private": true,
   "type": "module",
-  "description": "Lambda KYC — reutiliza scripts/kyc/ sin duplicar lógica",
+  "description": "Lambda KYC: corre el job de scripts/kyc (copiado a ./kyc al desplegar)",
   "main": "handler.mjs",
   "scripts": {
-    "deploy:qa":   "npx serverless deploy --stage qa",
+    "sincronizar": "node sincronizar-kyc.mjs",
+    "predeploy:qa": "npm run sincronizar",
+    "predeploy:prod": "npm run sincronizar",
+    "deploy:qa": "npx serverless deploy --stage qa",
     "deploy:prod": "npx serverless deploy --stage prod",
-    "invoke:qa":   "npx serverless invoke -f validarCaficultores --stage qa",
-    "logs:qa":     "npx serverless logs -f validarCaficultores --stage qa --tail",
-    "dryrun:qa":   "npx serverless invoke -f validarCaficultores --stage qa --data '{\"aplicar\":false}'"
+    "dryrun:qa": "npx serverless invoke -f validarCaficultores --stage qa --data '{\"aplicar\":false}'",
+    "dryrun:prod": "npx serverless invoke -f validarCaficultores --stage prod --data '{\"aplicar\":false}'",
+    "logs:qa": "npx serverless logs -f validarCaficultores --stage qa --tail",
+    "logs:prod": "npx serverless logs -f validarCaficultores --stage prod --tail"
   },
   "dependencies": {
-    "firebase-admin": "^12.0.0"
+    "@aws-sdk/client-rekognition": "3.1161.0",
+    "firebase-admin": "13.10.0"
+  },
+  "devDependencies": {
+    "serverless": "^3.40.0"
   }
 }

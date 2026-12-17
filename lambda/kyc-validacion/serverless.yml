@@ -1,11 +1,14 @@
 service: tunaywasi-kyc-validacion
+frameworkVersion: '3'
 
+# Antes de desplegar: npm run sincronizar (deploy:qa y deploy:prod lo hacen solos)
 provider:
   name: aws
   runtime: nodejs20.x
   region: us-east-1
-  memorySize: 512        # padrón SUNAT puede pesar ~400 MB descomprimido
-  timeout: 900           # 15 min — descarga del padrón puede tardar varios minutos
+  memorySize: 1024
+  timeout: 900            # máximo de Lambda; el padrón tiene 10 min para bajar
+  ephemeralStorageSize: 2048   # el zip del padrón pesa ~400 MB en /tmp
   iam:
     role:
       statements:
@@ -13,18 +16,22 @@ provider:
           Action:
             - rekognition:CompareFaces
             - rekognition:DetectText
-            - rekognition:DetectFaces
           Resource: '*'
   environment:
-    FIREBASE_SERVICE_ACCOUNT:  ${env:FIREBASE_SERVICE_ACCOUNT}
-    FIRESTORE_DATABASE:        ${env:FIRESTORE_DATABASE, '(default)'}
-    AWS_KYC_ACCESS_KEY_ID:     ${env:AWS_KYC_ACCESS_KEY_ID}
-    AWS_KYC_SECRET_ACCESS_KEY: ${env:AWS_KYC_SECRET_ACCESS_KEY}
-    CLOUDINARY_CLOUD_NAME:     ${env:CLOUDINARY_CLOUD_NAME}
-    KYC_APLICAR:               ${env:KYC_APLICAR, 'false'}
-    KYC_OMITIR_ROSTRO:         ${env:KYC_OMITIR_ROSTRO, 'false'}
-    KYC_MAXIMO:                ${env:KYC_MAXIMO, '50'}
-    KYC_SIMILITUD_MINIMA:      ${env:KYC_SIMILITUD_MINIMA, '95'}
+    FIREBASE_SERVICE_ACCOUNT: ${env:FIREBASE_SERVICE_ACCOUNT}
+    # QA (alpaso-app) usa '(default)'; prod (tunay-wasi) solo tiene la base 'default'
+    FIRESTORE_DATABASE:       ${env:FIRESTORE_DATABASE, '(default)'}
+    CLOUDINARY_CLOUD_NAME:    ${env:CLOUDINARY_CLOUD_NAME, ''}
+    KYC_APLICAR:              ${env:KYC_APLICAR, 'false'}
+    KYC_OMITIR_ROSTRO:        ${env:KYC_OMITIR_ROSTRO, 'false'}
+    KYC_FOTOS_EN_SIMULACION:  ${env:KYC_FOTOS_EN_SIMULACION, 'false'}
+    KYC_MAXIMO:               ${env:KYC_MAXIMO, '50'}
+    KYC_SIMILITUD_MINIMA:     ${env:KYC_SIMILITUD_MINIMA, '95'}
+
+package:
+  patterns:
+    - '!sincronizar-kyc.mjs'
+    - '!.env*'
 
 functions:
   validarCaficultores:
@@ -32,8 +39,6 @@ functions:
     description: 'Valida identidad de caficultores (KYC): DNI, selfie, RUC SUNAT'
     events:
       - schedule:
-          rate: cron(0 7 * * ? *)   # 02:00 Lima (UTC-5) todos los días
-          enabled: true
-
-plugins:
-  - serverless-offline
+          rate: cron(0 7 * * ? *)   # 02:00 Lima (UTC-5)
+          # Apagado salvo KYC_CRON_ACTIVO=true: en QA ya corre el workflow de GitHub a la misma hora
+          enabled: ${strToBool(${env:KYC_CRON_ACTIVO, 'false'})}

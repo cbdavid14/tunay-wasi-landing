@@ -1,93 +1,97 @@
 /**
  * Lambda: kyc-validacion
  *
- * Entry point AWS Lambda. Reutiliza la lógica de scripts/kyc/ sin duplicarla.
- * Trigger: EventBridge cron 0 7 * * * (02:00 Lima) + invocación manual.
+ * Corre el mismo job que scripts/kyc/ (GitHub Actions), pensado para producción (tunay-wasi).
+ * Los módulos de scripts/kyc se copian a ./kyc antes de desplegar (npm run sincronizar),
+ * porque Serverless solo empaqueta esta carpeta: no hay lógica duplicada.
  *
- * Variables de entorno requeridas (AWS Secrets Manager / serverless.yml):
- *   FIREBASE_SERVICE_ACCOUNT  — service account JSON en una línea
- *   FIRESTORE_DATABASE        — nombre de la DB (default: '(default)')
- *   AWS_KYC_ACCESS_KEY_ID     — IAM con AmazonRekognitionReadOnlyAccess
- *   AWS_KYC_SECRET_ACCESS_KEY — ídem
- *   CLOUDINARY_CLOUD_NAME     — para aceptar solo fotos propias
- *   KYC_APLICAR               — 'true' para escribir decisiones (default: simulación)
- *   KYC_OMITIR_ROSTRO         — 'true' solo en QA (el job lo valida internamente)
- *   KYC_MAXIMO                — máximo de cuentas por ejecución (default: 50)
+ * Variables de entorno (serverless.yml):
+ *   FIREBASE_SERVICE_ACCOUNT  — cuenta de servicio JSON en una línea
+ *   FIRESTORE_DATABASE        — '(default)' en QA, 'default' en prod (tunay-wasi)
+ *   CLOUDINARY_CLOUD_NAME     — opcional: acepta fotos antiguas de ese Cloudinary
+ *   KYC_APLICAR               — 'true' para escribir decisiones (si no, simulación)
+ *   KYC_OMITIR_ROSTRO         — 'true' solo en QA o emuladores
+ *   KYC_FOTOS_EN_SIMULACION   — 'true' para analizar fotos también en simulación
+ *   KYC_MAXIMO                — máximo de cuentas por ejecución (50)
+ *   KYC_SIMILITUD_MINIMA      — porcentaje mínimo de parecido entre DNI y selfie
+ * Rekognition usa el rol de la propia Lambda (permisos en serverless.yml): no hacen falta llaves de AWS.
  */
 
 import { initializeApp, cert, getApps } from 'firebase-admin/app'
 import { getFirestore } from 'firebase-admin/firestore'
-import { ejecutar } from '../../scripts/kyc/job.mjs'
-import { consultarPadron } from '../../scripts/kyc/padron.mjs'
-import { crearAnalizadorDeFotos } from '../../scripts/kyc/fotos.mjs'
-import { permiteOmitirRostro } from '../../scripts/kyc/reglas.mjs'
+import { getStorage } from 'firebase-admin/storage'
+import { ejecutar } from './kyc/job.mjs'
+import { consultarPadron } from './kyc/padron.mjs'
+import { crearAnalizadorDeFotos } from './kyc/fotos.mjs'
+import { permiteOmitirRostro } from './kyc/reglas.mjs'
 
-function initFirebase() {
-  if (getApps().length) return getApps()[0]
+// La Lambda corta a los 15 min: el padrón tiene que bajar antes, con margen para revisar fotos.
+const MINUTOS_PADRON = 10
+
+function cuentaDeServicio() {
   const sa = process.env.FIREBASE_SERVICE_ACCOUNT
   if (!sa) throw new Error('Falta FIREBASE_SERVICE_ACCOUNT')
-  try {
-    return initializeApp({ credential: cert(JSON.parse(sa)) })
-  } catch {
-    throw new Error('FIREBASE_SERVICE_ACCOUNT no es una cuenta de servicio válida')
-  }
+  // El error de JSON.parse cita parte del texto: no debe llegar a CloudWatch
+  try { return JSON.parse(sa) } catch { throw new Error('FIREBASE_SERVICE_ACCOUNT no es una cuenta de servicio válida') }
+}
+
+function iniciarFirebase(sa) {
+  if (getApps().length) return getApps()[0]
+  return initializeApp({ credential: cert(sa) })
+}
+
+const siEsVerdad = (valor, env) => (valor === undefined ? env === 'true' : valor === true)
+const numero = (valor, env, porDefecto) => {
+  const n = Number(valor ?? env)
+  return Number.isFinite(n) && n > 0 ? n : porDefecto
 }
 
 export const validarCaficultores = async (event = {}) => {
-  // Parámetros: desde env vars (ejecución nocturna) o desde el evento (invocación manual)
-  const aplicar        = event.aplicar        ?? process.env.KYC_APLICAR === 'true'
-  const omitirRostro   = event.omitirRostro   ?? process.env.KYC_OMITIR_ROSTRO === 'true'
-  const fotosEnSim     = event.fotosEnSimulacion ?? process.env.KYC_FOTOS_EN_SIMULACION === 'true'
-  const maximo         = event.maximo         ?? Number(process.env.KYC_MAXIMO) || 50
-  const similitudMin   = event.similitudMinima ?? Number(process.env.KYC_SIMILITUD_MINIMA) || undefined
-  const dbNombre       = process.env.FIRESTORE_DATABASE || '(default)'
-  const region         = process.env.AWS_REGION || 'us-east-1'
+  // Parámetros: de variables de entorno (ejecución programada) o del evento (invocación manual)
+  const aplicar      = siEsVerdad(event.aplicar, process.env.KYC_APLICAR)
+  const omitirRostro = siEsVerdad(event.omitirRostro, process.env.KYC_OMITIR_ROSTRO)
+  const fotosEnSim   = siEsVerdad(event.fotosEnSimulacion, process.env.KYC_FOTOS_EN_SIMULACION)
+  const maximo       = numero(event.maximo, process.env.KYC_MAXIMO, 50)
+  const similitudMin = numero(event.similitudMinima, process.env.KYC_SIMILITUD_MINIMA, undefined)
+  const dbNombre     = process.env.FIRESTORE_DATABASE || '(default)'
+  const region       = process.env.AWS_REGION || 'us-east-1'
 
-  if (omitirRostro) {
-    const app = initFirebase()
-    const proyectoId = JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT).project_id
-    if (!permiteOmitirRostro(proyectoId)) {
-      throw new Error('KYC_OMITIR_ROSTRO solo está permitido en QA y emuladores')
-    }
+  const sa = cuentaDeServicio()
+  // El proyecto sale de la credencial con la que se va a escribir, no de una variable aparte
+  if (omitirRostro && !permiteOmitirRostro(sa.project_id)) {
+    throw new Error('KYC_OMITIR_ROSTRO solo está permitido en QA y emuladores')
   }
 
-  const app = initFirebase()
+  const app = iniciarFirebase(sa)
   const db  = getFirestore(app, dbNombre)
 
-  const hayRostro = !!(
-    process.env.AWS_KYC_ACCESS_KEY_ID &&
-    process.env.AWS_KYC_SECRET_ACCESS_KEY &&
-    process.env.CLOUDINARY_CLOUD_NAME
-  )
-  // Reutilizar las mismas credenciales KYC dedicadas (separadas de las de la Lambda en sí)
-  const envConRostro = {
-    ...process.env,
-    AWS_ACCESS_KEY_ID:     process.env.AWS_KYC_ACCESS_KEY_ID,
-    AWS_SECRET_ACCESS_KEY: process.env.AWS_KYC_SECRET_ACCESS_KEY,
-  }
-  const analizar = !omitirRostro && hayRostro && (aplicar || fotosEnSim)
-
-  if (omitirRostro)  console.warn('PRUEBA: se aprueba SIN verificar el rostro ni el documento.')
-  else if (!hayRostro) console.warn('Sin credenciales AWS_KYC o sin CLOUDINARY_CLOUD_NAME: no se aprobará a nadie.')
-  else if (!analizar)  console.warn('Simulación sin análisis de fotos: quienes lleguen a ese paso salen como pendientes.')
+  // Rekognition se paga por imagen y la simulación no guarda nada: allí solo se usa si se pide
+  const analizar = !omitirRostro && (aplicar || fotosEnSim)
+  if (omitirRostro) console.warn('PRUEBA: se aprueba SIN verificar el rostro ni el documento.')
+  else if (!analizar) console.warn('Simulación sin análisis de fotos: quienes lleguen a ese paso salen como pendientes.')
 
   const resumen = await ejecutar({
     db,
     analizarFotos: analizar
-      ? crearAnalizadorDeFotos({ region, cloudName: process.env.CLOUDINARY_CLOUD_NAME, env: envConRostro })
+      ? crearAnalizadorDeFotos({
+          region,
+          cloudName: process.env.CLOUDINARY_CLOUD_NAME,
+          // Fotos KYC privadas en Firebase Storage (kyc/<uid>/), se leen con la cuenta de servicio
+          leerDeStorage: async (bucket, ruta) => (await getStorage(app).bucket(bucket).file(ruta).download())[0],
+        })
       : null,
-    consultarPadron,
+    consultarPadron: rucs => consultarPadron(rucs, undefined, { minutos: MINUTOS_PADRON }),
     aplicar,
     omitirRostro,
     maximo,
     similitudMinima: similitudMin,
   })
 
+  // Solo totales y códigos de motivo, sin datos personales
   console.log(JSON.stringify(resumen, null, 2))
 
   if (resumen.errores) {
-    throw new Error(`KYC finalizó con ${resumen.errores} error(es) — revisar logs CloudWatch`)
+    throw new Error(`KYC terminó con ${resumen.errores} error(es): revisar CloudWatch`)
   }
-
   return resumen
 }

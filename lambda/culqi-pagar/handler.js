@@ -161,7 +161,9 @@ module.exports.procesarPago = async (event) => {
     return respuesta(400, headers, { ok: false, error: 'token, email y pedidoRef son requeridos' })
   }
 
-  const db  = getFirestore(app())
+  // QA (alpaso-app) usa '(default)'; prod (tunay-wasi) solo tiene la base 'default'
+  const dbNombre = process.env.FIRESTORE_DATABASE || '(default)'
+  const db  = dbNombre === '(default)' ? getFirestore(app()) : getFirestore(app(), dbNombre)
   const ref = db.collection('one_pedidos').doc(pedidoRef)
 
   // 3. Validar y reservar el pedido

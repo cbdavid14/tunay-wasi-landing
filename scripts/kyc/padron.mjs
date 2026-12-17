@@ -1,44 +1,105 @@
 // Padrón reducido de RUC (SUNAT): descarga oficial y gratuita, ~400 MB comprimidos.
 // La velocidad varía mucho y la conexión puede cortarse: se descarga a un archivo temporal que se
 // reanuda, y se borra al terminar. En memoria solo se conservan los RUC pedidos.
-import { spawn } from 'node:child_process'
+// Solo usa Node (fetch y zlib), sin curl ni funzip: así corre igual en GitHub Actions y en AWS Lambda.
 import { createInterface } from 'node:readline'
-import { mkdtemp, rm } from 'node:fs/promises'
+import { createReadStream, createWriteStream } from 'node:fs'
+import { mkdtemp, rm, stat, open } from 'node:fs/promises'
+import { createInflateRaw } from 'node:zlib'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
 export const URL_PADRON = 'https://www2.sunat.gob.pe/padron_reducido_ruc.zip'
 
-const terminar = p => new Promise((ok, mal) => { p.on('error', mal); p.on('close', ok) })
+const VELOCIDAD_MINIMA = 10_000   // bytes/s
+const VENTANA_LENTA_MS = 60_000   // corta si pasa este tiempo por debajo de VELOCIDAD_MINIMA
+
+const tamano = async ruta => (await stat(ruta).catch(() => null))?.size ?? 0
+
+/** Un intento: pide desde el byte que ya hay y agrega al archivo. Lanza si la conexión se corta. */
+async function intentar(url, destino, limiteMs) {
+  const desde = await tamano(destino)
+  const control = new AbortController()
+  const reloj = setTimeout(() => control.abort(new Error('tiempo agotado')), Math.max(1, limiteMs - Date.now()))
+  try {
+    const res = await fetch(url, {
+      headers: desde ? { Range: `bytes=${desde}-` } : {},
+      signal: control.signal,
+      redirect: 'follow',
+    })
+    if (res.status === 416) return               // ya estaba completo
+    if (!res.ok) throw new Error(`HTTP ${res.status}`)
+    // 200 a un pedido con Range: el servidor no permite reanudar, se empieza de nuevo
+    const reanuda = desde > 0 && res.status === 206
+    const archivo = createWriteStream(destino, { flags: reanuda ? 'a' : 'w' })
+    const escrito = new Promise((ok, mal) => { archivo.on('finish', ok); archivo.on('error', mal) })
+    let enVentana = 0
+    let inicioVentana = Date.now()
+    try {
+      for await (const trozo of res.body) {
+        if (!archivo.write(trozo)) await new Promise(ok => archivo.once('drain', ok))
+        enVentana += trozo.length
+        const ahora = Date.now()
+        if (ahora - inicioVentana >= VENTANA_LENTA_MS) {
+          if (enVentana / ((ahora - inicioVentana) / 1000) < VELOCIDAD_MINIMA) throw new Error('descarga demasiado lenta')
+          enVentana = 0
+          inicioVentana = ahora
+        }
+      }
+    } finally {
+      archivo.end()
+      await escrito
+    }
+  } finally {
+    clearTimeout(reloj)
+  }
+}
 
 async function descargar(url, destino, { intentos, minutos }) {
   const limite = Date.now() + minutos * 60_000
-  let codigo
+  let ultimo
   for (let i = 1; i <= intentos; i++) {
-    const quedan = Math.floor((limite - Date.now()) / 1000)
-    if (quedan <= 0) break
-    // -C -: continúa donde quedó · corta si pasa 60 s por debajo de 10 KB/s
-    const curl = spawn('curl', ['-sSf', '-C', '-', '--max-time', String(quedan),
-      '--speed-limit', '10000', '--speed-time', '60', '-o', destino, url], { stdio: 'ignore' })
-    codigo = await terminar(curl)
-    if (codigo === 0) return
-    console.error(`Descarga del padrón interrumpida (curl ${codigo}), intento ${i} de ${intentos}`)
-    // 33 = el servidor no permitió reanudar: se empieza de nuevo
-    if (codigo === 33) await rm(destino, { force: true })
+    if (Date.now() >= limite) break
+    try {
+      await intentar(url, destino, limite)
+      return
+    } catch (e) {
+      ultimo = e
+      console.error(`Descarga del padrón interrumpida (${e.message}), intento ${i} de ${intentos}`)
+    }
   }
-  throw new Error(`No se pudo descargar el padrón (curl ${codigo ?? 'sin intentos'})`)
+  throw new Error(`No se pudo descargar el padrón (${ultimo?.message ?? 'sin intentos'})`)
+}
+
+/** Flujo del primer archivo del zip (como funzip): cabecera local + datos deflate o sin comprimir. */
+async function primerArchivo(zip) {
+  const fh = await open(zip, 'r')
+  let metodo, inicio
+  try {
+    const cab = Buffer.alloc(30)
+    await fh.read(cab, 0, 30, 0)
+    if (cab.readUInt32LE(0) !== 0x04034b50) throw new Error('Formato de padrón inesperado')
+    metodo = cab.readUInt16LE(8)
+    inicio = 30 + cab.readUInt16LE(26) + cab.readUInt16LE(28)
+  } finally {
+    await fh.close()
+  }
+  const datos = createReadStream(zip, { start: inicio })
+  if (metodo === 0) return datos
+  if (metodo !== 8) throw new Error(`Compresión del padrón no soportada (${metodo})`)
+  const inflar = createInflateRaw()
+  datos.on('error', e => inflar.destroy(e))
+  return datos.pipe(inflar)
 }
 
 async function buscar(zip, rucs) {
   const pendientes = new Set(rucs)
   const hallados = new Map()
-  const unzip = spawn('funzip', [zip], { stdio: ['ignore', 'pipe', 'ignore'] })
-  const fin = terminar(unzip)
-  fin.catch(() => {})
-  unzip.stdout.setEncoding('latin1')
+  const flujo = await primerArchivo(zip)
+  flujo.setEncoding('latin1')
   let cabecera = false
   try {
-    for await (const linea of createInterface({ input: unzip.stdout, crlfDelay: Infinity })) {
+    for await (const linea of createInterface({ input: flujo, crlfDelay: Infinity })) {
       if (!cabecera) {
         if (!linea.startsWith('RUC|')) throw new Error('Formato de padrón inesperado')
         cabecera = true
@@ -50,11 +111,12 @@ async function buscar(zip, rucs) {
       hallados.set(ruc, { nombre, estado, condicion })
       if (pendientes.size === 0) return hallados
     }
-    const codigo = await fin
-    if (!cabecera || codigo !== 0) throw new Error(`Padrón incompleto (funzip ${codigo})`)
+    if (!cabecera) throw new Error('Padrón incompleto')
     return hallados
+  } catch (e) {
+    throw new Error(`Padrón incompleto (${e.message})`)
   } finally {
-    unzip.kill()
+    flujo.destroy()
   }
 }
 
