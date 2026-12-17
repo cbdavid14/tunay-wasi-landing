@@ -20,6 +20,13 @@ provider:
     FIREBASE_PROJECT_ID: ${env:FIREBASE_PROJECT_ID}
     SES_FROM_EMAIL: ${env:SES_FROM_EMAIL, 'TunayWasi <tunaywasi@gmail.com>'}
     ALLOWED_ORIGIN: ${env:ALLOWED_ORIGIN, '*'}
+    # Baja de correos (Ley 28493): BAJA_SECRET firma los enlaces; sin él los correos salen sin enlace.
+    # Webhook de N8N (nurturing y alerta closer); vacío = no notifica
+    N8N_WEBHOOK_URL: ${env:N8N_WEBHOOK_URL, ''}
+    BAJA_SECRET: ${env:BAJA_SECRET, ''}
+    BAJA_URL: ${env:BAJA_URL, ''}
+    # Prod tunay-wasi usa la base 'default'; QA alpaso-app usa '(default)'
+    FIRESTORE_DATABASE: ${env:FIRESTORE_DATABASE, '(default)'}
 
 functions:
   betaInvite:
@@ -31,3 +38,18 @@ functions:
       - httpApi:
           path: /beta-invite
           method: options
+  baja:
+    handler: handler.baja
+    events:
+      - httpApi:
+          path: /leads/baja
+          method: get
+      - httpApi:
+          path: /leads/baja
+          method: post
+  bajaEstado:
+    handler: handler.bajaEstado
+    events:
+      - httpApi:
+          path: /leads/baja/estado
+          method: get

@@ -2,6 +2,7 @@
 
 const { GoogleAuth } = require('google-auth-library')
 const fetch = require('node-fetch')
+const baja = require('./baja')
 
 const PLAY_STORE_URL = 'https://appdistribution.firebase.google.com/testerapps/1:399522765847:android:98ef173a366e5ba6ddd052/releases/72urpb3ctnosg'
 
@@ -108,7 +109,7 @@ async function agregarTesterAppDistribution(email) {
 
 const { sendMail } = require('./ses')
 
-async function enviarEmailBienvenida(nombre, email, rol) {
+async function enviarEmailBienvenida(nombre, email, rol, enlaceBaja) {
   const rolLabel = rol === 'caficultor' ? 'caficultor' : 'emprendedor de cafetería'
   const acento   = rol === 'caficultor' ? '#8faf8a'   : '#c96e4b'
 
@@ -144,6 +145,7 @@ async function enviarEmailBienvenida(nombre, email, rol) {
       </div>
       <div style="border-top: 1px solid #222; padding: 16px 28px;">
         <p style="font-size: 11px; color: #555; margin: 0;">TunayWasi · Café peruano de especialidad · Beta privada</p>
+        ${enlaceBaja ? `<p style="font-size: 11px; color: #555; margin: 8px 0 0;">¿No quieres más correos de seguimiento? <a href="${enlaceBaja}" style="color: #777;">Darte de baja</a></p>` : ''}
       </div>
     </div>
   `
@@ -152,6 +154,7 @@ async function enviarEmailBienvenida(nombre, email, rol) {
     to: email,
     subject: '☕ Tu acceso a la beta de TunayWasi ya está listo',
     html,
+    headers: baja.cabecerasBaja(enlaceBaja),
   })
 }
 
@@ -166,7 +169,7 @@ async function guardarEnFirestore(nombre, email, rol, invitado, { empresa, segme
   }
 
   const token = await getGoogleAccessToken()
-  const url = `https://firestore.googleapis.com/v1/projects/${projectId}/databases/(default)/documents/beta_waitlist`
+  const url = `https://firestore.googleapis.com/v1/projects/${projectId}/databases/${process.env.FIRESTORE_DATABASE || '(default)'}/documents/beta_waitlist`
 
   const res = await fetch(url, {
     method: 'POST',
@@ -272,9 +275,15 @@ module.exports.betaInvite = async (event) => {
     console.error('Error App Distribution:', err)
   }
 
+  // Enlace de baja (Ley 28493): va en este correo y N8N lo pone en los del nurturing
+  const dominio = event.requestContext?.domainName
+  const baseBaja = process.env.BAJA_URL || (dominio ? `https://${dominio}/leads/baja` : '')
+  const enlaceBaja = baja.enlaceBaja(email, baseBaja)
+  if (!enlaceBaja) console.warn('Sin BAJA_SECRET: el correo sale sin enlace de baja')
+
   // 2. Enviar email de bienvenida
   try {
-    await enviarEmailBienvenida(nombre, email, rol)
+    await enviarEmailBienvenida(nombre, email, rol, enlaceBaja)
     console.log('Email enviado a:', email)
   } catch (err) {
     console.error('Error email:', err)
@@ -301,6 +310,9 @@ module.exports.betaInvite = async (event) => {
       canal: 'lambda',
       leadId: leadId || email,
       telefono,
+      // N8N pone bajaUrl en el pie de cada correo y consulta bajaEstadoUrl antes de enviarlo
+      bajaUrl: enlaceBaja,
+      bajaEstadoUrl: enlaceBaja ? enlaceBaja.replace('/leads/baja?', '/leads/baja/estado?') : null,
     })
     console.log('N8N notificado:', email)
   } catch (err) {
@@ -313,3 +325,7 @@ module.exports.betaInvite = async (event) => {
     body: JSON.stringify({ ok: true, invitado }),
   }
 }
+
+// ─── Baja de correos (Ley 28493) ─────────────────────────────────────────────
+module.exports.baja = baja.crearHandlerBaja(getGoogleAccessToken)
+module.exports.bajaEstado = baja.crearHandlerEstado(getGoogleAccessToken)

@@ -16,7 +16,7 @@ function getTransporter() {
 }
 
 /**
- * @param {{ to: string, subject: string, html: string, from?: string }} opts
+ * @param {{ to: string, subject: string, html: string, from?: string, headers?: Record<string,string> }} opts
  */
 async function sendMail(opts) {
   const from = opts.from || process.env.SES_FROM_EMAIL || 'TunayWasi <tunaywasi@gmail.com>'
@@ -26,6 +26,7 @@ async function sendMail(opts) {
     to: opts.to,
     subject: opts.subject,
     html: opts.html,
+    headers: opts.headers || {},
   })
 }
 
