@@ -7,7 +7,8 @@
     "deploy": "serverless deploy",
     "deploy:prod": "serverless deploy --stage prod",
     "logs": "serverless logs -f waCallback --tail",
-    "remove": "serverless remove"
+    "remove": "serverless remove",
+    "test": "node --test test/*.test.js"
   },
   "dependencies": {
     "firebase-admin": "^12.0.0"

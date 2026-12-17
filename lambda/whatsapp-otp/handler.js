@@ -2,6 +2,8 @@
 
 const crypto = require('node:crypto')
 const admin = require('firebase-admin')
+const { getFirestore } = require('firebase-admin/firestore')
+const { enviarCodigoWa } = require('./codigoWa')
 
 // ─── Firebase Admin (singleton) ──────────────────────────────────────────────
 
@@ -14,7 +16,9 @@ function getDb() {
       projectId: process.env.FIREBASE_PROJECT_ID,
     })
   }
-  return admin.firestore()
+  // QA (alpaso-app) usa '(default)'; prod (tunay-wasi) solo tiene la base 'default'
+  const nombre = process.env.FIRESTORE_DATABASE || '(default)'
+  return nombre === '(default)' ? getFirestore(firebaseApp) : getFirestore(firebaseApp, nombre)
 }
 
 // ─── Regla 1: verificar firma X-Hub-Signature-256 ────────────────────────────
@@ -233,8 +237,8 @@ exports.sendOtp = async (event) => {
   if (expira && new Date() > expira) return { statusCode: 400, headers: cors, body: JSON.stringify({ error: 'expirado' }) }
 
   const para = telefono.replace(/\D/g, '')
-  await enviarMensajeWa(para,
-    `Tu código de verificación TunayWasi es:\n\n*${codigoWa}*\n\nExpira en 3 minutos. No lo compartas.`)
+  const envio = await enviarCodigoWa(para, codigoWa)
+  if (!envio.ok) return { statusCode: 502, headers: { ...cors, 'Content-Type': 'application/json' }, body: JSON.stringify({ ok: false, error: 'whatsapp_no_enviado', meta: envio.error.code }) }
 
   return { statusCode: 200, headers: { ...cors, 'Content-Type': 'application/json' }, body: JSON.stringify({ ok: true }) }
 }
@@ -343,8 +347,8 @@ exports.initLogin = async (event) => {
   })
 
   const para = telefonoRaw.startsWith('51') ? telefonoRaw : `51${telefonoRaw}`
-  await enviarMensajeWa(para,
-    `Tu código de verificación TunayWasi es:\n\n*${codigo}*\n\nExpira en 3 minutos. No lo compartas.`)
+  const envio = await enviarCodigoWa(para, codigo)
+  if (!envio.ok) return { statusCode: 502, headers: { ...cors, 'Content-Type': 'application/json' }, body: JSON.stringify({ ok: false, error: 'whatsapp_no_enviado', meta: envio.error.code }) }
 
   return { statusCode: 200, headers: { ...cors, 'Content-Type': 'application/json' }, body: JSON.stringify({ ok: true }) }
 }

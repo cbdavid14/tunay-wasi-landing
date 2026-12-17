@@ -1295,7 +1295,9 @@ const AuthScreen: React.FC<Props> = ({ mensajePrevia, pasoInicial = 'inicio', co
                   })
                   const data = await res.json()
                   if (!data.ok) {
-                    setError('No se pudo iniciar la verificación. Intenta de nuevo.')
+                    setError(data.error === 'whatsapp_no_enviado'
+                      ? 'No pudimos enviarte el código por WhatsApp. Intenta de nuevo en unos minutos o entra con Google.'
+                      : 'No se pudo iniciar la verificación. Intenta de nuevo.')
                     return
                   }
                   setEsLoginExistente(true)

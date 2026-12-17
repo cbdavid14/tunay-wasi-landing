@@ -23,6 +23,12 @@ provider:
     WHATSAPP_VERIFY_TOKEN: ${env:WHATSAPP_VERIFY_TOKEN}
     WHATSAPP_API_TOKEN: ${env:WHATSAPP_API_TOKEN}
     WHATSAPP_PHONE_ID: ${env:WHATSAPP_PHONE_ID}
+    # Plantilla de autenticación aprobada en WhatsApp Manager; sin ella el código va como texto libre
+    # y solo llega a quien escribió al número en las últimas 24 h.
+    WHATSAPP_OTP_TEMPLATE: ${env:WHATSAPP_OTP_TEMPLATE, ''}
+    WHATSAPP_OTP_IDIOMA: ${env:WHATSAPP_OTP_IDIOMA, 'es'}
+    # QA (alpaso-app) '(default)'; prod (tunay-wasi) 'default'
+    FIRESTORE_DATABASE: ${env:FIRESTORE_DATABASE, '(default)'}
     GOOGLE_SERVICE_ACCOUNT: ${env:GOOGLE_SERVICE_ACCOUNT}
     FIREBASE_PROJECT_ID: ${env:FIREBASE_PROJECT_ID}
 
