@@ -18,7 +18,28 @@ export function urlPermitida(url, cloudName) {
   } catch { return false }
 }
 
-async function descargar(url, cloudName) {
+/** Foto KYC subida desde la web a Firebase Storage: gs://<bucket>/kyc/<uid>/<archivo>. */
+export function rutaStoragePermitida(url) {
+  const m = /^gs:\/\/([a-z0-9._-]+)\/(kyc\/[A-Za-z0-9_-]+\/[A-Za-z0-9._-]+)$/.exec(url ?? '')
+  return m ? { bucket: m[1], ruta: m[2] } : null
+}
+
+function validarImagen(b) {
+  if (b.length > MAX_BYTES) throw new FotoInvalida('FOTO_DEMASIADO_GRANDE')
+  const jpeg = b[0] === 0xff && b[1] === 0xd8
+  const png = b.subarray(0, 4).toString('hex') === '89504e47'
+  if (!jpeg && !png) throw new FotoInvalida('FOTO_FORMATO_NO_SOPORTADO')
+  return b
+}
+
+async function descargar(url, cloudName, leerDeStorage) {
+  if (typeof url === 'string' && url.startsWith('gs://')) {
+    const destino = rutaStoragePermitida(url)
+    if (!destino || !leerDeStorage) throw new FotoInvalida('FOTO_ORIGEN_NO_PERMITIDO')
+    let b
+    try { b = await leerDeStorage(destino.bucket, destino.ruta) } catch { throw new FotoInvalida('FOTO_NO_DISPONIBLE') }
+    return validarImagen(Buffer.from(b))
+  }
   if (!urlPermitida(url, cloudName)) throw new FotoInvalida('FOTO_ORIGEN_NO_PERMITIDO')
   const res = await fetch(url, { redirect: 'error', signal: AbortSignal.timeout(20_000) })
   if (!res.ok) throw new FotoInvalida('FOTO_NO_DISPONIBLE')
@@ -29,11 +50,7 @@ async function descargar(url, cloudName) {
     if (total > MAX_BYTES) throw new FotoInvalida('FOTO_DEMASIADO_GRANDE')
     trozos.push(t)
   }
-  const b = Buffer.concat(trozos)
-  const jpeg = b[0] === 0xff && b[1] === 0xd8
-  const png = b.subarray(0, 4).toString('hex') === '89504e47'
-  if (!jpeg && !png) throw new FotoInvalida('FOTO_FORMATO_NO_SOPORTADO')
-  return b
+  return validarImagen(Buffer.concat(trozos))
 }
 
 const area = c => (c.BoundingBox?.Width ?? 0) * (c.BoundingBox?.Height ?? 0)
@@ -50,11 +67,11 @@ export function evaluarCaras(respuesta) {
   return { similitud: caras[0]?.similitud ?? 0, rostrosEnSelfie: caras.length }
 }
 
-export function crearAnalizadorDeFotos({ region, cloudName }) {
+export function crearAnalizadorDeFotos({ region, cloudName, leerDeStorage }) {
   const cliente = new RekognitionClient({ region })
   return async function analizar(perfil) {
-    const dni = await descargar(perfil.fotoDniUrl, cloudName)
-    const selfie = await descargar(perfil.fotoSelfieUrl, cloudName)
+    const dni = await descargar(perfil.fotoDniUrl, cloudName, leerDeStorage)
+    const selfie = await descargar(perfil.fotoSelfieUrl, cloudName, leerDeStorage)
     const hash = b => createHash('sha256').update(b).digest('hex')
     const comparacion = await cliente.send(new CompareFacesCommand({
       SourceImage: { Bytes: dni }, TargetImage: { Bytes: selfie }, SimilarityThreshold: 0,

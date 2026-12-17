@@ -1,0 +1,44 @@
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert');
+const R = require('./reglas');
+
+const ahora = new Date('2026-12-17T12:00:00Z');
+const hace = (h) => new Date(ahora.getTime() - h * 3600_000).toISOString();
+
+test('vence pedido sin pago pasado expiresAt', () => {
+  assert.ok(R.debeVencer({ pagoStatus: 'pendiente', expiresAt: hace(1) }, ahora));
+  assert.ok(!R.debeVencer({ pagoStatus: 'pendiente', expiresAt: hace(-1) }, ahora));
+  assert.ok(!R.debeVencer({ pagoStatus: 'voucher_subido', expiresAt: hace(1) }, ahora));
+  assert.ok(!R.debeVencer({ pagoStatus: 'pendiente', expiresAt: hace(1), cancelado: true }, ahora));
+  assert.ok(!R.debeVencer({ pagoStatus: 'pendiente', expiresAt: hace(1), validacionB2b: 'PENDIENTE_VALIDACION' }, ahora));
+});
+
+test('kg a devolver por lote', () => {
+  const p = { items: [
+    { productoId: 'a', presentacion: '250g', qty: 4 },
+    { productoId: 'a', presentacion: '1kg', qty: 2 },
+    { productoId: 'b', presentacion: '1quintal', qty: 1 },
+  ] };
+  assert.deepStrictEqual(R.kgPorLote(p), { a: 3, b: 46 });
+  assert.ok(R.debeLiberarStock({ cancelado: true }));
+  assert.ok(!R.debeLiberarStock({ cancelado: true, stockLiberado: true }));
+});
+
+test('confirma solo a los 7 días en agencia', () => {
+  assert.ok(R.debeAutoConfirmar({ logisticaStatus: 'en_agencia', enAgenciaAt: hace(24 * 7 + 1) }, ahora));
+  assert.ok(!R.debeAutoConfirmar({ logisticaStatus: 'en_agencia', enAgenciaAt: hace(24 * 6) }, ahora));
+  assert.ok(!R.debeAutoConfirmar({ logisticaStatus: 'en_agencia', enAgenciaAt: hace(24 * 8), disputaId: 'r1' }, ahora));
+  assert.ok(!R.debeAutoConfirmar({ logisticaStatus: 'en_disputa', enAgenciaAt: hace(24 * 8) }, ahora));
+});
+
+test('varios caficultores: espera a que todos despachen', () => {
+  const base = { logisticaStatus: 'en_agencia', items: [{ caficultorId: 'x' }, { caficultorId: 'y' }] };
+  assert.ok(!R.debeAutoConfirmar({ ...base, enviosCaficultor: { x: { logisticaStatus: 'en_agencia', enAgenciaAt: hace(24 * 9) } } }, ahora));
+  assert.ok(!R.debeAutoConfirmar({ ...base, enviosCaficultor: {
+    x: { logisticaStatus: 'en_agencia', enAgenciaAt: hace(24 * 9) },
+    y: { logisticaStatus: 'en_agencia', enAgenciaAt: hace(24 * 2) } } }, ahora));
+  assert.ok(R.debeAutoConfirmar({ ...base, enviosCaficultor: {
+    x: { logisticaStatus: 'en_agencia', enAgenciaAt: hace(24 * 9) },
+    y: { logisticaStatus: 'entregado', enAgenciaAt: hace(24 * 8) } } }, ahora));
+});

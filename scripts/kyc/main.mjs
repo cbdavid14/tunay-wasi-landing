@@ -3,6 +3,7 @@
 import { appendFileSync } from 'node:fs'
 import { initializeApp, cert } from 'firebase-admin/app'
 import { getFirestore } from 'firebase-admin/firestore'
+import { getStorage } from 'firebase-admin/storage'
 import { ejecutar } from './job.mjs'
 import { consultarPadron } from './padron.mjs'
 import { crearAnalizadorDeFotos } from './fotos.mjs'
@@ -46,7 +47,12 @@ else if (!analizar) console.warn('Simulación sin análisis de fotos (sin costo)
 const resumen = await ejecutar({
   db: getFirestore(app, env.FIRESTORE_DATABASE || '(default)'),
   analizarFotos: analizar
-    ? crearAnalizadorDeFotos({ region: env.AWS_REGION || 'us-east-1', cloudName: env.CLOUDINARY_CLOUD_NAME })
+    ? crearAnalizadorDeFotos({
+        region: env.AWS_REGION || 'us-east-1',
+        cloudName: env.CLOUDINARY_CLOUD_NAME,
+        // Fotos KYC de la web: privadas en Firebase Storage (kyc/<uid>/), se leen con la cuenta de servicio
+        leerDeStorage: async (bucket, ruta) => (await getStorage(app).bucket(bucket).file(ruta).download())[0],
+      })
     : null,
   consultarPadron,
   aplicar,

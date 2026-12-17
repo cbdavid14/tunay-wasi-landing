@@ -26,6 +26,7 @@ import { ONE_COLLECTIONS, ONE_CONFIG, calcularComision, calcularPrecioFinal, cal
 import type {
   CaficultorONE,
   ProductoONE,
+  StatusProductoONE,
   PedidoONE,
   UsuarioONE,
   DireccionEnvioONE,
@@ -149,11 +150,26 @@ export async function fetchCaficultor(id: string): Promise<CaficultorONE> {
   return usuarioToCaficultor({ id: snap.id, data: snap.data.bind(snap) })
 }
 
+// La web guarda el estado del lote en español ('activo') y la app Android en inglés ('available',
+// 'PENDING_REVIEW'). Se lee cualquiera de las dos formas y se trabaja siempre con la de la web.
+const STATUS_LOTE_EQUIVALENTE: Record<string, StatusProductoONE> = {
+  activo: 'activo', available: 'activo', active: 'activo',
+  agotado: 'agotado', sold_out: 'agotado',
+  pausado: 'pausado', paused: 'pausado',
+  en_revision: 'en_revision', pending_review: 'en_revision',
+  rechazado: 'rechazado', rejected: 'rechazado',
+  borrador: 'borrador', draft: 'borrador',
+}
+export function normalizarStatusLote(status: unknown): StatusProductoONE {
+  return STATUS_LOTE_EQUIVALENTE[String(status ?? '').toLowerCase()] ?? 'borrador'
+}
+const STATUS_EN_VENTA = ['activo', 'available', 'AVAILABLE', 'active']
+
 export async function fetchProductos(): Promise<ProductoONE[]> {
   const snap = await getDocs(
     query(
       collection(db, ONE_COLLECTIONS.PRODUCTOS),
-      where('status', '==', 'activo')
+      where('status', 'in', STATUS_EN_VENTA)
     )
   )
   return snap.docs.map((d) => {
@@ -161,6 +177,7 @@ export async function fetchProductos(): Promise<ProductoONE[]> {
     return {
       id: d.id,
       ...data,
+      status: normalizarStatusLote(data.status),
       createdAt: normalizeDate(data.createdAt),
       updatedAt: normalizeDate(data.updatedAt),
     } as ProductoONE
@@ -179,6 +196,7 @@ export async function fetchProductosByCaficultor(caficultorId: string): Promise<
     return {
       id: d.id,
       ...data,
+      status: normalizarStatusLote(data.status),
       createdAt: normalizeDate(data.createdAt),
       updatedAt: normalizeDate(data.updatedAt),
     } as ProductoONE
@@ -192,6 +210,7 @@ export async function fetchProducto(id: string): Promise<ProductoONE> {
   return {
     id: snap.id,
     ...data,
+    status: normalizarStatusLote(data.status),
     createdAt: normalizeDate(data.createdAt),
     updatedAt: normalizeDate(data.updatedAt),
   } as ProductoONE
@@ -523,14 +542,16 @@ async function crearPagoCaficultor(pedido: PedidoONE): Promise<void> {
     const caf = cafSnap.data() as UsuarioONE | undefined
     const cuentaDestino = caf?.caficultor?.cci ?? ''   // ESC-06: siempre el CCI del caficultor
     const tipoRegistroCaficultor = caf?.caficultor?.tipoRegistroCaficultor
-    // Un solo caficultor: el total del pedido sin el seguro de carga. Varios: el subtotal de sus ítems.
+    // Un solo caficultor: el total del pedido sin el seguro de carga. Varios: el subtotal de sus ítems
+    // más el envío que cobró él (envioDetalle[cafId]); cada uno despacha su parte por su lado.
     // El seguro va aparte: se suma al cobro solo si el caficultor declaró el valor (SEG-05).
     const seguroTotal = pedido.seguroCarga?.montoCents ?? 0
     const subtotalPedido = pedido.subtotalCents || [...caficultores.values()].reduce((s, c) => s + c.subtotalCents, 0)
     const seguroCents = seguroTotal <= 0 ? 0
       : unico ? seguroTotal
       : Math.round(seguroTotal * info.subtotalCents / Math.max(subtotalPedido, 1))
-    const montoCents = unico ? pedido.totalCents - seguroTotal : info.subtotalCents
+    const envioCents = pedido.envioDetalle?.[caficultorId]?.costoCents ?? 0
+    const montoCents = unico ? pedido.totalCents - seguroTotal : info.subtotalCents + envioCents
     const comision = calcularComision(montoCents)
     await setDoc(ref, {
       caficultorId,
@@ -710,8 +731,10 @@ export async function despacharAgencia(
   pedidoId: string,
   data: { codigoAgencia: string; fotoDespacho?: string; caficultorId?: string; agencia?: string }
 ): Promise<void> {
+  // enAgenciaAt marca el inicio de los 7 días para la confirmación automática (ESC-02, jobs/pedidos).
   const base = {
     logisticaStatus: 'en_agencia',
+    enAgenciaAt: new Date().toISOString(),
     codigoAgencia: data.codigoAgencia,
     ...(data.fotoDespacho ? { fotoDespacho: data.fotoDespacho } : {}),
     updatedAt: serverTimestamp(),
@@ -725,6 +748,7 @@ export async function despacharAgencia(
         ...(data.agencia ? { agencia: data.agencia } : {}),
         ...(data.fotoDespacho ? { fotoDespacho: data.fotoDespacho } : {}),
         logisticaStatus: 'en_agencia',
+        enAgenciaAt: base.enAgenciaAt,
       },
     })
   } else {
@@ -867,6 +891,76 @@ export async function updateProducto(
 ): Promise<void> {
   await updateDoc(doc(db, ONE_COLLECTIONS.PRODUCTOS, productoId), {
     ...data,
+    updatedAt: serverTimestamp(),
+  })
+}
+
+// ─── ESTADO DE LOTES ──────────────────────────────────────────────────────────
+// El caficultor pausa y reactiva sus lotes; reactivar no pasa por revisión (INV, "sin re-revisión").
+// Pasar de borrador, rechazado o en revisión a la venta solo lo hace el admin (aprobarLote).
+// Las reglas de Firestore exigen lo mismo (estadoDelDuenoPermitido / revisionDelAdmin).
+
+/** Pausa o reactiva un lote propio. Un lote sin stock libre vuelve como agotado. */
+export async function cambiarEstadoLote(
+  producto: Pick<ProductoONE, 'id' | 'kgDisponibles' | 'kgReservados'>,
+  accion: 'pausar' | 'reactivar',
+): Promise<StatusProductoONE> {
+  const libre = (producto.kgDisponibles ?? 0) - (producto.kgReservados ?? 0)
+  const status: StatusProductoONE = accion === 'pausar' ? 'pausado' : (libre > 0 ? 'activo' : 'agotado')
+  await updateDoc(doc(db, ONE_COLLECTIONS.PRODUCTOS, producto.id), { status, updatedAt: serverTimestamp() })
+  return status
+}
+
+/** Repone el stock de un lote agotado: con stock libre vuelve a activo (INV-20). */
+export async function reponerStockLote(
+  producto: Pick<ProductoONE, 'id' | 'kgReservados'>,
+  kgDisponibles: number,
+): Promise<StatusProductoONE> {
+  if (!Number.isFinite(kgDisponibles) || kgDisponibles <= 0) throw new Error('Ingresa los kg disponibles')
+  const status: StatusProductoONE = kgDisponibles - (producto.kgReservados ?? 0) > 0 ? 'activo' : 'agotado'
+  await updateDoc(doc(db, ONE_COLLECTIONS.PRODUCTOS, producto.id), {
+    kgDisponibles, status, updatedAt: serverTimestamp(),
+  })
+  return status
+}
+
+/** Lotes que esperan la revisión del admin (web: en_revision, Android: pending_review). */
+export async function fetchLotesEnRevision(): Promise<ProductoONE[]> {
+  const snap = await getDocs(query(
+    collection(db, ONE_COLLECTIONS.PRODUCTOS),
+    where('status', 'in', ['en_revision', 'pending_review', 'PENDING_REVIEW']),
+  ))
+  return snap.docs
+    .map(d => {
+      const data = d.data()
+      return { id: d.id, ...data, createdAt: normalizeDate(data.createdAt), updatedAt: normalizeDate(data.updatedAt) } as ProductoONE
+    })
+    .sort((a, b) => String(a.updatedAt ?? '').localeCompare(String(b.updatedAt ?? '')))
+}
+
+/** Admin: aprueba un lote en revisión y lo pone a la venta (o agotado si no tiene stock libre). */
+export async function aprobarLote(producto: Pick<ProductoONE, 'id' | 'kgDisponibles' | 'kgReservados'>): Promise<StatusProductoONE> {
+  const libre = (producto.kgDisponibles ?? 0) - (producto.kgReservados ?? 0)
+  const status: StatusProductoONE = libre > 0 ? 'activo' : 'agotado'
+  await updateDoc(doc(db, ONE_COLLECTIONS.PRODUCTOS, producto.id), {
+    status,
+    rejectionReason: deleteField(),
+    revisadoAt: new Date().toISOString(),
+    revisadoPor: auth.currentUser?.email ?? '',
+    updatedAt: serverTimestamp(),
+  })
+  return status
+}
+
+/** Admin: rechaza un lote en revisión con el motivo que verá el caficultor. */
+export async function rechazarLote(productoId: string, motivo: string): Promise<void> {
+  const texto = motivo.trim()
+  if (!texto) throw new Error('Escribe el motivo del rechazo')
+  await updateDoc(doc(db, ONE_COLLECTIONS.PRODUCTOS, productoId), {
+    status: 'rechazado',
+    rejectionReason: texto,
+    revisadoAt: new Date().toISOString(),
+    revisadoPor: auth.currentUser?.email ?? '',
     updatedAt: serverTimestamp(),
   })
 }
@@ -2250,16 +2344,7 @@ export async function cancelarPedido(pedidoId: string, motivo: string): Promise<
     if (pedido.pagoStatus !== 'verificado' || pedido.logisticaStatus !== 'preparando') {
       throw new Error('Solo se puede cancelar un pedido en estado PAID (pago verificado, aún no despachado)')
     }
-    // Restaurar stock de cada item
-    const items: Array<{ productoId: string; cantidad: number }> = pedido.items ?? []
-    for (const item of items) {
-      const prodRef = doc(db, ONE_COLLECTIONS.PRODUCTOS, item.productoId)
-      const prodSnap = await tx.get(prodRef)
-      if (prodSnap.exists()) {
-        const stockActual = prodSnap.data().stock ?? 0
-        tx.update(prodRef, { stock: stockActual + item.cantidad, updatedAt: new Date().toISOString() })
-      }
-    }
+    // El stock reservado (kgReservados) lo devuelve jobs/pedidos: el comprador no puede escribir en el lote.
     tx.update(pedidoRef, {
       cancelado: true,
       motivoCancelacion: motivo,
@@ -2270,7 +2355,7 @@ export async function cancelarPedido(pedidoId: string, motivo: string): Promise<
 }
 
 // Cancela un pedido expirado por no subir voucher (pagoStatus === 'pendiente').
-// Restaura stock usando kgDisponibles en one_productos para cada item del pedido.
+// El stock reservado lo devuelve jobs/pedidos (antes sumaba a kgDisponibles por error).
 // NO permite cancelar si pagoStatus === 'verificado' o 'voucher_subido' — esos van por cancelarPedido().
 export async function cancelarPedidoExpirado(pedidoId: string, adminUid?: string): Promise<void> {
   const pedidoRef = doc(db, ONE_COLLECTIONS.PEDIDOS, pedidoId)
@@ -2293,21 +2378,7 @@ export async function cancelarPedidoExpirado(pedidoId: string, adminUid?: string
       )
     }
 
-    // Restaurar stock: iterar items y sumar kg correspondientes a kgDisponibles del producto
-    const items: Array<{ productoId: string; qty: number; presentacion: string }> = pedido.items ?? []
-    for (const item of items) {
-      const prodRef = doc(db, ONE_COLLECTIONS.PRODUCTOS, item.productoId)
-      const prodSnap = await tx.get(prodRef)
-      if (prodSnap.exists()) {
-        const kgARestaurar = parseKgFromPresentacion(item.presentacion as FormatoONE, item.qty)
-        const kgActual = prodSnap.data().kgDisponibles ?? 0
-        tx.update(prodRef, {
-          kgDisponibles: kgActual + kgARestaurar,
-          updatedAt: new Date().toISOString(),
-        })
-      }
-    }
-
+    // El stock reservado (kgReservados) lo devuelve jobs/pedidos en su siguiente pasada.
     tx.update(pedidoRef, {
       cancelado: true,
       motivoCancelacion: 'PAYMENT_EXPIRED',

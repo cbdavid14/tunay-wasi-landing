@@ -244,7 +244,7 @@
         function reservaDeStock() {
           let antes = resource.data.get('kgReservados', 0);
           let nuevo = request.resource.data.get('kgReservados', 0);
-          return resource.data.get('status', '') == 'activo' &&
+          return string(resource.data.get('status', '')).lower() in ['activo', 'available', 'active'] &&
                  request.resource.data.diff(resource.data).affectedKeys().hasOnly(['kgReservados', 'updatedAt']) &&
                  nuevo is number && nuevo > antes &&
                  nuevo <= resource.data.get('kgDisponibles', 0) &&
@@ -278,12 +278,38 @@
                  get(/databases/$(database)/documents/one_usuarios/$(request.auth.uid))
                    .data.get('estadoKyc', null) == 'ACTIVO';
         }
+        // Revisión de lotes (business-rules INV): un lote nuevo o editado para publicar queda "en revisión" y
+        // solo el admin lo pasa a la venta o lo rechaza. El dueño puede guardar borrador, mandar a revisión,
+        // pausar, y volver a poner a la venta (o agotado) un lote que ya estuvo a la venta.
+        function estadoAlCrear() {
+          return string(request.resource.data.get('status', 'borrador')).lower() in
+                 ['borrador', 'draft', 'en_revision', 'pending_review'];
+        }
+        function estadoDelDuenoPermitido() {
+          let nuevo = string(request.resource.data.get('status', 'borrador')).lower();
+          let antes = string(resource.data.get('status', 'borrador')).lower();
+          let enVenta = ['activo', 'available', 'active', 'agotado', 'sold_out'];
+          return nuevo == antes ||
+                 nuevo in ['borrador', 'draft', 'pausado', 'paused', 'en_revision', 'pending_review'] ||
+                 (nuevo in enVenta && antes in ['activo', 'available', 'active', 'agotado', 'sold_out', 'pausado', 'paused']);
+        }
+        // El admin aprueba (a la venta o agotado) o rechaza con motivo; no toca precio, stock ni fotos.
+        function revisionDelAdmin() {
+          return esAdminVerificado() &&
+                 request.resource.data.diff(resource.data).affectedKeys()
+                   .hasOnly(['status', 'rejectionReason', 'motivoRechazo', 'revisadoAt', 'revisadoPor', 'updatedAt']) &&
+                 string(request.resource.data.get('status', '')).lower() in
+                   ['activo', 'available', 'agotado', 'sold_out', 'rechazado', 'rejected'];
+        }
         allow read: if true;  // catálogo público
         allow create: if request.auth != null &&
                          request.resource.data.caficultorId == request.auth.uid &&
-                         tostadoPermitido() && kycPermitePublicar();
+                         estadoAlCrear() && tostadoPermitido() && kycPermitePublicar();
         allow update: if request.auth != null &&
-                         ((resource.data.caficultorId == request.auth.uid && tostadoPermitido() && kycPermitePublicar()) ||
+                         ((resource.data.caficultorId == request.auth.uid &&
+                           request.resource.data.caficultorId == request.auth.uid &&
+                           estadoDelDuenoPermitido() && tostadoPermitido() && kycPermitePublicar()) ||
+                          revisionDelAdmin() ||
                           reservaDeStock());
         allow delete: if request.auth != null &&
                          resource.data.caficultorId == request.auth.uid;
@@ -449,7 +475,7 @@
           return esCaficultorDelPedido() &&
                  cambios().hasOnly(['pagoStatus', 'voucherRevisadoAt', 'logisticaStatus', 'agencia', 'codigoAgencia',
                                     'fotoDespacho', 'fotoEmbalajeUrl', 'enviosCaficultor', 'seguroCarga',
-                                    'valorDeclaradoEnAgencia', 'valorDeclaradoAt', 'updatedAt']) &&
+                                    'valorDeclaradoEnAgencia', 'valorDeclaradoAt', 'enAgenciaAt', 'updatedAt']) &&
                  (sinCambio('pagoStatus') ||
                   (n.pagoStatus == 'voucher_revisado_caficultor' && resource.data.pagoStatus == 'voucher_subido')) &&
                  (sinCambio('logisticaStatus') ||

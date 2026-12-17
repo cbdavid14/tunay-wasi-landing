@@ -1,0 +1,48 @@
+name: Job — Pedidos TunayWasi ONE
+
+# Vence pedidos sin pago, devuelve el stock reservado y confirma solos los pedidos con 7 días
+# en agencia sin reclamo (ESC-02). Ver jobs/pedidos/index.js.
+on:
+  schedule:
+    - cron: '15 * * * *'   # cada hora
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Solo mostrar lo que haría (no escribe en Firestore)'
+        required: false
+        default: 'true'
+        type: choice
+        options:
+          - 'true'
+          - 'false'
+
+concurrency:
+  group: job-pedidos
+  cancel-in-progress: false
+
+jobs:
+  pedidos:
+    name: Vencer, liberar stock y confirmar
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: jobs/pedidos
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Instalar dependencias
+        run: npm install --no-audit --no-fund
+      - name: Pruebas de las reglas
+        run: node --test
+      - name: Ejecutar
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+        run: |
+          if [ "${{ github.event.inputs.dry_run }}" = "true" ]; then
+            node index.js --dry-run
+          else
+            node index.js
+          fi

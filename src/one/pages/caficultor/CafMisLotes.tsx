@@ -2,6 +2,7 @@ import React, { useState } from 'react'
 import { CafLayout, useCaficultorContext } from './_shared/CafLayout'
 import type { ProductoONE, StatusProductoONE } from '../../types'
 import { navigate } from '@/router'
+import { useLoteAcciones } from './_shared/useLoteAcciones'
 
 // ─── Status helpers ───────────────────────────────────────────────────────────
 
@@ -52,6 +53,7 @@ function precioDisplay(p: ProductoONE): string {
 // ─── Tarjeta de lote ──────────────────────────────────────────────────────────
 
 const LoteCard: React.FC<{ producto: ProductoONE }> = ({ producto: p }) => {
+  const { cambiarEstado, ocupado } = useLoteAcciones()
   const s = p.status
 
   const pill: React.CSSProperties = {
@@ -121,14 +123,16 @@ const LoteCard: React.FC<{ producto: ProductoONE }> = ({ producto: p }) => {
       <div style={{ display: 'flex', gap: 6, flexShrink: 0, alignItems: 'center' }} onClick={e => e.stopPropagation()}>
         {s === 'activo' && (
           <>
-            <button style={actBtn}>⏸ Pausar</button>
+            <button style={{ ...actBtn, opacity: ocupado === p.id ? 0.6 : 1 }} disabled={ocupado === p.id}
+              onClick={() => void cambiarEstado(p, 'pausar')}>⏸ Pausar</button>
             <button style={{ ...actBtn, color: 'var(--tw-terra)', borderColor: 'rgba(201,110,75,.35)' }}
               onClick={() => navigate(`/mis-lotes/${p.id}`)}>Gestionar →</button>
           </>
         )}
         {s === 'pausado' && (
           <>
-            <button style={{ ...actBtn, background: 'var(--tw-terra)', color: '#fff', border: 'none' }}>▶ Reactivar</button>
+            <button style={{ ...actBtn, background: 'var(--tw-terra)', color: '#fff', border: 'none', opacity: ocupado === p.id ? 0.6 : 1 }}
+              disabled={ocupado === p.id} onClick={() => void cambiarEstado(p, 'reactivar')}>▶ Reactivar</button>
             <button style={{ ...actBtn, color: 'var(--tw-terra)', borderColor: 'rgba(201,110,75,.35)' }}
               onClick={() => navigate(`/mis-lotes/${p.id}`)}>Gestionar →</button>
           </>

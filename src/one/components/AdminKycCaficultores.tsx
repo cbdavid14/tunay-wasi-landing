@@ -23,12 +23,30 @@ const tenue: React.CSSProperties = { margin: '2px 0 0', fontSize: 11, color: 'va
 const dia = (r: RevisionKyc) => r.fecha ? r.fecha.toDate().toLocaleDateString('sv-SE') : ''
 const diaLargo = (d: string) => d ? new Date(`${d}T12:00:00`).toLocaleDateString('es-PE', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }) : 'Sin fecha'
 
-const Foto: React.FC<{ url?: string; titulo: string }> = ({ url, titulo }) => url ? (
-  <a href={url} target="_blank" rel="noopener noreferrer" style={{ fontSize: 10, color: 'var(--tw-text-faint)' }}>
-    <img src={url} alt={titulo} style={{ width: 130, height: 84, objectFit: 'cover', borderRadius: 8, border: '1px solid var(--tw-border)', display: 'block' }} />
-    {titulo}
-  </a>
-) : null
+// Las fotos KYC de la web se guardan como ruta privada gs:// de Storage: el enlace se pide al abrir la
+// ficha (las reglas solo se lo dan al dueño y al admin). Las de la app Android son de Cloudinary (https).
+const Foto: React.FC<{ url?: string; titulo: string }> = ({ url, titulo }) => {
+  const [src, setSrc] = useState<string | null>(url && !url.startsWith('gs://') ? url : null)
+  const [fallo, setFallo] = useState(false)
+  useEffect(() => {
+    if (!url?.startsWith('gs://')) { setSrc(url ?? null); return }
+    let vivo = true
+    import('firebase/storage')
+      .then(({ ref, getDownloadURL }) => getDownloadURL(ref(storage, url)))
+      .then(u => { if (vivo) setSrc(u) })
+      .catch(() => { if (vivo) setFallo(true) })
+    return () => { vivo = false }
+  }, [url])
+  if (!url) return null
+  if (fallo) return <span style={{ fontSize: 10, color: '#ef4444' }}>{titulo}: no se pudo abrir</span>
+  if (!src) return <span style={{ fontSize: 10, color: 'var(--tw-text-faint)' }}>{titulo}: cargando…</span>
+  return (
+    <a href={src} target="_blank" rel="noopener noreferrer" style={{ fontSize: 10, color: 'var(--tw-text-faint)' }}>
+      <img src={src} alt={titulo} style={{ width: 130, height: 84, objectFit: 'cover', borderRadius: 8, border: '1px solid var(--tw-border)', display: 'block' }} />
+      {titulo}
+    </a>
+  )
+}
 
 const Decision: React.FC<{
   caficultor: UsuarioONE
@@ -170,6 +188,7 @@ export const AdminKycCaficultores: React.FC<{ onToast: (t: string, tipo?: 'ok' |
   const fotos = (c?: UsuarioONE) => c && (
     <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginTop: 10 }}>
       <Foto url={c.fotoDniUrl} titulo="Foto DNI" />
+      <Foto url={c.kycDocs?.reverso} titulo="DNI reverso" />
       <Foto url={c.fotoSelfieUrl} titulo="Selfie con DNI" />
     </div>
   )

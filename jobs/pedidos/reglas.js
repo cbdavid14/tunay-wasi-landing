@@ -1,0 +1,99 @@
+/**
+ * Reglas puras del job de pedidos (sin Firestore), para poder probarlas.
+ *
+ *   ORD-02  Un pedido sin pago vence en expiresAt (B2C 24 h; B2B aprobado 72 h). Al vencer se cancela.
+ *   INV     Todo pedido cancelado devuelve sus kg reservados (kgReservados del lote) una sola vez.
+ *   ESC-02  7 días calendario después de dejar el pedido en la agencia, sin reclamo, se confirma solo.
+ */
+'use strict';
+
+const DIAS_CONFIRMACION_AUTOMATICA = 7;
+
+/** Igual que parseKgFromPresentacion de src/one/service.ts (lo que reservó el checkout). */
+function kgDeItem(item) {
+  const qty = Number(item.qty ?? 0);
+  const kg = {
+    '250g': 0.25, '500g': 0.5, '1kg': 1, '5kg': 5, '10kg': 10, '20kg': 20, '1quintal': 46, '1saco': 60,
+  }[item.presentacion];
+  return kg ? kg * qty : 0;
+}
+
+/** Fecha (Date) desde ISO, Timestamp de Firestore o número. */
+function aFecha(v) {
+  if (!v) return null;
+  if (v instanceof Date) return v;
+  if (typeof v.toDate === 'function') return v.toDate();
+  if (typeof v === 'object' && typeof v._seconds === 'number') return new Date(v._seconds * 1000);
+  const d = new Date(v);
+  return Number.isNaN(d.getTime()) ? null : d;
+}
+
+/** ¿El pedido venció sin pago y hay que cancelarlo? */
+function debeVencer(p, ahora) {
+  if (p.cancelado) return false;
+  if (!['pendiente', 'rechazado'].includes(p.pagoStatus)) return false;
+  if (p.validacionB2b === 'PENDIENTE_VALIDACION') return false; // espera la revisión del admin
+  if (p.disputaId) return false;
+  const vence = aFecha(p.expiresAt) ?? aFecha(p.expiraAt) ?? aFecha(p.expiraEn);
+  return !!vence && vence < ahora;
+}
+
+/** kg a devolver por lote: { productoId: kg } */
+function kgPorLote(p) {
+  const mapa = {};
+  for (const it of p.items ?? []) {
+    if (!it.productoId) continue;
+    const kg = kgDeItem(it);
+    if (kg > 0) mapa[it.productoId] = (mapa[it.productoId] ?? 0) + kg;
+  }
+  return mapa;
+}
+
+/** ¿Hay que devolver el stock de este pedido? */
+function debeLiberarStock(p) {
+  return !!p.cancelado && !p.stockLiberado;
+}
+
+/** Caficultores del pedido (como caficultoresDelPedido de la web). */
+function caficultoresDe(p) {
+  const ids = new Set();
+  for (const it of p.items ?? []) if (it.caficultorId) ids.add(it.caficultorId);
+  for (const id of p.caficultorIds ?? []) ids.add(id);
+  if (!ids.size && p.caficultorId) ids.add(p.caficultorId);
+  return [...ids];
+}
+
+/**
+ * Momento desde el que corren los 7 días, o null si todavía no aplica.
+ * Con varios caficultores, todos deben haber despachado y cuenta el último despacho.
+ */
+function inicioVentana(p) {
+  if (p.logisticaStatus !== 'en_agencia') return null;
+  const cafs = caficultoresDe(p);
+  const envios = p.enviosCaficultor ?? {};
+  if (cafs.length > 1) {
+    let ultimo = null;
+    for (const id of cafs) {
+      const e = envios[id];
+      if (!e || !['en_agencia', 'entregado'].includes(e.logisticaStatus)) return null;
+      const f = aFecha(e.enAgenciaAt) ?? aFecha(p.enAgenciaAt) ?? aFecha(p.updatedAt);
+      if (!f) return null;
+      if (!ultimo || f > ultimo) ultimo = f;
+    }
+    return ultimo;
+  }
+  return aFecha(p.enAgenciaAt) ?? aFecha(p.updatedAt);
+}
+
+/** ¿Se confirma solo? (ESC-02) */
+function debeAutoConfirmar(p, ahora) {
+  if (p.cancelado || p.disputaId || p.recepcionConfirmada) return false;
+  const inicio = inicioVentana(p);
+  if (!inicio) return false;
+  return ahora.getTime() - inicio.getTime() >= DIAS_CONFIRMACION_AUTOMATICA * 86_400_000;
+}
+
+module.exports = {
+  DIAS_CONFIRMACION_AUTOMATICA, kgDeItem, aFecha, debeVencer, kgPorLote, debeLiberarStock,
+  caficultoresDe, inicioVentana, debeAutoConfirmar,
+};

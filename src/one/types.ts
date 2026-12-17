@@ -393,6 +393,9 @@ export interface UsuarioONE {
   estadoKyc?: 'PENDING_REVIEW' | 'ACTIVO' | 'RECHAZADO'
   fotoDniUrl?: string
   fotoSelfieUrl?: string
+  // Web: rutas gs:// privadas de Storage; Android: URLs de Cloudinary
+  kycDocs?: { anverso?: string; reverso?: string; selfie?: string; submittedAt?: unknown }
+  kycConsentimiento?: { aceptado: boolean; version: string; canal: "web" | "android"; fecha?: unknown }
 }
 
 // Vista para el panel admin (incluye datos B2B resumidos)

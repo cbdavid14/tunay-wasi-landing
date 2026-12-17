@@ -3,6 +3,7 @@ import { CafLayout, useCaficultorContext } from './_shared/CafLayout'
 import type { ProductoONE, StatusProductoONE } from '../../types'
 import { navigate } from '@/router'
 import { Money } from '@/shared/money'
+import { useLoteAcciones } from './_shared/useLoteAcciones'
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -48,6 +49,8 @@ const InfoRow: React.FC<{ label: string; value: string }> = ({ label, value }) =
 const EstadoPanel: React.FC<{ producto: ProductoONE }> = ({ producto: p }) => {
   const s = p.status
   const [stockInput, setStockInput] = useState('')
+  const { cambiarEstado, reponerStock, ocupado } = useLoteAcciones()
+  const enCurso = ocupado === p.id
 
   const btn: React.CSSProperties = {
     width: '100%', padding: '11px 14px', borderRadius: 9, fontSize: 12,
@@ -57,8 +60,12 @@ const EstadoPanel: React.FC<{ producto: ProductoONE }> = ({ producto: p }) => {
 
   if (s === 'activo') return (
     <div>
-      <button style={{ ...btn, background: 'transparent', color: 'var(--tw-terra)', border: '1px solid var(--tw-terra)' }}>
-        ⏸ Pausar lote
+      <button
+        disabled={enCurso}
+        onClick={() => void cambiarEstado(p, 'pausar')}
+        style={{ ...btn, background: 'transparent', color: 'var(--tw-terra)', border: '1px solid var(--tw-terra)', opacity: enCurso ? 0.6 : 1 }}
+      >
+        {enCurso ? 'Pausando…' : '⏸ Pausar lote'}
       </button>
 
       {/* Qué puedes editar */}
@@ -89,8 +96,12 @@ const EstadoPanel: React.FC<{ producto: ProductoONE }> = ({ producto: p }) => {
         <div style={{ fontSize: 10, fontWeight: 800, color: 'var(--tw-terra)', marginBottom: 3 }}>⏸ Oculto en búsquedas</div>
         <div style={{ fontSize: 10, color: 'var(--tw-text-muted)', lineHeight: 1.5 }}>La ficha sigue accesible por URL directa. Los pedidos en curso no se cancelan.</div>
       </div>
-      <button style={{ ...btn, background: 'var(--tw-terra)', color: '#fff', border: 'none' }}>
-        ▶ Reactivar · sin re-revisión
+      <button
+        disabled={enCurso}
+        onClick={() => void cambiarEstado(p, 'reactivar')}
+        style={{ ...btn, background: 'var(--tw-terra)', color: '#fff', border: 'none', opacity: enCurso ? 0.6 : 1 }}
+      >
+        {enCurso ? 'Reactivando…' : '▶ Reactivar · sin re-revisión'}
       </button>
       <div style={{ fontSize: 9, color: 'var(--tw-text-muted)', textAlign: 'center', marginTop: -4, marginBottom: 8 }}>
         Reactivación directa · stock = {p.kgDisponibles} kg &gt; 0
@@ -150,8 +161,12 @@ const EstadoPanel: React.FC<{ producto: ProductoONE }> = ({ producto: p }) => {
             fontFamily: 'Montserrat, sans-serif',
           }}
         />
-        <button style={{ padding: '9px 14px', borderRadius: 8, border: 'none', background: 'var(--tw-terra)', color: '#fff', fontSize: 11, fontWeight: 700, cursor: 'pointer', fontFamily: 'Montserrat, sans-serif', whiteSpace: 'nowrap' }}>
-          Actualizar →
+        <button
+          disabled={enCurso}
+          onClick={() => void reponerStock(p, stockInput)}
+          style={{ padding: '9px 14px', borderRadius: 8, border: 'none', background: 'var(--tw-terra)', color: '#fff', fontSize: 11, fontWeight: 700, cursor: 'pointer', fontFamily: 'Montserrat, sans-serif', whiteSpace: 'nowrap', opacity: enCurso ? 0.6 : 1 }}
+        >
+          {enCurso ? 'Guardando…' : 'Actualizar →'}
         </button>
       </div>
     </div>

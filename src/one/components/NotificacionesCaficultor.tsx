@@ -119,7 +119,7 @@ const DEMO_NOTIFS: NotifCaficultor[] = [
   },
   {
     id: 'd7', tipo: 'conformidad_auto', titulo: 'Conformidad automática — Pedido #TW-2820',
-    descripcion: 'Han pasado 72 h desde la entrega sin reclamo. El pedido fue confirmado automáticamente y el pago liberado.',
+    descripcion: 'Pasaron 7 días desde que dejaste el pedido en la agencia y el comprador no hizo ningún reclamo. El pedido fue confirmado automáticamente y el pago liberado.',
     referenceId: 'TW-2820', leida: true,
     createdAt: new Date(Date.now() - 33 * 3600000).toISOString(),
   },

@@ -3,9 +3,10 @@ import { CafLayout, useCaficultorContext, useDrawer } from './_shared/CafLayout'
 import PrecioPergaminoWidget from '../../components/PrecioPergaminoWidget'
 import { navigate } from '@/router'
 import { storage, db } from '@/shared/firebase'
-import { ref as storageRef, uploadBytes, getDownloadURL } from 'firebase/storage'
+import { ref as storageRef, uploadBytes } from 'firebase/storage'
 import { doc, updateDoc, serverTimestamp } from 'firebase/firestore'
 import { NavIcon } from '@/shared/NavIcon'
+import { KYC_CONSENTIMIENTO_TEXTO, registroConsentimientoKyc } from '../../kycConsentimiento'
 import { HabilitarTostadoDrawer, ctaHabilitarTostado } from './_shared/HabilitarTostadoDrawer'
 
 // ─── Estilos comunes para formularios del drawer ──────────────────────────────
@@ -100,11 +101,13 @@ const DrawerIdentidad: React.FC<{ onDone: () => void; caficultorId: string }> = 
   const [selfie, setSelfie]   = useState<{ file: File; preview: string } | null>(null)
   const [enviando, setEnviando] = useState(false)
   const [subiendo, setSubiendo] = useState('')
+  const [acepta, setAcepta] = useState(false)
+  const [error, setError] = useState('')
 
   function makeSlot(f: File) { return { file: f, preview: URL.createObjectURL(f) } }
   function clearSlot(s: { file: File; preview: string } | null) { if (s) URL.revokeObjectURL(s.preview) }
 
-  const listo = dni.length === 8 && anverso && reverso && selfie
+  const listo = dni.length === 8 && anverso && reverso && selfie && acepta
 
   async function enviar() {
     if (!listo) return
@@ -116,23 +119,31 @@ const DrawerIdentidad: React.FC<{ onDone: () => void; caficultorId: string }> = 
         [`${base}_reverso`, reverso!],
         [`${base}_selfie`,  selfie!],
       ]
-      const urls: Record<string, string> = {}
+      // Se guarda la ruta gs:// (privada), no un enlace de descarga: así las fotos solo las abre quien
+      // tiene permiso en las reglas de Storage (el dueño y el admin), aunque alguien vea el documento.
+      const rutas: Record<string, string> = {}
+      setError('')
       for (const [path, slot] of uploads) {
         setSubiendo(path.includes('anverso') ? 'DNI anverso...' : path.includes('reverso') ? 'DNI reverso...' : 'Selfie...')
-        const snap = await uploadBytes(storageRef(storage, path), slot.file)
-        const parts = path.split('_'); urls[parts[parts.length - 1]] = await getDownloadURL(snap.ref)
+        const snap = await uploadBytes(storageRef(storage, path), slot.file, { contentType: slot.file.type || 'image/jpeg' })
+        const parts = path.split('_'); rutas[parts[parts.length - 1]] = snap.ref.toString()
       }
-      // Escribir kycDocs + estadoKyc = PENDING_REVIEW en Firestore
+      // Escribir kycDocs + estadoKyc = PENDING_REVIEW en Firestore. fotoDniUrl/fotoSelfieUrl son los campos
+      // que leen el admin y el job de KYC (igual que la app Android).
       await updateDoc(doc(db, 'one_usuarios', caficultorId), {
         estadoKyc: 'PENDING_REVIEW',
         'caficultor.dni': dni,
-        kycDocs: { anverso: urls['anverso'], reverso: urls['reverso'], selfie: urls['selfie'], submittedAt: serverTimestamp() },
+        fotoDniUrl: rutas['anverso'],
+        fotoSelfieUrl: rutas['selfie'],
+        kycDocs: { anverso: rutas['anverso'], reverso: rutas['reverso'], selfie: rutas['selfie'], submittedAt: serverTimestamp() },
+        kycConsentimiento: registroConsentimientoKyc('web', serverTimestamp()),
         updatedAt: serverTimestamp(),
       })
       setEstadoKyc('PENDING_REVIEW')
       onDone()
     } catch (e) {
       console.error(e)
+      setError('No pudimos enviar tus fotos. Revisa tu conexión e intenta de nuevo.')
     } finally {
       setEnviando(false)
       setSubiendo('')
@@ -172,11 +183,16 @@ const DrawerIdentidad: React.FC<{ onDone: () => void; caficultorId: string }> = 
         onSelect={f => { clearSlot(selfie); setSelfie(makeSlot(f)) }}
         onRemove={() => { clearSlot(selfie); setSelfie(null) }}
       />
+      <label style={{ display: 'flex', gap: 8, alignItems: 'flex-start', fontSize: 11, color: 'var(--tw-text)', lineHeight: 1.5, margin: '4px 0 12px', cursor: 'pointer' }}>
+        <input type="checkbox" checked={acepta} onChange={e => setAcepta(e.target.checked)} style={{ marginTop: 3 }} />
+        <span>{KYC_CONSENTIMIENTO_TEXTO}</span>
+      </label>
       {!listo && (
         <div style={{ fontSize: 10, color: 'var(--tw-terra)', marginBottom: 10 }}>
-          {!dni || dni.length < 8 ? '⚠ Ingresa tu DNI (8 dígitos)' : !anverso ? '⚠ Falta foto anverso DNI' : !reverso ? '⚠ Falta foto reverso DNI' : '⚠ Falta selfie con DNI'}
+          {!dni || dni.length < 8 ? '⚠ Ingresa tu DNI (8 dígitos)' : !anverso ? '⚠ Falta foto anverso DNI' : !reverso ? '⚠ Falta foto reverso DNI' : !selfie ? '⚠ Falta selfie con DNI' : '⚠ Marca la autorización para usar tus fotos'}
         </div>
       )}
+      {error && <div style={{ fontSize: 11, color: 'var(--tw-terra)', marginBottom: 10 }}>{error}</div>}
       <button
         style={{ ...dBtnTerra, opacity: (!listo || enviando) ? .6 : 1, cursor: (!listo || enviando) ? 'not-allowed' : 'pointer' }}
         onClick={enviar}
