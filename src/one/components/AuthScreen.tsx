@@ -4,6 +4,7 @@
  */
 import React, { useState, useEffect, useRef } from 'react'
 import { navigate } from '@/router'
+import { getAuth } from 'firebase/auth'
 import { loginConGoogle, logout } from '../authService'
 import { fetchUsuario } from '../service'
 import type { RolONE } from '../types'
@@ -25,6 +26,11 @@ interface Props {
   completarSeller?: boolean
   /** El carrito tiene lotes mayoristas → solo se permite crear cuenta B2B. */
   soloRolB2B?: boolean
+}
+
+/** ¿La sesión actual entró con Google (no con el código de WhatsApp)? */
+function entroConGoogle(): boolean {
+  return !!getAuth().currentUser?.providerData.some(p => p.providerId === 'google.com')
 }
 
 const GOOGLE_PENDING_KEY = 'one_google_pending_registro'
@@ -1481,7 +1487,7 @@ const AuthScreen: React.FC<Props> = ({ mensajePrevia, pasoInicial = 'inicio', co
                 {esSeller ? 'Caficultor · Cuenta activa' : esB2B ? 'Negocio · Cuenta activa' : 'Comprador · Boleta electrónica'}
               </div>
               <h2 style={{ margin: '0 0 8px', fontSize: 24, fontFamily: 'Cormorant Garamond, serif', fontWeight: 700, color: 'var(--tw-text)' }}>
-                {esSeller ? '¡Número verificado!' : '¡Bienvenido/a!'}
+                {esSeller && !entroConGoogle() ? '¡Número verificado!' : '¡Bienvenido/a!'}
               </h2>
               <p style={{ fontSize: 12, color: 'var(--tw-text-muted)', marginBottom: esSeller || esB2B ? 20 : 24, lineHeight: 1.6 }}>
                 {esSeller
@@ -1498,7 +1504,7 @@ const AuthScreen: React.FC<Props> = ({ mensajePrevia, pasoInicial = 'inicio', co
                     <div style={{ width: 22, height: 22, borderRadius: '50%', background: '#25D366', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 11, color: '#fff', fontWeight: 800, flexShrink: 0 }}>✓</div>
                     <div>
                       <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--tw-text)' }}>Registro completado</div>
-                      <div style={{ fontSize: 9, color: 'var(--tw-text-muted)' }}>Número verificado por WhatsApp</div>
+                      <div style={{ fontSize: 9, color: 'var(--tw-text-muted)' }}>{entroConGoogle() ? 'Cuenta de Google verificada' : 'Número verificado por WhatsApp'}</div>
                     </div>
                   </div>
                   {/* 2 identidad */}
