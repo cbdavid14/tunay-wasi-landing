@@ -27,3 +27,6 @@ test-results/
 
 # Copia de scripts/kyc que arma la Lambda al desplegar
 lambda/kyc-validacion/kyc/
+
+# Llave local del job de pedidos (nunca en el repo)
+firebase-service-account.json
