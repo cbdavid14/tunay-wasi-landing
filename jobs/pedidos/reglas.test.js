@@ -50,3 +50,16 @@ test('expira la muestra sin respuesta del caficultor en 48 h (MUE-04)', () => {
   assert.ok(!R.debeExpirarMuestra({ estado: 'preparando', fechaSolicitud: hace(100) }, ahora));
   assert.ok(!R.debeExpirarMuestra({ estado: 'solicitada' }, ahora));
 });
+
+test('cifras de landing: solo lotes en venta, regiones sin repetir y cupos con tope', () => {
+  const productos = [
+    { caficultorId: 'a', status: 'activo' }, { caficultorId: 'a', status: 'activo' },
+    { caficultorId: 'b', status: 'active' }, { caficultorId: 'c', status: 'pausado' },
+  ];
+  const regionDe = new Map([['a', 'Junín'], ['b', 'Cajamarca'], ['c', 'Cusco']]);
+  const c = R.armarCifras(productos, regionDe, { caficultoresActivos: 60, negociosAprobados: 3 });
+  assert.equal(c.caficultoresEnCatalogo, 2);
+  assert.deepEqual(c.regiones, ['Cajamarca', 'Junín']);
+  assert.equal(c.cuposTomadosCaficultores, 50);
+  assert.equal(c.cuposTomadosNegocios, 3);
+});

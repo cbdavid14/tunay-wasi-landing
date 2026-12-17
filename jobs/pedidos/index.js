@@ -6,6 +6,8 @@
  *   3. Confirma solo un pedido 7 días después de dejarlo en la agencia, sin reclamo (ESC-02),
  *      y pone la fecha prometida de pago al caficultor (ESC-05).
  *   4. Expira las solicitudes de muestra sin respuesta del caficultor en 48 h (MUE-04).
+ *   5. Publica las cifras reales de las landings en configurations/landing_cifras
+ *      (caficultores en catálogo, regiones y cupos beta tomados), en vez de números fijos en el código.
  *
  * Nunca transfiere dinero ni toca pedidos con disputa. Reemplaza a la Cloud Function
  * cancelarPedidosExpiradosONE, que no está desplegada y sumaba a kgDisponibles por error.
@@ -178,6 +180,27 @@ async function expirarMuestras(db, ahora) {
   return n;
 }
 
+async function publicarCifras(db, ahora) {
+  const productos = (await db.collection(COL.PRODUCTOS).where('status', 'in', R.STATUS_EN_VENTA).get()).docs.map(d => d.data());
+  const ids = [...new Set(productos.map(p => p.caficultorId).filter(Boolean))];
+  const regionDe = new Map();
+  for (let i = 0; i < ids.length; i += 100) {
+    const refs = ids.slice(i, i + 100).map(id => db.collection('one_usuarios').doc(id));
+    for (const u of await db.getAll(...refs)) if (u.exists) regionDe.set(u.id, u.data().caficultor?.region);
+  }
+  const [caf, neg] = await Promise.all([
+    db.collection('one_usuarios').where('rol', '==', 'seller').where('estadoKyc', '==', 'ACTIVO').count().get(),
+    db.collection('one_usuarios').where('rol', '==', 'buyer_b2b').where('empresa.estadoAprobacion', '==', 'APPROVED').count().get(),
+  ]);
+  const cifras = R.armarCifras(productos, regionDe, {
+    caficultoresActivos: caf.data().count, negociosAprobados: neg.data().count,
+  });
+  log(`Cifras de landing: ${cifras.caficultoresEnCatalogo} caficultores en catálogo, ${cifras.regiones.length} regiones, cupos ${cifras.cuposTomadosCaficultores}/${cifras.cuposBeta} caficultores y ${cifras.cuposTomadosNegocios}/${cifras.cuposBeta} negocios`);
+  if (DRY_RUN) return cifras;
+  await db.collection('configurations').doc('landing_cifras').set({ ...cifras, actualizadoAt: ahora.toISOString() });
+  return cifras;
+}
+
 async function main() {
   const db = initFirebase();
   const ahora = new Date();
@@ -185,6 +208,8 @@ async function main() {
   const liberados = await liberarStock(db);
   const confirmados = await confirmarSinReclamo(db, ahora);
   const muestras = await expirarMuestras(db, ahora);
+  // Las cifras no deben frenar el resto del job si fallan
+  await publicarCifras(db, ahora).catch(e => log(`No se pudieron publicar las cifras de landing: ${e.message}`));
   log(`Listo: ${vencidos} vencidos, ${liberados} con stock devuelto, ${confirmados} confirmados solos, ${muestras} muestras expiradas.`);
 }
 

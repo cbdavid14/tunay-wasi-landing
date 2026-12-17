@@ -9,6 +9,7 @@ import React, { useState, useEffect } from 'react'
 import { navigate } from '@/router'
 import { WhatsAppGuia } from './WhatsAppGuia'
 import { BetaRegistro } from './BetaRegistro'
+import { useLandingCifras } from '../landingCifras'
 
 // Paleta editorial dark-forest — se inyecta en html.cafi-ed-mode
 // Siempre dark independientemente del tema global (esta página es siempre oscura)
@@ -991,7 +992,10 @@ const SeccionDolor: React.FC = () => (
   </section>
 )
 
-const SeccionCTA: React.FC = () => (
+const SeccionCTA: React.FC = () => {
+  // Cupos reales del job de pedidos; sin ellos no se muestra ningún número
+  const cifras = useLandingCifras()
+  return (
   <section style={{
     background: 'var(--tw-bg)',
     padding: '100px 36px', textAlign: 'center',
@@ -1047,10 +1051,10 @@ const SeccionCTA: React.FC = () => (
           display: 'flex', alignItems: 'center', gap: 10,
         }}>
           <div style={{ display: 'flex', gap: 3 }}>
-            {Array.from({ length: 50 }).map((_, i) => (
+            {Array.from({ length: cifras?.cuposBeta ?? 50 }).map((_, i) => (
               <div key={i} style={{
                 width: 6, height: 6, borderRadius: '50%',
-                background: i < 38 ? 'var(--tw-terra)' : 'var(--tw-border)',
+                background: cifras && i < cifras.cuposTomadosCaficultores ? 'var(--tw-terra)' : 'var(--tw-border)',
               }} />
             ))}
           </div>
@@ -1060,7 +1064,9 @@ const SeccionCTA: React.FC = () => (
           letterSpacing: '0.14em', textTransform: 'uppercase',
           color: 'var(--tw-text-muted)', margin: 0,
         }}>
-          38 de 50 cupos tomados · quedan 12
+          {cifras
+            ? `${cifras.cuposTomadosCaficultores} de ${cifras.cuposBeta} cupos tomados · quedan ${cifras.cuposBeta - cifras.cuposTomadosCaficultores}`
+            : 'Beta abierta · cupos limitados'}
         </p>
       </div>
       <p style={{
@@ -1072,7 +1078,8 @@ const SeccionCTA: React.FC = () => (
       </p>
     </div>
   </section>
-)
+  )
+}
 
 // ─── Componente principal ─────────────────────────────────────────────────────
 

@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react'
 import { navigate } from '@/router'
 import { collection, addDoc, serverTimestamp } from 'firebase/firestore'
 import { db } from '@/shared/firebase'
+import { useLandingCifras } from '../landingCifras'
 
 // Paleta editorial dark-forest — misma que LandingEmprendedor (B2C)
 const CSS_B2B_GLOBAL = `
@@ -428,46 +429,49 @@ const Hero: React.FC<{ onActivar: () => void }> = ({ onActivar }) => (
 )
 
 // FIX 5 — Cintillo de prueba social
-const SeccionSocialProof: React.FC = () => (
+const SeccionSocialProof: React.FC = () => {
+  // Cifras reales del job de pedidos; sin ellas no se muestra ningún número
+  const cifras = useLandingCifras()
+  return (
   <section style={{ background: 'var(--tw-bg)', padding: '28px 36px', borderBottom: '1px solid var(--tw-border)' }}>
     <div style={{
       maxWidth: 900, margin: '0 auto',
       display: 'flex', gap: 48, justifyContent: 'center',
       flexWrap: 'wrap', alignItems: 'center',
     }}>
-      <div style={{ textAlign: 'center' }}>
+      {!!cifras?.caficultoresEnCatalogo && <div style={{ textAlign: 'center' }}>
         <p style={{
           fontFamily: 'Cormorant Garamond, serif', fontSize: 'clamp(28px, 3.5vw, 44px)',
           fontWeight: 700, color: 'var(--tw-terra)', margin: 0, lineHeight: 1,
-        }}>+15</p>
+        }}>{cifras.caficultoresEnCatalogo}</p>
         <p style={{
           fontFamily: 'Montserrat, sans-serif', fontSize: 10,
           letterSpacing: '0.12em', textTransform: 'uppercase',
           color: 'var(--tw-text-faint)', margin: '6px 0 0',
-        }}>productores en catálogo</p>
-      </div>
-      <div style={{ textAlign: 'center' }}>
+        }}>{cifras.caficultoresEnCatalogo === 1 ? 'productor en catálogo' : 'productores en catálogo'}</p>
+      </div>}
+      {!!cifras?.regiones.length && <div style={{ textAlign: 'center' }}>
         <p style={{
           fontFamily: 'Montserrat, sans-serif', fontSize: 'clamp(9px, 1.3vw, 12px)',
           fontWeight: 700, color: 'var(--tw-terra)', margin: 0, lineHeight: 1.3,
           letterSpacing: '0.03em',
-        }}>Cajamarca · Junín · San Martín · Amazonas · Cusco</p>
+        }}>{cifras.regiones.join(' · ')}</p>
         <p style={{
           fontFamily: 'Montserrat, sans-serif', fontSize: 10,
           letterSpacing: '0.12em', textTransform: 'uppercase',
           color: 'var(--tw-text-faint)', margin: '6px 0 0',
-        }}>regiones productoras</p>
-      </div>
+        }}>{cifras.regiones.length === 1 ? 'región productora' : 'regiones productoras'}</p>
+      </div>}
       <div style={{ textAlign: 'center' }}>
         <p style={{
           fontFamily: 'Cormorant Garamond, serif', fontSize: 'clamp(28px, 3.5vw, 44px)',
           fontWeight: 700, color: 'var(--tw-terra)', margin: 0, lineHeight: 1,
-        }}>50 cupos</p>
+        }}>{cifras?.cuposBeta ?? 50} cupos</p>
         <p style={{
           fontFamily: 'Montserrat, sans-serif', fontSize: 10,
           letterSpacing: '0.12em', textTransform: 'uppercase',
           color: 'var(--tw-text-faint)', margin: '6px 0 0',
-        }}>tarifa beta 0% — primeros accesos</p>
+        }}>{cifras ? `tarifa beta 0% — quedan ${cifras.cuposBeta - cifras.cuposTomadosNegocios}` : 'tarifa beta 0% — primeros accesos'}</p>
       </div>
       <div style={{ textAlign: 'center' }}>
         <p style={{
@@ -482,7 +486,8 @@ const SeccionSocialProof: React.FC = () => (
       </div>
     </div>
   </section>
-)
+  )
+}
 
 // FIX 2 — Sección de dolor del comprador B2B
 const SeccionDolor: React.FC = () => (

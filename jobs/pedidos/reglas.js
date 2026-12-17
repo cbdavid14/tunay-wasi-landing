@@ -102,7 +102,34 @@ function debeExpirarMuestra(m, ahora) {
   return !!desde && ahora.getTime() - desde.getTime() >= HORAS_RESPUESTA_MUESTRA * 3_600_000;
 }
 
+// Cifras públicas de las landings (configurations/landing_cifras). Solo conteos y regiones: nada personal.
+const STATUS_EN_VENTA = ['activo', 'available', 'AVAILABLE', 'active'];
+const CUPOS_BETA = 50;
+
+/**
+ * @param productos   lotes (con caficultorId y status)
+ * @param regionDe    caficultorId → región del caficultor
+ * @param conteos     { caficultoresActivos, negociosAprobados }
+ */
+function armarCifras(productos, regionDe, { caficultoresActivos, negociosAprobados }) {
+  const enCatalogo = new Set(productos
+    .filter(p => STATUS_EN_VENTA.includes(p.status) && p.caficultorId)
+    .map(p => p.caficultorId));
+  const regiones = [...new Set([...enCatalogo]
+    .map(id => String(regionDe.get(id) || '').trim())
+    .filter(Boolean))].sort((a, b) => a.localeCompare(b, 'es'));
+  const tope = n => Math.min(Math.max(0, n | 0), CUPOS_BETA);
+  return {
+    caficultoresEnCatalogo: enCatalogo.size,
+    regiones,
+    cuposBeta: CUPOS_BETA,
+    cuposTomadosCaficultores: tope(caficultoresActivos),
+    cuposTomadosNegocios: tope(negociosAprobados),
+  };
+}
+
 module.exports = {
+  STATUS_EN_VENTA, CUPOS_BETA, armarCifras,
   DIAS_CONFIRMACION_AUTOMATICA, HORAS_RESPUESTA_MUESTRA, debeExpirarMuestra, kgDeItem, aFecha, debeVencer, kgPorLote, debeLiberarStock,
   caficultoresDe, inicioVentana, debeAutoConfirmar,
 };
