@@ -1,7 +1,11 @@
 rules_version = '2';
-// Firebase Storage — reglas versionadas en el repo.
-// OJO antes de enlazarlo en firebase.json ("storage": { "rules": "storage.rules" }): compara con las
-// reglas que hoy están en la consola de cada proyecto, porque al desplegar se reemplazan completas.
+// Firebase Storage — reglas versionadas en el repo. Se despliegan con
+//   QA:   firebase deploy --only storage --project alpaso-app
+//   PROD: firebase deploy --config firebase.prod-firestore.json --only storage --project tunay-wasi
+// Al desplegar se reemplazan completas las reglas de la consola.
+//
+// Rutas privadas (solo dueño y admin): kyc/ y privado/. La web y Android guardan en Firestore la ruta gs://
+// y la convierten en enlace al mostrarla, así que esos archivos no tienen URL pública.
 service firebase.storage {
   match /b/{bucket}/o {
     function esAdminVerificado() {
@@ -10,24 +14,66 @@ service firebase.storage {
               request.auth.token.email == 'tunaywasi@gmail.com');
     }
     function esDueno(uid) { return request.auth != null && request.auth.uid == uid; }
+    function esImagen(maxMb) {
+      return request.resource.size < maxMb * 1024 * 1024 &&
+             request.resource.contentType.matches('image/.*');
+    }
+    function esImagenOPdf(maxMb) {
+      return request.resource.size < maxMb * 1024 * 1024 &&
+             (request.resource.contentType.matches('image/.*') ||
+              request.resource.contentType == 'application/pdf');
+    }
 
-    // KYC del caficultor (CafInicio → DrawerIdentidad): fotos de DNI y selfie.
+    // KYC del caficultor (web CafInicio y Android KycCafScreen): DNI anverso, reverso y selfie.
     match /kyc/{uid}/{archivo=**} {
       allow read: if esDueno(uid) || esAdminVerificado();
-      allow create: if esDueno(uid) &&
-                       request.resource.size < 10 * 1024 * 1024 &&
-                       request.resource.contentType.matches('image/.*');
+      allow create: if esDueno(uid) && esImagen(10);
       allow update, delete: if false;
     }
 
-    // TRIB-01: certificado del Registro Sanitario DIGESA. Ruta privada: solo el dueño y el admin la leen;
-    // nadie la reemplaza ni la borra desde el cliente.
+    // TRIB-01: certificado del Registro Sanitario DIGESA.
     match /privado/digesa/{uid}/{archivo} {
       allow read: if esDueno(uid) || esAdminVerificado();
-      allow create: if esDueno(uid) &&
-                       request.resource.size < 5 * 1024 * 1024 &&
-                       (request.resource.contentType.matches('image/.*') ||
-                        request.resource.contentType == 'application/pdf');
+      allow create: if esDueno(uid) && esImagenOPdf(5);
+      allow update, delete: if false;
+    }
+
+    // SEC-04: comprobante de pago que sube el comprador (transferencia o Yape).
+    match /privado/vouchers/{uid}/{archivo} {
+      allow read: if esDueno(uid) || esAdminVerificado();
+      allow create: if esDueno(uid) && esImagenOPdf(10);
+      allow update, delete: if false;
+    }
+
+    // Documentos de la empresa B2B (ficha SUNAT, poder, contrato).
+    match /privado/empresa/{uid}/{archivo} {
+      allow read: if esDueno(uid) || esAdminVerificado();
+      allow create: if esDueno(uid) && esImagenOPdf(10);
+      allow update, delete: if false;
+    }
+
+    // Constancia de la transferencia al caficultor: la sube el admin y la ve el caficultor.
+    match /privado/constancias/{caficultorId}/{archivo} {
+      allow read: if esDueno(caficultorId) || esAdminVerificado();
+      allow create: if esAdminVerificado() && esImagenOPdf(10);
+      allow update, delete: if false;
+    }
+
+    // Foto de perfil del caficultor (CafMiCuenta): pública, la cambia el dueño.
+    match /caficultores/{uid}/{archivo} {
+      allow read: if true;
+      allow create: if esDueno(uid) && esImagen(5);
+      allow update, delete: if false;
+    }
+
+    // Tienda del caficultor en Android (pantalla Wasi): portada y certificaciones, públicas.
+    match /tiendas/{uid}/portada.jpg {
+      allow read: if true;
+      allow write: if esDueno(uid) && esImagen(5);
+    }
+    match /tiendas/{uid}/certs/{archivo} {
+      allow read: if true;
+      allow create: if esDueno(uid) && esImagenOPdf(5);
       allow update, delete: if false;
     }
 

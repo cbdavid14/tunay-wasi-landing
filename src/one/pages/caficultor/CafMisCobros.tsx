@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react'
 import { fetchPagosByCaficultor } from '../../service'
+import { EnlaceArchivo } from '../../components/EnlaceArchivo'
 import type { PagoCaficultorONE } from '../../types'
 import { CafLayout, useCaficultorContext, useDrawer } from './_shared/CafLayout'
 import { NavIcon } from '@/shared/NavIcon'
@@ -131,7 +132,7 @@ const DetallePago: React.FC<{ pago: PagoCaficultorONE }> = ({ pago }) => {
         <span style={{ fontFamily: 'JetBrains Mono, monospace' }}>{pago.numeroOperacion}</span>
       ))}
       {pago.estado === 'LIBERADO' && pago.constanciaUrl && row('Constancia', (
-        <a href={pago.constanciaUrl} target="_blank" rel="noopener noreferrer" style={{ color: 'var(--tw-terra)' }}>Ver constancia</a>
+        <EnlaceArchivo url={pago.constanciaUrl} style={{ color: 'var(--tw-terra)' }}>Ver constancia</EnlaceArchivo>
       ))}
       {pago.reembolsoCents ? row('Reembolso al comprador (reclamo)', `− ${fmtMonto(pago.reembolsoCents)}`) : null}
       {pago.seguroCargaCents ? row('Seguro de carga',

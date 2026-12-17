@@ -20,6 +20,12 @@ let culqiInstance: CulqiInstance | null = null
 // Solo en `npm run dev:emu` (local): formulario de prueba en lugar del de Culqi; nunca en un build.
 const CULQI_FALSO = import.meta.env.DEV && import.meta.env.VITE_CULQI_FALSO === 'true'
 
+/** true solo si el build trae la llave pública y la URL del cobro; sin eso no se ofrece pagar con tarjeta. */
+export const CULQI_CONFIGURADO: boolean = CULQI_FALSO || (
+  !!(import.meta.env.VITE_CULQI_PUBLIC_KEY as string | undefined) &&
+  !!(import.meta.env.VITE_LAMBDA_CULQI_URL as string | undefined)
+)
+
 /** Datos que entrega el formulario de Culqi al tokenizar la tarjeta. */
 export interface CulqiTokenData { token: string; email: string }
 export type CulqiTokenHandler = (r: { ok: true; data: CulqiTokenData } | { ok: false; error: string }) => void

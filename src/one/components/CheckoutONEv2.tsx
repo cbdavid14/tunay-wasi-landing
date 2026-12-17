@@ -6,13 +6,16 @@ import React, { useState, useEffect, useCallback, useRef } from 'react'
 import { navigate } from '@/router'
 import type { FormatoONE, LogisticaCaficultorONE } from '../types'
 import { createPedido, subirVoucher, fetchLogisticaCaficultor, guardarEmpresaParaValidacion, MAX_ITEMS_PEDIDO } from '../service'
+import { auth } from '../../shared/firebase'
+import { subirArchivoPrivado } from '../archivosPrivados'
+import { subirArchivoCloudinary } from '../pages/consumo/_shared/pedidoB2C'
 import { calcularEnvio, kgDePresentacion, solesEnvio, textoEnvio, type EnvioCalculado } from '../envio'
 import { demoCreatePedido, demoSubirVoucher, demoUploadVoucher, demoFetchLogisticaCaficultor } from '../demoService'
 import { errorFormatoRuc } from '../documentos'
 import { ONE_CONFIG, FORMATO_LABELS, calcularPrecioFinal, calcularSeguroCarga } from '../config'
 import { track } from '../analytics'
 import type { ItemCarrito } from '../../AppONE'
-import { initCulqiEmbebido, destroyCulqiEmbebido, setCulqiTokenHandler, pagarPedidoConCulqi } from '@/features/checkout/adapters/culqiAdapter'
+import { initCulqiEmbebido, destroyCulqiEmbebido, setCulqiTokenHandler, pagarPedidoConCulqi, CULQI_CONFIGURADO } from '@/features/checkout/adapters/culqiAdapter'
 import type { CulqiTokenHandler } from '@/features/checkout/adapters/culqiAdapter'
 
 // ─── Pasos ────────────────────────────────────────────────────────────────────
@@ -40,7 +43,12 @@ interface CheckoutState {
 function leerCheckoutState(): CheckoutState {
   try {
     const raw = localStorage.getItem(CHECKOUT_STATE_KEY)
-    if (raw) return JSON.parse(raw) as CheckoutState
+    if (raw) {
+      const guardado = JSON.parse(raw) as CheckoutState
+      // Sin Culqi configurado no se puede volver a un checkout que había elegido tarjeta.
+      if (guardado.pagoMetodo === 'culqi' && !CULQI_CONFIGURADO) guardado.pagoMetodo = 'transferencia'
+      return guardado
+    }
   } catch { /* ok */ }
   return { paso: PASO_CARRITO, modalidadPorCaficultor: {}, activeAddr: '', tipoComprobante: 'boleta', pagoMetodo: 'transferencia', nombreLocal: '', distritoLocal: '' }
 }
@@ -56,15 +64,17 @@ export function limpiarCheckoutState() {
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 function formatCents(c: number) { return `S/ ${(c / 100).toFixed(0)}` }
 
-async function uploadToCloudinary(file: File, isDemo: boolean): Promise<string> {
+/**
+ * Voucher: va a Storage privado (SEC-04), solo lo ven el comprador y el admin.
+ * Ficha RUC: sigue en Cloudinary porque el job de activación B2B la lee con Rekognition
+ * (convierte el PDF en imagen con Cloudinary) y la ficha RUC es información pública de SUNAT.
+ */
+async function subirComprobante(file: File, isDemo: boolean, tipo: 'voucher' | 'fichaRuc'): Promise<string> {
   if (isDemo) return demoUploadVoucher(file)
-  const cloudName = import.meta.env.VITE_CLOUDINARY_CLOUD_NAME
-  const uploadPreset = import.meta.env.VITE_CLOUDINARY_UPLOAD_PRESET
-  const fd = new FormData()
-  fd.append('file', file); fd.append('upload_preset', uploadPreset); fd.append('folder', 'one_vouchers')
-  const res = await fetch(`https://api.cloudinary.com/v1_1/${cloudName}/image/upload`, { method: 'POST', body: fd })
-  if (!res.ok) throw new Error('Error al subir el voucher')
-  return ((await res.json()) as { secure_url: string }).secure_url
+  if (tipo === 'fichaRuc') return subirArchivoCloudinary(file, 'empresa_docs')
+  const uid = auth.currentUser?.uid
+  if (!uid) throw new Error('Inicia sesión para adjuntar el comprobante')
+  return subirArchivoPrivado(file, 'vouchers', uid)
 }
 
 function consolidarLineas(items: ItemCarrito[]): ItemCarrito[] {
@@ -931,7 +941,7 @@ const PasoPago: React.FC<{
   async function handleVoucher(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0]; if (!file) return
     setSubiendoVoucher(true)
-    try { const url = await uploadToCloudinary(file, isDemo); onVoucherSubido(url); setVoucherSubido(true) }
+    try { const url = await subirComprobante(file, isDemo, 'voucher'); onVoucherSubido(url); setVoucherSubido(true) }
     catch { /* ok */ } finally { setSubiendoVoucher(false) }
   }
 
@@ -1095,7 +1105,7 @@ const PasoPago: React.FC<{
         <div style={{ background: 'var(--tw-card)', border: '1px solid var(--tw-border)', borderRadius: 12, padding: '14px 16px', marginBottom: 12, overflow: 'visible' }}>
           <div style={{ fontSize: 9, fontWeight: 700, color: 'var(--tw-text-muted)', textTransform: 'uppercase', letterSpacing: '.08em', marginBottom: 10, fontFamily: 'Montserrat, sans-serif' }}>💳 Método de pago</div>
           {methodRow('transferencia', '🏦', 'Transferencia bancaria', 'BCP / Interbank · hasta 24h para confirmar', '')}
-          {methodRow('culqi', '💳', 'Tarjeta / Yape / Billeteras', 'Visa · Mastercard · AmEx · Yape · procesado por Culqi', 'Instantáneo')}
+          {CULQI_CONFIGURADO && methodRow('culqi', '💳', 'Tarjeta / Yape / Billeteras', 'Visa · Mastercard · AmEx · Yape · procesado por Culqi', 'Instantáneo')}
           {pagoMetodo === 'culqi' && <div id="culqi-container" style={{ marginTop: 8, marginLeft: -16, marginRight: -16, minHeight: 800, height: 'auto', width: 'calc(100% + 32px)', overflow: 'visible' }} />}
           {pagoMetodo === 'transferencia' && (
             <div style={{ background: 'rgba(100,140,220,.06)', border: '1px solid rgba(100,140,220,.2)', borderRadius: 10, padding: '11px 13px', marginTop: 5 }}>
@@ -1173,7 +1183,7 @@ const PasoPago: React.FC<{
             if (!file) return
             setSubiendoFicha(true)
             try {
-              const url = await uploadToCloudinary(file, isDemo)
+              const url = await subirComprobante(file, isDemo, 'fichaRuc')
               setFichaRucUrl(url)
             } catch { /* subida fallida — usuario puede reintentar */ }
             finally { setSubiendoFicha(false) }
@@ -1253,7 +1263,7 @@ const PasoPago: React.FC<{
         {([
           { id: 'transferencia' as const, ico: '🏦', nombre: 'Transferencia bancaria', sub: 'BCP / Interbank' },
           { id: 'culqi' as const, ico: '💳', nombre: 'Tarjeta / Yape / Billeteras', sub: 'Visa · Mastercard · AmEx · Yape' },
-        ]).map(m => (
+        ]).filter(m => m.id !== 'culqi' || CULQI_CONFIGURADO).map(m => (
           <div key={m.id} onClick={() => onMetodoChange(m.id)} style={{
             display: 'flex', alignItems: 'center', gap: 10, padding: '10px 12px', borderRadius: 10,
             border: `1px solid ${pagoMetodo === m.id ? 'var(--tw-terra)' : 'var(--tw-border)'}`,
@@ -1465,7 +1475,7 @@ const PasoPago: React.FC<{
         {([
           { id: 'transferencia' as const, ico: '🏦', nombre: 'Transferencia bancaria', sub: 'BCP / Interbank · hasta 24h para confirmar', tag: '' },
           { id: 'culqi' as const, ico: '💳', nombre: 'Tarjeta / Yape / Billeteras', sub: 'Visa · Mastercard · AmEx · Yape · procesado por Culqi', tag: 'Instantáneo' },
-        ]).map(m => (
+        ]).filter(m => m.id !== 'culqi' || CULQI_CONFIGURADO).map(m => (
           <div key={m.id} onClick={() => onMetodoChange(m.id)} style={{
             display: 'flex', alignItems: 'center', gap: 10, padding: '10px 12px', borderRadius: 10,
             border: `1px solid ${pagoMetodo === m.id ? 'var(--tw-terra)' : 'var(--tw-border)'}`,

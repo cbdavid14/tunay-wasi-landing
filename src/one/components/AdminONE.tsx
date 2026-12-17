@@ -45,7 +45,8 @@ import {
 } from '../demoService'
 import { logout } from '../authService'
 import { ONE_CONFIG, calcularComision } from '../config'
-import { subirArchivoCloudinary } from '../pages/consumo/_shared/pedidoB2C'
+import { subirArchivoPrivado } from '../archivosPrivados'
+import { EnlaceArchivo, ImagenArchivo } from './EnlaceArchivo'
 import { AdminKycCaficultores } from './AdminKycCaficultores'
 import AdminLotesRevision from './AdminLotesRevision'
 import ChatPedido from './ChatPedido'
@@ -303,10 +304,10 @@ const TabPagos: React.FC<{
       .finally(() => setPagosRetenidosLoading(false))
   }, [isDemo])
 
-  async function handleConstancia(pagoId: string, file: File) {
+  async function handleConstancia(pagoId: string, caficultorId: string, file: File) {
     setSubiendoConstancia(prev => ({ ...prev, [pagoId]: true }))
     try {
-      const url = await subirArchivoCloudinary(file, 'one_constancias_caficultor')
+      const url = isDemo ? URL.createObjectURL(file) : await subirArchivoPrivado(file, 'constancias', caficultorId)
       setConstanciaUrl(prev => ({ ...prev, [pagoId]: url }))
     } catch (e) { onToast(e instanceof Error && e.message ? e.message : 'No se pudo subir la constancia', 'error') }
     finally { setSubiendoConstancia(prev => ({ ...prev, [pagoId]: false })) }
@@ -448,8 +449,8 @@ const TabPagos: React.FC<{
 
             {p.voucherUrl && (
               <div style={{ marginBottom: 14 }}>
-                <img
-                  src={p.voucherUrl} alt="Voucher"
+                <ImagenArchivo
+                  url={p.voucherUrl} alt="Voucher"
                   onClick={() => setAmpliada(ampliada === grupo.key ? null : grupo.key)}
                   style={{
                     width: '100%', maxHeight: ampliada === grupo.key ? 400 : 120,
@@ -604,7 +605,7 @@ const TabPagos: React.FC<{
                         {constanciaUrl[pago.id] && (
                           <span style={{ color: 'var(--tw-sage)', fontWeight: 700 }}>
                             ✓ Adjunta ·{' '}
-                            <a href={constanciaUrl[pago.id]} target="_blank" rel="noopener noreferrer" style={{ color: 'var(--tw-terra)' }}>ver</a>
+                            <EnlaceArchivo url={constanciaUrl[pago.id]} style={{ color: 'var(--tw-terra)' }}>ver</EnlaceArchivo>
                             {' · '}
                           </span>
                         )}
@@ -618,7 +619,7 @@ const TabPagos: React.FC<{
                             onChange={e => {
                               const file = e.target.files?.[0]
                               e.target.value = ''
-                              if (file) handleConstancia(pago.id, file)
+                              if (file) handleConstancia(pago.id, pago.caficultorId, file)
                             }}
                             style={{ position: 'absolute', width: 1, height: 1, opacity: 0, overflow: 'hidden' }}
                           />
@@ -1092,6 +1093,14 @@ const TabCuentasB2B: React.FC<{ onToast: (t: string, tipo?: 'ok'|'error'|'info')
                   <span>Contacto: {sol.nombre} · {sol.email}</span>
                   <span>Dir. fiscal: {sol.empresa.dirFiscal}</span>
                   <span>Solicitud: {new Date(sol.empresa.solicitudAt).toLocaleDateString('es-PE')}</span>
+                  {(sol.empresa.docs?.fichaSunatUrl || sol.empresa.docs?.poderNotarialUrl || sol.empresa.docs?.contratoEscaneadoUrl) && (
+                    <span>
+                      Documentos:{' '}
+                      <EnlaceArchivo url={sol.empresa.docs?.fichaSunatUrl} style={{ color: 'var(--tw-terra)' }}>ficha SUNAT</EnlaceArchivo>
+                      {sol.empresa.docs?.poderNotarialUrl && <>{' · '}<EnlaceArchivo url={sol.empresa.docs.poderNotarialUrl} style={{ color: 'var(--tw-terra)' }}>poder / DNI</EnlaceArchivo></>}
+                      {sol.empresa.docs?.contratoEscaneadoUrl && <>{' · '}<EnlaceArchivo url={sol.empresa.docs.contratoEscaneadoUrl} style={{ color: 'var(--tw-terra)' }}>contrato</EnlaceArchivo></>}
+                    </span>
+                  )}
                   {sol.empresa.estadoAprobacion === 'REJECTED' && sol.empresa.motivoRechazo && (
                     <span style={{ color: '#ef4444' }}>Motivo: {sol.empresa.motivoRechazo}</span>
                   )}

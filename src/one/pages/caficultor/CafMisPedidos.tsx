@@ -752,9 +752,9 @@ const DetallePedido: React.FC<DetalleProps> = ({ pedido, caficultorId, onVolver 
               </span>
             ))}
             {pedido.voucherUrl && detRow('Voucher', (
-              <a href={pedido.voucherUrl} target="_blank" rel="noreferrer" style={{ color: 'var(--tw-terra)', fontSize: 11 }}>
-                Ver comprobante →
-              </a>
+              <span style={{ fontSize: 11, color: 'var(--tw-text-muted)' }}>
+                Recibido, lo verifica TunayWasi
+              </span>
             ))}
           </>)}
 

@@ -1,5 +1,6 @@
 // TunayWasi ONE — operaciones Firestore
 // Noviembre 2026 — alineado al esquema Android
+import { subirArchivoPrivado } from './archivosPrivados'
 import { esCciValido, normalizarCci } from './documentos'
 import { calcularFechaPagoB2C, calcularFechaPagoB2B } from './pagos'
 import { calcularEnvio, kgDePresentacion, type ModoEnvio } from './envio'
@@ -1398,18 +1399,8 @@ export async function subirDocB2B(
   campo: keyof DocsB2B,
   archivo: File,
 ): Promise<string> {
-  const cloudName = import.meta.env.VITE_CLOUDINARY_CLOUD_NAME
-  const uploadPreset = import.meta.env.VITE_CLOUDINARY_UPLOAD_PRESET
-  const fd = new FormData()
-  fd.append('file', archivo)
-  fd.append('upload_preset', uploadPreset)
-  fd.append('folder', 'empresa_docs')
-  const res = await fetch(`https://api.cloudinary.com/v1_1/${cloudName}/image/upload`, {
-    method: 'POST', body: fd,
-  })
-  if (!res.ok) throw new Error('Error al subir documento')
-  const data = await res.json()
-  const url: string = data.secure_url
+  // Poder notarial y contrato llevan datos personales: van a Storage privado (dueño + admin)
+  const url = await subirArchivoPrivado(archivo, 'empresa', uid)
   await updateDoc(doc(db, ONE_COLLECTIONS.USUARIOS, uid), {
     [`empresa.docs.${campo}`]: url,
   })

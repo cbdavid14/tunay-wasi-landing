@@ -1,4 +1,6 @@
 import React, { useMemo, useRef, useState } from 'react'
+import { auth } from '../../../shared/firebase'
+import { subirArchivoPrivado } from '../../archivosPrivados'
 import { navigate } from '@/router'
 import { ConsumoLayout, useConsumoContext } from './_shared/ConsumoLayout'
 import { subirVoucher, subirVoucherGrupo } from '../../service'
@@ -7,7 +9,7 @@ import type { PedidoONE } from '../../types'
 import { PEDIDOS_B2C_CSS } from './_shared/pedidosB2CStyles'
 import {
   agenciaLabel, caficultoresDe, esEnCamino, esSinPago, estadoPedido, formatCents, formatFechaCorta,
-  pedidoIdVisible, presentacionLabel, puedeSubirVoucher, rutaDetallePedido, subirArchivoCloudinary, TONO_COLOR,
+  pedidoIdVisible, presentacionLabel, puedeSubirVoucher, rutaDetallePedido, TONO_COLOR,
 } from './_shared/pedidoB2C'
 import ConsumoPedidoDetalle from './ConsumoPedidoDetalle'
 
@@ -153,11 +155,11 @@ const ConsumoMisPedidosContent: React.FC = () => {
       let url = 'demo-voucher'
       if (destino.tipo === 'grupo') {
         if (isDemo) await demoSubirVoucherGrupo(destino.id, url)
-        else { url = await subirArchivoCloudinary(file, 'one_vouchers'); await subirVoucherGrupo(destino.id, url) }
+        else { url = await subirVoucherPrivado(file); await subirVoucherGrupo(destino.id, url) }
         setPedidos(prev => prev.map(p => p.grupoCheckoutId === destino.id ? { ...p, pagoStatus: 'voucher_subido', voucherUrl: url } : p))
       } else {
         if (isDemo) await demoSubirVoucher(destino.id, url)
-        else { url = await subirArchivoCloudinary(file, 'one_vouchers'); await subirVoucher(destino.id, url) }
+        else { url = await subirVoucherPrivado(file); await subirVoucher(destino.id, url) }
         setPedidos(prev => prev.map(p => p.id === destino.id ? { ...p, pagoStatus: 'voucher_subido', voucherUrl: url } : p))
       }
       toast('Voucher subido. Lo verificaremos pronto.', 'ok')
@@ -263,5 +265,11 @@ const ConsumoMisPedidos: React.FC<Props> = ({ usuarioId, isDemo = false, current
     {pedidoId ? <ConsumoPedidoDetalle pedidoId={pedidoId} /> : <ConsumoMisPedidosContent />}
   </ConsumoLayout>
 )
+
+function subirVoucherPrivado(file: File): Promise<string> {
+  const uid = auth.currentUser?.uid
+  if (!uid) return Promise.reject(new Error('Inicia sesión para subir el voucher'))
+  return subirArchivoPrivado(file, 'vouchers', uid)
+}
 
 export default ConsumoMisPedidos

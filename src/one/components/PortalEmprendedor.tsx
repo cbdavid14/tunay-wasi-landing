@@ -34,6 +34,9 @@ import {
   demoFetchProducto,
 } from '../demoService'
 import { cerrarSesion, resetPassword } from '../authService'
+import { auth } from '@/shared/firebase'
+import { subirArchivoPrivado } from '../archivosPrivados'
+import { EnlaceArchivo } from './EnlaceArchivo'
 import { ONE_CONFIG, calcularPrecioFinal } from '../config'
 import type { PedidoONE, UsuarioONE, FormatoONE, CotizacionONE, ReclamoONE, TipoReclamo, DireccionEnvioONE } from '../types'
 import CatalogoPublicoV2 from './CatalogoPublicoV2'
@@ -1528,15 +1531,9 @@ const PortalEmprendedor: React.FC<Props> = ({ usuarioId, nombreUsuario, isDemo =
               await demoSubirVoucher(voucherPedido.id, 'demo-voucher')
               url = 'demo-voucher'
             } else {
-              const cloudName = import.meta.env.VITE_CLOUDINARY_CLOUD_NAME
-              const uploadPreset = import.meta.env.VITE_CLOUDINARY_UPLOAD_PRESET
-              const fd = new FormData()
-              fd.append('file', file)
-              fd.append('upload_preset', uploadPreset)
-              fd.append('folder', 'one_vouchers')
-              const res = await fetch(`https://api.cloudinary.com/v1_1/${cloudName}/image/upload`, { method: 'POST', body: fd })
-              const data = await res.json()
-              url = data.secure_url
+              const uid = auth.currentUser?.uid
+              if (!uid) throw new Error('Inicia sesión para subir el voucher')
+              url = await subirArchivoPrivado(file, 'vouchers', uid)
               await subirVoucher(voucherPedido.id, url)
             }
             setPedidos(prev => prev.map(p => p.id === voucherPedido.id ? { ...p, pagoStatus: 'voucher_subido' as const, voucherUrl: url } : p))
@@ -1859,7 +1856,7 @@ const PortalEmprendedor: React.FC<Props> = ({ usuarioId, nombreUsuario, isDemo =
                       </p>
                       <p style={{ margin: 0, fontSize: 11, color: 'var(--tw-text-muted)' }}>
                         Método: {p.metodoPago?.toUpperCase() ?? '—'}
-                        {p.voucherUrl ? <> · <a href={p.voucherUrl} target="_blank" rel="noopener noreferrer" style={{ color: 'var(--tw-terra)' }}>Ver voucher →</a></> : null}
+                        {p.voucherUrl ? <> · <EnlaceArchivo url={p.voucherUrl} style={{ color: 'var(--tw-terra)' }}>Ver voucher →</EnlaceArchivo></> : null}
                       </p>
                     </div>
 

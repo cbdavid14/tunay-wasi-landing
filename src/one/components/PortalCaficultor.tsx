@@ -19,7 +19,7 @@ import {
 } from '../service'
 import { db } from '@/shared/firebase'
 import { FormCobrosCaficultor } from './FormCobrosCaficultor'
-import { doc, updateDoc, serverTimestamp, getDoc } from 'firebase/firestore'
+import { doc, getDoc } from 'firebase/firestore'
 import {
   demoFetchPedidosByCaficultor, demoFetchProductosByCaficultorLive,
   demoFetchCaficultor,
@@ -1197,24 +1197,8 @@ const PortalCaficultor: React.FC<Props> = ({ usuarioId: _usuarioId, caficultorId
                       {isPend && p.pagoStatus === 'voucher_subido' && (
                         <div style={{ marginBottom: 6 }}>
                           <div style={{ padding: '8px 10px', borderRadius: 8, background: 'rgba(243,156,18,0.12)', border: '1px solid rgba(243,156,18,0.3)', fontSize: 11, color: '#f39c12', marginBottom: 6, textAlign: 'center' }}>
-                            📎 Comprobante enviado por el comprador
+                            📎 El comprador envió su comprobante. TunayWasi lo verifica.
                           </div>
-                          <button
-                            onClick={async () => {
-                              if (isDemo) { toast('Voucher marcado como revisado (demo)', 'ok'); return }
-                              try {
-                                await updateDoc(doc(db, 'one_pedidos', p.id), {
-                                  pagoStatus: 'voucher_revisado_caficultor',
-                                  voucherRevisadoAt: serverTimestamp(),
-                                })
-                                setPedidos(prev => prev.map(x => x.id === p.id ? { ...x, pagoStatus: 'voucher_revisado_caficultor' as any } : x))
-                                toast('Comprobante marcado como revisado', 'ok')
-                              } catch { toast('Error al marcar el comprobante', 'error') }
-                            }}
-                            style={{ padding: '8px 0', borderRadius: 8, border: '1px solid rgba(243,156,18,0.5)', background: 'rgba(243,156,18,0.1)', color: '#f39c12', fontSize: 11, fontWeight: 700, cursor: 'pointer', fontFamily: 'Montserrat, sans-serif', width: '100%' }}
-                          >
-                            ✓ Revisé el comprobante
-                          </button>
                         </div>
                       )}
                       {/* G-03: Voucher ya revisado por caficultor */}
@@ -3344,7 +3328,7 @@ const PortalCaficultor: React.FC<Props> = ({ usuarioId: _usuarioId, caficultorId
                   </p>
                   <p style={{ margin: '2px 0 0', fontSize: 11, color: 'var(--tw-text-muted)' }}>
                     Método: {p.metodoPago?.toUpperCase() ?? '—'}
-                    {p.voucherUrl ? <> · <a href={p.voucherUrl} target="_blank" rel="noopener noreferrer" style={{ color: 'var(--tw-terra)' }}>Ver voucher →</a></> : null}
+                    {p.voucherUrl ? <> · Comprobante recibido, lo verifica TunayWasi</> : null}
                   </p>
                 </div>
 
@@ -3436,27 +3420,7 @@ const PortalCaficultor: React.FC<Props> = ({ usuarioId: _usuarioId, caficultorId
                 )}
               </div>
 
-              {/* Footer acción */}
-              {isPend && p.pagoStatus === 'voucher_subido' && (
-                <div style={{ padding: '16px 24px', borderTop: `1px solid var(--tw-border)`, flexShrink: 0 }}>
-                  <button
-                    onClick={async () => {
-                      if (isDemo) { toast('Voucher marcado como revisado (demo)', 'ok'); setPedidos(prev => prev.map(x => x.id === p.id ? { ...x, pagoStatus: 'voucher_revisado_caficultor' as any } : x)); return }
-                      try {
-                        await updateDoc(doc(db, 'one_pedidos', p.id), {
-                          pagoStatus: 'voucher_revisado_caficultor',
-                          voucherRevisadoAt: serverTimestamp(),
-                        })
-                        setPedidos(prev => prev.map(x => x.id === p.id ? { ...x, pagoStatus: 'voucher_revisado_caficultor' as any } : x))
-                        toast('Comprobante marcado como revisado', 'ok')
-                      } catch { toast('Error al marcar el comprobante', 'error') }
-                    }}
-                    style={{ width: '100%', padding: '14px', borderRadius: 10, border: '1px solid rgba(243,156,18,0.5)', background: 'rgba(243,156,18,0.12)', color: '#f39c12', fontSize: 14, fontWeight: 700, cursor: 'pointer', fontFamily: 'Montserrat, sans-serif' }}
-                  >
-                    ✓ Revisé el comprobante
-                  </button>
-                </div>
-              )}
+              {/* Footer acción: el voucher lo verifica TunayWasi (archivo privado) */}
               {isPend && pagoOk && (
                 <div style={{ padding: '16px 24px', borderTop: `1px solid var(--tw-border)`, flexShrink: 0 }}>
                   <button

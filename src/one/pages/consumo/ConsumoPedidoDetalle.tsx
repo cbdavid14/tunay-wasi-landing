@@ -2,6 +2,9 @@
 // barra de estado con pasos, productos, caficultor, pago, envío, mensajes y, a la derecha,
 // la acción que toca según el estado (subir voucher, confirmar recepción, reportar problema).
 import React, { useMemo, useRef, useState } from 'react'
+import { auth } from '../../../shared/firebase'
+import { subirArchivoPrivado } from '../../archivosPrivados'
+import { EnlaceArchivo } from '../../components/EnlaceArchivo'
 import { navigate } from '@/router'
 import { useConsumoContext } from './_shared/ConsumoLayout'
 import { PEDIDOS_B2C_CSS } from './_shared/pedidosB2CStyles'
@@ -103,7 +106,7 @@ const ConsumoPedidoDetalle: React.FC<{ pedidoId: string }> = ({ pedidoId }) => {
   const montoVoucher = grupoMultiple ? grupo.reduce((s, x) => s + (x.totalCents ?? 0), 0) : pedido.totalCents
   const nombreCafs = cafis.join(', ') || '—'
   const enviosLegacy = Object.entries(pedido.enviosCaficultor ?? {})
-  const voucherVisible = pedido.voucherUrl && pedido.voucherUrl.startsWith('http') ? pedido.voucherUrl : ''
+  const voucherVisible = pedido.voucherUrl && (pedido.voucherUrl.startsWith('http') || pedido.voucherUrl.startsWith('gs://')) ? pedido.voucherUrl : ''
 
   const msDesdeActualizacion = Date.now() - new Date(pedido.updatedAt).getTime()
   const puedeReclamar = !pedido.cancelado && !enDisputa && pedido.escrowStatus !== 'RELEASED' &&
@@ -126,11 +129,11 @@ const ConsumoPedidoDetalle: React.FC<{ pedidoId: string }> = ({ pedidoId }) => {
       let url = 'demo-voucher'
       if (grupoMultiple && pedido.grupoCheckoutId) {
         if (isDemo) await demoSubirVoucherGrupo(pedido.grupoCheckoutId, url)
-        else { url = await subirArchivoCloudinary(file, 'one_vouchers'); await subirVoucherGrupo(pedido.grupoCheckoutId, url) }
+        else { url = await subirVoucherPrivado(file); await subirVoucherGrupo(pedido.grupoCheckoutId, url) }
         actualizarLocal({ pagoStatus: 'voucher_subido', voucherUrl: url }, true)
       } else {
         if (isDemo) await demoSubirVoucher(pedido.id, url)
-        else { url = await subirArchivoCloudinary(file, 'one_vouchers'); await subirVoucher(pedido.id, url) }
+        else { url = await subirVoucherPrivado(file); await subirVoucher(pedido.id, url) }
         actualizarLocal({ pagoStatus: 'voucher_subido', voucherUrl: url })
       }
       toast('Voucher subido. Lo verificaremos pronto.', 'ok')
@@ -477,7 +480,7 @@ const ConsumoPedidoDetalle: React.FC<{ pedidoId: string }> = ({ pedidoId }) => {
             <div className="twp-sec">💳 Medio de pago</div>
             <Kv k="Método" v={`${metodo.ico} ${metodo.label}`} />
             <Kv k="Monto" v={formatCents(pedido.totalCents)} />
-            {voucherVisible && <Kv k="Voucher" v={<a href={voucherVisible} target="_blank" rel="noopener noreferrer" style={{ color: 'var(--tw-terra)' }}>Ver voucher</a>} />}
+            {voucherVisible && <Kv k="Voucher" v={<EnlaceArchivo url={voucherVisible} style={{ color: 'var(--tw-terra)' }}>Ver voucher</EnlaceArchivo>} />}
             <div style={{ marginTop: 8 }}>
               {pedido.pagoStatus === 'verificado' && <span className="twp-pill" style={tonoPill('var(--tw-sage)')}>✅ Verificado por TunayWasi</span>}
               {pedido.pagoStatus === 'voucher_subido' && <span className="twp-pill" style={tonoPill('var(--tw-warning)')}>🕐 En verificación</span>}
@@ -538,6 +541,12 @@ const ConsumoPedidoDetalle: React.FC<{ pedidoId: string }> = ({ pedidoId }) => {
       </div>
     </div>
   )
+}
+
+function subirVoucherPrivado(file: File): Promise<string> {
+  const uid = auth.currentUser?.uid
+  if (!uid) return Promise.reject(new Error('Inicia sesión para subir el voucher'))
+  return subirArchivoPrivado(file, 'vouchers', uid)
 }
 
 export default ConsumoPedidoDetalle
