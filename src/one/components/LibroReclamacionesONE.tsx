@@ -55,7 +55,6 @@ export default function LibroReclamacionesONE() {
         estado: 'pendiente',
       })
       const codigo = 'REC-' + ref.id.slice(0, 8).toUpperCase()
-      await addDoc(collection(db, 'reclamaciones'), {}).catch(() => {})
       setCodigoReclamo(codigo)
       setPaso('enviado')
     } catch {

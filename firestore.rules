@@ -413,6 +413,7 @@
                  d.caficultorIds.size() <= d.items.size() &&
                  d.caficultorIds.toSet().size() == d.caficultorIds.size() &&
                  (!('caficultorId' in d) || d.caficultorIds == [d.caficultorId]) &&
+                 !(d.negocioId in d.caficultorIds) &&   // B2B-09: nadie se compra a sí mismo
                  lineasOk(d.items.size());
         }
         function rolDe(uid) {
@@ -521,8 +522,9 @@
         // ── SEC-11: mensajes — solo las partes del pedido ─────────────────────
         match /mensajes/{mensajeId} {
           allow read, write: if request.auth != null &&
-                                (get(/databases/$(database)/documents/one_pedidos/$(id)).data.buyerId == request.auth.uid ||
-                                 get(/databases/$(database)/documents/one_pedidos/$(id)).data.sellerId == request.auth.uid ||
+                                (get(/databases/$(database)/documents/one_pedidos/$(id)).data.get('negocioId', '') == request.auth.uid ||
+                                 get(/databases/$(database)/documents/one_pedidos/$(id)).data.get('caficultorId', '') == request.auth.uid ||
+                                 request.auth.uid in get(/databases/$(database)/documents/one_pedidos/$(id)).data.get('caficultorIds', []) ||
                                  esAdminVerificado());
         }
       }
@@ -532,16 +534,125 @@
         allow write: if false;
       }
 
+      // Kit de identidad: lo crea el negocio dueño del pedido; solo él cambia sus enlaces.
       match /one_kits/{id} {
-        allow read, write: if request.auth != null;
+        allow read: if request.auth != null;
+        allow create: if request.auth != null && request.resource.data.negocioId == request.auth.uid;
+        allow update: if esAdminVerificado() ||
+                         (request.auth != null && resource.data.negocioId == request.auth.uid &&
+                          request.resource.data.diff(resource.data).affectedKeys()
+                            .hasOnly(['menuPdfUrl', 'fichasUrl', 'qrUrl', 'instagramPackUrl']));
+        allow delete: if esAdminVerificado();
       }
 
+      // Menús del negocio: cada negocio maneja solo los suyos.
       match /one_menus/{id} {
-        allow read, write: if request.auth != null;
+        allow read: if request.auth != null;
+        allow create: if request.auth != null && request.resource.data.negocioId == request.auth.uid;
+        allow update: if request.auth != null && resource.data.negocioId == request.auth.uid &&
+                         request.resource.data.negocioId == request.auth.uid;
+        allow delete: if request.auth != null && resource.data.negocioId == request.auth.uid;
       }
 
+      // Chat del pedido: solo el comprador, los caficultores del pedido y el admin.
+      // Cada mensaje queda a nombre de quien lo escribe y no se edita ni borra.
       match /one_mensajes/{id} {
-        allow read, write: if request.auth != null;
+        function pedidoDe(pid) { return get(/databases/$(database)/documents/one_pedidos/$(pid)).data; }
+        function esParte(p) {
+          return p.get('negocioId', '') == request.auth.uid ||
+                 p.get('caficultorId', '') == request.auth.uid ||
+                 request.auth.uid in p.get('caficultorIds', []);
+        }
+        allow read: if esAdminVerificado() ||
+                       (request.auth != null && esParte(pedidoDe(resource.data.pedidoId)));
+        allow create: if esAdminVerificado() ||
+                         (request.auth != null &&
+                          request.resource.data.autorId == request.auth.uid &&
+                          request.resource.data.texto is string && request.resource.data.texto.size() <= 2000 &&
+                          esParte(pedidoDe(request.resource.data.pedidoId)));
+        allow update, delete: if esAdminVerificado();
+      }
+
+      // Evidencias de calidad (N1–N3): el caficultor sube las de sus lotes; solo el admin las aprueba.
+      match /one_evidencias/{id} {
+        allow read: if esAdminVerificado() ||
+                       (request.auth != null && resource.data.caficultorId == request.auth.uid);
+        allow create: if request.auth != null &&
+                         request.resource.data.caficultorId == request.auth.uid &&
+                         request.resource.data.estado == 'PENDING_REVIEW';
+        allow update, delete: if esAdminVerificado();
+      }
+
+      // Reposición automática: la arma el comprador; el caficultor la ve; nadie se repone a sí mismo (B2B-09).
+      match /one_reposiciones/{id} {
+        allow read: if esAdminVerificado() ||
+                       (request.auth != null &&
+                        (resource.data.buyerId == request.auth.uid || resource.data.sellerId == request.auth.uid));
+        allow create: if request.auth != null &&
+                         request.resource.data.buyerId == request.auth.uid &&
+                         request.resource.data.sellerId != request.auth.uid &&
+                         request.resource.data.status == 'ACTIVE';
+        allow update: if esAdminVerificado() ||
+                         (request.auth != null && resource.data.buyerId == request.auth.uid &&
+                          request.resource.data.diff(resource.data).affectedKeys()
+                            .hasOnly(['status', 'frecuenciaDias', 'cantidadUnidades', 'nextOrderDate', 'updatedAt']));
+        allow delete: if esAdminVerificado();
+      }
+
+      // Incidentes: los escribe el job (Admin SDK); el admin los revisa.
+      match /one_incidentes/{id} {
+        allow read, update: if esAdminVerificado();
+        allow create, delete: if false;
+      }
+
+      // Notificaciones in-app: las crea el servidor; cada quien lee las suyas y solo las marca como leídas.
+      match /one_notificaciones/{id} {
+        allow read: if request.auth != null && resource.data.destinatarioId == request.auth.uid;
+        allow update: if request.auth != null && resource.data.destinatarioId == request.auth.uid &&
+                         request.resource.data.diff(resource.data).affectedKeys().hasOnly(['leida']) &&
+                         request.resource.data.leida == true;
+        allow create, delete: if esAdminVerificado();
+      }
+
+      // Leads B2B de la landing: cualquiera deja sus datos; solo el admin los lee.
+      match /one_leads/{id} {
+        allow create: if request.resource.data.keys().hasOnly(['nombre', 'empresa', 'email', 'volumenMensual', 'etapa',
+                                                               'segmento', 'canal', 'createdAt', 'n8nStatus']) &&
+                         request.resource.data.email is string && request.resource.data.email.size() <= 200 &&
+                         request.resource.data.nombre is string && request.resource.data.nombre.size() <= 200;
+        allow read: if esAdminVerificado();
+        allow update, delete: if false;
+      }
+
+      // Solicitud de exportación de datos personales (app Android, derecho ARCO).
+      match /one_exportaciones_datos/{id} {
+        allow create: if request.auth != null &&
+                         request.resource.data.keys().hasOnly(['usuarioId', 'fechaSolicitud', 'estado']) &&
+                         request.resource.data.usuarioId == request.auth.uid &&
+                         request.resource.data.estado == 'PENDIENTE';
+        allow read: if esAdminVerificado() ||
+                       (request.auth != null && resource.data.usuarioId == request.auth.uid);
+        allow update, delete: if esAdminVerificado();
+      }
+
+      // Libro de Reclamaciones (SEC-22, Indecopi): cualquiera, con o sin cuenta, deja su reclamo.
+      // Solo el admin lo lee y lo atiende; nadie lo borra.
+      match /reclamaciones/{id} {
+        function txt(c, max) { return request.resource.data.get(c, '') is string && request.resource.data.get(c, '').size() <= max; }
+        allow create: if request.resource.data.keys().hasOnly(['tipoPersona', 'nombre', 'dni', 'email', 'telefono',
+                                                               'pedidoId', 'tipoReclamo', 'detalle', 'pedidoFecha',
+                                                               'creadoEn', 'estado']) &&
+                         request.resource.data.tipoPersona in ['natural', 'juridica'] &&
+                         request.resource.data.tipoReclamo in ['reclamo', 'queja'] &&
+                         request.resource.data.estado == 'pendiente' &&
+                         request.resource.data.creadoEn == request.time &&
+                         request.resource.data.nombre is string && request.resource.data.nombre.size() > 0 &&
+                         request.resource.data.email is string && request.resource.data.email.size() > 0 &&
+                         request.resource.data.detalle is string && request.resource.data.detalle.size() > 0 &&
+                         txt('nombre', 200) && txt('dni', 20) && txt('email', 200) && txt('telefono', 30) &&
+                         txt('pedidoId', 60) && txt('pedidoFecha', 30) && txt('detalle', 5000);
+        allow read, update: if esAdminVerificado();
+        allow delete: if false;
       }
 
       // ── SEC-09: one_calificaciones_* ──────────────────────────────────────────
@@ -601,6 +712,7 @@
         // y el comprador debe estar APPROVED. Requiere un get() adicional.
         allow create: if request.auth != null
                          && request.resource.data.negocioId == request.auth.uid
+                         && request.resource.data.get('caficultorId', '') != request.auth.uid   // B2B-09
                          && get(/databases/$(database)/documents/one_usuarios/$(request.auth.uid))
                               .data.get('empresa', {}).get('estadoAprobacion', '') == 'APPROVED';
         // SEC-03: leer: buyer (negocioId), seller (caficultorId) o admin verificado.
@@ -685,7 +797,8 @@
                         resource.data.caficultorId == request.auth.uid ||
                         esAdminVerificado());
         allow create: if request.auth != null &&
-                         request.resource.data.empresaId == request.auth.uid;
+                         request.resource.data.empresaId == request.auth.uid &&
+                         request.resource.data.get('caficultorId', '') != request.auth.uid;   // B2B-09
         allow update: if request.auth != null &&
                          ((resource.data.caficultorId == request.auth.uid &&
                            request.resource.data.diff(resource.data).affectedKeys()
