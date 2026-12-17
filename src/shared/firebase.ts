@@ -1,7 +1,7 @@
 import { initializeApp } from 'firebase/app';
 import { getFirestore, connectFirestoreEmulator, doc, getDoc, updateDoc } from 'firebase/firestore';
 import { getAuth, connectAuthEmulator, signInAnonymously } from 'firebase/auth';
-import { getStorage } from 'firebase/storage';
+import { getStorage, connectStorageEmulator } from 'firebase/storage';
 
 const firebaseConfig = {
   apiKey: import.meta.env.VITE_FIREBASE_API_KEY,
@@ -22,6 +22,8 @@ export const storage = getStorage(app);
 if (import.meta.env.DEV && import.meta.env.VITE_E2E_EMULATOR === 'true') {
   connectFirestoreEmulator(db, 'localhost', Number(import.meta.env.VITE_E2E_FIRESTORE_PORT || 8181))
   connectAuthEmulator(auth, `http://localhost:${import.meta.env.VITE_E2E_AUTH_PORT || 9099}`, { disableWarnings: true })
+  // Storage solo si se pide puerto: así las pruebas de subidas (vouchers, constancias, KYC) no tocan el bucket real.
+  if (import.meta.env.VITE_E2E_STORAGE_PORT) connectStorageEmulator(storage, 'localhost', Number(import.meta.env.VITE_E2E_STORAGE_PORT))
   type E2EWindow = Window & {
     __e2e_signInAnonymously?: () => Promise<string>
     __e2e_signInAnonymouslyREST?: (authPort?: number) => Promise<string>

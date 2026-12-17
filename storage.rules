@@ -27,42 +27,42 @@ service firebase.storage {
     // KYC del caficultor (web CafInicio y Android KycCafScreen): DNI anverso, reverso y selfie.
     match /kyc/{uid}/{archivo=**} {
       allow read: if esDueno(uid) || esAdminVerificado();
-      allow create: if esDueno(uid) && esImagen(10);
+      allow create: if resource == null && esDueno(uid) && esImagen(10);
       allow update, delete: if false;
     }
 
     // TRIB-01: certificado del Registro Sanitario DIGESA.
     match /privado/digesa/{uid}/{archivo} {
       allow read: if esDueno(uid) || esAdminVerificado();
-      allow create: if esDueno(uid) && esImagenOPdf(5);
+      allow create: if resource == null && esDueno(uid) && esImagenOPdf(5);
       allow update, delete: if false;
     }
 
     // SEC-04: comprobante de pago que sube el comprador (transferencia o Yape).
     match /privado/vouchers/{uid}/{archivo} {
       allow read: if esDueno(uid) || esAdminVerificado();
-      allow create: if esDueno(uid) && esImagenOPdf(10);
+      allow create: if resource == null && esDueno(uid) && esImagenOPdf(10);
       allow update, delete: if false;
     }
 
     // Documentos de la empresa B2B (ficha SUNAT, poder, contrato).
     match /privado/empresa/{uid}/{archivo} {
       allow read: if esDueno(uid) || esAdminVerificado();
-      allow create: if esDueno(uid) && esImagenOPdf(10);
+      allow create: if resource == null && esDueno(uid) && esImagenOPdf(10);
       allow update, delete: if false;
     }
 
     // Constancia de la transferencia al caficultor: la sube el admin y la ve el caficultor.
     match /privado/constancias/{caficultorId}/{archivo} {
       allow read: if esDueno(caficultorId) || esAdminVerificado();
-      allow create: if esAdminVerificado() && esImagenOPdf(10);
+      allow create: if resource == null && esAdminVerificado() && esImagenOPdf(10);
       allow update, delete: if false;
     }
 
     // Foto de perfil del caficultor (CafMiCuenta): pública, la cambia el dueño.
     match /caficultores/{uid}/{archivo} {
       allow read: if true;
-      allow create: if esDueno(uid) && esImagen(5);
+      allow create: if resource == null && esDueno(uid) && esImagen(5);
       allow update, delete: if false;
     }
 
@@ -73,7 +73,7 @@ service firebase.storage {
     }
     match /tiendas/{uid}/certs/{archivo} {
       allow read: if true;
-      allow create: if esDueno(uid) && esImagenOPdf(5);
+      allow create: if resource == null && esDueno(uid) && esImagenOPdf(5);
       allow update, delete: if false;
     }
 
