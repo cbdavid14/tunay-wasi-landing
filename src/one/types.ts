@@ -338,11 +338,25 @@ export interface DocsB2B {
   enviadoAt?: string
 }
 
+export interface EncargadoCompraB2B {
+  dni: string                        // 8 dígitos
+  nombre: string
+  cargo?: string
+  whatsapp?: string
+}
+
+/** Datos que el checkout B2B junta además del RUC, la razón social y la Ficha RUC. */
+export interface DatosEmpresaExtra {
+  dirFiscal: string
+  encargado: EncargadoCompraB2B
+}
+
 export interface EmpresaB2B {
   ruc: string                        // 11 dígitos, validado SUNAT · único en el sistema (REG-02) · fuente única del RUC B2B (no usar negocio.ruc)
   razonSocial: string                // Auto-completado SUNAT
   dirFiscal: string
   dirEnvio: string
+  encargado?: EncargadoCompraB2B       // quien compra a nombre de la empresa (B2B-06)
   estadoAprobacion: EstadoAprobacionB2B
   aprobadoPor?: string               // uid del admin que aprobó/rechazó
   aprobadoAt?: string

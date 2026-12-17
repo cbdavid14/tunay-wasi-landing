@@ -1092,7 +1092,10 @@ const TabCuentasB2B: React.FC<{ onToast: (t: string, tipo?: 'ok'|'error'|'info')
                 <div style={{ fontSize: 11, color: 'var(--tw-text-muted)', display: 'flex', flexDirection: 'column', gap: 2 }}>
                   <span>RUC: <strong style={{ color: 'var(--tw-text)' }}>{sol.empresa.ruc}</strong></span>
                   <span>Contacto: {sol.nombre} · {sol.email}</span>
-                  <span>Dir. fiscal: {sol.empresa.dirFiscal}</span>
+                  <span>Dir. fiscal: {sol.empresa.dirFiscal || 'sin registrar'}</span>
+                  {sol.empresa.encargado && (
+                    <span>Encargado: {sol.empresa.encargado.nombre} · DNI {sol.empresa.encargado.dni}{sol.empresa.encargado.cargo ? ` · ${sol.empresa.encargado.cargo}` : ''}{sol.empresa.encargado.whatsapp ? ` · WhatsApp ${sol.empresa.encargado.whatsapp}` : ''}</span>
+                  )}
                   <span>Solicitud: {new Date(sol.empresa.solicitudAt).toLocaleDateString('es-PE')}</span>
                   {(sol.empresa.docs?.fichaSunatUrl || sol.empresa.docs?.poderNotarialUrl || sol.empresa.docs?.contratoEscaneadoUrl) && (
                     <span>

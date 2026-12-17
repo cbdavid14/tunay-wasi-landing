@@ -48,6 +48,7 @@ import type {
   SaveLogisticaInput,
   SolicitudB2B,
   EmpresaB2B,
+  EncargadoCompraB2B,
   CuentaBancariaB2B,
   DocsB2B,
   CotizacionONE,
@@ -1386,7 +1387,7 @@ export async function guardarEmpresaB2B(uid: string, ruc: string, razonSocial: s
  */
 export async function guardarEmpresaParaValidacion(
   uid: string,
-  datos: { ruc: string; razonSocial: string; fichaRucUrl: string },
+  datos: { ruc: string; razonSocial: string; fichaRucUrl: string; dirFiscal?: string; encargado?: EncargadoCompraB2B },
 ): Promise<void> {
   const ref = doc(db, ONE_COLLECTIONS.USUARIOS, uid)
   const actual = (await getDoc(ref)).data()?.empresa as Partial<EmpresaB2B> | undefined
@@ -1394,6 +1395,8 @@ export async function guardarEmpresaParaValidacion(
     'empresa.ruc': datos.ruc,
     'empresa.razonSocial': datos.razonSocial,
     'empresa.fichaRucUrl': datos.fichaRucUrl,
+    ...(datos.dirFiscal ? { 'empresa.dirFiscal': datos.dirFiscal } : {}),
+    ...(datos.encargado ? { 'empresa.encargado': datos.encargado } : {}),
     'empresa.solicitudAt': new Date().toISOString(),
     ...(actual?.estadoAprobacion ? {} : { 'empresa.estadoAprobacion': 'PENDING_APPROVAL' }),
   })

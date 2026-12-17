@@ -4,7 +4,7 @@
  */
 import React, { useState, useEffect, useCallback, useRef } from 'react'
 import { navigate } from '@/router'
-import type { CompradorPedidoONE, FormatoONE, LogisticaCaficultorONE } from '../types'
+import type { CompradorPedidoONE, DatosEmpresaExtra, FormatoONE, LogisticaCaficultorONE } from '../types'
 import { createPedido, subirVoucher, fetchLogisticaCaficultor, guardarEmpresaParaValidacion, MAX_ITEMS_PEDIDO } from '../service'
 import { auth } from '../../shared/firebase'
 import { subirArchivoPrivado } from '../archivosPrivados'
@@ -798,7 +798,7 @@ const PasoPago: React.FC<{
   onAbrirLogin?: () => void
   rucEmpresa?: string | null
   razonSocialEmpresa?: string | null
-  onEmpresaCompletada?: (ruc: string, razonSocial: string) => void
+  onEmpresaCompletada?: (ruc: string, razonSocial: string, extra: DatosEmpresaExtra) => void
   ocultarCTA?: boolean
   /** Sube cuando hay que volver a mostrar el formulario de tarjeta (tras un pago fallido). */
   culqiIntento?: number
@@ -834,6 +834,8 @@ const PasoPago: React.FC<{
   const [encargadoNombre, setEncargadoNombre] = useState('')
   const [encargadoCargo, setEncargadoCargo] = useState('')
   const [encargadoWhatsapp, setEncargadoWhatsapp] = useState('')
+  const [dirFiscalLocal, setDirFiscalLocal] = useState('')
+  const [errorFicha, setErrorFicha] = useState<string | null>(null)
   const [empresaGuardada, setEmpresaGuardada] = useState(false)
   const fichaRucUrl = fichaRucUrlProp
   const setFichaRucUrl = (url: string) => onFichaRucUrlChange?.(url)
@@ -841,7 +843,17 @@ const PasoPago: React.FC<{
   // REG-04: una empresa B2B tiene RUC 10 o 20; se revisa el dígito verificador antes de enviar
   const prefijosRuc = esB2b ? ['10', '20'] as const : undefined
   const errorRuc = rucLocal.trim().length === 11 ? errorFormatoRuc(rucLocal.trim(), prefijosRuc) : null
-  const empresaCompleta = rucLocal.trim().length >= 11 && !errorRuc && razonLocal.trim().length >= 3
+  const encargadoCompleto = encargadoDni.length === 8 && encargadoNombre.trim().length >= 3
+  const empresaCompleta = rucLocal.trim().length >= 11 && !errorRuc && razonLocal.trim().length >= 3 &&
+    dirFiscalLocal.trim().length >= 5 && encargadoCompleto
+  const extraEmpresa = (): DatosEmpresaExtra => ({
+    dirFiscal: dirFiscalLocal.trim(),
+    encargado: {
+      dni: encargadoDni, nombre: encargadoNombre.trim(),
+      ...(encargadoCargo ? { cargo: encargadoCargo } : {}),
+      ...(encargadoWhatsapp.trim() ? { whatsapp: encargadoWhatsapp.trim() } : {}),
+    },
+  })
   const hayMayorista = items.some(i => (i.producto as unknown as { mayorista?: boolean }).mayorista === true)
   const tipoEfectivo = hayMayorista ? 'factura' : tipoComprobante
 
@@ -916,9 +928,9 @@ const PasoPago: React.FC<{
   // El botón de enviar se habilita con la empresa completa, así que el padre recibe el RUC y la razón social
   // sin esperar a "Guardar cambios" (antes daba "Completa el RUC…" con los campos llenos).
   useEffect(() => {
-    if (empresaCompleta) onEmpresaCompletada?.(rucLocal.trim(), razonLocal.trim())
+    if (empresaCompleta) onEmpresaCompletada?.(rucLocal.trim(), razonLocal.trim(), extraEmpresa())
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [empresaCompleta, rucLocal, razonLocal])
+  }, [empresaCompleta, rucLocal, razonLocal, dirFiscalLocal, encargadoDni, encargadoNombre, encargadoCargo, encargadoWhatsapp])
   // Boleta (B2C): el nombre y el documento del checkout viajan con el pedido; sin ellos no se finaliza.
   const identidadValida = identNombre.trim().length >= 2 && documentoValido(identTipoDoc, identDoc)
   useEffect(() => {
@@ -1167,23 +1179,32 @@ const PasoPago: React.FC<{
           placeholder="Ej. Café Del Norte S.A.C."
           style={{ width: '100%', boxSizing: 'border-box', padding: '9px 10px', border: '1px solid var(--tw-border)', borderRadius: 8, background: 'var(--tw-bg)', color: 'var(--tw-text)', fontSize: 12, fontWeight: 600, fontFamily: 'Montserrat, sans-serif', marginBottom: 10 }}
         />
+        <div style={{ fontSize: 9, color: 'var(--tw-text-muted)', marginBottom: 5, fontFamily: 'Montserrat, sans-serif' }}>Dirección fiscal (como figura en la Ficha RUC)</div>
+        <input
+          value={dirFiscalLocal}
+          onChange={e => { setDirFiscalLocal(e.target.value); setEmpresaGuardada(false) }}
+          placeholder="Ej. Av. Los Próceres 123, Jaén, Cajamarca"
+          style={{ width: '100%', boxSizing: 'border-box', padding: '9px 10px', border: '1px solid var(--tw-border)', borderRadius: 8, background: 'var(--tw-bg)', color: 'var(--tw-text)', fontSize: 12, fontWeight: 600, fontFamily: 'Montserrat, sans-serif', marginBottom: 10 }}
+        />
         <div style={{ fontSize: 9, color: 'var(--tw-text-muted)', marginBottom: 5, fontFamily: 'Montserrat, sans-serif' }}>Ficha RUC (PDF o foto)</div>
         <label style={{ display: 'block', border: `1.5px dashed ${fichaRucUrl ? 'var(--tw-sage)' : 'var(--tw-border)'}`, borderRadius: 10, padding: 14, textAlign: 'center', cursor: subiendoFicha ? 'wait' : 'pointer', background: fichaRucUrl ? 'rgba(143,175,138,.07)' : 'var(--tw-bg)' }}>
           <input type="file" accept="image/*,.pdf" style={{ display: 'none' }} onChange={async e => {
             const file = e.target.files?.[0]
             if (!file) return
-            setSubiendoFicha(true)
+            setSubiendoFicha(true); setErrorFicha(null)
             try {
               const url = await subirComprobante(file, isDemo, 'fichaRuc')
               setFichaRucUrl(url)
-            } catch { /* subida fallida — usuario puede reintentar */ }
-            finally { setSubiendoFicha(false) }
+            } catch {
+              setErrorFicha('No se pudo subir la Ficha RUC. Revisa tu conexión y vuelve a intentarlo (JPG, PNG o PDF).')
+            } finally { setSubiendoFicha(false); e.target.value = '' }
           }} />
           <div style={{ fontSize: 22, marginBottom: 4 }}>{subiendoFicha ? '⏳' : fichaRucUrl ? '✅' : '📎'}</div>
           <div style={{ fontSize: 11, color: fichaRucUrl ? '#6d9767' : 'var(--tw-text-muted)', fontFamily: 'Montserrat, sans-serif' }}>
             {subiendoFicha ? 'Subiendo...' : fichaRucUrl ? 'Ficha RUC adjuntada · toca para cambiar' : 'Subir Ficha RUC (JPG, PNG, PDF)'}
           </div>
         </label>
+        {errorFicha && <div role="alert" style={{ fontSize: 9, color: '#c85046', marginTop: 6, fontFamily: 'Montserrat, sans-serif' }}>{errorFicha}</div>}
       </div>
 
       {/* Datos del encargado */}
@@ -1194,7 +1215,7 @@ const PasoPago: React.FC<{
             <div style={{ fontSize: 9, color: 'var(--tw-text-muted)', marginBottom: 5, fontFamily: 'Montserrat, sans-serif' }}>DNI (8 dígitos)</div>
             <input
               value={encargadoDni}
-              onChange={e => setEncargadoDni(e.target.value.replace(/\D/g, ''))}
+              onChange={e => { setEncargadoDni(e.target.value.replace(/\D/g, '')); setEmpresaGuardada(false) }}
               placeholder="8 dígitos"
               maxLength={8}
               style={{ width: '100%', boxSizing: 'border-box', padding: '9px 10px', border: '1px solid var(--tw-border)', borderRadius: 8, background: 'var(--tw-bg)', color: 'var(--tw-text)', fontSize: 12, fontWeight: 700, fontFamily: 'Montserrat, sans-serif' }}
@@ -1204,8 +1225,8 @@ const PasoPago: React.FC<{
             <div style={{ fontSize: 9, color: 'var(--tw-text-muted)', marginBottom: 5, fontFamily: 'Montserrat, sans-serif' }}>Nombres y Apellidos</div>
             <input
               value={encargadoNombre}
-              onChange={e => setEncargadoNombre(e.target.value)}
-              placeholder="Autocompletado con RENIEC"
+              onChange={e => { setEncargadoNombre(e.target.value); setEmpresaGuardada(false) }}
+              placeholder="Como figura en su DNI"
               style={{ width: '100%', boxSizing: 'border-box', padding: '9px 10px', border: '1px solid var(--tw-border)', borderRadius: 8, background: 'var(--tw-bg)', color: 'var(--tw-text)', fontSize: 12, fontWeight: 600, fontFamily: 'Montserrat, sans-serif' }}
             />
           </div>
@@ -1213,7 +1234,7 @@ const PasoPago: React.FC<{
         <div style={{ fontSize: 9, color: 'var(--tw-text-muted)', marginBottom: 5, fontFamily: 'Montserrat, sans-serif' }}>Cargo en la empresa (opcional)</div>
         <select
           value={encargadoCargo}
-          onChange={e => setEncargadoCargo(e.target.value)}
+          onChange={e => { setEncargadoCargo(e.target.value); setEmpresaGuardada(false) }}
           style={{ width: '100%', boxSizing: 'border-box', padding: '9px 10px', border: '1px solid var(--tw-border)', borderRadius: 8, background: 'var(--tw-bg)', color: 'var(--tw-text)', fontSize: 12, fontWeight: 600, fontFamily: 'Montserrat, sans-serif', marginBottom: 10 }}
         >
           <option value="">Selecciona (opcional)</option>
@@ -1236,7 +1257,7 @@ const PasoPago: React.FC<{
         ) : (
           <button
             onClick={() => {
-              onEmpresaCompletada?.(rucLocal.trim(), razonLocal.trim())
+              onEmpresaCompletada?.(rucLocal.trim(), razonLocal.trim(), extraEmpresa())
               setEmpresaGuardada(true)
             }}
             disabled={!empresaCompleta}
@@ -1623,6 +1644,7 @@ const CheckoutONEv2: React.FC<Props> = ({
 
   const [empresaRuc, setEmpresaRuc] = useState(rucEmpresa ?? '')
   const [empresaRazon, setEmpresaRazon] = useState(razonSocialEmpresa ?? '')
+  const [empresaExtra, setEmpresaExtra] = useState<DatosEmpresaExtra | null>(null)
   // Estado subido desde PasoPago para habilitar/deshabilitar CTA en sticky column
   const [voucherSubidoPaso3, setVoucherSubidoPaso3] = useState(false)
   const [empresaValidaPaso3, setEmpresaValidaPaso3] = useState(!!(rucEmpresa && rucEmpresa.length >= 11))
@@ -1772,6 +1794,7 @@ const CheckoutONEv2: React.FC<Props> = ({
     const errRuc = errorFormatoRuc(ruc, ['10', '20'])
     if (errRuc) { setError(errRuc); return }
     if (!fichaRucUrl) { setError('Adjunta la Ficha RUC de tu empresa para enviar el pedido.'); return }
+    if (!empresaExtra) { setError('Completa la dirección fiscal y los datos del encargado de compra.'); return }
     if (lineas.length > MAX_ITEMS_PEDIDO) {
       setError(`Un pedido puede tener hasta ${MAX_ITEMS_PEDIDO} productos distintos. Divide tu compra en dos pedidos.`)
       return
@@ -1779,7 +1802,7 @@ const CheckoutONEv2: React.FC<Props> = ({
     setCargando(true); setError(null)
     try {
       const input = armarInputPedido()
-      if (!isDemo) await guardarEmpresaParaValidacion(usuarioId, { ruc, razonSocial: razon, fichaRucUrl })
+      if (!isDemo) await guardarEmpresaParaValidacion(usuarioId, { ruc, razonSocial: razon, fichaRucUrl, ...empresaExtra })
       const id = isDemo ? await demoCreatePedido(input) : await createPedido(input)
       terminarCompra(id)
     } catch (e: unknown) {
@@ -1909,7 +1932,7 @@ const CheckoutONEv2: React.FC<Props> = ({
                 usuarioTelefono={usuarioTelefono || undefined}
                 rucEmpresa={empresaRuc || rucEmpresa || null}
                 razonSocialEmpresa={empresaRazon || razonSocialEmpresa || null}
-                onEmpresaCompletada={(ruc, razon) => { setEmpresaRuc(ruc); setEmpresaRazon(razon) }}
+                onEmpresaCompletada={(ruc, razon, extra) => { setEmpresaRuc(ruc); setEmpresaRazon(razon); setEmpresaExtra(extra) }}
                 onTipoComprobanteChange={v => setEstado(s => ({ ...s, tipoComprobante: v }))}
                 onMetodoChange={v => { track('add_payment_info', { metodoPago: v, totalCents }); setEstado(s => ({ ...s, pagoMetodo: v })) }}
                 onVoucherSubido={setVoucherUrl} onConfirmar={confirmarPedido}
