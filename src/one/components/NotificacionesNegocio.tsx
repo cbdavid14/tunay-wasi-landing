@@ -176,7 +176,7 @@ const NotificacionesNegocio: React.FC<{
     const unsub = onSnapshot(q, snap => {
       setNotifs(snap.docs.map(d => ({ id: d.id, ...d.data() } as NotifNegocio)))
       setCargando(false)
-    }, () => { setCargando(false); setNotifs(DEMO_NOTIFS) })
+    }, () => { setCargando(false); setNotifs([]) }) // nunca avisos de ejemplo
     return () => unsub()
   }, [negocioId, demo])
 

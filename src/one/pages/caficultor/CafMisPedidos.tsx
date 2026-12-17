@@ -170,7 +170,17 @@ const PedidoCard: React.FC<{ pedido: PedidoONE; caficultorId: string; onClick: (
     onClick()
   }
 
-  const accionBtn = !estaEnDisputa && filtro === 'despachar'
+  const esperaPago = pedido.pagoStatus !== 'verificado'
+  const accionBtn = !estaEnDisputa && filtro === 'despachar' && esperaPago
+    ? (
+      <span style={{
+        padding: '7px 12px', borderRadius: 9, border: '1px solid var(--tw-border)',
+        color: 'var(--tw-text-muted)', fontSize: 10, fontWeight: 700, fontFamily: 'Montserrat, sans-serif',
+      }}>
+        🕐 Esperando pago
+      </span>
+    )
+    : !estaEnDisputa && filtro === 'despachar'
     ? (
       <button onClick={handleAccionClick} style={{
         padding: '7px 14px', borderRadius: 9, border: 'none',
@@ -373,6 +383,8 @@ const DetallePedido: React.FC<DetalleProps> = ({ pedido, caficultorId, onVolver 
 
   async function despacharPedido() {
     if (!tracking.trim()) return
+    // Sin pago verificado no se despacha (las reglas de Firestore también lo exigen).
+    if (pedido.pagoStatus !== 'verificado') return
     // Con un reclamo abierto, el tracking no se toca: cambiar a en_agencia borraría la marca de reclamo.
     if (enReclamo) return
     // Pedido B2B con seguro de carga: subir la guía con valor declarado o marcar que la agencia no lo ofrece.
@@ -595,9 +607,8 @@ const DetallePedido: React.FC<DetalleProps> = ({ pedido, caficultorId, onVolver 
       return <>{detCard(<>
         {secTitle('🕐 Esperando pago')}
         <p style={{ fontSize: 11, color: 'var(--tw-text-muted)', lineHeight: 1.6, marginBottom: 14 }}>
-          El comprador aún no ha enviado el pago. TunayWasi notificará cuando el admin verifique el Yape.
+          Despacha cuando TunayWasi verifique el pago del comprador. El pedido pasará a listo para despachar aquí mismo.
         </p>
-        <button style={btnSecondary}>Enviar recordatorio</button>
       </>)}{ganadoCard}</>
     }
 

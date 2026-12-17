@@ -161,7 +161,7 @@ const NotificacionesCaficultor: React.FC<{
     const unsub = onSnapshot(q, snap => {
       setNotifs(snap.docs.map(d => ({ id: d.id, ...d.data() } as NotifCaficultor)))
       setCargando(false)
-    }, () => { setCargando(false); setNotifs(DEMO_NOTIFS) })
+    }, () => { setCargando(false); setNotifs([]) }) // nunca avisos de ejemplo
     return () => unsub()
   }, [caficultorId, demo])
 

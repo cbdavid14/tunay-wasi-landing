@@ -1,6 +1,8 @@
 import React, { useState, useRef, useEffect } from 'react'
 import { navigate } from '@/router'
 import { NavIcon } from '@/shared/NavIcon'
+import { collection, query, where, orderBy, limit, onSnapshot, updateDoc, doc, writeBatch } from 'firebase/firestore'
+import { db } from '@/shared/firebase'
 
 type TabId = 'todos' | 'pedidos' | 'ofertas' | 'pagos' | 'sistema'
 
@@ -17,14 +19,28 @@ interface Notif {
   leida: boolean
 }
 
-const NOTIFS_DEMO: Notif[] = [
-  { id: 'n1', tipo: 'pago',    ico: '💰', titulo: 'Pago liberado — S/ 1,368.00',           cuerpo: 'Tu pedido #TW-2847 fue confirmado como entregado. Puedes descargar tu factura.',              accion: '/negocio/mis-compras', accionLabel: 'Ver pedido →',    tiempo: 'hace 1 h',  grupo: 'Hoy',        leida: false },
-  { id: 'n2', tipo: 'oferta',  ico: '🤝', titulo: 'Respuesta a tu oferta — Bourbon Natural', cuerpo: 'María Lucía aceptó tu oferta de S/ 48.00/kg · 25 kg. Tienes 48 h para confirmar el pedido.',  accion: '/negocio/mis-compras', accionLabel: 'Ver cotización →', tiempo: 'hace 3 h',  grupo: 'Hoy',        leida: false },
-  { id: 'n3', tipo: 'pedido',  ico: '📦', titulo: 'Pedido #TW-2851 en camino',               cuerpo: 'Tu pedido de Gesha Lavado · 5 kg fue despachado por Ana Torres. Número de guía: OLV-394812',  accion: '/negocio/mis-compras', accionLabel: 'Ver pedido →',    tiempo: 'hace 5 h',  grupo: 'Hoy',        leida: false },
-  { id: 'n4', tipo: 'stock',   ico: '⚠️', titulo: 'Stock bajo — Gesha Lavado',               cuerpo: 'Quedan solo 2.5 kg del lote que sigues. ¿Quieres añadir más al carrito?',                     accion: '/',                    accionLabel: 'Ver producto →',  tiempo: 'ayer',      grupo: 'Ayer',       leida: false },
-  { id: 'n5', tipo: 'pedido',  ico: '📦', titulo: 'Pedido #TW-2847 confirmado',               cuerpo: 'El caficultor aceptó tu pedido y prepara el despacho. Tiempo estimado: 2 días.',                accion: '/negocio/mis-compras', accionLabel: 'Ver pedido →',    tiempo: 'ayer',      grupo: 'Ayer',       leida: true  },
-  { id: 'n6', tipo: 'sistema', ico: '⚙️', titulo: 'Tu cuenta fue verificada',                 cuerpo: 'Tu perfil B2B fue aprobado. Ya puedes hacer ofertas de precio negociable y comprar café verde granel.', accion: '/negocio/mi-empresa', accionLabel: 'Ver perfil →',   tiempo: 'esta semana', grupo: 'Esta semana', leida: true },
-]
+// Tipos que guarda one_notificaciones (ver NotificacionesNegocio) → presentación de la campana.
+const PRESENTACION: Record<string, { tipo: Notif['tipo']; ico: string; accion: string; accionLabel: string }> = {
+  pago_confirmado:      { tipo: 'pago',    ico: '💰', accion: '/portal?tab=mis_compras', accionLabel: 'Ver pedido →' },
+  pedido_en_camino:     { tipo: 'pedido',  ico: '📦', accion: '/portal?tab=mis_compras', accionLabel: 'Ver pedido →' },
+  pedido_entregado:     { tipo: 'pedido',  ico: '✅', accion: '/portal?tab=mis_compras', accionLabel: 'Ver pedido →' },
+  cotizacion_respuesta: { tipo: 'oferta',  ico: '🤝', accion: '/negocio/mis-ofertas',     accionLabel: 'Ver oferta →' },
+  stock_bajo:           { tipo: 'stock',   ico: '⚠️', accion: '/',                accionLabel: 'Ver catálogo →' },
+  oferta_especial:      { tipo: 'oferta',  ico: '🏷️', accion: '/',                accionLabel: 'Ver catálogo →' },
+  sistema:              { tipo: 'sistema', ico: '⚙️', accion: '/negocio/inicio',          accionLabel: 'Ver →' },
+}
+
+function grupoDe(iso: string): Notif['grupo'] {
+  const d = Math.floor((Date.now() - new Date(iso).getTime()) / 86400000)
+  return d < 1 ? 'Hoy' : d < 2 ? 'Ayer' : 'Esta semana'
+}
+
+function tiempoDe(iso: string): string {
+  const min = Math.floor((Date.now() - new Date(iso).getTime()) / 60000)
+  if (min < 60) return `hace ${Math.max(min, 0)} min`
+  if (min < 1440) return `hace ${Math.floor(min / 60)} h`
+  return new Date(iso).toLocaleDateString('es-PE', { day: '2-digit', month: 'short' })
+}
 
 const TAB_FILTERS: { id: TabId; label: string }[] = [
   { id: 'todos',    label: 'Todos' },
@@ -46,10 +62,28 @@ interface Props {
   usuarioId?: string
 }
 
-const NegocioBellNotificaciones: React.FC<Props> = () => {
+const NegocioBellNotificaciones: React.FC<Props> = ({ usuarioId }) => {
   const [abierto, setAbierto] = useState(false)
   const [tab, setTab]         = useState<TabId>('todos')
-  const [notifs, setNotifs]   = useState<Notif[]>(NOTIFS_DEMO)
+  const [notifs, setNotifs]   = useState<Notif[]>([])
+
+  // Avisos reales del comprador (one_notificaciones); nunca datos de ejemplo.
+  useEffect(() => {
+    if (!usuarioId) { setNotifs([]); return }
+    const q = query(collection(db, 'one_notificaciones'), where('destinatarioId', '==', usuarioId), orderBy('createdAt', 'desc'), limit(30))
+    return onSnapshot(q, snap => {
+      setNotifs(snap.docs.map(d => {
+        const x = d.data() as { tipo?: string; titulo?: string; descripcion?: string; leida?: boolean; createdAt?: string }
+        const pres = PRESENTACION[x.tipo ?? ''] ?? PRESENTACION.sistema
+        const creado = x.createdAt ?? new Date().toISOString()
+        const dias = (Date.now() - new Date(creado).getTime()) / 86400000
+        return dias >= 7 ? null : {
+          id: d.id, tipo: pres.tipo, ico: pres.ico, titulo: x.titulo ?? '', cuerpo: x.descripcion ?? '',
+          accion: pres.accion, accionLabel: pres.accionLabel, tiempo: tiempoDe(creado), grupo: grupoDe(creado), leida: !!x.leida,
+        }
+      }).filter((n): n is Notif => n !== null))
+    }, () => setNotifs([]))
+  }, [usuarioId])
   const ref = useRef<HTMLDivElement>(null)
 
   const noLeidas = notifs.filter(n => !n.leida).length
@@ -66,8 +100,18 @@ const NegocioBellNotificaciones: React.FC<Props> = () => {
     return () => document.removeEventListener('mousedown', handler)
   }, [abierto])
 
-  const marcarTodas = () => setNotifs(p => p.map(n => ({ ...n, leida: true })))
-  const marcarUna   = (id: string) => setNotifs(p => p.map(n => n.id === id ? { ...n, leida: true } : n))
+  const marcarUna = (id: string) => {
+    setNotifs(p => p.map(n => n.id === id ? { ...n, leida: true } : n))
+    updateDoc(doc(db, 'one_notificaciones', id), { leida: true }).catch(() => {})
+  }
+  const marcarTodas = () => {
+    const pendientes = notifs.filter(n => !n.leida)
+    setNotifs(p => p.map(n => ({ ...n, leida: true })))
+    if (!pendientes.length) return
+    const batch = writeBatch(db)
+    pendientes.forEach(n => batch.update(doc(db, 'one_notificaciones', n.id), { leida: true }))
+    batch.commit().catch(() => {})
+  }
 
   const tabSt = (id: TabId): React.CSSProperties => ({
     padding: '5px 10px', borderRadius: 20, cursor: 'pointer',
@@ -128,7 +172,7 @@ const NegocioBellNotificaciones: React.FC<Props> = () => {
             {filtradas.length === 0 && (
               <div style={{ textAlign: 'center', padding: '40px 20px', color: 'var(--tw-text-muted)' }}>
                 <div style={{ fontSize: 32, marginBottom: 8 }}>🔔</div>
-                <div style={{ fontSize: 12 }}>Sin notificaciones en esta categoría</div>
+                <div style={{ fontSize: 12 }}>Aún no tienes notificaciones aquí</div>
               </div>
             )}
             {grupos.map(grupo => (

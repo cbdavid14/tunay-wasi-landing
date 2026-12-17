@@ -481,6 +481,11 @@
                   (n.pagoStatus == 'voucher_revisado_caficultor' && resource.data.pagoStatus == 'voucher_subido')) &&
                  (sinCambio('logisticaStatus') ||
                   (n.logisticaStatus == 'en_agencia' && resource.data.logisticaStatus in ['preparando', 'en_agencia'])) &&
+                 // Despachar (tracking, agencia, guía, seguro) solo con el pago ya verificado por el admin.
+                 (!cambios().hasAny(['logisticaStatus', 'agencia', 'codigoAgencia', 'enAgenciaAt', 'enviosCaficultor',
+                                     'fotoDespacho', 'fotoEmbalajeUrl', 'seguroCarga', 'valorDeclaradoEnAgencia',
+                                     'valorDeclaradoAt']) ||
+                  resource.data.pagoStatus == 'verificado') &&
                  n.get('enviosCaficultor', {}).diff(resource.data.get('enviosCaficultor', {})).affectedKeys()
                    .hasOnly([request.auth.uid]);
         }
