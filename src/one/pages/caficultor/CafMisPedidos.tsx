@@ -5,6 +5,7 @@ import type { AgenciaONE, PedidoONE, LogisticaStatusONE, PagoCaficultorONE, Recl
 import { db } from '../../../shared/firebase'
 import { doc, getDoc, onSnapshot, serverTimestamp, updateDoc } from 'firebase/firestore'
 import { ONE_COLLECTIONS, ONE_CONFIG, calcularComision, superaUmbralSeguro } from '../../config'
+import { obtenerComisionPct } from '../../comision'
 import { idPagoCaficultor, fetchReclamoById, responderReclamo } from '../../service'
 import { agenciaLabel } from '../consumo/_shared/pedidoB2C'
 import { subirArchivoPedido } from '../../archivosPrivados'
@@ -305,8 +306,10 @@ const DetallePedido: React.FC<DetalleProps> = ({ pedido, caficultorId, onVolver 
       .catch(() => { /* sin cobro todavía o sin permiso: se usa la estimación */ })
     return () => { vivo = false }
   }, [pedido.id, caficultorId])
+  const [pctVigente, setPctVigente] = useState<number | undefined>(undefined)
+  useEffect(() => { obtenerComisionPct().then(setPctVigente) }, [])
   const bruto = pago?.montoBrutoCents ?? (pedido.totalCents - (pedido.seguroCarga?.montoCents ?? 0))
-  const estimado = calcularComision(bruto, pago?.comisionPct)
+  const estimado = calcularComision(bruto, pago?.comisionPct ?? pctVigente)
   const neto  = pago?.montoNetoCents ?? estimado.netoCents
   const com   = bruto - neto
   const pct   = pago?.comisionPct ?? (bruto > 0 ? Math.round(com * 10000 / bruto) / 100 : estimado.porcentaje)

@@ -2,6 +2,7 @@
 // Noviembre 2026 — alineado al esquema Android
 import { subirArchivoPrivado } from './archivosPrivados'
 import { avisarPedido } from './avisosPedido'
+import { obtenerComisionPct } from './comision'
 import { esCciValido, normalizarCci } from './documentos'
 import { calcularFechaPagoB2C, calcularFechaPagoB2B } from './pagos'
 import { calcularEnvio, kgDePresentacion, type ModoEnvio } from './envio'
@@ -568,7 +569,7 @@ async function crearPagoCaficultor(pedido: PedidoONE): Promise<void> {
       : Math.round(seguroTotal * info.subtotalCents / Math.max(subtotalPedido, 1))
     const envioCents = pedido.envioDetalle?.[caficultorId]?.costoCents ?? 0
     const montoCents = unico ? pedido.totalCents - seguroTotal : info.subtotalCents + envioCents
-    const comision = calcularComision(montoCents)
+    const comision = calcularComision(montoCents, await obtenerComisionPct())
     await setDoc(ref, {
       caficultorId,
       caficultorNombre: caf?.nombre ?? info.nombre ?? '',

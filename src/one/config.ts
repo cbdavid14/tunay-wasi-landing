@@ -5,9 +5,10 @@
 export const ONE_CONFIG = {
   // El caficultor fija su precioBaseKgCents ya incluyendo tueste y empaque.
   // TW no agrega costos de producción — ese costo es responsabilidad del caficultor.
-  // Único lugar donde se define la comisión de TunayWasi sobre el monto del caficultor.
-  // Todas las pantallas y el registro del cobro la leen de aquí (ver calcularComision).
-  COMISION_PORCENTAJE: 0,           // Sin comisión en fase 1 (gratis usar la plataforma)
+  // Comisión por defecto. El valor vigente se lee de Firestore configurations/comision
+  // (campo porcentaje), igual que en Android: ver obtenerComisionPct en comision.ts.
+  // Este 0 solo se usa si ese documento no existe o no se puede leer.
+  COMISION_PORCENTAJE: 0,           // Beta sin comisión (decidido el 2026-12-14)
   DELIVERY_CENTS: 0,                // Envío coordina el caficultor directo al negocio
   MAX_DELIVERY_CENTS: 200_000,      // Tope del envío de un pedido (= maxDeliveryCents en firestore.rules)
 
