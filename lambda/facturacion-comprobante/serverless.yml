@@ -6,11 +6,16 @@ provider:
   runtime: nodejs20.x
   region: us-east-1
   memorySize: 256
-  timeout: 30
+  timeout: 45
   environment:
     FACTUFLASH_API_KEY:   ${env:FACTUFLASH_API_KEY}
-    FACTUFLASH_RUC:       ${env:FACTUFLASH_RUC}
+    # https://<shard>/api/sunat/<RUC de AL PASO LIVE> (la URL que da FactuFlash). Si falta, se arma con RUC + shard.
+    FACTUFLASH_URL:       ${env:FACTUFLASH_URL, ''}
+    FACTUFLASH_RUC:       ${env:FACTUFLASH_RUC, ''}
     FACTUFLASH_SHARD_URL: ${env:FACTUFLASH_SHARD_URL, 'https://api.factuflash.pe'}
+    # Series de la comisión (confirmar con el contador)
+    SERIE_FACTURA:        ${env:SERIE_FACTURA, 'F001'}
+    SERIE_BOLETA:         ${env:SERIE_BOLETA, 'B001'}
     GOOGLE_SERVICE_ACCOUNT: ${env:GOOGLE_SERVICE_ACCOUNT}
     FIREBASE_PROJECT_ID:  ${env:FIREBASE_PROJECT_ID}
     # QA (alpaso-app) '(default)'; prod (tunay-wasi) 'default'

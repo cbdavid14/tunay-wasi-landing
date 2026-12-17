@@ -1,18 +1,25 @@
 'use strict'
 
-// Lambda emitirComprobante: emite la boleta o factura electrónica de un pedido pagado (FactuFlash).
+// Lambda emitirComprobante: emite el comprobante de la COMISIÓN de TunayWasi al caficultor (FactuFlash).
+//
+// TunayWasi factura solo su comisión, nunca el monto custodiado (COM-01). El café lo vende el caficultor:
+// él (o el comprador con liquidación de compra, si el caficultor solo tiene DNI) emite el comprobante
+// de la venta (TRIB-03, tabla TRIB). Esta Lambda no emite nada por el total del pedido.
 //
 // Reglas:
 // - Solo el admin de TunayWasi la llama, con su sesión de Firebase (Authorization: Bearer <ID token>),
 //   igual que esAdminVerificado() en firestore.rules.
 // - Solo responde a los orígenes de ALLOWED_ORIGIN (sin '*').
-// - El pedido tiene que tener pagoStatus 'verificado'. Montos e ítems salen del pedido, nunca del navegador.
-// - Una emisión a la vez por pedido: se marca comprobante.estado = 'EMITIENDO' en una transacción
-//   antes de llamar a FactuFlash, y además se manda Idempotency-Key = id del pedido.
+// - Recibe el id de un cobro (one_pagos_caficultor). El cobro tiene que estar LIBERADO: la comisión se
+//   descuenta al liquidar (COM-02). Con comisión 0 (beta) no hay nada que facturar y responde sin emitir.
+// - Factura (tipo 01) si el caficultor tiene RUC propio; boleta (03) con su DNI en los demás casos.
+// - comisionCents es la comisión SIN IGV (COM-03: 5 % + IGV). El comprobante lleva el 18 % encima.
+// - Una emisión a la vez por cobro: se reserva en una transacción (estado EMITIENDO) junto con el
+//   correlativo de la serie, y se manda Idempotency-Key fija por cobro. Un reintento reusa ambos.
 //
-// PENDIENTE DE CONFIRMAR antes de usarla en producción:
-// - Quién emite: con comisión 0 % el café lo vende el caficultor, no TunayWasi (ver con el contador).
-// - Formato exacto de FactuFlash (si precioUnitario incluye IGV y cómo va una boleta sin DNI).
+// Formato: el de la guía de FactuFlash (generate-invoice + consulta de transactions/{id}).
+// PENDIENTE DE CONFIRMAR con el contador antes de usarla en producción: series, y si la comisión
+// también se cobra a socios de cooperativa.
 
 const { initializeApp, cert, getApps } = require('firebase-admin/app')
 const { getAuth } = require('firebase-admin/auth')
@@ -66,78 +73,133 @@ function respuesta(statusCode, headers, data) {
   return { statusCode, headers: { ...headers, 'Content-Type': 'application/json' }, body: JSON.stringify(data) }
 }
 
-// ─── Armar el comprobante desde el pedido ────────────────────────────────────
+// ─── Armar el comprobante de la comisión ─────────────────────────────────────
 
-const soles = cents => Math.round(Number(cents) || 0) / 100
+const r2 = n => Math.round((n + Number.EPSILON) * 100) / 100
 
-function armarPayload(pedidoId, p) {
-  const esFactura = p.rolComprador === 'buyer_b2b'
-  const ruc = String(p.negocioRuc || '').trim()
-  if (esFactura && !/^(10|15|17|20)\d{9}$/.test(ruc)) {
-    const e = new Error('El pedido B2B no tiene un RUC válido para la factura')
+/** Fecha de hoy en Lima, AAAA-MM-DD. */
+function fechaLima(ahora = new Date()) {
+  return new Date(ahora.getTime() - 5 * 3600 * 1000).toISOString().slice(0, 10)
+}
+
+/** Cliente del comprobante: el caficultor. Factura si tiene RUC propio; si no, boleta con su DNI. */
+function clienteCaficultor(usuario) {
+  const caf = usuario?.caficultor || {}
+  const ruc = String(caf.ruc || '').trim()
+  const nombre = String(caf.habilitacionTostado?.razonSocial || usuario?.nombre || '').trim()
+  if (caf.tipoRegistroCaficultor === 'RUC_PROPIO' && /^(10|20)\d{9}$/.test(ruc)) {
+    return { esFactura: true, client: { tipo_doc: '6', num_doc: ruc, rzn_social: nombre || ruc } }
+  }
+  const dni = String(caf.dni || '').trim()
+  if (!/^\d{8}$/.test(dni)) {
+    const e = new Error('El caficultor no tiene RUC propio ni DNI válido para el comprobante')
     e.status = 422
     throw e
   }
-  const dni = String(p.negocioDni || '').trim()
+  return { esFactura: false, client: { tipo_doc: '1', num_doc: dni, rzn_social: nombre || 'Caficultor' } }
+}
 
-  const detalles = (Array.isArray(p.items) ? p.items : []).map((it, i) => ({
-    codigo: String(it.productoId || `P${String(i + 1).padStart(3, '0')}`).slice(0, 30),
-    descripcion: `${it.productoNombre || 'Café'}${it.presentacion ? ` (${it.presentacion})` : ''}`,
-    unidad: 'NIU',                       // unidades de la presentación, no kilos
-    cantidad: Number(it.qty) || 1,
-    precioUnitario: soles(it.unitCents),
-    igv: 18,
-  }))
-  if (Number(p.deliveryCents) > 0) {
-    detalles.push({ codigo: 'ENVIO', descripcion: 'Envío', unidad: 'ZZ', cantidad: 1, precioUnitario: soles(p.deliveryCents), igv: 18 })
-  }
-  if (Number(p.seguroCargaCents) > 0) {
-    detalles.push({ codigo: 'SEGURO', descripcion: 'Seguro de carga', unidad: 'ZZ', cantidad: 1, precioUnitario: soles(p.seguroCargaCents), igv: 18 })
-  }
-  if (!detalles.length) {
-    const e = new Error('El pedido no tiene ítems')
+/** Serie según el tipo: F001 factura, B001 boleta (configurables). */
+const serieDe = esFactura => esFactura ? (process.env.SERIE_FACTURA || 'F001') : (process.env.SERIE_BOLETA || 'B001')
+
+/**
+ * Cuerpo para generate-invoice, con la fórmula de la guía de FactuFlash (precio con IGV incluido).
+ * @param pago      documento de one_pagos_caficultor (con comisionCents sin IGV)
+ * @param usuario   documento one_usuarios del caficultor
+ */
+function armarPayload(pagoId, pago, usuario, { serie, correlativo, fecha = fechaLima() }) {
+  const comisionCents = Math.round(Number(pago.comisionCents) || 0)
+  if (comisionCents <= 0) {
+    const e = new Error('Este cobro no tiene comisión: no corresponde comprobante')
     e.status = 422
     throw e
   }
-
+  const { esFactura, client } = clienteCaficultor(usuario)
+  const valor = r2(comisionCents / 100)              // base sin IGV
+  const igv = r2(valor * 0.18)
+  const precio = r2(valor + igv)                     // precio con IGV
+  const item = {
+    cod_producto: 'COMISION',
+    descripcion: `Comisión por servicio de plataforma TunayWasi - pedido ${pago.pedidoRef || pago.pedidoId || pagoId}`,
+    unidad: 'ZZ',
+    cantidad: 1,
+    valor_unitario: valor,
+    precio_unitario: precio,
+    valor_venta: valor,
+    base_igv: valor,
+    igv,
+    total_impuestos: igv,
+    tipo_afe_igv: '10',
+    porcentaje_igv: 18,
+  }
   return {
-    tipoDocumento: esFactura ? '01' : '03',
-    serie: esFactura ? 'F001' : 'B001',
-    cliente: esFactura
-      ? { tipoDocumento: '6', numeroDocumento: ruc, razonSocial: p.negocioRazonSocial || p.negocioNombre || '', direccion: p.direccionEntrega || '' }
-      // Boleta: con DNI si el pedido lo tiene; si no, "sin documento" (por confirmar con FactuFlash)
-      : { tipoDocumento: /^\d{8}$/.test(dni) ? '1' : '0', numeroDocumento: /^\d{8}$/.test(dni) ? dni : '-', razonSocial: p.negocioNombre || 'Cliente', direccion: p.direccionEntrega || '' },
-    detalles,
-    moneda: 'PEN',
-    observacion: `Pedido TunayWasi ${pedidoId}`,
+    tipo_doc: esFactura ? '01' : '03',
+    tipo_operacion: '0101',
+    serie,
+    correlativo: String(correlativo),
+    fecha_emision: fecha,
+    tipo_moneda: 'PEN',
+    client,
+    mto_oper_gravadas: valor,
+    mto_oper_exoneradas: 0,
+    mto_oper_inafectas: 0,
+    mto_igv: igv,
+    total_impuestos: igv,
+    valor_venta: valor,
+    sub_total: precio,
+    mto_imp_venta: precio,
+    items: [item],
   }
 }
 
-async function emitirEnFactuflash(pedidoId, payload) {
-  const apiKey   = process.env.FACTUFLASH_API_KEY
-  const ruc      = process.env.FACTUFLASH_RUC
-  const shardUrl = process.env.FACTUFLASH_SHARD_URL || 'https://api.factuflash.pe'
-  if (!apiKey || !ruc) throw new Error('FACTUFLASH_API_KEY o FACTUFLASH_RUC no configurados')
+function baseFactuflash() {
+  if (process.env.FACTUFLASH_URL) return process.env.FACTUFLASH_URL.replace(/\/$/, '')
+  const ruc = process.env.FACTUFLASH_RUC
+  const shard = (process.env.FACTUFLASH_SHARD_URL || 'https://api.factuflash.pe').replace(/\/$/, '')
+  if (!ruc) throw new Error('FACTUFLASH_URL (o FACTUFLASH_RUC) no configurado')
+  return `${shard}/api/sunat/${encodeURIComponent(ruc)}`
+}
 
-  const res = await fetch(`${shardUrl}/api/sunat/${encodeURIComponent(ruc)}/generate-invoice`, {
+const ESTADOS_OK = ['success', 'pending_summary', 'summary_sent']
+const ESTADOS_MAL = ['error', 'failed', 'rejected', 'expired']
+
+/** Envía el comprobante y consulta su estado unos segundos. Puede volver PENDIENTE: se consulta otra vez al reintentar. */
+async function emitirEnFactuflash(idempotencyKey, payload, { esperaMs = 2500, intentos = 8 } = {}) {
+  const apiKey = process.env.FACTUFLASH_API_KEY
+  if (!apiKey) throw new Error('FACTUFLASH_API_KEY no configurado')
+  const base = baseFactuflash()
+  const headers = { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json', Accept: 'application/json' }
+
+  const res = await fetch(`${base}/generate-invoice`, {
     method: 'POST',
-    headers: { 'Authorization': `Bearer ${apiKey}`, 'Content-Type': 'application/json', 'Idempotency-Key': pedidoId },
+    headers: { ...headers, 'Idempotency-Key': idempotencyKey },
     body: JSON.stringify(payload),
     signal: AbortSignal.timeout(20_000),
   })
   const data = await res.json().catch(() => ({}))
-  if (!res.ok) throw new Error(`FactuFlash ${res.status}: ${JSON.stringify(data).slice(0, 300)}`)
+  if (res.status !== 200 && res.status !== 202) throw new Error(`FactuFlash ${res.status}: ${JSON.stringify(data).slice(0, 300)}`)
+  const transactionId = data.transaction_id || data.id
+  return consultarTransaccion(base, headers, transactionId, payload, { esperaMs, intentos })
+}
 
-  return {
-    estado: 'EMITIDO',
-    tipo: payload.tipoDocumento === '01' ? 'factura' : 'boleta',
-    serie: data.serie || payload.serie,
-    numero: data.numero || data.correlativo || null,
-    pdfUrl: data.pdfUrl || data.linkPdf || null,
-    xmlUrl: data.xmlUrl || data.linkXml || null,
-    cdrStatus: data.cdrStatus || data.estado || null,
-    factuflashId: data.id || data.invoiceId || null,
+async function consultarTransaccion(base, headers, transactionId, payload, { esperaMs, intentos }) {
+  const comun = {
+    tipo: payload.tipo_doc === '01' ? 'factura' : 'boleta',
+    serie: payload.serie,
+    numero: payload.correlativo,
+    montoCents: Math.round(payload.mto_imp_venta * 100),
+    transactionId: transactionId || null,
   }
+  for (let i = 0; i < intentos && transactionId; i++) {
+    await new Promise(ok => setTimeout(ok, esperaMs))
+    const r = await fetch(`${base}/transactions/${encodeURIComponent(transactionId)}`, { headers, signal: AbortSignal.timeout(10_000) })
+    const tx = (await r.json().catch(() => ({}))).data || {}
+    if (ESTADOS_OK.includes(tx.status)) {
+      return { ...comun, estado: 'EMITIDO', sunatEstado: tx.status, consultaUrl: tx.consulta_url || null }
+    }
+    if (ESTADOS_MAL.includes(tx.status)) throw new Error(`SUNAT: ${tx.sunat_response_description || tx.status}`)
+  }
+  return { ...comun, estado: 'PENDIENTE' }
 }
 
 // ─── Handler ──────────────────────────────────────────────────────────────────
@@ -163,63 +225,93 @@ module.exports.emitirComprobante = async (event) => {
   }
   if (!esAdmin(token)) return respuesta(403, headers, { ok: false, error: 'Solo el admin puede emitir comprobantes' })
 
-  // 2. Pedido
+  // 2. Cobro del caficultor
   let body
   try { body = JSON.parse(event.body || '{}') } catch { return respuesta(400, headers, { ok: false, error: 'Body inválido' }) }
-  const pedidoId = typeof body.pedidoId === 'string' ? body.pedidoId.trim() : ''
-  if (!/^[A-Za-z0-9_-]{1,64}$/.test(pedidoId)) return respuesta(400, headers, { ok: false, error: 'pedidoId inválido' })
+  const pagoId = typeof body.pagoId === 'string' ? body.pagoId.trim() : ''
+  if (!/^[A-Za-z0-9_-]{1,64}$/.test(pagoId)) return respuesta(400, headers, { ok: false, error: 'pagoId inválido' })
 
-  const ref = db().collection('one_pedidos').doc(pedidoId)
+  const base = db()
+  const ref = base.collection('one_pagos_caficultor').doc(pagoId)
 
-  // 3. Reservar la emisión (una a la vez) o devolver la ya emitida
-  let pedido
+  // 3. Reservar la emisión y el correlativo (una a la vez), o devolver la ya emitida
+  let reserva
   try {
-    pedido = await db().runTransaction(async (tx) => {
+    reserva = await base.runTransaction(async (tx) => {
       const snap = await tx.get(ref)
-      if (!snap.exists) { const e = new Error('Pedido no encontrado'); e.status = 404; throw e }
-      const p = snap.data()
-      const c = p.comprobante
-      if (c?.estado === 'EMITIDO') return { ...p, yaEmitido: true }
+      if (!snap.exists) { const e = new Error('Cobro no encontrado'); e.status = 404; throw e }
+      const pago = snap.data()
+      const c = pago.comprobante
+      if (c?.estado === 'EMITIDO') return { pago, yaEmitido: true }
       const enCurso = c?.estado === 'EMITIENDO' && Date.now() - (c.reservadoAt?.toMillis?.() ?? 0) < EMISION_EN_CURSO_MS
       if (enCurso) { const e = new Error('Ya se está emitiendo este comprobante'); e.status = 409; throw e }
-      if (p.pagoStatus !== 'verificado') {
-        const e = new Error(`El pago del pedido no está verificado (${p.pagoStatus || 'sin estado'})`)
+      if (pago.estado !== 'LIBERADO') {
+        const e = new Error(`La comisión se factura al liquidar: el cobro está ${pago.estado || 'sin estado'}`)
         e.status = 422
         throw e
       }
-      tx.update(ref, { comprobante: { estado: 'EMITIENDO', reservadoAt: FieldValue.serverTimestamp(), reservadoPor: token.uid } })
-      return p
+      if (!(Number(pago.comisionCents) > 0)) return { pago, sinComision: true }
+
+      const usuarioSnap = await tx.get(base.collection('one_usuarios').doc(pago.caficultorId))
+      const usuario = usuarioSnap.exists ? usuarioSnap.data() : null
+      const { esFactura } = clienteCaficultor(usuario)
+
+      // Un reintento reusa la serie y el correlativo ya reservados (FactuFlash recibe la misma Idempotency-Key)
+      let serie = c?.serie
+      let correlativo = c?.correlativo
+      if (!serie || !correlativo) {
+        serie = serieDe(esFactura)
+        const serieRef = base.collection('one_comprobantes_series').doc(serie)
+        const serieSnap = await tx.get(serieRef)
+        correlativo = (Number(serieSnap.exists ? serieSnap.data().ultimo : 0) || 0) + 1
+        tx.set(serieRef, { ultimo: correlativo, actualizadoAt: FieldValue.serverTimestamp() }, { merge: true })
+      }
+      const fecha = c?.fecha || fechaLima()   // mismo cuerpo en cada reintento
+      tx.update(ref, { comprobante: {
+        estado: 'EMITIENDO', serie, correlativo, fecha,
+        ...(c?.transactionId ? { transactionId: c.transactionId } : {}),
+        reservadoAt: FieldValue.serverTimestamp(), reservadoPor: token.uid,
+      } })
+      return { pago, usuario, serie, correlativo, fecha }
     })
   } catch (err) {
     if (err.status) return respuesta(err.status, headers, { ok: false, error: err.message })
-    console.error('Error leyendo el pedido:', err.message)
-    return respuesta(500, headers, { ok: false, error: 'No se pudo leer el pedido' })
+    console.error('Error leyendo el cobro:', err.message)
+    return respuesta(500, headers, { ok: false, error: 'No se pudo leer el cobro' })
   }
-  if (pedido.yaEmitido) return respuesta(200, headers, { ok: true, comprobante: pedido.comprobante, cached: true })
+  if (reserva.yaEmitido) return respuesta(200, headers, { ok: true, comprobante: reserva.pago.comprobante, cached: true })
+  if (reserva.sinComision) return respuesta(200, headers, { ok: true, comprobante: null, motivo: 'Sin comisión en este cobro: no corresponde comprobante' })
 
   // 4. Emitir
   let comprobante
   try {
-    comprobante = await emitirEnFactuflash(pedidoId, armarPayload(pedidoId, pedido))
+    const payload = armarPayload(pagoId, reserva.pago, reserva.usuario, { serie: reserva.serie, correlativo: reserva.correlativo, fecha: reserva.fecha })
+    comprobante = await emitirEnFactuflash(`comision-${pagoId}`, payload)
   } catch (err) {
-    console.error('Error emitiendo comprobante:', pedidoId, err.message)
-    // Se libera la reserva para poder reintentar (FactuFlash recibe la misma Idempotency-Key)
-    await ref.update({ comprobante: { estado: 'ERROR', error: String(err.message).slice(0, 300), actualizadoAt: FieldValue.serverTimestamp() } })
-      .catch(e => console.error('No se pudo liberar la reserva:', e.message))
+    console.error('Error emitiendo comprobante:', pagoId, err.message)
+    // Se libera la reserva para poder reintentar con la misma serie, correlativo e Idempotency-Key
+    await ref.update({ comprobante: {
+      estado: 'ERROR', serie: reserva.serie, correlativo: reserva.correlativo, fecha: reserva.fecha,
+      error: String(err.message).slice(0, 300), actualizadoAt: FieldValue.serverTimestamp(),
+    } }).catch(e => console.error('No se pudo liberar la reserva:', e.message))
     return respuesta(err.status || 502, headers, { ok: false, error: err.status ? err.message : 'No se pudo emitir el comprobante' })
   }
 
-  // 5. Guardar
+  // 5. Guardar (PENDIENTE: FactuFlash aún no confirma; llamar otra vez consulta el mismo comprobante)
   try {
-    await ref.update({ comprobante: { ...comprobante, emitidoAt: FieldValue.serverTimestamp(), emitidoPor: token.uid } })
+    await ref.update({ comprobante: {
+      ...comprobante, correlativo: reserva.correlativo, fecha: reserva.fecha,
+      ...(comprobante.estado === 'EMITIDO' ? { emitidoAt: FieldValue.serverTimestamp(), emitidoPor: token.uid } : { actualizadoAt: FieldValue.serverTimestamp() }),
+    } })
   } catch (err) {
-    // El comprobante ya existe en FactuFlash: reintentar devuelve el mismo por la Idempotency-Key
-    console.error('Comprobante emitido pero no guardado:', pedidoId, err.message)
+    console.error('Comprobante enviado pero no guardado:', pagoId, err.message)
   }
-  console.log('Comprobante emitido:', pedidoId, comprobante.tipo, comprobante.serie, comprobante.numero)
+  console.log('Comprobante de comisión:', pagoId, comprobante.estado, comprobante.tipo, comprobante.serie, comprobante.numero)
   return respuesta(200, headers, { ok: true, comprobante })
 }
 
 // Para pruebas
 module.exports._armarPayload = armarPayload
+module.exports._clienteCaficultor = clienteCaficultor
+module.exports._fechaLima = fechaLima
 module.exports._esAdmin = esAdmin
