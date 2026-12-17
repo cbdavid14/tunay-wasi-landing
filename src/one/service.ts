@@ -2449,6 +2449,7 @@ export async function solicitarMuestra(data: SolicitarMuestraInput): Promise<str
 
   const ref = await addDoc(collection(db, ONE_COLLECTIONS.MUESTRAS), {
     ...data,
+    empresaId: data.buyerId,   // la regla de creación de one_muestras exige empresaId == uid
     estado: 'solicitada' as const,
     fechaSolicitud: now,
     fechaVencimiento,

@@ -42,3 +42,11 @@ test('varios caficultores: espera a que todos despachen', () => {
     x: { logisticaStatus: 'en_agencia', enAgenciaAt: hace(24 * 9) },
     y: { logisticaStatus: 'entregado', enAgenciaAt: hace(24 * 8) } } }, ahora));
 });
+
+test('expira la muestra sin respuesta del caficultor en 48 h (MUE-04)', () => {
+  assert.ok(R.debeExpirarMuestra({ estado: 'solicitada', fechaSolicitud: hace(49) }, ahora));
+  assert.ok(R.debeExpirarMuestra({ estado: 'solicitada', createdAt: hace(48) }, ahora));
+  assert.ok(!R.debeExpirarMuestra({ estado: 'solicitada', fechaSolicitud: hace(47) }, ahora));
+  assert.ok(!R.debeExpirarMuestra({ estado: 'preparando', fechaSolicitud: hace(100) }, ahora));
+  assert.ok(!R.debeExpirarMuestra({ estado: 'solicitada' }, ahora));
+});

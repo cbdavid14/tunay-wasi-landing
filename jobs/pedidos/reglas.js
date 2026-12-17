@@ -4,10 +4,12 @@
  *   ORD-02  Un pedido sin pago vence en expiresAt (B2C 24 h; B2B aprobado 72 h). Al vencer se cancela.
  *   INV     Todo pedido cancelado devuelve sus kg reservados (kgReservados del lote) una sola vez.
  *   ESC-02  7 días calendario después de dejar el pedido en la agencia, sin reclamo, se confirma solo.
+ *   MUE-04  El caficultor tiene 48 h para responder una solicitud de muestra; sin respuesta, expira.
  */
 'use strict';
 
 const DIAS_CONFIRMACION_AUTOMATICA = 7;
+const HORAS_RESPUESTA_MUESTRA = 48;
 
 /** Igual que parseKgFromPresentacion de src/one/service.ts (lo que reservó el checkout). */
 function kgDeItem(item) {
@@ -93,7 +95,14 @@ function debeAutoConfirmar(p, ahora) {
   return ahora.getTime() - inicio.getTime() >= DIAS_CONFIRMACION_AUTOMATICA * 86_400_000;
 }
 
+/** ¿La solicitud de muestra lleva más de 48 h sin respuesta del caficultor? (MUE-04) */
+function debeExpirarMuestra(m, ahora) {
+  if (m.estado !== 'solicitada') return false;
+  const desde = aFecha(m.fechaSolicitud) ?? aFecha(m.createdAt);
+  return !!desde && ahora.getTime() - desde.getTime() >= HORAS_RESPUESTA_MUESTRA * 3_600_000;
+}
+
 module.exports = {
-  DIAS_CONFIRMACION_AUTOMATICA, kgDeItem, aFecha, debeVencer, kgPorLote, debeLiberarStock,
+  DIAS_CONFIRMACION_AUTOMATICA, HORAS_RESPUESTA_MUESTRA, debeExpirarMuestra, kgDeItem, aFecha, debeVencer, kgPorLote, debeLiberarStock,
   caficultoresDe, inicioVentana, debeAutoConfirmar,
 };

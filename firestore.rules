@@ -797,12 +797,15 @@
       // Actualización: caficultor solo campos de envío/estado; B2B solo campos de recepción/catación.
       // Eliminación: nunca (registro permanente de auditoría).
       match /one_muestras/{id} {
+        // La web y Android consultan por buyerId (nombre de iter.26); empresaId se mantiene por compatibilidad.
         allow read: if request.auth != null &&
-                       (resource.data.empresaId == request.auth.uid ||
+                       (resource.data.get('empresaId', '') == request.auth.uid ||
+                        resource.data.get('buyerId', '') == request.auth.uid ||
                         resource.data.caficultorId == request.auth.uid ||
                         esAdminVerificado());
         allow create: if request.auth != null &&
                          request.resource.data.empresaId == request.auth.uid &&
+                         request.resource.data.get('buyerId', request.auth.uid) == request.auth.uid &&
                          request.resource.data.get('caficultorId', '') != request.auth.uid &&   // B2B-09
                          // MUE-01: solo un comprador B2B aprobado pide muestras
                          get(/databases/$(database)/documents/one_usuarios/$(request.auth.uid))
@@ -812,7 +815,8 @@
                            request.resource.data.diff(resource.data).affectedKeys()
                              .hasOnly(['estado', 'agenciaEnvio', 'codigoTracking',
                                        'fechaPreparando', 'fechaEnviada', 'motivoDeclinacion', 'updatedAt'])) ||
-                          (resource.data.empresaId == request.auth.uid &&
+                          ((resource.data.get('empresaId', '') == request.auth.uid ||
+                            resource.data.get('buyerId', '') == request.auth.uid) &&
                            request.resource.data.diff(resource.data).affectedKeys()
                              .hasOnly(['estado', 'fechaRecibida', 'cataPuntajeSca', 'cataNotes',
                                        'ofertaId', 'fechaEvaluada', 'updatedAt'])) ||

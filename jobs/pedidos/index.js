@@ -5,6 +5,7 @@
  *   2. Devuelve los kg reservados de todo pedido cancelado que aún no los devolvió (stockLiberado).
  *   3. Confirma solo un pedido 7 días después de dejarlo en la agencia, sin reclamo (ESC-02),
  *      y pone la fecha prometida de pago al caficultor (ESC-05).
+ *   4. Expira las solicitudes de muestra sin respuesta del caficultor en 48 h (MUE-04).
  *
  * Nunca transfiere dinero ni toca pedidos con disputa. Reemplaza a la Cloud Function
  * cancelarPedidosExpiradosONE, que no está desplegada y sumaba a kgDisponibles por error.
@@ -23,7 +24,7 @@ const { fechaPagoPrometida } = require('./pagos');
 const Avisos = require('../../lambda/avisos-pedido/avisos');
 
 const DRY_RUN = process.argv.includes('--dry-run');
-const COL = { PEDIDOS: 'one_pedidos', PRODUCTOS: 'one_productos', PAGOS: 'one_pagos_caficultor', AUDITORIA: 'one_auditoria' };
+const COL = { PEDIDOS: 'one_pedidos', PRODUCTOS: 'one_productos', PAGOS: 'one_pagos_caficultor', AUDITORIA: 'one_auditoria', MUESTRAS: 'one_muestras' };
 
 // Base de Firestore: QA (alpaso-app) usa '(default)'; prod (tunay-wasi) solo tiene la base 'default'.
 // Se elige con FIRESTORE_DATABASE (variable del repo en GitHub); sin ella, '(default)'.
@@ -147,13 +148,44 @@ async function confirmarSinReclamo(db, ahora) {
   return n;
 }
 
+async function expirarMuestras(db, ahora) {
+  const snap = await db.collection(COL.MUESTRAS).where('estado', '==', 'solicitada').get();
+  let n = 0;
+  for (const d of snap.docs) {
+    if (!R.debeExpirarMuestra(d.data(), ahora)) continue;
+    n++;
+    log(`Expira la muestra ${d.id} (${R.HORAS_RESPUESTA_MUESTRA} h sin respuesta del caficultor)`);
+    if (DRY_RUN) continue;
+    // Transacción: si el caficultor respondió justo ahora, no se pisa su respuesta.
+    const expirada = await db.runTransaction(async (tx) => {
+      const ms = await tx.get(d.ref);
+      if (!ms.exists || !R.debeExpirarMuestra(ms.data(), ahora)) return false;
+      tx.update(d.ref, {
+        estado: 'expirada',
+        fechaExpirada: ahora.toISOString(),
+        expiradaPor: 'job-pedidos',
+        updatedAt: ahora.toISOString(),
+      });
+      return true;
+    });
+    if (expirada && !DRY_RUN) {
+      await db.collection(COL.AUDITORIA).add({
+        accion: 'MUESTRA_EXPIRADA', muestraId: d.id, origen: 'job-pedidos',
+        fecha: admin.firestore.FieldValue.serverTimestamp(),
+      }).catch(() => {});
+    }
+  }
+  return n;
+}
+
 async function main() {
   const db = initFirebase();
   const ahora = new Date();
   const vencidos = await vencerSinPago(db, ahora);
   const liberados = await liberarStock(db);
   const confirmados = await confirmarSinReclamo(db, ahora);
-  log(`Listo: ${vencidos} vencidos, ${liberados} con stock devuelto, ${confirmados} confirmados solos.`);
+  const muestras = await expirarMuestras(db, ahora);
+  log(`Listo: ${vencidos} vencidos, ${liberados} con stock devuelto, ${confirmados} confirmados solos, ${muestras} muestras expiradas.`);
 }
 
 if (require.main === module) {
