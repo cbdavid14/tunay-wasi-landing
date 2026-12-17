@@ -20,3 +20,6 @@ package-lock.json
 scripts/service-account*.json
 # Added by code-review-graph
 .code-review-graph/
+
+# Llave local del job de pedidos (nunca en el repo)
+firebase-service-account.json
