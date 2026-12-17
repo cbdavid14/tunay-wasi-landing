@@ -1088,6 +1088,9 @@ const TabCuentasB2B: React.FC<{ onToast: (t: string, tipo?: 'ok'|'error'|'info')
               <div style={{ flex: 1, minWidth: 200 }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 6 }}>
                   <span style={{ fontSize: 14, fontWeight: 700, color: 'var(--tw-text)' }}>{sol.empresa.razonSocial}</span>
+                  {sol.empresa.razonSocialManual && (
+                    <span title="SUNAT no respondió en el registro; compárala con la Ficha RUC" style={{ padding: '2px 8px', borderRadius: 20, fontSize: 10, fontWeight: 700, background: 'rgba(217,164,65,0.15)', color: '#d9a441' }}>Escrita a mano</span>
+                  )}
                   <span style={{ padding: '2px 8px', borderRadius: 20, fontSize: 10, fontWeight: 700, background: BADGE[sol.empresa.estadoAprobacion]?.bg, color: BADGE[sol.empresa.estadoAprobacion]?.color }}>
                     {BADGE[sol.empresa.estadoAprobacion]?.label}
                   </span>

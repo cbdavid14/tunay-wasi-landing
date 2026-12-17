@@ -1,0 +1,52 @@
+name: Índice del padrón SUNAT (consulta de RUC)
+
+# Descarga el padrón reducido de SUNAT (gratis, ~400 MB), lo parte en fragmentos y lo sube al bucket
+# de la Lambda sunat-ruc, que responde la consulta de RUC del registro B2B y de la habilitación de tostado.
+# El horario solo se activa cuando este archivo está en la rama por defecto (main).
+#
+# Necesita, por ambiente:
+#   Variables: PADRON_BUCKET_QA / PADRON_BUCKET_PROD (salida PadronBucket del deploy de lambda/sunat-ruc)
+#   Secretos:  AWS_PADRON_ACCESS_KEY_ID / AWS_PADRON_SECRET_ACCESS_KEY
+#              (usuario IAM que solo puede escribir en esos buckets; ver lambda/sunat-ruc/README.md)
+on:
+  schedule:
+    - cron: '0 10 * * *'   # 05:00 Lima (UTC-5)
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: padron-sunat
+  cancel-in-progress: false
+
+jobs:
+  indice:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Probar el índice
+        run: node --test lambda/sunat-ruc/test/indice.test.mjs
+
+      - name: Armar el índice
+        run: node scripts/padron-indice/construir.mjs --salida "$RUNNER_TEMP/indice"
+
+      - name: Subir a S3
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.AWS_PADRON_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_PADRON_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: us-east-1
+          BUCKETS: ${{ vars.PADRON_BUCKET_QA }} ${{ vars.PADRON_BUCKET_PROD }}
+        run: |
+          for b in $BUCKETS; do
+            # Fragmentos primero y el manifiesto al final: la Lambda nunca ve un índice a medias.
+            aws s3 sync "$RUNNER_TEMP/indice" "s3://$b/padron" --delete --exclude manifiesto.json --only-show-errors
+            aws s3 cp "$RUNNER_TEMP/indice/manifiesto.json" "s3://$b/padron/manifiesto.json" --only-show-errors
+            echo "Índice subido a $b"
+          done

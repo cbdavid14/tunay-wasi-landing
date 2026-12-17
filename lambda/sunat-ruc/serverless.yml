@@ -1,0 +1,61 @@
+# Consulta de RUC para la web (registro B2B y habilitación de tostado).
+# Lee el índice del padrón reducido de SUNAT que sube el workflow padron-sunat.yml a S3.
+#
+# Deploy:
+#   cd lambda/sunat-ruc
+#   ALLOWED_ORIGIN=https://alpaso-mvp.web.app npx serverless@3 deploy --stage qa
+#   ALLOWED_ORIGIN=https://tunay-wasi-mvp.web.app npx serverless@3 deploy --stage prod
+# La salida trae el endpoint (…/sunat/ruc) y el nombre del bucket (PadronBucket).
+service: tunaywasi-sunat-ruc
+frameworkVersion: '3'
+
+provider:
+  name: aws
+  runtime: nodejs20.x
+  region: us-east-1
+  timeout: 10
+  memorySize: 256
+  environment:
+    PADRON_BUCKET: !Ref PadronBucket
+    PADRON_PREFIJO: padron
+    # Orígenes de la app separados por coma (sin '*')
+    ALLOWED_ORIGIN: ${env:ALLOWED_ORIGIN}
+  iam:
+    role:
+      statements:
+        - Effect: Allow
+          Action: s3:GetObject
+          Resource: !Sub '${PadronBucket.Arn}/padron/*'
+        - Effect: Allow
+          Action: s3:ListBucket
+          Resource: !GetAtt PadronBucket.Arn
+
+package:
+  patterns:
+    - '!test/**'
+
+functions:
+  consultarRuc:
+    handler: handler.consultarRuc
+    events:
+      - httpApi:
+          path: /sunat/ruc
+          method: GET
+      - httpApi:
+          path: /sunat/ruc
+          method: OPTIONS
+
+resources:
+  Resources:
+    PadronBucket:
+      Type: AWS::S3::Bucket
+      Properties:
+        BucketName: tunaywasi-padron-sunat-${sls:stage}
+        PublicAccessBlockConfiguration:
+          BlockPublicAcls: true
+          BlockPublicPolicy: true
+          IgnorePublicAcls: true
+          RestrictPublicBuckets: true
+  Outputs:
+    PadronBucket:
+      Value: !Ref PadronBucket

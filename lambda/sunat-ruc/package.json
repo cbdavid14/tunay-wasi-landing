@@ -1,0 +1,9 @@
+{
+  "name": "tunaywasi-sunat-ruc",
+  "private": true,
+  "type": "module",
+  "description": "Consulta de RUC desde el índice del padrón reducido de SUNAT (S3)",
+  "scripts": {
+    "test": "node --test test/indice.test.mjs"
+  }
+}

@@ -12,6 +12,7 @@ import { track, setAnalyticsUser } from '../analytics'
 import { completarOnboarding, EVENTO_PERFIL_ACTUALIZADO, useOnboardingTracking, type FlujoOnboarding, type PasoOnboarding } from '../onboarding'
 import { irTrasAcceso, limpiarConfirmacion, marcarConfirmacionPendiente } from '../retorno'
 import { claveRuc, errorFormatoRuc, esDocumentoDuplicado, reservarDocumentos } from '../documentos'
+import { consultarRuc } from '../habilitacionTostado'
 
 // iter.26: Solo Google y WhatsApp — sin email/contraseña en la UI.
 // 'email_login', 'email_registro', 'reset', 'seleccion_rol', 'seleccion_tipo_cliente' eliminados del tipo (AUTH-01, AUTH-06).
@@ -322,8 +323,10 @@ const AuthScreen: React.FC<Props> = ({ mensajePrevia, pasoInicial = 'inicio', co
   // Datos adicionales post-registro
   const [telefono, setTelefono] = useState('')
   const [ruc, setRuc] = useState('')
-  const [rucEstado, setRucEstado] = useState<'idle' | 'checking' | 'ok' | 'err'>('idle')
+  // 'manual': SUNAT no respondió; la razón social se escribe a mano y se valida antes de aprobar.
+  const [rucEstado, setRucEstado] = useState<'idle' | 'checking' | 'ok' | 'manual' | 'inactivo' | 'err'>('idle')
   const [razonSocial, setRazonSocial] = useState('')
+  const rucUsable = rucEstado === 'ok' || (rucEstado === 'manual' && razonSocial.trim().length >= 3)
   // AUTH-03: datos finca eliminados del alta — se capturan en /mi-finca tras registro.
 
   const inputStyle: React.CSSProperties = {
@@ -461,15 +464,14 @@ const AuthScreen: React.FC<Props> = ({ mensajePrevia, pasoInicial = 'inicio', co
           }
         }, 900)
       } else {
-        // Producción: consultar proxy SUNAT en Lambda
-        fetch(`${import.meta.env.VITE_LAMBDA_WA_URL}/wa/sunat/ruc?numero=${encodeURIComponent(valor)}`)
-          .then(r => r.ok ? r.json() : Promise.reject(r.status))
-          .then((data: { razonSocial?: string; activo?: boolean }) => {
-            if (data.activo === false) { setRucEstado('err'); return }
-            setRucEstado('ok')
-            setRazonSocial(data.razonSocial ?? '')
-          })
-          .catch(() => { setRucEstado('err') })
+        // Producción: Lambda sunat-ruc (índice del padrón reducido de SUNAT)
+        consultarRuc(valor).then(r => {
+          if (r.tipo === 'no_existe') { setRucEstado('err'); return }
+          if (r.tipo === 'sin_servicio') { setRucEstado('manual'); return }
+          if (!r.datos.activo) { setRucEstado('inactivo'); return }
+          setRucEstado('ok')
+          setRazonSocial(r.datos.razonSocial)
+        })
       }
     }
   }
@@ -483,7 +485,7 @@ const AuthScreen: React.FC<Props> = ({ mensajePrevia, pasoInicial = 'inicio', co
     await setDoc(doc(db, 'one_usuarios', uid), {
       telefono: telefono.trim(),
       empresa: {
-        ...(ruc && rucEstado === 'ok' ? { ruc, razonSocial: razonSocial.trim() } : {}),
+        ...(ruc && rucUsable ? { ruc, razonSocial: razonSocial.trim(), ...(rucEstado === 'manual' ? { razonSocialManual: true } : {}) } : {}),
         estadoAprobacion: 'PENDING_APPROVAL',
         solicitudAt: serverTimestamp(),
       },
@@ -504,7 +506,7 @@ const AuthScreen: React.FC<Props> = ({ mensajePrevia, pasoInicial = 'inicio', co
     try {
       if (googlePendingTipo && pendingUid) {
         // Google B2B: RUC es opcional — se reserva solo si está verificado
-        if (ruc && rucEstado === 'ok') {
+        if (ruc && rucUsable) {
           await reservarDocumentos(pendingUid, 'buyer_b2b', [claveRuc(ruc)])
         }
         const { completarRegistroGoogle } = await import('../authService')
@@ -1236,15 +1238,22 @@ const AuthScreen: React.FC<Props> = ({ mensajePrevia, pasoInicial = 'inicio', co
             {rucEstado === 'err' && (
               <div style={{ fontSize: 11, fontWeight: 600, color: '#ef4444', marginTop: -10, marginBottom: 14 }}>✗ {errorFormatoRuc(ruc, ['10', '20']) ?? 'RUC no encontrado en SUNAT'}</div>
             )}
-            {rucEstado === 'ok' && (
+            {rucEstado === 'inactivo' && (
+              <div style={{ fontSize: 11, fontWeight: 600, color: '#ef4444', marginTop: -10, marginBottom: 14 }}>✗ Este RUC no figura como activo en SUNAT</div>
+            )}
+            {rucEstado === 'manual' && (
+              <div style={{ fontSize: 11, color: '#d9a441', marginTop: -10, marginBottom: 14 }}>No pudimos consultar SUNAT ahora. Escribe la razón social; la verificamos antes de aprobar tu cuenta.</div>
+            )}
+            {(rucEstado === 'ok' || rucEstado === 'manual') && (
               <label style={{ display: 'block', fontSize: 9, fontWeight: 700, color: '#888', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: 4 }}>Razón social</label>
             )}
-            {rucEstado === 'ok' && (
+            {(rucEstado === 'ok' || rucEstado === 'manual') && (
               <input
-                type="text" placeholder="Se auto-completa con el RUC"
+                type="text" placeholder={rucEstado === 'ok' ? 'Se auto-completa con el RUC' : 'Razón social como figura en SUNAT'}
+                aria-label="Razón social"
                 value={razonSocial} readOnly={rucEstado === 'ok'}
                 onChange={e => { if (rucEstado !== 'ok') setRazonSocial(e.target.value) }}
-                style={{ ...inputStyle, background: '#1a2a1a', color: '#8faf8a' }}
+                style={rucEstado === 'ok' ? { ...inputStyle, background: '#1a2a1a', color: '#8faf8a' } : inputStyle}
               />
             )}
             <button

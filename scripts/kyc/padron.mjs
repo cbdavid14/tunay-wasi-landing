@@ -55,7 +55,7 @@ async function intentar(url, destino, limiteMs) {
   }
 }
 
-async function descargar(url, destino, { intentos, minutos }) {
+export async function descargar(url, destino, { intentos, minutos }) {
   const limite = Date.now() + minutos * 60_000
   let ultimo
   for (let i = 1; i <= intentos; i++) {
@@ -92,9 +92,8 @@ async function primerArchivo(zip) {
   return datos.pipe(inflar)
 }
 
-async function buscar(zip, rucs) {
-  const pendientes = new Set(rucs)
-  const hallados = new Map()
+/** Filas del padrón (sin la cabecera), como texto separado por '|'. Lanza si el archivo no es el esperado. */
+export async function* lineasPadron(zip) {
   const flujo = await primerArchivo(zip)
   flujo.setEncoding('latin1')
   let cabecera = false
@@ -105,19 +104,27 @@ async function buscar(zip, rucs) {
         cabecera = true
         continue
       }
-      const ruc = linea.slice(0, linea.indexOf('|'))
-      if (!pendientes.delete(ruc)) continue
-      const [, nombre, estado, condicion] = linea.split('|')
-      hallados.set(ruc, { nombre, estado, condicion })
-      if (pendientes.size === 0) return hallados
+      yield linea
     }
     if (!cabecera) throw new Error('Padrón incompleto')
-    return hallados
   } catch (e) {
     throw new Error(`Padrón incompleto (${e.message})`)
   } finally {
     flujo.destroy()
   }
+}
+
+async function buscar(zip, rucs) {
+  const pendientes = new Set(rucs)
+  const hallados = new Map()
+  for await (const linea of lineasPadron(zip)) {
+    const ruc = linea.slice(0, linea.indexOf('|'))
+    if (!pendientes.delete(ruc)) continue
+    const [, nombre, estado, condicion] = linea.split('|')
+    hallados.set(ruc, { nombre, estado, condicion })
+    if (pendientes.size === 0) break
+  }
+  return hallados
 }
 
 /** @returns Map ruc → { nombre, estado, condicion }. Lanza si no pudo obtener el padrón. */

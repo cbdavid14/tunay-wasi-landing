@@ -29,29 +29,44 @@ export function errorRegistroDigesa(codigo: string): string | null {
   return null
 }
 
-export interface ConsultaSunat { razonSocial: string; estado?: string; condicion?: string }
+export interface ConsultaSunat { razonSocial: string; estado?: string; condicion?: string; direccion?: string }
+
+export type ResultadoRuc =
+  | { tipo: 'ok'; datos: ConsultaSunat & { activo: boolean; habido: boolean } }
+  | { tipo: 'no_existe' }
+  | { tipo: 'sin_servicio' }
 
 /**
- * Consulta el RUC en SUNAT a través del proxy de la Lambda (mismo endpoint que usa el registro B2B).
- * Si el proxy no responde, devuelve null y el caficultor escribe la razón social a mano;
- * el admin la verifica antes de aprobar.
+ * Consulta el RUC en la Lambda sunat-ruc, que lee el padrón reducido de SUNAT (descarga diaria oficial).
+ * 'sin_servicio' cuando la Lambda no está configurada o no responde: la persona escribe la razón social
+ * a mano y la validación nocturna (o el admin) la compara con SUNAT antes de aprobar.
  */
-export async function consultarRucSunat(ruc: string): Promise<ConsultaSunat | null> {
-  const base = import.meta.env.VITE_LAMBDA_WA_URL as string | undefined
-  if (!base) return null
+export async function consultarRuc(ruc: string): Promise<ResultadoRuc> {
+  const base = (import.meta.env.VITE_LAMBDA_SUNAT_URL as string | undefined)?.replace(/\/+$/, '')
+  if (!base) return { tipo: 'sin_servicio' }
   try {
-    const r = await fetch(`${base}/wa/sunat/ruc?numero=${encodeURIComponent(ruc)}`)
-    if (!r.ok) return null
-    const data = await r.json() as { razonSocial?: string; activo?: boolean; estado?: string; condicion?: string }
-    if (!data.razonSocial) return null
+    const r = await fetch(`${base}/sunat/ruc?numero=${encodeURIComponent(ruc)}`)
+    if (r.status === 404) return { tipo: 'no_existe' }
+    if (!r.ok) return { tipo: 'sin_servicio' }
+    const d = await r.json() as { razonSocial?: string; estado?: string; condicion?: string; direccion?: string; activo?: boolean; habido?: boolean }
+    if (!d.razonSocial) return { tipo: 'sin_servicio' }
     return {
-      razonSocial: data.razonSocial,
-      estado: data.estado ?? (data.activo === false ? 'NO ACTIVO' : data.activo ? 'ACTIVO' : undefined),
-      condicion: data.condicion,
+      tipo: 'ok',
+      datos: {
+        razonSocial: d.razonSocial, estado: d.estado, condicion: d.condicion, direccion: d.direccion,
+        activo: d.activo ?? (d.estado ?? '').toUpperCase() === 'ACTIVO',
+        habido: d.habido ?? (d.condicion ?? '').toUpperCase() === 'HABIDO',
+      },
     }
   } catch {
-    return null
+    return { tipo: 'sin_servicio' }
   }
+}
+
+/** Igual que consultarRuc, pero null si no hay respuesta de SUNAT (el caficultor escribe la razón social). */
+export async function consultarRucSunat(ruc: string): Promise<ConsultaSunat | null> {
+  const r = await consultarRuc(ruc)
+  return r.tipo === 'ok' ? r.datos : null
 }
 
 /** true si SUNAT dijo que el contribuyente no está Activo o no está Habido. */

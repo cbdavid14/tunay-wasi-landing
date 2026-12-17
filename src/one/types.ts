@@ -354,6 +354,7 @@ export interface DatosEmpresaExtra {
 export interface EmpresaB2B {
   ruc: string                        // 11 dígitos, validado SUNAT · único en el sistema (REG-02) · fuente única del RUC B2B (no usar negocio.ruc)
   razonSocial: string                // Auto-completado SUNAT
+  razonSocialManual?: boolean        // SUNAT no respondió en el registro: la escribió la persona (verificar)
   dirFiscal: string
   dirEnvio: string
   encargado?: EncargadoCompraB2B       // quien compra a nombre de la empresa (B2B-06)
