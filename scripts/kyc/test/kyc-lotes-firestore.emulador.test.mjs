@@ -79,10 +79,13 @@ test('la reserva de stock del comprador no depende del KYC del caficultor', opci
   await assertSucceeds(updateDoc(doc(como('comprador'), 'one_productos', 's1'), { kgReservados: 2, updatedAt: serverTimestamp() }))
 })
 
-test('nadie más publica el lote de otro, ni el admin desde la web', opciones, async () => {
+test('nadie más publica el lote de otro; el admin solo cambia el estado al revisarlo', opciones, async () => {
   await sembrar('one_usuarios', 'o', perfil('o', { estadoKyc: 'ACTIVO' }))
-  await sembrar('one_productos', 'o1', lote('o'))
+  await sembrar('one_productos', 'o1', lote('o', { status: 'en_revision', precioBaseKgCents: 3200 }))
   await assertFails(updateDoc(doc(como('x'), 'one_productos', 'o1'), { status: 'activo' }))
-  await assertFails(updateDoc(doc(admin(), 'one_productos', 'o1'), { status: 'activo' }))
   await assertFails(setDoc(doc(como('x'), 'one_productos', 'o2'), lote('o', { status: 'activo' })))
+  // Revisión de lotes: el admin aprueba o rechaza, pero no toca precio ni stock.
+  await assertFails(updateDoc(doc(admin(), 'one_productos', 'o1'), { status: 'activo', precioBaseKgCents: 1 }))
+  await assertFails(updateDoc(doc(admin(), 'one_productos', 'o1'), { kgDisponibles: 999 }))
+  await assertSucceeds(updateDoc(doc(admin(), 'one_productos', 'o1'), { status: 'activo', revisadoPor: 'jefe' }))
 })
