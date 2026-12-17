@@ -61,6 +61,11 @@ jobs:
           # y la variable LAMBDA_CULQI_URL_PROD con la URL de culqi-pagar del stage prod.
           VITE_CULQI_PUBLIC_KEY: ${{ secrets.VITE_CULQI_PUBLIC_KEY_PROD }}
           VITE_LAMBDA_CULQI_URL: ${{ vars.LAMBDA_CULQI_URL_PROD }}
+          # Cuenta para transferencias (se muestra en el checkout). Sin ellas el checkout
+          # avisa que la cuenta aún no está publicada; nunca muestra datos de ejemplo.
+          VITE_BCP_CUENTA: ${{ secrets.VITE_BCP_CUENTA }}
+          VITE_BCP_CCI: ${{ secrets.VITE_BCP_CCI }}
+          VITE_BCP_TITULAR: ${{ vars.VITE_BCP_TITULAR }}
           VITE_ADMIN_EMAIL: tunaywasi@gmail.com
           VITE_ADMIN_PHONE: "+51905933391"
 

@@ -123,7 +123,8 @@ const SearchInput: React.FC<{ value: string; onChange: (v: string) => void; plac
 )
 
 function formatCents(cents: number): string {
-  return `S/ ${(cents / 100).toFixed(0)}`
+  const val = cents / 100
+  return `S/ ${Number.isInteger(val) ? val.toString() : val.toFixed(2)}`
 }
 
 function formatFecha(iso: string): string {

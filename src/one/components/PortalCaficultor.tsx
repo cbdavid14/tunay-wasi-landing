@@ -164,7 +164,7 @@ const SearchInput: React.FC<{ value: string; onChange: (v: string) => void; plac
   />
 )
 
-function formatCents(cents: number): string { return `S/ ${(cents / 100).toFixed(0)}` }
+function formatCents(cents: number): string { const val = cents / 100; return `S/ ${Number.isInteger(val) ? val : val.toFixed(2)}` }
 function formatFecha(iso: string): string {
   try { return new Date(iso).toLocaleDateString('es-PE', { day: '2-digit', month: 'short' }) }
   catch { return iso }

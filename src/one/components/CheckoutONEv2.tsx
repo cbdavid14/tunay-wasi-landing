@@ -62,7 +62,20 @@ export function limpiarCheckoutState() {
 }
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
-function formatCents(c: number) { return `S/ ${(c / 100).toFixed(0)}` }
+/** Datos de la cuenta para transferir: salen de VITE_BCP_* (nunca datos de ejemplo). */
+function datosTransferencia(totalCents: number): { ico: string; lbl: string; val: string }[] {
+  const filas = [
+    { ico: '🏦', lbl: 'Banco', val: ONE_CONFIG.BCP_CUENTA || ONE_CONFIG.BCP_CCI ? 'BCP' : '' },
+    { ico: '#', lbl: 'Cuenta', val: ONE_CONFIG.BCP_CUENTA },
+    { ico: '🌐', lbl: 'CCI', val: ONE_CONFIG.BCP_CCI },
+    { ico: '👤', lbl: 'Titular', val: ONE_CONFIG.BCP_TITULAR },
+  ].filter(r => r.val)
+  if (!ONE_CONFIG.BCP_CUENTA && !ONE_CONFIG.BCP_CCI) {
+    filas.unshift({ ico: '⚠️', lbl: 'Cuenta', val: 'Pronto publicaremos la cuenta. Por ahora paga con otro método o escríbenos.' })
+  }
+  return [...filas, { ico: '💰', lbl: 'Monto exacto', val: formatCents(totalCents) }]
+}
+function formatCents(c: number) { const v = c / 100; return `S/ ${Number.isInteger(v) ? v : v.toFixed(2)}` }
 
 /**
  * Voucher: va a Storage privado (SEC-04), solo lo ven el comprador y el admin.
@@ -607,52 +620,6 @@ const PasoCarrito: React.FC<{
           )
         })}
 
-        {/* ── Más cafés disponibles ── */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '14px 0 10px', marginTop: 8 }}>
-          <div style={{ flex: 1, height: 1, background: 'var(--tw-border)' }} />
-          <span style={{ fontSize: 10, fontWeight: 800, color: 'var(--tw-text-muted)', textTransform: 'uppercase', letterSpacing: '.07em', whiteSpace: 'nowrap', fontFamily: 'Montserrat, sans-serif' }}>Más cafés disponibles</span>
-          <div style={{ flex: 1, height: 1, background: 'var(--tw-border)' }} />
-        </div>
-        <div style={{ display: 'flex', gap: 10, overflowX: 'auto', paddingBottom: 4, scrollSnapType: 'x mandatory', WebkitOverflowScrolling: 'touch' as any, marginBottom: 20 }}>
-          {(['Bourbon Lavado', 'Geisha Natural', 'Caturra Honey', 'Typica Washed', 'Pache Anaerobic', 'Catimor SL28'] as const).map((nombre, idx) => {
-            const regionesDemo = ['Cajamarca', 'Amazonas', 'San Martín', 'Puno', 'Junín', 'Cusco']
-            const cafis = ['Segundo Rojas', 'Julia Llatas', 'Marcos Díaz', 'Rosa Quispe', 'Pedro Huanca', 'Ana Ccopa']
-            const precios = [4200, 6800, 3900, 4500, 7200, 3500]
-            const procesos = ['Lavado', 'Natural', 'Honey', 'Washed', 'Anaeróbico', 'Lavado']
-            const scas = ['85 SCA', '87 SCA', '83 SCA', '86 SCA', '88 SCA', '82 SCA']
-            const bgColors = ['linear-gradient(135deg,rgba(143,175,138,.25),rgba(201,110,75,.15))', 'linear-gradient(135deg,rgba(100,140,220,.2),rgba(143,175,138,.2))', 'linear-gradient(135deg,rgba(201,110,75,.2),rgba(232,184,75,.15))', 'linear-gradient(135deg,rgba(143,175,138,.3),rgba(100,140,220,.15))', 'linear-gradient(135deg,rgba(232,184,75,.2),rgba(201,110,75,.12))', 'linear-gradient(135deg,rgba(100,140,220,.25),rgba(201,110,75,.15))']
-            const yaEnCarrito = lineasVisibles.some(l => l.producto.nombre.startsWith(nombre))
-            return (
-              <div key={idx} style={{ background: 'var(--tw-card)', border: '1px solid var(--tw-border)', borderRadius: 10, overflow: 'hidden', flexShrink: 0, width: 160, scrollSnapAlign: 'start' }}>
-                <div style={{ height: 90, background: bgColors[idx], display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 32 }}>☕</div>
-                <div style={{ padding: '8px 10px 10px' }}>
-                  <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--tw-text)', lineHeight: 1.3, marginBottom: 3, fontFamily: 'Montserrat, sans-serif' }}>{nombre} Finca {cafis[idx].split(' ')[0]}</div>
-                  <div style={{ fontSize: 11, color: 'var(--tw-text-muted)', marginBottom: 4, fontFamily: 'Montserrat, sans-serif' }}>{cafis[idx]} · {regionesDemo[idx]}</div>
-                  <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap', marginBottom: 6 }}>
-                    <span style={{ fontSize: 10, fontWeight: 700, padding: '2px 6px', borderRadius: 3, background: 'rgba(143,175,138,.15)', color: '#6d9767', fontFamily: 'Montserrat, sans-serif' }}>{procesos[idx]}</span>
-                    <span style={{ fontSize: 10, fontWeight: 700, padding: '2px 6px', borderRadius: 3, background: 'rgba(201,110,75,.12)', color: 'var(--tw-terra)', fontFamily: 'Montserrat, sans-serif' }}>{scas[idx]}</span>
-                  </div>
-                  <div style={{ fontSize: 13, fontWeight: 800, color: 'var(--tw-terra)', marginBottom: 7, fontFamily: 'Montserrat, sans-serif' }}>S/ {(precios[idx] / 100).toFixed(0)}/kg</div>
-                  <button
-                    onClick={() => {
-                      if (!yaEnCarrito) {
-                        const nuevoItem: ItemCarrito = {
-                          producto: { id: 9000 + idx, nombre: `${nombre} Finca ${cafis[idx].split(' ')[0]} — ${regionesDemo[idx]}`, precioBaseKgCents: precios[idx], caficultorId: `demo-cafi-${idx}`, caficultorNombre: cafis[idx], formatosDisponibles: ['250g', '500g', '1kg'], region: regionesDemo[idx] } as any,
-                          formato: '250g',
-                          qty: 1,
-                        }
-                        onLineasChange([...lineasVisibles, nuevoItem])
-                      }
-                    }}
-                    style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 4, width: '100%', padding: '9px 0', borderRadius: 7, border: 'none', background: yaEnCarrito ? 'var(--tw-sage)' : 'var(--tw-terra)', color: '#fff', fontSize: 12, fontWeight: 700, cursor: yaEnCarrito ? 'default' : 'pointer', fontFamily: 'Montserrat, sans-serif' }}
-                  >
-                    {yaEnCarrito ? `✓ (${lineasVisibles.filter(l => l.producto.nombre.startsWith(nombre)).reduce((s, l) => s + l.qty, 0)})` : '+ Agregar'}
-                  </button>
-                </div>
-              </div>
-            )
-          })}
-        </div>
       </div>
 
     </div>
@@ -1133,7 +1100,7 @@ const PasoPago: React.FC<{
           {pagoMetodo === 'culqi' && <div id="culqi-container" style={{ marginTop: 8, marginLeft: -16, marginRight: -16, minHeight: 800, height: 'auto', width: 'calc(100% + 32px)', overflow: 'visible' }} />}
           {pagoMetodo === 'transferencia' && (
             <div style={{ background: 'rgba(100,140,220,.06)', border: '1px solid rgba(100,140,220,.2)', borderRadius: 10, padding: '11px 13px', marginTop: 5 }}>
-              {[{ ico: '🏦', lbl: 'Banco', val: 'BCP' }, { ico: '#', lbl: 'Cuenta', val: '191-92345678-0-12' }, { ico: '🌐', lbl: 'CCI', val: '00219100923456780126' }, { ico: '👤', lbl: 'Titular', val: 'AL PASO LIVE S.A.C.' }, { ico: '💰', lbl: 'Monto exacto', val: formatCents(totalCents) }].map(r => (
+              {datosTransferencia(totalCents).map(r => (
                 <div key={r.lbl} style={{ display: 'flex', alignItems: 'center', gap: 7, marginBottom: 7 }}>
                   <span style={{ fontSize: 14, flexShrink: 0, width: 20, textAlign: 'center' }}>{r.ico}</span>
                   <span style={{ fontSize: 9, color: 'var(--tw-text-muted)', width: 80, flexShrink: 0, fontFamily: 'Montserrat, sans-serif' }}>{r.lbl}</span>
@@ -1523,7 +1490,7 @@ const PasoPago: React.FC<{
         {/* Instrucciones Transferencia */}
         {pagoMetodo === 'transferencia' && (
           <div style={{ background: 'rgba(100,140,220,.06)', border: '1px solid rgba(100,140,220,.2)', borderRadius: 10, padding: '11px 13px', marginTop: 5 }}>
-            {[{ ico: '🏦', lbl: 'Banco', val: 'BCP' }, { ico: '#', lbl: 'Cuenta', val: '191-92345678-0-12' }, { ico: '🌐', lbl: 'CCI', val: '00219100923456780126' }, { ico: '👤', lbl: 'Titular', val: 'AL PASO LIVE S.A.C.' }, { ico: '💰', lbl: 'Monto exacto', val: formatCents(totalCents) }].map(r => (
+            {datosTransferencia(totalCents).map(r => (
               <div key={r.lbl} style={{ display: 'flex', alignItems: 'center', gap: 7, marginBottom: 7 }}>
                 <span style={{ fontSize: 14, flexShrink: 0, width: 20, textAlign: 'center' }}>{r.ico}</span>
                 <span style={{ fontSize: 9, color: 'var(--tw-text-muted)', width: 80, flexShrink: 0, fontFamily: 'Montserrat, sans-serif' }}>{r.lbl}</span>

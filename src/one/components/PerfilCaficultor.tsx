@@ -12,7 +12,8 @@ import seedCaficultores from '../seed/one_caficultores.json'
 import seedProductos from '../seed/one_productos.json'
 
 function formatCents(cents: number): string {
-  return `S/ ${(cents / 100).toFixed(0)}`
+  const val = cents / 100
+  return `S/ ${Number.isInteger(val) ? val.toString() : val.toFixed(2)}`
 }
 
 interface Props {
