@@ -21,3 +21,6 @@ package-lock.json
 .code-review-graph/
 firebase-debug.log
 firebase-debug.log
+
+# Resultados locales de Playwright (pueden traer datos de cuentas de prueba)
+test-results/

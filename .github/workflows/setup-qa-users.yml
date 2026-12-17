@@ -22,6 +22,7 @@ jobs:
         run: |
           cat << 'EOF' > create-qa-users.js
           const admin = require('firebase-admin')
+          if (!process.env.QA_USERS_PASSWORD) { console.error('Falta el secreto QA_USERS_PASSWORD'); process.exit(1) }
 
           const serviceAccount = JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT)
           admin.initializeApp({ credential: admin.credential.cert(serviceAccount) })
@@ -32,7 +33,7 @@ jobs:
           const USERS = [
             {
               email: 'cliente@tunaywasi.qa',
-              password: 'Tunay2026!',
+              password: process.env.QA_USERS_PASSWORD,
               displayName: 'Cliente QA',
               firestoreDoc: {
                 rol: 'buyer_b2c',
@@ -43,7 +44,7 @@ jobs:
             },
             {
               email: 'barista@tunaywasi.qa',
-              password: 'Tunay2026!',
+              password: process.env.QA_USERS_PASSWORD,
               displayName: 'Barista QA',
               firestoreDoc: {
                 rol: 'buyer_b2b',
@@ -61,7 +62,7 @@ jobs:
             },
             {
               email: 'b2b-pending@tunaywasi.qa',
-              password: 'Tunay2026!',
+              password: process.env.QA_USERS_PASSWORD,
               displayName: 'B2B Pending QA',
               firestoreDoc: {
                 rol: 'buyer_b2b',
@@ -79,7 +80,7 @@ jobs:
             },
             {
               email: 'caficultor@tunaywasi.qa',
-              password: 'Tunay2026!',
+              password: process.env.QA_USERS_PASSWORD,
               displayName: 'Caficultor QA',
               firestoreDoc: {
                 rol: 'seller',
@@ -136,3 +137,4 @@ jobs:
           node create-qa-users.js
         env:
           FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_ALPASO }}
+          QA_USERS_PASSWORD: ${{ secrets.QA_USERS_PASSWORD }}

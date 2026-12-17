@@ -12,6 +12,10 @@
  */
 import { chromium, type Page } from 'playwright'
 
+// La contraseña de las cuentas QA viene del entorno (nunca en el repo).
+const QA_PASSWORD = process.env.QA_USERS_PASSWORD ?? ''
+if (!QA_PASSWORD) throw new Error('Define QA_USERS_PASSWORD para crear las cuentas QA')
+
 const BASE = 'http://localhost:5173'
 
 // ── Registrar buyer_b2c via #/registro ────────────────────────────────────────
@@ -159,22 +163,22 @@ async function main() {
   console.log('🚀 Registrando usuarios QA en la app...\n')
 
   console.log('📝 1/4 cliente@tunaywasi.qa (buyer_b2c)')
-  await registrarConsumidor(page, 'cliente@tunaywasi.qa', 'Tunay2026!', 'Cliente QA Test')
+  await registrarConsumidor(page, 'cliente@tunaywasi.qa', QA_PASSWORD, 'Cliente QA Test')
 
   await cerrarSesion(page)
 
   console.log('📝 2/4 barista@tunaywasi.qa (buyer_b2b APPROVED)')
-  await registrarB2BSimple(page, 'barista@tunaywasi.qa', 'Tunay2026!', 'Barista QA', 'APPROVED')
+  await registrarB2BSimple(page, 'barista@tunaywasi.qa', QA_PASSWORD, 'Barista QA', 'APPROVED')
 
   await cerrarSesion(page)
 
   console.log('📝 3/4 b2b-pending@tunaywasi.qa (buyer_b2b PENDING)')
-  await registrarB2BSimple(page, 'b2b-pending@tunaywasi.qa', 'Tunay2026!', 'Negocio Pendiente QA', 'PENDING_APPROVAL')
+  await registrarB2BSimple(page, 'b2b-pending@tunaywasi.qa', QA_PASSWORD, 'Negocio Pendiente QA', 'PENDING_APPROVAL')
 
   await cerrarSesion(page)
 
   console.log('📝 4/4 caficultor@tunaywasi.qa (seller)')
-  await registrarCaficultor(page, 'caficultor@tunaywasi.qa', 'Tunay2026!', 'Caficultor QA Test')
+  await registrarCaficultor(page, 'caficultor@tunaywasi.qa', QA_PASSWORD, 'Caficultor QA Test')
 
   await browser.close()
   console.log('\n✅ Proceso finalizado.')
