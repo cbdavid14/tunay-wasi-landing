@@ -167,6 +167,8 @@ export interface PedidoONE {
   negocioTelefono: string
   negocioRazonSocial?: string     // Razón social empresa B2B
   negocioRuc?: string             // RUC empresa B2B
+  comprador?: CompradorPedidoONE  // B2C: nombre y documento para la boleta
+  validacionB2b?: 'PENDIENTE_VALIDACION' | 'APROBADA' | 'RECHAZADA'  // B2B-06: primer pedido de una empresa
 
   // Datos del local
   nombreLocal: string             // "Café El Origen"
@@ -237,7 +239,9 @@ export interface PedidoONE {
     codigoAgencia: string
     agencia?: AgenciaONE
     fotoDespacho?: string
+    fotoEmbalajeUrl?: string
     logisticaStatus: LogisticaStatusONE
+    enAgenciaAt?: string          // inicio de los 7 días de la confirmación automática (ESC-02)
   }>
 
   // Kit de identidad
@@ -441,6 +445,17 @@ export interface KitIdentidadONE {
 
 // ─── INPUTS PARA CREAR ───────────────────────────────────────────────────────
 
+/** Comprador B2C tal como lo llena en el checkout (boleta). Lo ven el comprador, sus caficultores y el admin. */
+export interface CompradorPedidoONE {
+  nombre: string
+  apellidos: string
+  telefono: string
+  tipoDocumento: 'DNI' | 'CE' | 'Pasaporte'
+  documento: string
+  consentimientoOfertas: boolean
+  consentimientoPerfiles: boolean
+}
+
 export interface CreatePedidoInput {
   negocioId: string
   negocioNombre: string
@@ -467,6 +482,7 @@ export interface CreatePedidoInput {
   rolComprador?: 'buyer_b2c' | 'buyer_b2b'  // decide si aplica el seguro de carga (SEG-02/03)
   // B2B-06: primer pedido de una empresa aún no aprobada. No se cobra hasta que el job nocturno la valide.
   validacionB2b?: 'PENDIENTE_VALIDACION'
+  comprador?: CompradorPedidoONE  // B2C: datos para la boleta
 }
 
 export interface CreateUsuarioInput {

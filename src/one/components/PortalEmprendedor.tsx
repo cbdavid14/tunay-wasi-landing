@@ -46,6 +46,11 @@ import OrdenExpiradaB2C from './OrdenExpiradaB2C'
 import OrdenExpiradaB2B from './OrdenExpiradaB2B'
 import NotificacionesNegocio from './NotificacionesNegocio'
 
+/** Un pedido B2B en validación (o con la empresa rechazada) todavía no se paga (B2B-06). */
+function puedePagar(p: PedidoONE): boolean {
+  return p.pagoStatus === 'pendiente' && !p.cancelado && p.validacionB2b !== 'PENDIENTE_VALIDACION' && p.validacionB2b !== 'RECHAZADA'
+}
+
 
 const DISTRITOS_LIMA = [
   'Barranco', 'Chorrillos', 'La Molina', 'La Victoria', 'Lince',
@@ -1207,7 +1212,7 @@ const PortalEmprendedor: React.FC<Props> = ({ usuarioId, nombreUsuario, isDemo =
         {/* Header: ID + fecha */}
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: 8, paddingRight: 0 }}>
           <span style={{ fontSize: 13, fontWeight: 700, color: 'var(--tw-text)', fontFamily: 'JetBrains Mono, monospace' }}>
-            #{pedido.id.slice(-12).toUpperCase()}
+            #{pedido.id.toUpperCase()}
           </span>
           <span style={{ fontSize: 10, color: 'var(--tw-text-muted)' }}>{fechaPedido} · {pedido.items.length} producto{pedido.items.length !== 1 ? 's' : ''}</span>
         </div>
@@ -1260,7 +1265,7 @@ const PortalEmprendedor: React.FC<Props> = ({ usuarioId, nombreUsuario, isDemo =
             {fechaEst && <div style={{ fontSize: 9, color: 'var(--tw-text-muted)' }}>📅 Entrega: {fechaEst}</div>}
           </div>
           <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-            {pedido.pagoStatus === 'pendiente' && (
+            {puedePagar(pedido) && (
               <button
                 onClick={() => { setVoucherPedido(pedido); setTimeout(() => detalleVoucherRef.current?.click(), 0) }}
                 style={{ padding: '7px 14px', borderRadius: 8, border: 'none', background: 'var(--tw-terra)', color: '#fff', fontSize: 11, fontWeight: 700, cursor: 'pointer', fontFamily: 'Montserrat, sans-serif' }}
@@ -1388,6 +1393,10 @@ const PortalEmprendedor: React.FC<Props> = ({ usuarioId, nombreUsuario, isDemo =
         return { label: 'Verificando pago', sublabel: 'Recibimos tu voucher', color: 'var(--tw-warning)', icon: '🔎' }
       if (pedido.pagoStatus === 'rechazado')
         return { label: 'Pago rechazado', sublabel: 'Contáctanos para resolver', color: '#e05c5c', icon: '✕' }
+      if (pedido.validacionB2b === 'PENDIENTE_VALIDACION')
+        return { label: 'Validando tu empresa', sublabel: 'Te avisamos para pagar cuando la aprobemos', color: 'var(--tw-warning)', icon: '🏢' }
+      if (pedido.validacionB2b === 'RECHAZADA')
+        return { label: 'Empresa no validada', sublabel: 'Revisa tus datos en Mi Empresa', color: '#e05c5c', icon: '✕' }
       return { label: 'Pendiente de pago', sublabel: 'Sube el voucher para continuar', color: 'var(--tw-warning)', icon: '⏳' }
     }
 
@@ -1989,9 +1998,9 @@ const PortalEmprendedor: React.FC<Props> = ({ usuarioId, nombreUsuario, isDemo =
                 </div>
 
                 {/* Footer acción */}
-                {(p.pagoStatus === 'pendiente' || isAgencia) && (
+                {(puedePagar(p) || isAgencia) && (
                   <div style={{ padding: '16px 24px', borderTop: `1px solid ${'var(--tw-border)'}`, flexShrink: 0 }}>
-                    {p.pagoStatus === 'pendiente' && (
+                    {puedePagar(p) && (
                       <button
                         onClick={() => { setVoucherPedido(p); setTimeout(() => detalleVoucherRef.current?.click(), 0) }}
                         disabled={voucherSubiendoDetalle && voucherPedido?.id === p.id}
@@ -2494,7 +2503,7 @@ const PortalEmprendedor: React.FC<Props> = ({ usuarioId, nombreUsuario, isDemo =
                       </div>
                       <div style={{ display: 'flex', gap: 5, marginTop: 5, flexWrap: 'wrap' }}>
                         <span style={{ display: 'inline-flex', alignItems: 'center', gap: 3, padding: '2px 7px', borderRadius: 4, fontSize: 8, fontWeight: 700, background: 'rgba(201,110,75,.1)', color: 'var(--tw-terra)', border: '1px solid rgba(201,110,75,.2)', fontFamily: 'Montserrat, sans-serif' }}>
-                          #{reclamoForm.pedidoId.slice(-8)}
+                          #{reclamoForm.pedidoId}
                         </span>
                         <span style={{ display: 'inline-flex', alignItems: 'center', gap: 3, padding: '2px 7px', borderRadius: 4, fontSize: 8, fontWeight: 700, background: 'rgba(100,149,237,.1)', color: '#6495ed', border: '1px solid rgba(100,149,237,.2)', fontFamily: 'Montserrat, sans-serif' }}>
                           🚚 En tránsito
@@ -2693,7 +2702,7 @@ const PortalEmprendedor: React.FC<Props> = ({ usuarioId, nombreUsuario, isDemo =
               {/* Resumen */}
               <div style={{ background: 'var(--tw-card)', border: '1px solid var(--tw-border)', borderRadius: 11, padding: '12px 14px', marginBottom: 12 }}>
                 {[
-                  { label: 'Pedido',           val: `#${reclamoForm.pedidoId.slice(-8)} · ${pedidoSelec?.items[0]?.productoNombre ?? ''} · ${reclamoForm.caficultorNombre || pedidoSelec?.items[0]?.caficultorNombre || '—'}` },
+                  { label: 'Pedido',           val: `#${reclamoForm.pedidoId} · ${pedidoSelec?.items[0]?.productoNombre ?? ''} · ${reclamoForm.caficultorNombre || pedidoSelec?.items[0]?.caficultorNombre || '—'}` },
                   { label: 'Monto',            val: pedidoSelec ? formatCents(pedidoSelec.totalCents) : '—' },
                   { label: 'Tipo de problema', val: tipoOpcionLabel ? `${tipoOpcionLabel.ico} ${tipoOpcionLabel.nombre}` : reclamoForm.tipo },
                   { label: 'Descripción',      val: reclamoForm.descripcion.slice(0, 80) + (reclamoForm.descripcion.length > 80 ? '…' : '') },

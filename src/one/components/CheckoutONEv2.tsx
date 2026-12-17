@@ -4,7 +4,7 @@
  */
 import React, { useState, useEffect, useCallback, useRef } from 'react'
 import { navigate } from '@/router'
-import type { FormatoONE, LogisticaCaficultorONE } from '../types'
+import type { CompradorPedidoONE, FormatoONE, LogisticaCaficultorONE } from '../types'
 import { createPedido, subirVoucher, fetchLogisticaCaficultor, guardarEmpresaParaValidacion, MAX_ITEMS_PEDIDO } from '../service'
 import { auth } from '../../shared/firebase'
 import { subirArchivoPrivado } from '../archivosPrivados'
@@ -145,6 +145,12 @@ interface Props {
 }
 
 // ─── Stepper (mockup style) ───────────────────────────────────────────────────
+/** DNI: 8 dígitos; CE y pasaporte: 6 a 12 letras o números. */
+function documentoValido(tipo: 'DNI' | 'CE' | 'Pasaporte', valor: string): boolean {
+  const v = valor.trim()
+  return tipo === 'DNI' ? /^\d{8}$/.test(v) : /^[A-Za-z0-9]{6,12}$/.test(v)
+}
+
 const Stepper: React.FC<{ paso: number }> = ({ paso }) => (
   <div style={{ display: 'flex', alignItems: 'center', marginBottom: 20 }}>
     {STEP_LABELS.map((label, i) => {
@@ -831,9 +837,11 @@ const PasoPago: React.FC<{
   culqiIntento?: number
   onVoucherSubidoChange?: (v: boolean) => void
   onEmpresaValidaChange?: (v: boolean) => void
+  /** Datos del comprador para la boleta (B2C); null mientras falten nombre o documento válido. */
+  onIdentidadChange?: (d: CompradorPedidoONE | null) => void
   fichaRucUrl?: string
   onFichaRucUrlChange?: (url: string) => void
-}> = ({ items, totalCents, esVisita, esB2b, b2bAprobado, esCaficultor, tipoComprobante, pagoMetodo, cargando, error, isDemo, usuarioNombre, usuarioTelefono, onTipoComprobanteChange, onMetodoChange, onVoucherSubido, onConfirmar, onBack, onAbrirLogin, rucEmpresa, razonSocialEmpresa, onEmpresaCompletada, ocultarCTA, culqiIntento = 0, onVoucherSubidoChange, onEmpresaValidaChange, fichaRucUrl: fichaRucUrlProp = '', onFichaRucUrlChange }) => {
+}> = ({ items, totalCents, esVisita, esB2b, b2bAprobado, esCaficultor, tipoComprobante, pagoMetodo, cargando, error, isDemo, usuarioNombre, usuarioTelefono, onTipoComprobanteChange, onMetodoChange, onVoucherSubido, onConfirmar, onBack, onAbrirLogin, rucEmpresa, razonSocialEmpresa, onEmpresaCompletada, ocultarCTA, culqiIntento = 0, onVoucherSubidoChange, onEmpresaValidaChange, onIdentidadChange, fichaRucUrl: fichaRucUrlProp = '', onFichaRucUrlChange }) => {
   const [subiendoVoucher, setSubiendoVoucher] = useState(false)
   const [voucherSubido, setVoucherSubido] = useState(false)
 
@@ -937,6 +945,21 @@ const PasoPago: React.FC<{
   // Notificar al padre cuando cambian estados de habilitación del CTA
   useEffect(() => { onVoucherSubidoChange?.(voucherSubido) }, [voucherSubido, onVoucherSubidoChange])
   useEffect(() => { onEmpresaValidaChange?.(empresaCompleta) }, [empresaCompleta, onEmpresaValidaChange])
+  // El botón de enviar se habilita con la empresa completa, así que el padre recibe el RUC y la razón social
+  // sin esperar a "Guardar cambios" (antes daba "Completa el RUC…" con los campos llenos).
+  useEffect(() => {
+    if (empresaCompleta) onEmpresaCompletada?.(rucLocal.trim(), razonLocal.trim())
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [empresaCompleta, rucLocal, razonLocal])
+  // Boleta (B2C): el nombre y el documento del checkout viajan con el pedido; sin ellos no se finaliza.
+  const identidadValida = identNombre.trim().length >= 2 && documentoValido(identTipoDoc, identDoc)
+  useEffect(() => {
+    onIdentidadChange?.(identidadValida ? {
+      nombre: identNombre.trim(), apellidos: identApellidos.trim(), telefono: identTel.trim(),
+      tipoDocumento: identTipoDoc, documento: identDoc.trim(),
+      consentimientoOfertas: identMkt, consentimientoPerfiles: identPerfil,
+    } : null)
+  }, [identidadValida, identNombre, identApellidos, identTel, identTipoDoc, identDoc, identMkt, identPerfil, onIdentidadChange])
 
   async function handleVoucher(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0]; if (!file) return
@@ -1540,11 +1563,11 @@ const PasoPago: React.FC<{
         <div style={{ display: 'flex', gap: 10 }}>
           <button onClick={onBack} style={{ flex: 1, padding: '11px 0', borderRadius: 9, border: '1px solid var(--tw-border)', background: 'transparent', color: 'var(--tw-text)', fontSize: 11, fontWeight: 600, cursor: 'pointer', fontFamily: 'Montserrat, sans-serif' }}>← Envío</button>
           {pagoMetodo !== 'culqi' && (
-            <button onClick={onConfirmar} disabled={cargando || (pagoMetodo === 'transferencia' && !voucherSubido)} style={{
+            <button onClick={onConfirmar} disabled={cargando || (pagoMetodo === 'transferencia' && !voucherSubido) || (!esB2b && !identidadValida)} style={{
               flex: 2, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8,
               padding: '11px 20px', borderRadius: 11, border: 'none', background: 'var(--tw-terra)',
               color: '#fff', fontSize: 12, fontWeight: 700, cursor: 'pointer', fontFamily: 'Montserrat, sans-serif',
-              opacity: cargando || (pagoMetodo === 'transferencia' && !voucherSubido) ? 0.5 : 1, transition: 'opacity .15s',
+              opacity: cargando || (pagoMetodo === 'transferencia' && !voucherSubido) || (!esB2b && !identidadValida) ? 0.5 : 1, transition: 'opacity .15s',
             }}>
               {cargando ? 'Procesando...' : 'Finalizar Compra →'}
             </button>
@@ -1562,7 +1585,7 @@ const PasoListo: React.FC<{ pedidoId: string; totalCents: number; esB2b: boolean
     <div style={{ fontSize: 18, fontWeight: 700, color: 'var(--tw-text)', marginBottom: 4, fontFamily: 'Montserrat, sans-serif' }}>
       {esB2b && !b2bAprobado ? '¡Pedido enviado a validación!' : '¡Pedido confirmado!'}
     </div>
-    <div style={{ fontSize: 14, fontWeight: 800, color: 'var(--tw-terra)', marginBottom: 6, fontFamily: 'Montserrat, sans-serif' }}>#{pedidoId.slice(-8).toUpperCase()}</div>
+    <div style={{ fontSize: 14, fontWeight: 800, color: 'var(--tw-terra)', marginBottom: 6, fontFamily: 'Montserrat, sans-serif' }}>#{pedidoId.toUpperCase()}</div>
     <div style={{ fontSize: 11, color: 'var(--tw-text-muted)', marginBottom: 18, fontFamily: 'Montserrat, sans-serif' }}>
       {esB2b && !b2bAprobado ? 'Nuestro equipo validará tu empresa en ≤24h hábiles.' : `Total pagado: ${formatCents(totalCents)}`}
     </div>
@@ -1635,6 +1658,8 @@ const CheckoutONEv2: React.FC<Props> = ({
   // Estado subido desde PasoPago para habilitar/deshabilitar CTA en sticky column
   const [voucherSubidoPaso3, setVoucherSubidoPaso3] = useState(false)
   const [empresaValidaPaso3, setEmpresaValidaPaso3] = useState(!!(rucEmpresa && rucEmpresa.length >= 11))
+  const [identidad, setIdentidad] = useState<CompradorPedidoONE | null>(null)
+  const faltaIdentidad = !esB2b && !identidad
   const [fichaRucUrl, setFichaRucUrl] = useState('')
 
   useEffect(() => {
@@ -1673,13 +1698,16 @@ const CheckoutONEv2: React.FC<Props> = ({
     const primeraModalidad = Object.values(estado.modalidadPorCaficultor)[0]
     const agencia = primeraModalidad?.modo === 'agencia' ? (primeraModalidad.agenciaId as import('../types').AgenciaONE) : undefined
     return {
-      negocioId: usuarioId, negocioNombre: usuarioNombre, negocioEmail: usuarioEmail,
-      negocioTelefono: usuarioTelefono, nombreLocal: estado.nombreLocal, distritoLocal: estado.distritoLocal,
+      negocioId: usuarioId,
+      negocioNombre: identidad ? `${identidad.nombre} ${identidad.apellidos}`.trim() : usuarioNombre,
+      negocioEmail: usuarioEmail,
+      negocioTelefono: identidad?.telefono || usuarioTelefono, nombreLocal: estado.nombreLocal, distritoLocal: estado.distritoLocal,
       items: lineas.map(l => ({ productoId: l.producto.id, productoNombre: l.producto.nombre, caficultorId: l.producto.caficultorId, caficultorNombre: l.producto.caficultorNombre, presentacion: l.formato, qty: l.qty, unitCents: calcularPrecioFinal(l.producto.precioBaseKgCents, l.formato) })),
       metodoPago: estado.pagoMetodo, direccionEntrega: estado.activeAddr, agencia,
       // Pedido de un solo caficultor: guardarlo arriba para notificarlo y crear su cobro al verificar
       ...(new Set(lineas.map(l => l.producto.caficultorId).filter(Boolean)).size === 1 && { caficultorId: lineas[0].producto.caficultorId }),
       esKitProveedor: false, isReposicion: false,
+      ...(!esB2b && identidad && { comprador: identidad }),
       deliveryCentsOverride: deliveryCents,
       envioDetalle: Object.fromEntries(Object.entries(envioPorCaficultor).map(([cafId, e]) => {
         const m = estado.modalidadPorCaficultor[cafId]
@@ -1728,6 +1756,7 @@ const CheckoutONEv2: React.FC<Props> = ({
 
   async function pagarConTarjeta(r: Parameters<CulqiTokenHandler>[0]) {
     if (!r.ok) { setError(r.error); return }
+    if (faltaIdentidad) { setError('Completa tu nombre y tu documento (DNI de 8 dígitos) para emitir la boleta.'); setCulqiIntento(n => n + 1); return }
     if (lineas.length > MAX_ITEMS_PEDIDO) {
       setError(`Un pedido puede tener hasta ${MAX_ITEMS_PEDIDO} productos distintos. Divide tu compra en dos pedidos.`)
       setCulqiIntento(n => n + 1)
@@ -1793,6 +1822,7 @@ const CheckoutONEv2: React.FC<Props> = ({
   async function confirmarPedido() {
     if (esB2b && !b2bAprobado) { await enviarPedidoAValidacion(); return }
     if (estado.pagoMetodo === 'transferencia' && !voucherUrl) return
+    if (faltaIdentidad) { setError('Completa tu nombre y tu documento (DNI de 8 dígitos) para emitir la boleta.'); return }
     // Con tarjeta el pedido se confirma desde el formulario de Culqi (pagarConTarjeta).
     if (estado.pagoMetodo === 'culqi') {
       setError('Completa los datos de tu tarjeta en el formulario para pagar.')
@@ -1920,6 +1950,7 @@ const CheckoutONEv2: React.FC<Props> = ({
                 culqiIntento={culqiIntento}
                 onVoucherSubidoChange={setVoucherSubidoPaso3}
                 onEmpresaValidaChange={setEmpresaValidaPaso3}
+                onIdentidadChange={setIdentidad}
                 fichaRucUrl={fichaRucUrl}
                 onFichaRucUrlChange={setFichaRucUrl} />
             )}
@@ -2034,8 +2065,8 @@ const CheckoutONEv2: React.FC<Props> = ({
                     <>
                       <button
                         onClick={confirmarPedido}
-                        disabled={cargando || (estado.pagoMetodo === 'transferencia' && !voucherSubidoPaso3)}
-                        style={{ padding: '11px 20px', borderRadius: 11, border: 'none', background: 'var(--tw-terra)', color: '#fff', fontSize: 12, fontWeight: 700, cursor: (cargando || (estado.pagoMetodo === 'transferencia' && !voucherSubidoPaso3)) ? 'not-allowed' : 'pointer', opacity: (cargando || (estado.pagoMetodo === 'transferencia' && !voucherSubidoPaso3)) ? 0.5 : 1, fontFamily: 'Montserrat, sans-serif', width: '100%', transition: 'opacity .15s', display: estado.pagoMetodo === 'culqi' ? 'none' : undefined }}
+                        disabled={cargando || (estado.pagoMetodo === 'transferencia' && !voucherSubidoPaso3) || faltaIdentidad}
+                        style={{ padding: '11px 20px', borderRadius: 11, border: 'none', background: 'var(--tw-terra)', color: '#fff', fontSize: 12, fontWeight: 700, cursor: (cargando || (estado.pagoMetodo === 'transferencia' && !voucherSubidoPaso3) || faltaIdentidad) ? 'not-allowed' : 'pointer', opacity: (cargando || (estado.pagoMetodo === 'transferencia' && !voucherSubidoPaso3) || faltaIdentidad) ? 0.5 : 1, fontFamily: 'Montserrat, sans-serif', width: '100%', transition: 'opacity .15s', display: estado.pagoMetodo === 'culqi' ? 'none' : undefined }}
                       >
                         {cargando ? 'Procesando...' : 'Finalizar Compra →'}
                       </button>
@@ -2110,7 +2141,7 @@ const CheckoutONEv2: React.FC<Props> = ({
                     {cargando ? 'Enviando...' : '🤝 Enviar + Validar →'}
                   </button>
                 ) : estado.pagoMetodo !== 'culqi' ? (
-                  <button onClick={confirmarPedido} disabled={cargando || (estado.pagoMetodo === 'transferencia' && !voucherSubidoPaso3)} style={{ padding: '9px 16px', borderRadius: 9, border: 'none', background: 'var(--tw-terra)', color: '#fff', fontSize: 11, fontWeight: 700, cursor: (cargando || (estado.pagoMetodo === 'transferencia' && !voucherSubidoPaso3)) ? 'not-allowed' : 'pointer', opacity: (cargando || (estado.pagoMetodo === 'transferencia' && !voucherSubidoPaso3)) ? 0.5 : 1, fontFamily: 'Montserrat, sans-serif', flexShrink: 0 }}>
+                  <button onClick={confirmarPedido} disabled={cargando || (estado.pagoMetodo === 'transferencia' && !voucherSubidoPaso3) || faltaIdentidad} style={{ padding: '9px 16px', borderRadius: 9, border: 'none', background: 'var(--tw-terra)', color: '#fff', fontSize: 11, fontWeight: 700, cursor: (cargando || (estado.pagoMetodo === 'transferencia' && !voucherSubidoPaso3) || faltaIdentidad) ? 'not-allowed' : 'pointer', opacity: (cargando || (estado.pagoMetodo === 'transferencia' && !voucherSubidoPaso3) || faltaIdentidad) ? 0.5 : 1, fontFamily: 'Montserrat, sans-serif', flexShrink: 0 }}>
                     {cargando ? 'Procesando...' : 'Finalizar Compra →'}
                   </button>
                 ) : null

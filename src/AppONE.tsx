@@ -63,7 +63,6 @@ import NegocioMiConfiguracion from '@/one/pages/negocio/NegocioMiConfiguracion'
 import NegocioBellNotificaciones from '@/one/pages/negocio/_shared/NegocioBellNotificaciones'
 import NegocioCuentaDropdown from '@/one/pages/negocio/_shared/NegocioCuentaDropdown'
 import CuentaDropdownGenerico from '@/one/pages/negocio/_shared/CuentaDropdownGenerico'
-import NegocioPedidos from '@/one/pages/negocio/NegocioPedidos'
 import NegocioMuestras from '@/one/pages/negocio/NegocioMuestras'
 import NegocioMisOfertas from '@/one/pages/negocio/NegocioMisOfertas'
 import NegocioMisDirecciones from '@/one/pages/negocio/NegocioMisDirecciones'
@@ -595,7 +594,7 @@ function GlobalHeader({
                 menuExternalLink('n-inicio',    <NavIcon name="home" />,    'Dashboard',         '/negocio/inicio'),
                 menuExternalLink('n-catalogo',  <NavIcon name="coffee" />,  'Catálogo de Lotes', '/'),
                 menuExternalLink('n-carrito',   <NavIcon name="cart" />,    'Mi Carrito',        '/carrito'),
-                menuExternalLink('n-pedidos',   <NavIcon name="package" />, 'Pedidos',           '/negocio/mis-compras'),
+                menuExternalLink('n-pedidos',   <NavIcon name="package" />, 'Pedidos',           '/portal?tab=mis_compras'),
                 menuExternalLink('n-muestras',  <NavIcon name="lab" />,     'Muestras',          '/negocio/muestras'),
                 menuExternalLink('n-ofertas',   <NavIcon name="handshake" />,'Mis Ofertas',      '/negocio/mis-ofertas'),
                 sectionLabel('EMPRESA'),
@@ -928,6 +927,12 @@ const AppONE: React.FC = () => {
   const [kitSeleccionados, setKitSeleccionados] = useState<Set<string>>(new Set())
   const [kitConfirmando, setKitConfirmando] = useState(false)
   const [portalTabNeg, setPortalTabNeg] = useState(() => new URLSearchParams(window.location.search).get('tab') ?? 'mis_compras')
+  // Un enlace a /portal?tab=… abre esa pestaña aunque el portal ya se haya visitado antes.
+  useEffect(() => {
+    if (ruta !== '/portal') return
+    const tab = new URLSearchParams(window.location.search).get('tab')
+    if (tab) setPortalTabNeg(tab)
+  }, [path, ruta])
   const [catalogoSearch, setCatalogoSearch] = useState('')
 
   // ── Modal cotización (para cuando CatalogoPublico se usa fuera del portal) ──
@@ -1615,8 +1620,8 @@ const AppONE: React.FC = () => {
       return withHeader(<NegocioMiCuenta usuarioId={uid} isDemo={isDemo} currentPath={ruta} />)
     if (ruta === '/negocio/mi-configuracion')
       return withHeader(<NegocioMiConfiguracion usuarioId={uid} isDemo={isDemo} />)
-    if (ruta === '/negocio/mis-compras')
-      return withHeader(<NegocioPedidos usuarioId={uid} isDemo={isDemo} currentPath={ruta} />)
+    // Mis compras B2B vive en el portal (detalle, voucher, recepción, reclamo); la lista simple no tenía acciones.
+    if (ruta === '/negocio/mis-compras') { navigate('/portal?tab=mis_compras'); return null }
     if (ruta === '/negocio/muestras') {
       const aprobado = isDemo || usuarioONE?.empresa?.estadoAprobacion === 'APPROVED'
       if (!aprobado) { navigate('/negocio/inicio'); return null }

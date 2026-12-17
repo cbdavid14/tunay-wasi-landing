@@ -268,6 +268,7 @@ export async function createPedido(input: CreatePedidoInput): Promise<string> {
     negocioTelefono: input.negocioTelefono,
     ...(input.negocioRazonSocial ? { negocioRazonSocial: input.negocioRazonSocial } : {}),
     ...(input.negocioRuc ? { negocioRuc: input.negocioRuc } : {}),
+    ...(input.comprador ? { comprador: input.comprador } : {}),
     nombreLocal: input.nombreLocal,
     distritoLocal: input.distritoLocal,
     items,
@@ -340,7 +341,13 @@ export async function createPedido(input: CreatePedidoInput): Promise<string> {
     if (negocioSnap.exists()) {
       const negocioData = negocioSnap.data() as UsuarioONE
       const pedidoIds = negocioData.negocio?.pedidoIds ?? []
-      tx.update(negocioRef, { 'negocio.pedidoIds': [...pedidoIds, pedidoId] })
+      // Primera compra B2C: el nombre y el teléfono del checkout completan el perfil si estaba vacío.
+      const c = input.comprador
+      tx.update(negocioRef, {
+        'negocio.pedidoIds': [...pedidoIds, pedidoId],
+        ...(c && !negocioData.nombre?.trim() ? { nombre: `${c.nombre} ${c.apellidos}`.trim() } : {}),
+        ...(c?.telefono && !negocioData.telefono?.trim() ? { telefono: c.telefono } : {}),
+      })
     }
   })
 

@@ -3,7 +3,7 @@ import { NavIcon } from '@/shared/NavIcon'
 import { CafLayout, useCaficultorContext } from './_shared/CafLayout'
 import type { AgenciaONE, PedidoONE, LogisticaStatusONE, PagoCaficultorONE, ReclamoONE, TipoReclamo, EstadoReclamo } from '../../types'
 import { db } from '../../../shared/firebase'
-import { doc, getDoc, onSnapshot, updateDoc } from 'firebase/firestore'
+import { doc, getDoc, onSnapshot, serverTimestamp, updateDoc } from 'firebase/firestore'
 import { ONE_COLLECTIONS, ONE_CONFIG, calcularComision, superaUmbralSeguro } from '../../config'
 import { idPagoCaficultor, fetchReclamoById, responderReclamo } from '../../service'
 import { agenciaLabel, subirArchivoCloudinary } from '../consumo/_shared/pedidoB2C'
@@ -45,16 +45,32 @@ function estadoReclamoLabel(e: EstadoReclamo | undefined): string {
 }
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
-function logisticaParaFiltro(p: PedidoONE): FiltroEstado {
+/** Pedido con varios caficultores: cada uno despacha lo suyo (enviosCaficultor[uid]). */
+function esMultiCaficultor(p: PedidoONE): boolean {
+  return (p.caficultorIds?.length ?? 0) > 1
+}
+
+/** Estado del envío de este caficultor: en un pedido de varios, el suyo; si no, el del pedido. */
+function logisticaDe(p: PedidoONE, caficultorId?: string): PedidoONE['logisticaStatus'] {
+  if (p.logisticaStatus === 'entregado' || p.logisticaStatus === 'resuelto_ok') return p.logisticaStatus
+  if (caficultorId && esMultiCaficultor(p)) {
+    const propio = p.enviosCaficultor?.[caficultorId]?.logisticaStatus
+    return propio === 'en_agencia' || propio === 'entregado' ? propio : 'preparando'
+  }
+  return p.logisticaStatus
+}
+
+function logisticaParaFiltro(p: PedidoONE, caficultorId?: string): FiltroEstado {
   if (reclamoActivo(p)) return 'reclamo'
-  if (p.logisticaStatus === 'resuelto_ok') return 'entregado'
-  if (p.logisticaStatus === 'entregado') return 'entregado'
-  if (p.logisticaStatus === 'en_agencia') return 'transito'
+  const ls = logisticaDe(p, caficultorId)
+  if (ls === 'resuelto_ok') return 'entregado'
+  if (ls === 'entregado') return 'entregado'
+  if (ls === 'en_agencia') return 'transito'
   return 'despachar'
 }
 
-function estadoPill(p: PedidoONE): { label: string; cls: string } {
-  const f = logisticaParaFiltro(p)
+function estadoPill(p: PedidoONE, caficultorId?: string): { label: string; cls: string } {
+  const f = logisticaParaFiltro(p, caficultorId)
   if (f === 'reclamo')   return { label: '⚠ Reclamo',        cls: 'red' }
   if (f === 'transito')  return { label: '🚚 En tránsito',   cls: 'blue' }
   if (f === 'entregado') return { label: '✅ Entregado',      cls: 'green' }
@@ -138,8 +154,8 @@ const Stepper: React.FC<{ pedido: PedidoONE }> = ({ pedido }) => {
 // ─── Tarjeta de pedido (lista) ────────────────────────────────────────────────
 const PedidoCard: React.FC<{ pedido: PedidoONE; caficultorId: string; onClick: () => void }> = ({ pedido, caficultorId, onClick }) => {
   const [hovered, setHovered] = useState(false)
-  const pill = estadoPill(pedido)
-  const filtro = logisticaParaFiltro(pedido)
+  const pill = estadoPill(pedido, caficultorId)
+  const filtro = logisticaParaFiltro(pedido, caficultorId)
   const primerItem = pedido.items[0]
   const qty = pedido.items.reduce((s, i) => s + i.qty, 0)
   const qtyLabel = `${qty} ${qty === 1 ? 'unidad' : 'unid.'}`
@@ -265,7 +281,7 @@ const DetallePedido: React.FC<DetalleProps> = ({ pedido, caficultorId, onVolver 
   const [subiendoDesp, setSubiendoDesp] = useState<'guia' | 'embalaje' | null>(null)
   const [despachoError, setDespachoError] = useState('')
 
-  const filtro = logisticaParaFiltro(pedido)
+  const filtro = logisticaParaFiltro(pedido, caficultorId)
   // El monto sale del cobro real del caficultor (su parte del pedido y la comisión que quedó guardada).
   // Mientras no exista el cobro (pago aún no verificado), se estima con la comisión vigente de config.ts.
   const [pago, setPago] = useState<PagoCaficultorONE | null>(null)
@@ -367,10 +383,21 @@ const DetallePedido: React.FC<DetalleProps> = ({ pedido, caficultorId, onVolver 
     setGuardando(true); setDespachoError('')
     try {
       const ahora = new Date().toISOString()
+      // enAgenciaAt marca el inicio de los 7 días de la confirmación automática (ESC-02, jobs/pedidos).
+      // En un pedido de varios caficultores cada uno guarda su envío; el pedido pasa a "en agencia"
+      // recién cuando todos despacharon.
+      const multi = esMultiCaficultor(pedido)
+      const otrosListos = (pedido.caficultorIds ?? []).filter(id => id !== caficultorId)
+        .every(id => ['en_agencia', 'entregado'].includes(pedido.enviosCaficultor?.[id]?.logisticaStatus ?? ''))
+      const todosDespacharon = !multi || otrosListos
       await updateDoc(doc(db, 'one_pedidos', pedido.id), {
-        logisticaStatus: 'en_agencia' as LogisticaStatusONE,
-        agencia,
-        codigoAgencia: tracking.trim(),
+        ...(todosDespacharon ? { logisticaStatus: 'en_agencia' as LogisticaStatusONE, enAgenciaAt: ahora } : {}),
+        ...(!multi ? { agencia, codigoAgencia: tracking.trim() } : {}),
+        [`enviosCaficultor.${caficultorId}`]: {
+          agencia, codigoAgencia: tracking.trim(), logisticaStatus: 'en_agencia', enAgenciaAt: ahora,
+          ...(fotoEmbalajeUrl ? { fotoEmbalajeUrl } : {}),
+        },
+        updatedAt: serverTimestamp(),
         ...(fotoEmbalajeUrl ? { fotoEmbalajeUrl } : {}),
         ...(seguro && opcionSeguro ? {
           'seguroCarga.estado': opcionSeguro,
@@ -789,7 +816,7 @@ const ListaPedidos: React.FC<{ caficultorId: string; onVerDetalle: (p: PedidoONE
 
   const filtrados = filtro === 'todos'
     ? pedidos
-    : pedidos.filter(p => logisticaParaFiltro(p) === filtro)
+    : pedidos.filter(p => logisticaParaFiltro(p, caficultorId) === filtro)
 
   const chips: { id: FiltroEstado; icon?: ReactNode; label: string }[] = [
     { id: 'todos',     label: 'Todos' },
