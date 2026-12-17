@@ -40,6 +40,8 @@ jobs:
       - name: Ejecutar
         env:
           FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          # Vacío = '(default)' (QA). En prod (tunay-wasi) la base se llama 'default'.
+          FIRESTORE_DATABASE: ${{ vars.FIRESTORE_DATABASE }}
         run: |
           if [ "${{ github.event.inputs.dry_run }}" = "true" ]; then
             node index.js --dry-run

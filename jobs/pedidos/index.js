@@ -16,19 +16,26 @@
 'use strict';
 
 const admin = require('firebase-admin');
+const { getFirestore } = require('firebase-admin/firestore');
 const R = require('./reglas');
 const { fechaPagoPrometida } = require('./pagos');
 
 const DRY_RUN = process.argv.includes('--dry-run');
 const COL = { PEDIDOS: 'one_pedidos', PRODUCTOS: 'one_productos', PAGOS: 'one_pagos_caficultor', AUDITORIA: 'one_auditoria' };
 
+// Base de Firestore: QA (alpaso-app) usa '(default)'; prod (tunay-wasi) solo tiene la base 'default'.
+// Se elige con FIRESTORE_DATABASE (variable del repo en GitHub); sin ella, '(default)'.
+const FIRESTORE_DATABASE = (process.env.FIRESTORE_DATABASE || '').trim() || '(default)';
+
 function initFirebase() {
-  if (admin.apps.length) return admin.firestore();
-  const serviceAccount = process.env.FIREBASE_SERVICE_ACCOUNT
-    ? JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT)
-    : require('../../firebase-service-account.json'); // solo en local, nunca en el repo
-  admin.initializeApp({ credential: admin.credential.cert(serviceAccount) });
-  return admin.firestore();
+  if (!admin.apps.length) {
+    const serviceAccount = process.env.FIREBASE_SERVICE_ACCOUNT
+      ? JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT)
+      : require('../../firebase-service-account.json'); // solo en local, nunca en el repo
+    admin.initializeApp({ credential: admin.credential.cert(serviceAccount) });
+  }
+  log(`Base de Firestore: ${FIRESTORE_DATABASE}`);
+  return getFirestore(admin.app(), FIRESTORE_DATABASE);
 }
 
 const log = (...a) => console.log(DRY_RUN ? '[dry-run]' : '', ...a);
