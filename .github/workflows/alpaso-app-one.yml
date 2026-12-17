@@ -48,6 +48,7 @@ jobs:
           VITE_EMAILJS_PUBLIC_KEY: ${{ secrets.VITE_EMAILJS_PUBLIC_KEY }}
           VITE_LAMBDA_WA_URL: https://swvfs3drk7.execute-api.us-east-1.amazonaws.com
           VITE_LAMBDA_CULQI_URL: https://j9ay5sdh2g.execute-api.us-east-1.amazonaws.com
+          VITE_LAMBDA_AVISOS_URL: ${{ vars.LAMBDA_AVISOS_URL }}
           VITE_CULQI_PUBLIC_KEY: ${{ secrets.VITE_CULQI_PUBLIC_KEY }}
           VITE_CLOUDINARY_CLOUD_NAME: ${{ vars.CLOUDINARY_CLOUD_NAME }}
           VITE_CLOUDINARY_UPLOAD_PRESET: ${{ vars.CLOUDINARY_UPLOAD_PRESET }}

@@ -1,0 +1,131 @@
+'use strict'
+
+// Lambda avisarPedido: guarda en one_notificaciones los avisos de la campana cuando cambia un pedido.
+//
+// La web la llama justo después de cada cambio (pedido creado, pago verificado o rechazado,
+// despacho, recepción, reclamo, cancelación, pago liberado). Así el aviso llega al momento:
+// las campanas leen one_notificaciones con onSnapshot.
+//
+// Reglas:
+// - Pide la sesión de Firebase de quien hizo el cambio (Authorization: Bearer <ID token>).
+// - Body: { evento, pedidoId, caficultorId?, pagoId? }. El texto del aviso lo arma la Lambda con
+//   el pedido que lee de Firestore; si el pedido no está en el estado del evento, no avisa (409).
+// - Solo puede pedir el aviso quien pudo hacer el cambio (comprador, caficultor del pedido o admin).
+// - Repetir la llamada no duplica avisos (id fijo por evento y destinatario).
+// - Push al celular (FCM) opcional con PUSH_ACTIVO=true, a los tokens de one_usuarios.
+
+const { initializeApp, cert, getApps } = require('firebase-admin/app')
+const { getAuth } = require('firebase-admin/auth')
+const { getFirestore } = require('firebase-admin/firestore')
+const A = require('./avisos')
+
+function app() {
+  if (getApps().length) return getApps()[0]
+  const sa = process.env.GOOGLE_SERVICE_ACCOUNT
+  // Sin cuenta de servicio solo sirve contra emuladores (FIRESTORE_EMULATOR_HOST).
+  if (!sa) return initializeApp({ projectId: process.env.FIREBASE_PROJECT_ID })
+  return initializeApp({ credential: cert(JSON.parse(sa)), projectId: process.env.FIREBASE_PROJECT_ID })
+}
+
+function base() {
+  // QA (alpaso-app) usa '(default)'; prod (tunay-wasi) solo tiene la base 'default'
+  const nombre = process.env.FIRESTORE_DATABASE || '(default)'
+  return nombre === '(default)' ? getFirestore(app()) : getFirestore(app(), nombre)
+}
+
+// ALLOWED_ORIGIN: uno o varios orígenes separados por coma (ej. https://alpaso-mvp.web.app).
+function corsHeaders(origin) {
+  const permitidos = (process.env.ALLOWED_ORIGIN || '').split(',').map(s => s.trim()).filter(Boolean)
+  const allowOrigin = permitidos.includes(origin) ? origin : (permitidos[0] || '')
+  return {
+    'Access-Control-Allow-Origin': allowOrigin,
+    'Access-Control-Allow-Methods': 'POST, OPTIONS',
+    'Access-Control-Allow-Headers': 'Content-Type, Authorization',
+    'Access-Control-Max-Age': '86400',
+    'Vary': 'Origin',
+  }
+}
+
+function respuesta(statusCode, headers, data) {
+  return { statusCode, headers: { ...headers, 'Content-Type': 'application/json' }, body: JSON.stringify(data) }
+}
+
+async function enviarPush(db, avisos) {
+  if (process.env.PUSH_ACTIVO !== 'true' || !avisos.length) return
+  const { getMessaging } = require('firebase-admin/messaging')
+  for (const a of avisos) {
+    try {
+      const u = (await db.collection('one_usuarios').doc(a.data.destinatarioId).get()).data() || {}
+      const tokens = [...new Set([...(u.fcmTokens || []), ...(u.fcmToken ? [u.fcmToken] : [])])].filter(Boolean)
+      if (!tokens.length) continue
+      await getMessaging(app()).sendEachForMulticast({
+        tokens,
+        notification: { title: a.data.titulo, body: a.data.descripcion },
+        data: { pedidoId: a.data.pedidoId, tipo: a.data.tipo },
+      })
+    } catch (err) {
+      console.warn('Push no enviado:', a.data.destinatarioId, err.message)
+    }
+  }
+}
+
+module.exports.avisarPedido = async (event) => {
+  const origin  = event.headers?.origin || event.headers?.Origin || ''
+  const headers = corsHeaders(origin)
+  const method = event.requestContext?.http?.method || event.httpMethod || ''
+  if (method === 'OPTIONS') return { statusCode: 204, headers, body: '' }
+
+  // 1. Sesión
+  const authHeader = event.headers?.authorization || event.headers?.Authorization || ''
+  const idToken = authHeader.startsWith('Bearer ') ? authHeader.slice(7) : ''
+  if (!idToken) return respuesta(401, headers, { ok: false, error: 'Falta la sesión' })
+  let token
+  try {
+    token = await getAuth(app()).verifyIdToken(idToken)
+  } catch (err) {
+    console.error('Token inválido:', err.code || err.message)
+    return respuesta(401, headers, { ok: false, error: 'Sesión vencida' })
+  }
+
+  // 2. Datos
+  let body
+  try { body = JSON.parse(event.body || '{}') } catch { return respuesta(400, headers, { ok: false, error: 'Body inválido' }) }
+  const { evento, pedidoId, caficultorId, pagoId } = body
+  if (typeof evento !== 'string' || typeof pedidoId !== 'string' || !pedidoId || pedidoId.includes('/')) {
+    return respuesta(400, headers, { ok: false, error: 'evento y pedidoId son requeridos' })
+  }
+  if (!A.EVENTOS.includes(evento) || evento === 'pedido_vencido' || evento === 'conformidad_automatica') {
+    return respuesta(400, headers, { ok: false, error: 'Evento desconocido' })
+  }
+
+  try {
+    const db = base()
+    const snap = await db.collection('one_pedidos').doc(pedidoId).get()
+    if (!snap.exists) return respuesta(404, headers, { ok: false, error: 'Pedido no encontrado' })
+    const pedido = snap.data()
+    const esAdmin = A.esAdminToken(token)
+    if (!A.puedePedir(evento, pedido, token.uid, esAdmin)) return respuesta(403, headers, { ok: false, error: 'No autorizado' })
+
+    let pago
+    if (evento === 'pago_liberado') {
+      if (typeof pagoId !== 'string' || !pagoId || pagoId.includes('/')) return respuesta(400, headers, { ok: false, error: 'pagoId es requerido' })
+      const ps = await db.collection('one_pagos_caficultor').doc(pagoId).get()
+      pago = ps.exists ? ps.data() : null
+    }
+    // Un caficultor solo avisa de su propio despacho.
+    const cafDespacho = evento === 'despachado' ? (esAdmin ? caficultorId : token.uid) : undefined
+
+    const avisos = A.avisosDe({ evento, pedidoId, pedido, caficultorId: cafDespacho, pago })
+    const nuevos = await A.guardarAvisos(db, avisos)
+    if (nuevos) await enviarPush(db, avisos)
+    console.log('Avisos', evento, pedidoId, `${nuevos}/${avisos.length}`)
+    return respuesta(200, headers, { ok: true, nuevos })
+  } catch (err) {
+    if (err instanceof A.Rechazo) return respuesta(err.statusCode, headers, { ok: false, error: err.message })
+    console.error('Error guardando avisos:', err)
+    return respuesta(500, headers, { ok: false, error: 'No se pudieron guardar los avisos' })
+  }
+}
+
+// Solo para las pruebas.
+module.exports._app = app

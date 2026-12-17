@@ -1,0 +1,15 @@
+{
+  "name": "tunaywasi-avisos-pedido",
+  "version": "1.0.0",
+  "description": "Lambda AWS — guarda los avisos de la campana (one_notificaciones) cuando cambia un pedido de one_pedidos",
+  "main": "handler.js",
+  "scripts": {
+    "test": "node --test test/*.test.js"
+  },
+  "dependencies": {
+    "firebase-admin": "^12.7.0"
+  },
+  "devDependencies": {
+    "serverless": "^3.40.0"
+  }
+}

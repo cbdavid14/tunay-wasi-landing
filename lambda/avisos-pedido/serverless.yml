@@ -1,0 +1,29 @@
+service: tunaywasi-avisos-pedido
+frameworkVersion: '3'
+
+provider:
+  name: aws
+  runtime: nodejs20.x
+  region: us-east-1
+  timeout: 15
+  memorySize: 256
+  environment:
+    FIREBASE_PROJECT_ID: ${env:FIREBASE_PROJECT_ID}
+    GOOGLE_SERVICE_ACCOUNT: ${env:GOOGLE_SERVICE_ACCOUNT}
+    # QA (alpaso-app) '(default)'; prod (tunay-wasi) 'default'
+    FIRESTORE_DATABASE: ${env:FIRESTORE_DATABASE, '(default)'}
+    # Orígenes de la app separados por coma, ej: https://alpaso-mvp.web.app (sin '*')
+    ALLOWED_ORIGIN: ${env:ALLOWED_ORIGIN}
+    # 'true' para mandar también push (FCM) a los tokens de one_usuarios
+    PUSH_ACTIVO: ${env:PUSH_ACTIVO, 'false'}
+
+functions:
+  avisarPedido:
+    handler: handler.avisarPedido
+    events:
+      - httpApi:
+          path: /avisos/pedido
+          method: POST
+      - httpApi:
+          path: /avisos/pedido
+          method: OPTIONS

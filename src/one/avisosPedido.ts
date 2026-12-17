@@ -1,0 +1,36 @@
+// Avisos de la campana: después de cada cambio de un pedido, la web le pide a la Lambda
+// avisos-pedido (lambda/avisos-pedido) que guarde los avisos en one_notificaciones.
+// La Lambda arma el texto con el pedido que lee de Firestore, así que aquí solo va el evento.
+// Nunca bloquea ni rompe el flujo: si falla, el cambio del pedido ya quedó guardado.
+import { auth } from '../shared/firebase'
+
+export type EventoPedido =
+  | 'pedido_creado'
+  | 'pago_verificado'
+  | 'pago_rechazado'
+  | 'despachado'
+  | 'recepcion_confirmada'
+  | 'disputa_abierta'
+  | 'pedido_cancelado'
+  | 'pago_liberado'
+
+export async function avisarPedido(
+  evento: EventoPedido,
+  pedidoId: string,
+  extra: { caficultorId?: string; pagoId?: string } = {},
+): Promise<void> {
+  const urlBase = (import.meta.env.VITE_LAMBDA_AVISOS_URL as string | undefined)?.replace(/\/$/, '')
+  const usuario = auth.currentUser
+  if (!urlBase || !usuario || !pedidoId) return
+  try {
+    const idToken = await usuario.getIdToken()
+    const res = await fetch(`${urlBase}/avisos/pedido`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${idToken}` },
+      body: JSON.stringify({ evento, pedidoId, ...extra }),
+    })
+    if (!res.ok) console.warn('Aviso no guardado', evento, pedidoId, res.status)
+  } catch (err) {
+    console.warn('Aviso no guardado', evento, pedidoId, err)
+  }
+}

@@ -8,6 +8,7 @@ import { ONE_COLLECTIONS, ONE_CONFIG, calcularComision, superaUmbralSeguro } fro
 import { idPagoCaficultor, fetchReclamoById, responderReclamo } from '../../service'
 import { agenciaLabel } from '../consumo/_shared/pedidoB2C'
 import { subirArchivoPedido } from '../../archivosPrivados'
+import { avisarPedido } from '../../avisosPedido'
 import { EnlaceArchivo, ImagenArchivo } from '../../components/EnlaceArchivo'
 
 // ─── Tipos ────────────────────────────────────────────────────────────────────
@@ -420,6 +421,7 @@ const DetallePedido: React.FC<DetalleProps> = ({ pedido, caficultorId, onVolver 
         } : {}),
         ...(avisoB2C && declareValor ? { valorDeclaradoEnAgencia: true, valorDeclaradoAt: ahora } : {}),
       })
+      void avisarPedido('despachado', pedido.id)
     } catch {
       setDespachoError('No se pudo despachar el pedido. Intenta de nuevo.')
     } finally {

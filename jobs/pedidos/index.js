@@ -19,6 +19,8 @@ const admin = require('firebase-admin');
 const { getFirestore } = require('firebase-admin/firestore');
 const R = require('./reglas');
 const { fechaPagoPrometida } = require('./pagos');
+// Mismos avisos de campana que la Lambda avisos-pedido (archivo sin dependencias).
+const Avisos = require('../../lambda/avisos-pedido/avisos');
 
 const DRY_RUN = process.argv.includes('--dry-run');
 const COL = { PEDIDOS: 'one_pedidos', PRODUCTOS: 'one_productos', PAGOS: 'one_pagos_caficultor', AUDITORIA: 'one_auditoria' };
@@ -47,6 +49,15 @@ async function auditar(db, accion, pedidoId, detalle) {
   }).catch(() => {});
 }
 
+// Avisos de campana (one_notificaciones). Si fallan, el cambio del pedido ya quedó hecho.
+async function avisar(db, evento, pedidoId, pedido) {
+  try {
+    await Avisos.guardarAvisos(db, Avisos.avisosDe({ evento, pedidoId, pedido }));
+  } catch (err) {
+    log(`Aviso ${evento} de ${pedidoId} no guardado: ${err.message}`);
+  }
+}
+
 async function vencerSinPago(db, ahora) {
   const snap = await db.collection(COL.PEDIDOS).where('pagoStatus', 'in', ['pendiente', 'rechazado']).get();
   let n = 0;
@@ -63,6 +74,7 @@ async function vencerSinPago(db, ahora) {
       canceladoPor: 'job-pedidos',
       updatedAt: admin.firestore.FieldValue.serverTimestamp(),
     });
+    await avisar(db, 'pedido_vencido', d.id, { ...d.data(), cancelado: true, motivoCancelacion: 'PAYMENT_EXPIRED' });
     await auditar(db, 'PEDIDO_VENCIDO', d.id, {});
   }
   return n;
@@ -129,6 +141,7 @@ async function confirmarSinReclamo(db, ahora) {
     const tPago = fechaPagoPrometida(p, ahora, tCulqi).toISOString();
     await Promise.allSettled(cafs.map((id) =>
       db.collection(COL.PAGOS).doc(`${d.id}_${id}`).update({ fechaPagoPrometida: tPago })));
+    await avisar(db, 'conformidad_automatica', d.id, { ...p, logisticaStatus: 'entregado', recepcionConfirmada: true, autoConfirmado: true });
     await auditar(db, 'RECEPCION_AUTO_CONFIRMADA', d.id, { fechaPagoPrometida: tPago });
   }
   return n;

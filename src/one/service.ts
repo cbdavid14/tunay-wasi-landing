@@ -1,6 +1,7 @@
 // TunayWasi ONE — operaciones Firestore
 // Noviembre 2026 — alineado al esquema Android
 import { subirArchivoPrivado } from './archivosPrivados'
+import { avisarPedido } from './avisosPedido'
 import { esCciValido, normalizarCci } from './documentos'
 import { calcularFechaPagoB2C, calcularFechaPagoB2B } from './pagos'
 import { calcularEnvio, kgDePresentacion, type ModoEnvio } from './envio'
@@ -356,6 +357,8 @@ export async function createPedido(input: CreatePedidoInput): Promise<string> {
     }
   })
 
+  void avisarPedido('pedido_creado', pedidoId)
+
   // Notificar al caficultor (best-effort)
   const _channelsUrl = import.meta.env.VITE_AI_URL ?? 'https://channels.tunaywasi.com'
   if (input.caficultorId) {
@@ -682,6 +685,7 @@ export async function verificarPago(pedidoId: string, opciones: { aceptarDiferen
   if (pedidoSnap.exists()) {
     await crearPagoCaficultor({ id: pedidoId, ...pedidoSnap.data() } as PedidoONE)
   }
+  void avisarPedido('pago_verificado', pedidoId)
   // Notificar al comprador (best-effort)
   if (pedidoSnap.exists()) {
     const pedido = pedidoSnap.data() as PedidoONE
@@ -712,6 +716,7 @@ export async function verificarPagoGrupo(grupoCheckoutId: string, opciones: { ac
       updatedAt: serverTimestamp(),
     })
     await crearPagoCaficultor(p)
+    void avisarPedido('pago_verificado', p.id)
   }))
 }
 
@@ -720,6 +725,7 @@ export async function rechazarPago(pedidoId: string): Promise<void> {
     pagoStatus: 'rechazado',
     updatedAt: serverTimestamp(),
   })
+  void avisarPedido('pago_rechazado', pedidoId)
 }
 
 export async function rechazarPagoGrupo(grupoCheckoutId: string): Promise<void> {
@@ -727,7 +733,7 @@ export async function rechazarPagoGrupo(grupoCheckoutId: string): Promise<void> 
   await Promise.all(pedidos.map(p => updateDoc(doc(db, ONE_COLLECTIONS.PEDIDOS, p.id), {
     pagoStatus: 'rechazado',
     updatedAt: serverTimestamp(),
-  })))
+  }).then(() => { void avisarPedido('pago_rechazado', p.id) })))
 }
 
 export async function updateLogistica(
@@ -767,6 +773,7 @@ export async function despacharAgencia(
   } else {
     await updateDoc(doc(db, ONE_COLLECTIONS.PEDIDOS, pedidoId), base)
   }
+  void avisarPedido('despachado', pedidoId, data.caficultorId ? { caficultorId: data.caficultorId } : {})
   // Notificar al comprador (best-effort)
   const pedidoSnap2 = await getDoc(doc(db, ONE_COLLECTIONS.PEDIDOS, pedidoId))
   if (pedidoSnap2.exists()) {
@@ -808,6 +815,7 @@ export async function confirmarRecepcion(pedidoId: string, enviosCaficultorIds?:
     updates[`enviosCaficultor.${cafId}.logisticaStatus`] = 'entregado'
   }
   await updateDoc(doc(db, ONE_COLLECTIONS.PEDIDOS, pedidoId), updates)
+  void avisarPedido('recepcion_confirmada', pedidoId)
   // Plan de pagos (ESC-05): actualizar fechaPagoPrometida con T_conf real
   const pedidoSnap = await getDoc(doc(db, ONE_COLLECTIONS.PEDIDOS, pedidoId))
   if (pedidoSnap.exists()) {
@@ -836,6 +844,7 @@ export async function confirmarRecepcionCaficultor(
     updates.recepcionConfirmada = true
   }
   await updateDoc(doc(db, ONE_COLLECTIONS.PEDIDOS, pedidoId), updates)
+  if (todosEntregados) void avisarPedido('recepcion_confirmada', pedidoId)
 }
 
 export async function marcarEnDisputa(pedidoId: string, reclamoId?: string): Promise<void> {
@@ -844,6 +853,7 @@ export async function marcarEnDisputa(pedidoId: string, reclamoId?: string): Pro
     ...(reclamoId ? { disputaId: reclamoId } : {}),
     updatedAt: serverTimestamp(),
   })
+  void avisarPedido('disputa_abierta', pedidoId)
 }
 
 // ─── USUARIOS ─────────────────────────────────────────────────────────────────
@@ -1740,6 +1750,7 @@ export async function createPedidoFromCotizacion(cotizacionId: string): Promise<
   })
 
   await batch.commit()
+  void avisarPedido('pedido_creado', pedidoId)
 
   return pedidoId
 }
@@ -1806,6 +1817,8 @@ export async function liberarPago(
     constanciaUrl: constancia.url,
     ...(constancia.numeroOperacion ? { numeroOperacion: constancia.numeroOperacion } : {}),
   })
+  const pedidoDelPago = (pagoSnap.data()?.pedidoId ?? pagoSnap.data()?.pedidoRef) as string | undefined
+  if (pedidoDelPago) void avisarPedido('pago_liberado', pedidoDelPago, { pagoId })
   // Notificar al caficultor (best-effort)
   if (perfil?.email) {
     const _ch = import.meta.env.VITE_AI_URL ?? 'https://channels.tunaywasi.com'
@@ -2357,6 +2370,7 @@ export async function cancelarPedido(pedidoId: string, motivo: string): Promise<
       updatedAt: new Date().toISOString(),
     })
   })
+  void avisarPedido('pedido_cancelado', pedidoId)
 }
 
 // Cancela un pedido expirado por no subir voucher (pagoStatus === 'pendiente').
