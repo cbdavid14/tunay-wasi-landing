@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useCallback } from 'react'
+import React, { createContext, useContext, useState, useCallback, useRef } from 'react'
 import { useCaficultor, type CaficultorContextValue, type ToastMsg } from '../../../hooks/useCaficultor'
 import type { CafTab } from './CafSidebar'
 import { navigate } from '@/router'
@@ -14,7 +14,8 @@ export function useCaficultorContext(): CaficultorContextValue {
 
 // ─── Contexto drawer ─────────────────────────────────────────────────────────
 interface DrawerCtx {
-  openDrawer: (content: React.ReactNode, title: string, subtitle?: string) => void
+  /** `ancho`: ancho del drawer en px (380 por defecto). */
+  openDrawer: (content: React.ReactNode, title: string, subtitle?: string, ancho?: number) => void
   closeDrawer: () => void
 }
 const DrawerContext = createContext<DrawerCtx>({ openDrawer: () => {}, closeDrawer: () => {} })
@@ -54,9 +55,17 @@ export const CafLayout: React.FC<CafLayoutProps> = ({ caficultorId, isDemo = fal
   const [drawerTitle, setDrawerTitle] = useState('')
   const [drawerSub, setDrawerSub] = useState('')
   const [drawerContent, setDrawerContent] = useState<React.ReactNode>(null)
+  const [drawerAncho, setDrawerAncho] = useState(380)
+  // Cada apertura monta el contenido de nuevo (si no, al reabrir el mismo formulario conservaría el estado viejo)
+  const [drawerKey, setDrawerKey] = useState(0)
+  const contenedorRef = useRef<HTMLDivElement>(null)
 
-  const openDrawer = useCallback((content: React.ReactNode, title: string, subtitle = '') => {
+  const openDrawer = useCallback((content: React.ReactNode, title: string, subtitle = '', ancho = 380) => {
     setDrawerContent(content)
+    // En pantallas angostas el drawer ocupa todo el ancho disponible, sin salirse
+    const disponible = contenedorRef.current?.clientWidth || window.innerWidth
+    setDrawerAncho(Math.min(ancho, disponible))
+    setDrawerKey(k => k + 1)
     setDrawerTitle(title)
     setDrawerSub(subtitle)
     setDrawerOpen(true)
@@ -69,7 +78,7 @@ export const CafLayout: React.FC<CafLayoutProps> = ({ caficultorId, isDemo = fal
   return (
     <CaficultorContext.Provider value={ctx}>
       <DrawerContext.Provider value={{ openDrawer, closeDrawer }}>
-        <div style={{ display: 'flex', background: 'var(--tw-bg)', minHeight: 'calc(100dvh - 52px)', position: 'relative', overflow: 'hidden' }}>
+        <div ref={contenedorRef} style={{ display: 'flex', background: 'var(--tw-bg)', minHeight: 'calc(100dvh - 52px)', position: 'relative', overflow: 'hidden' }}>
           {/* Contenido principal */}
           <div style={{ flex: 1, minWidth: 0, overflow: 'hidden' }}>
             {ctx.estadoKyc === 'PENDING_REVIEW' && activeTab !== 'inicio' && activeTab !== 'mi_cuenta' && (
@@ -99,7 +108,7 @@ export const CafLayout: React.FC<CafLayoutProps> = ({ caficultorId, isDemo = fal
 
           {/* Drawer derecho */}
           <div style={{
-            width: drawerOpen ? 380 : 0,
+            width: drawerOpen ? drawerAncho : 0,
             overflow: 'hidden',
             borderLeft: drawerOpen ? '1px solid var(--tw-border)' : '1px solid transparent',
             background: 'var(--tw-card)',
@@ -111,7 +120,7 @@ export const CafLayout: React.FC<CafLayoutProps> = ({ caficultorId, isDemo = fal
             position: 'sticky',
             top: 0,
           }}>
-            <div style={{ width: 380, display: 'flex', flexDirection: 'column', height: '100%', overflow: 'hidden' }}>
+            <div style={{ width: drawerAncho, display: 'flex', flexDirection: 'column', height: '100%', overflow: 'hidden' }}>
               {/* Head */}
               <div style={{ display: 'flex', alignItems: 'center', padding: '16px 20px', borderBottom: '1px solid var(--tw-border)', flexShrink: 0 }}>
                 <div style={{ flex: 1 }}>
@@ -127,7 +136,7 @@ export const CafLayout: React.FC<CafLayoutProps> = ({ caficultorId, isDemo = fal
               </div>
               {/* Body */}
               <div style={{ flex: 1, overflowY: 'auto', padding: '20px' }}>
-                {drawerContent}
+                <React.Fragment key={drawerKey}>{drawerContent}</React.Fragment>
               </div>
             </div>
           </div>

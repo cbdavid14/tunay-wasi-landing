@@ -602,6 +602,7 @@ export interface AgenciaLogisticaONE {
   nombre: string
   direccion?: string
   horario?: string
+  permiteRecojo?: boolean      // si el comprador puede recoger en esta agencia (sin el campo: sí)
   permiteDomicilio?: boolean   // si esta agencia también hace entrega a domicilio
   diasMin?: number             // tiempo estimado mínimo de tránsito (días hábiles)
   diasMax?: number             // tiempo estimado máximo de tránsito (días hábiles)

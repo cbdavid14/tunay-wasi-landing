@@ -8,6 +8,8 @@ import { doc, updateDoc, serverTimestamp, onSnapshot } from 'firebase/firestore'
 import { NavIcon } from '@/shared/NavIcon'
 import { KYC_CONSENTIMIENTO_TEXTO, registroConsentimientoKyc } from '../../kycConsentimiento'
 import { HabilitarTostadoDrawer, ctaHabilitarTostado } from './_shared/HabilitarTostadoDrawer'
+import { FormFinca } from './_shared/FormFinca'
+import { ConfigEnvioForm } from './CafConfigEnvio'
 
 // ─── Estilos comunes para formularios del drawer ──────────────────────────────
 const dFi: React.CSSProperties = {
@@ -361,8 +363,10 @@ const InicioRevision: React.FC = () => {
       </div>
 
       {chkItem('🪪', 'Validar mi identidad', pasos.identidad ? 'Fotos enviadas · el equipo las revisa' : 'Foto de DNI (anverso + reverso) y selfie con DNI', () => openDrawer(<DrawerIdentidad onDone={closeDrawer} caficultorId={caficultorId} />, '🪪 Validar identidad', 'Paso 2 de 3'), 'Subir fotos →', true, pasos.identidad ? 'En revisión' : undefined)}
-      {chkItem('🌾', 'Datos de mi finca', 'Región, distrito, altitud e historia · Obligatorio para publicar', () => navigate('/mi-finca'), 'Registrar →', true, pasos.finca ? '✓ Listo' : undefined)}
-      {chkItem('🚚', 'Configurar envíos', 'Agencia(s) de salida, cobertura y tarifas · Obligatorio para despachar', () => navigate('/mi-configuracion?tab=envio'), 'Configurar →', false, pasos.envios ? '✓ Listo' : undefined)}
+      {/* Finca y envíos se completan en el drawer derecho, sin salir de Inicio. /mi-finca y
+          /mi-configuracion?tab=envio se abren desde el menú lateral. */}
+      {chkItem('🌾', 'Datos de mi finca', 'Región, distrito, altitud e historia · Obligatorio para publicar', () => openDrawer(<FormFinca colapsable onGuardado={closeDrawer} />, '🌾 Datos de mi finca', 'Obligatorio para publicar'), 'Registrar →', true, pasos.finca ? '✓ Listo' : undefined)}
+      {chkItem('🚚', 'Configurar envíos', 'Agencia(s) de salida, cobertura y tarifas · Obligatorio para despachar', () => openDrawer(<ConfigEnvioForm compacto onGuardado={closeDrawer} />, '🚚 Configurar envíos', 'Origen, agencias y reglas de envío gratis', 440), 'Configurar →', false, pasos.envios ? '✓ Listo' : undefined)}
       <PasoTostado />
 
       {/* Mientras esperas */}

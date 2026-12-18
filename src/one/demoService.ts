@@ -551,6 +551,7 @@ export function demoSaveLogisticaCaficultor(input: SaveLogisticaInput): Promise<
     agenciasMap: input.agenciasMap,
     agenciasActivas: input.agenciasActivas,
     agenciasPermiteDomicilio: input.agenciasPermiteDomicilio,
+    agenciasDetalle: input.agenciasDetalle,
     gratisAgenciaActivo: input.gratisAgenciaActivo,
     gratisAgenciaKg: input.gratisAgenciaKg,
     gratisDomicilioActivo: input.gratisDomicilioActivo,

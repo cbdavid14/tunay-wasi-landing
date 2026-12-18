@@ -65,6 +65,9 @@ const logisticaEmulador = leerJson<Record<string, unknown>>('one_logistica_emula
 // Caficultores sin verificar, solo en emuladores, para probar el alta de identidad (KYC flujo 1):
 // 004 sin nada enviado; 005 con los datos de la finca ya puestos. Sin estadoKyc y con caficultor.activo=false.
 const kycEmulador = leerJson<Record<string, unknown>>('one_kyc_emulador.json')
+// Agencias por distrito (colección ubigeos) para probar el formulario de envíos, solo en emuladores.
+// DATOS DE PRUEBA: direcciones y horarios ficticios, no son agencias reales. Nunca cargar en QA ni prod.
+const ubigeosEmulador = leerJson<Record<string, unknown>>('one_ubigeos_emulador.json')
 
 // ─── Cargar colección ────────────────────────────────────────────────────────
 
@@ -126,6 +129,7 @@ async function main() {
   await seedColeccion('one_kits', kits, 'id')
   if (USE_EMULATOR) await seedColeccion('one_usuarios', logisticaEmulador, 'uid')
   if (USE_EMULATOR) await seedColeccion('one_usuarios', kycEmulador, 'uid')
+  if (USE_EMULATOR) await seedColeccion('ubigeos', ubigeosEmulador, 'id')
   if (USE_EMULATOR) await crearCuentasEmulador()
 
   console.log('\n✨ Seed completado.\n')

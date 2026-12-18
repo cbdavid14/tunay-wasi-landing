@@ -1,0 +1,35 @@
+[
+  {
+    "id": "emu-cusco-la-convencion-santa-ana",
+    "_nota": "DATOS DE PRUEBA solo para el emulador: direcciones y horarios ficticios, no son agencias reales.",
+    "departamento": "Cusco",
+    "provincia": "La Convención",
+    "distrito": "Santa Ana",
+    "agencias": [
+      { "id": "olva", "nombre": "Olva Courier", "direccion": "Dirección de prueba 1 (emulador)", "horario": "Lun–Sáb 8am–6pm" },
+      { "id": "grt", "nombre": "GRT Express", "direccion": "Dirección de prueba 2 (emulador)", "horario": "Lun–Dom 7am–8pm" },
+      { "id": "shalom", "nombre": "Shalom", "direccion": "Dirección de prueba 3 (emulador)", "horario": "Lun–Sáb 8am–7pm" }
+    ]
+  },
+  {
+    "id": "emu-cusco-la-convencion-echarate",
+    "_nota": "DATOS DE PRUEBA solo para el emulador: direcciones y horarios ficticios, no son agencias reales.",
+    "departamento": "Cusco",
+    "provincia": "La Convención",
+    "distrito": "Echarate",
+    "agencias": [
+      { "id": "shalom", "nombre": "Shalom", "direccion": "Dirección de prueba 4 (emulador)", "horario": "Lun–Sáb 8am–6pm" }
+    ]
+  },
+  {
+    "id": "emu-cajamarca-jaen-jaen",
+    "_nota": "DATOS DE PRUEBA solo para el emulador: direcciones y horarios ficticios, no son agencias reales.",
+    "departamento": "Cajamarca",
+    "provincia": "Jaén",
+    "distrito": "Jaén",
+    "agencias": [
+      { "id": "olva", "nombre": "Olva Courier", "direccion": "Dirección de prueba 5 (emulador)", "horario": "Lun–Sáb 8am–6pm" },
+      { "id": "shalom", "nombre": "Shalom", "direccion": "Dirección de prueba 6 (emulador)", "horario": "Lun–Sáb 8am–7pm" }
+    ]
+  }
+]
