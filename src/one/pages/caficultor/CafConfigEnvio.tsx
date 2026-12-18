@@ -3,7 +3,7 @@ import { useCaficultorContext } from './_shared/CafLayout'
 import { fetchLogisticaCaficultor, fetchUbigeos, saveLogisticaCaficultor } from '../../service'
 import { demoFetchLogisticaCaficultor, demoFetchUbigeos, demoSaveLogisticaCaficultor } from '../../demoService'
 import type { AgenciaLogisticaONE, SaveLogisticaInput, UbigeoONE } from '../../types'
-import peruUbigeo from '@/data/peru-ubigeo.json'
+import ubigeoInei from '@/data/peru-ubigeo-inei.json'
 
 // Configuración de envío del caficultor (SHP-03, business-rules §10), igual al mockup caficultor-settings
 // (pestaña Envíos): «0 · Courier» (origen + agencias) y «1 · Reglas» (tiempos, envío gratis y vista previa).
@@ -70,9 +70,20 @@ const claveOrigen = (d: string, p: string, x: string) => [d, p, x].map(norm).joi
 const ordenar = (xs: Iterable<string>) => [...new Set(xs)].filter(x => x && x !== 'Otro').sort((a, b) => a.localeCompare(b, 'es'))
 
 type Geo = Record<string, Record<string, string[]>>
-const GEO_BASE = peruUbigeo as Geo
+// Catálogo de ubigeos del INEI: departamento → provincia → [código, distrito] (25 departamentos, 1874 distritos).
+const INEI = ubigeoInei as unknown as Record<string, Record<string, Array<[string, string]>>>
+const GEO_BASE: Geo = Object.fromEntries(Object.entries(INEI).map(([d, provs]) =>
+  [d, Object.fromEntries(Object.entries(provs).map(([p, dists]) => [p, dists.map(([, x]) => x)]))]))
 
-/** Lista de lugares: peru-ubigeo.json (lista parcial) + los distritos que tienen agencias en `ubigeos`. */
+/** Código INEI del distrito (por ejemplo 080901 para Santa Ana, La Convención, Cusco), si está en el catálogo. */
+function codigoInei(d: string, p: string, x: string): string | undefined {
+  const buscar = <T,>(o: Record<string, T>, k: string) => Object.entries(o).find(([n]) => norm(n) === norm(k))?.[1]
+  const provs = buscar(INEI, d)
+  const dists = provs && buscar(provs, p)
+  return dists?.find(([, n]) => norm(n) === norm(x))?.[0]
+}
+
+/** Lista de lugares: catálogo del INEI + los distritos que tienen agencias en `ubigeos`. */
 function armarGeo(ubigeos: UbigeoONE[]): Geo {
   const geo: Geo = {}
   const add = (d: string, p: string, x?: string) => {
@@ -256,7 +267,7 @@ export const ConfigEnvioForm: React.FC<Props> = ({ compacto = false, onGuardado 
     const tA = parseFloat(tarifaAgencia), tD = parseFloat(tarifaDomicilio)
     const input: SaveLogisticaInput = {
       caficultorId,
-      ubigeo: ubigeoSel?.id ?? `${slug(depto)}/${slug(prov)}/${slug(dist)}`,
+      ubigeo: ubigeoSel?.id ?? codigoInei(depto, prov, dist) ?? `${slug(depto)}/${slug(prov)}/${slug(dist)}`,
       departamento: depto.trim(), provincia: prov.trim(), distrito: dist.trim(),
       agencias: activas.map(a => a.id),
       agenciasMap, agenciasActivas, agenciasPermiteDomicilio, agenciasDetalle,
