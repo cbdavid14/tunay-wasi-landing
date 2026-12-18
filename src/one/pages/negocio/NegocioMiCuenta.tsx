@@ -129,7 +129,7 @@ const NegocioMiCuentaContent: React.FC<{ currentPath: string }> = ({ currentPath
               <div style={{ fontFamily: 'Cormorant Garamond, serif', fontSize: 13, fontWeight: 700, color: 'var(--tw-text)', marginBottom: 14 }}>🏢 Mi Empresa</div>
               {[
                 { ico: rucInfo.ico, t: empRazonSocial || emp.nombreLocal || '—', s: rucInfo.texto },
-                { ico: estadoEmpresa === 'PENDING_APPROVAL' ? '⏳' : '✅', t: 'Contrato B2B', s: estadoEmpresa === 'PENDING_APPROVAL' ? 'En revisión' : 'Firmado digitalmente' },
+                { ico: estadoEmpresa === 'APPROVED' ? '✅' : estadoEmpresa === 'REJECTED' || estadoEmpresa === 'SUSPENDED' ? '❌' : estadoEmpresa === 'PENDING_APPROVAL' ? '⏳' : '⚠️', t: 'Contrato B2B', s: estadoEmpresa === 'APPROVED' ? 'Firmado digitalmente' : estadoEmpresa === 'REJECTED' ? 'Solicitud rechazada' : estadoEmpresa === 'SUSPENDED' ? 'Cuenta suspendida' : estadoEmpresa === 'PENDING_APPROVAL' ? 'Pendiente de validar' : 'Completa tus datos' },
                 { ico: emp?.fotoLocal ? '✅' : '⚠️', t: emp?.fotoLocal ? 'Logo registrado' : 'Logo pendiente', s: emp?.fotoLocal ? 'Tu logo está visible' : 'Sube el logo de empresa' },
               ].map((r, i) => (
                 <div key={i} style={{ display: 'flex', alignItems: 'flex-start', gap: 8, marginBottom: 10 }}>
@@ -201,7 +201,7 @@ const NegocioMiCuentaContent: React.FC<{ currentPath: string }> = ({ currentPath
             <div style={{ fontFamily: 'Cormorant Garamond, serif', fontSize: 13, fontWeight: 700, color: 'var(--tw-text)', marginBottom: 14 }}>🏢 Estado empresa</div>
             {[
               { ico: rucInfo.ico, t: 'RUC', s: !empRuc ? 'Se pide en tu primer pedido' : sello === 'VERIFICADA' ? 'Verificado · SUNAT · Contribuyente activo' : sello === 'EN_VALIDACION' ? 'En validación' : 'Sin verificar' },
-              { ico: estadoEmpresa === 'PENDING_APPROVAL' ? '⏳' : '✅', t: 'Documentación legal', s: estadoEmpresa === 'PENDING_APPROVAL' ? 'En revisión' : 'Contrato B2B firmado' },
+              { ico: estadoEmpresa === 'APPROVED' ? '✅' : estadoEmpresa === 'REJECTED' || estadoEmpresa === 'SUSPENDED' ? '❌' : estadoEmpresa === 'PENDING_APPROVAL' ? '⏳' : '⚠️', t: 'Documentación legal', s: estadoEmpresa === 'APPROVED' ? 'Contrato B2B firmado' : estadoEmpresa === 'REJECTED' ? 'Solicitud rechazada' : estadoEmpresa === 'SUSPENDED' ? 'Cuenta suspendida' : estadoEmpresa === 'PENDING_APPROVAL' ? 'En revisión' : 'Completa tus datos' },
               { ico: (emp as any)?.banco ? '✅' : '⚠️', t: 'Datos bancarios', s: (emp as any)?.banco ? `${(emp as any).banco} · Cuenta registrada` : 'Pendiente de registro' },
               { ico: emp?.fotoLocal ? '✅' : '⚠️', t: 'Logo empresa', s: emp?.fotoLocal ? 'Logo registrado' : 'Sube el logo para tu perfil' },
             ].map((r, i) => (
