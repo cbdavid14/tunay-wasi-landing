@@ -431,42 +431,56 @@ const NegocioInicioPending: React.FC = () => {
       </DrawerDerecha>
 
       {/* Banner principal — igual que .banner-b2b del mockup */}
-      <div style={{
-        background: 'linear-gradient(135deg,rgba(232,184,75,.1),rgba(201,110,75,.06))',
-        border: '1px solid rgba(232,184,75,.35)',
-        borderRadius: 16, padding: '18px 20px', marginBottom: 24,
-        display: 'flex', gap: 14, alignItems: 'center',
-      }}>
-        <span style={{ fontSize: 28, flexShrink: 0 }}>🏢</span>
-        <div style={{ flex: 1 }}>
-          <div style={{ fontSize: 14, fontWeight: 700, color: '#c9a060', marginBottom: 4, fontFamily: 'Montserrat, sans-serif' }}>
-            Completa tu información para comprar al por mayor
-          </div>
-          {razonSocial && ruc && (
-            <div style={{ fontSize: 11, color: 'var(--tw-text-muted)', marginBottom: 4, fontFamily: 'Montserrat, sans-serif' }}>
-              {razonSocial} · RUC {ruc} · En revisión
+      {/* todoCompleto: documentación enviada, esperando aprobación del equipo */}
+      {(() => {
+        const todoCompleto = tieneEmpresaRegistrada && tieneDocs && tieneBanco && tieneContrato
+        return (
+          <div style={{
+            background: todoCompleto
+              ? 'linear-gradient(135deg,rgba(37,168,85,.08),rgba(37,168,85,.04))'
+              : 'linear-gradient(135deg,rgba(232,184,75,.1),rgba(201,110,75,.06))',
+            border: `1px solid ${todoCompleto ? 'rgba(37,168,85,.3)' : 'rgba(232,184,75,.35)'}`,
+            borderRadius: 16, padding: '18px 20px', marginBottom: 24,
+            display: 'flex', gap: 14, alignItems: 'center',
+          }}>
+            <span style={{ fontSize: 28, flexShrink: 0 }}>{todoCompleto ? '⏳' : '🏢'}</span>
+            <div style={{ flex: 1 }}>
+              <div style={{ fontSize: 14, fontWeight: 700, color: todoCompleto ? '#25a855' : '#c9a060', marginBottom: 4, fontFamily: 'Montserrat, sans-serif' }}>
+                {todoCompleto
+                  ? 'Documentación enviada · En revisión'
+                  : 'Completa tu información para comprar al por mayor'}
+              </div>
+              {razonSocial && ruc && (
+                <div style={{ fontSize: 11, color: 'var(--tw-text-muted)', marginBottom: 4, fontFamily: 'Montserrat, sans-serif' }}>
+                  {razonSocial} · RUC {ruc}
+                </div>
+              )}
+              <div style={{ fontSize: 12, color: 'var(--tw-text-muted)', marginBottom: todoCompleto ? 0 : 12, fontFamily: 'Montserrat, sans-serif' }}>
+                {todoCompleto
+                  ? 'Tu solicitud está siendo evaluada. Recibirás acceso completo en ≤24h hábiles.'
+                  : 'Puedes explorar el catálogo mayorista ahora. Para confirmar tu primer pedido necesitarás RUC y documentación en el checkout.'}
+              </div>
+              {!todoCompleto && (
+                <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                  <button
+                    onClick={() => setDrawer('docs')}
+                    style={{ padding: '11px 20px', borderRadius: 11, background: 'var(--tw-terra)', border: 'none', color: '#fff', fontSize: 12, fontWeight: 700, cursor: 'pointer', fontFamily: 'Montserrat, sans-serif', display: 'flex', alignItems: 'center', gap: 8 }}
+                  >
+                    📄 Subir documentación →
+                  </button>
+                  <a
+                    href="https://wa.me/51999999999?text=Hola,%20quiero%20información%20sobre%20el%20portal%20B2B%20de%20TunayWasi"
+                    target="_blank" rel="noopener noreferrer"
+                    style={{ padding: '9px 16px', borderRadius: 9, background: 'transparent', border: '1px solid var(--tw-border)', color: 'var(--tw-text)', fontSize: 11, fontWeight: 600, cursor: 'pointer', fontFamily: 'Montserrat, sans-serif', textDecoration: 'none', display: 'inline-block' }}
+                  >
+                    💬 Hablar con un asesor
+                  </a>
+                </div>
+              )}
             </div>
-          )}
-          <div style={{ fontSize: 12, color: 'var(--tw-text-muted)', marginBottom: 12, fontFamily: 'Montserrat, sans-serif' }}>
-            Precios mayoristas disponibles una vez aprobada tu cuenta (≤24h hábiles).
           </div>
-          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-            <button
-              onClick={() => setDrawer('docs')}
-              style={{ padding: '11px 20px', borderRadius: 11, background: 'var(--tw-terra)', border: 'none', color: '#fff', fontSize: 12, fontWeight: 700, cursor: 'pointer', fontFamily: 'Montserrat, sans-serif', display: 'flex', alignItems: 'center', gap: 8 }}
-            >
-              📄 Subir documentación →
-            </button>
-            <a
-              href="https://wa.me/51999999999?text=Hola,%20quiero%20información%20sobre%20el%20portal%20B2B%20de%20TunayWasi"
-              target="_blank" rel="noopener noreferrer"
-              style={{ padding: '9px 16px', borderRadius: 9, background: 'transparent', border: '1px solid var(--tw-border)', color: 'var(--tw-text)', fontSize: 11, fontWeight: 600, cursor: 'pointer', fontFamily: 'Montserrat, sans-serif', textDecoration: 'none', display: 'inline-block' }}
-            >
-              💬 Hablar con un asesor
-            </a>
-          </div>
-        </div>
-      </div>
+        )
+      })()}
 
       {/* Checklist de pasos */}
       <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--tw-text-muted)', textTransform: 'uppercase', letterSpacing: '.08em', marginBottom: 12, fontFamily: 'Montserrat, sans-serif' }}>

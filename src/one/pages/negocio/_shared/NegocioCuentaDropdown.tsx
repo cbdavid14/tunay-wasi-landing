@@ -4,6 +4,7 @@ import { db } from '../../../../shared/firebase'
 import { doc, getDoc, updateDoc } from 'firebase/firestore'
 import { cerrarSesion } from '../../../authService'
 import type { UsuarioONE } from '../../../types'
+import { selloEmpresa, SELLO_EMPRESA, textoRucEmpresa } from '../../../selloEmpresa'
 
 interface Props {
   usuarioId: string
@@ -78,6 +79,10 @@ const NegocioCuentaDropdown: React.FC<Props> = ({ usuarioId, inicial, avatarBadg
   const empRazonSocial: string = emp?.razonSocial ?? neg?.razonSocial ?? neg?.nombreLocal ?? '—'
   const empRuc: string         = emp?.ruc ?? neg?.ruc ?? ''
   const estadoEmp              = emp?.estadoAprobacion
+  // B2B-05b: "verificada" solo con empresa.estadoAprobacion === 'APPROVED'
+  const sello                  = selloEmpresa({ ...emp, ruc: empRuc })
+  const selloInfo              = SELLO_EMPRESA[sello]
+  const rucInfo                = textoRucEmpresa(sello, empRuc)
   const initials = ((nombre.charAt(0)) + (apellido.charAt(0))).toUpperCase() || inicial
 
   const miniRow = (ico: string, titulo: string, sub: string) => (
@@ -124,7 +129,7 @@ const NegocioCuentaDropdown: React.FC<Props> = ({ usuarioId, inicial, avatarBadg
               <div style={{ flex: 1, minWidth: 0 }}>
                 <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--tw-text)', textTransform: 'uppercase' }}>{nombre} {apellido}</div>
                 <div style={{ fontSize: 10, color: 'var(--tw-text-muted)', marginTop: 1 }}>{cargo || 'Responsable de compras'} · {empRazonSocial}</div>
-                <span style={{ fontSize: 9, fontWeight: 700, padding: '2px 8px', borderRadius: 10, background: 'rgba(37,168,85,.12)', color: '#25a855', border: '1px solid rgba(37,168,85,.2)', display: 'inline-block', marginTop: 4 }}>✅ Cuenta B2B verificada</span>
+                <span style={{ fontSize: 9, fontWeight: 700, padding: '2px 8px', borderRadius: 10, background: selloInfo.fondo, color: selloInfo.color, border: `1px solid ${selloInfo.borde}`, display: 'inline-block', marginTop: 4 }}>{selloInfo.ico} {selloInfo.etiqueta}</span>
               </div>
             </div>
           </div>
@@ -174,8 +179,16 @@ const NegocioCuentaDropdown: React.FC<Props> = ({ usuarioId, inicial, avatarBadg
                 <div style={{ width: 160, flexShrink: 0 }}>
                   <div style={{ background: 'var(--tw-card)', border: '1px solid var(--tw-border)', borderRadius: 12, padding: 12 }}>
                     <div style={{ fontFamily: 'Cormorant Garamond, serif', fontSize: 12, fontWeight: 700, color: 'var(--tw-text)', marginBottom: 10 }}>🏢 Mi Empresa</div>
-                    {miniRow(empRuc ? '✅' : '⚠️', empRazonSocial, empRuc ? `RUC: ${empRuc} verificado` : 'RUC pendiente')}
-                    {miniRow(estadoEmp === 'PENDING_APPROVAL' ? '⏳' : '✅', 'Contrato B2B', estadoEmp === 'PENDING_APPROVAL' ? 'En revisión' : 'Firmado digitalmente')}
+                    {miniRow(rucInfo.ico, empRazonSocial, rucInfo.texto)}
+                    {miniRow(
+                      estadoEmp === 'APPROVED' ? '✅' : estadoEmp === 'REJECTED' || estadoEmp === 'SUSPENDED' ? '❌' : '⏳',
+                      'Contrato B2B',
+                      estadoEmp === 'APPROVED' ? 'Firmado digitalmente'
+                        : estadoEmp === 'REJECTED' ? 'Solicitud rechazada'
+                        : estadoEmp === 'SUSPENDED' ? 'Cuenta suspendida'
+                        : estadoEmp === 'PENDING_APPROVAL' ? 'Pendiente de validar'
+                        : 'Completa tus datos de empresa'
+                    )}
                     {miniRow(neg?.fotoLocal ? '✅' : '⚠️', neg?.fotoLocal ? 'Logo registrado' : 'Logo pendiente', neg?.fotoLocal ? 'Tu logo está visible' : 'Sube el logo de empresa')}
                     <div style={{ marginTop: 10, paddingTop: 8, borderTop: '1px solid var(--tw-border)' }}>
                       <button onClick={() => { setAbierto(false); navigate('/negocio/mi-empresa') }} style={{ width: '100%', padding: '6px', borderRadius: 8, border: '1px solid var(--tw-border)', background: 'transparent', color: 'var(--tw-text)', fontSize: 10, fontWeight: 600, cursor: 'pointer', fontFamily: 'Montserrat, sans-serif' }}>🏢 Ver Mi Empresa →</button>
