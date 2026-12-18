@@ -96,12 +96,24 @@ async function seedColeccion(
 // Cuentas para probar el flujo completo en emuladores (nunca en QA ni prod): admin verifica el pago,
 // caficultor despacha y ve su cobro.
 const CUENTAS_EMULADOR = [
-  { uid: 'user-admin-001', email: 'admin@tunaywasi.pe', displayName: 'Admin Tunay Wasi' },
-  { uid: 'caficultor-001', email: 'caficultor1@emulador.test', displayName: 'Segundo Rojas Herrera' },
-  { uid: 'caficultor-002', email: 'caficultor2@emulador.test', displayName: 'Caficultor 002' },
-  { uid: 'caficultor-003', email: 'caficultor3@emulador.test', displayName: 'Caficultor 003' },
-  { uid: 'caficultor-004', email: 'caficultor4@emulador.test', displayName: 'Rosa Quispe (sin verificar)' },
-  { uid: 'caficultor-005', email: 'caficultor5@emulador.test', displayName: 'Julio Huamán (sin verificar)' },
+  { uid: 'user-admin-001',         email: 'admin@tunaywasi.pe',              displayName: 'Admin Tunay Wasi' },
+  // Caficultores verificados (con logística + CCI)
+  { uid: 'caficultor-001',         email: 'caficultor1@emulador.test',       displayName: 'Segundo Rojas Herrera' },
+  { uid: 'caficultor-002',         email: 'caficultor2@emulador.test',       displayName: 'Nelly Díaz Castillo' },
+  { uid: 'caficultor-003',         email: 'caficultor3@emulador.test',       displayName: 'Pedro Humberto Llatas Quiroz' },
+  // Caficultores sin verificar (KYC pendiente)
+  { uid: 'caficultor-004',         email: 'caficultor4@emulador.test',       displayName: 'Rosa Quispe (sin verificar)' },
+  { uid: 'caficultor-005',         email: 'caficultor5@emulador.test',       displayName: 'Julio Huamán (sin verificar)' },
+  // Caficultor verificado DNI → lotes verdes
+  { uid: 'caficultor-006',         email: 'caficultor6@emulador.test',       displayName: 'Elena Vásquez Pérez (Verde)' },
+  // Caficultor verificado DNI + RUC → lotes tostados y molidos
+  { uid: 'caficultor-007',         email: 'caficultor7@emulador.test',       displayName: 'Rómulo Quispe Condori (Tostado)' },
+  // B2B aprobado y pendiente (reusan UIDs de one_usuarios.json)
+  { uid: 'user-emprendedor-001',   email: 'carlos@cafeelorigenmiraflores.pe', displayName: 'Carlos Mendoza (B2B aprobado)' },
+  { uid: 'user-b2b-pendiente-001', email: 'sofia@cafeandino.pe',              displayName: 'Sofía Ramírez (B2B sin verificar)' },
+  // B2C aprobado y sin verificar
+  { uid: 'b2c-aprobado-001',       email: 'b2c1@emulador.test',              displayName: 'Ana Fernández (B2C aprobada)' },
+  { uid: 'b2c-pendiente-001',      email: 'b2c2@emulador.test',              displayName: 'Roberto Salas (B2C sin verificar)' },
 ]
 
 async function crearCuentasEmulador() {
@@ -138,7 +150,20 @@ async function main() {
   console.log(`  • ${productos.length} productos`)
   console.log(`  • ${usuarios.length} usuarios (${usuarios.filter(u => u.rol === 'buyer_b2b').length} b2b, ${usuarios.filter(u => u.rol === 'buyer_b2c').length} b2c, ${usuarios.filter(u => u.rol === 'seller').length} sellers, ${usuarios.filter(u => u.rol === 'admin').length} admin)`)
   console.log(`  • ${pedidos.length} pedidos`)
-  console.log(`  • ${kits.length} kits\n`)
+  console.log(`  • ${kits.length} kits`)
+  if (USE_EMULATOR) {
+    console.log('\nCuentas emulador (Continuar con Google):')
+    console.log('  Admin:              admin@tunaywasi.pe')
+    console.log('  B2B aprobado:       carlos@cafeelorigenmiraflores.pe')
+    console.log('  B2B sin verificar:  sofia@cafeandino.pe')
+    console.log('  B2C aprobada:       b2c1@emulador.test')
+    console.log('  B2C sin verificar:  b2c2@emulador.test')
+    console.log('  Caficultor 1-3:     caficultor1-3@emulador.test  (verificados, con logística)')
+    console.log('  Caficultor 4-5:     caficultor4-5@emulador.test  (sin verificar / KYC pendiente)')
+    console.log('  Caficultor 6:       caficultor6@emulador.test    (DNI verificado, lotes verdes)')
+    console.log('  Caficultor 7:       caficultor7@emulador.test    (DNI + RUC, tostado/molido)')
+  }
+  console.log()
 }
 
 main().catch((e) => {

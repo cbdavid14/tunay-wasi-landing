@@ -1,7 +1,7 @@
 [
   {
     "id": "caficultor-001",
-    "nombre": "Segundo Rojas Herrera",
+    "nombre": "María Huamán Díaz",
     "foto": "https://res.cloudinary.com/dtc9meqbc/image/upload/v1/tunaywasi/placeholder-caficultor.jpg",
     "region": "Cajamarca",
     "distrito": "La Coipa",
@@ -10,7 +10,8 @@
     "scoreConfianza": 4.8,
     "totalCalificaciones": 12,
     "activo": true,
-    "createdAt": "2026-01-01T00:00:00.000Z"
+    "createdAt": "2026-01-01T00:00:00.000Z",
+    "uid": "user-caficultor-001"
   },
   {
     "id": "caficultor-002",
@@ -169,5 +170,46 @@
     "historia": "Nací y crecí en Chirinos, uno de los distritos más reconocidos del café cajamarquino por su altitud y suelo volcánico. Trabajo con mi esposo en cuatro hectáreas donde cultivamos Bourbon y Pache bajo un sistema de sombra diversificada. Hace tres años empezamos con el proceso honey y los compradores nos dicen que tiene una dulzura y suavidad que los enamora desde la primera taza.",
     "activo": true,
     "createdAt": "2026-01-01T00:00:00.000Z"
+  },
+  {
+    "id": "caficultor-002",
+    "nombre": "Juan Quispe Ccopa",
+    "foto": "https://res.cloudinary.com/dtc9meqbc/image/upload/v1/tunaywasi/placeholder-caficultor.jpg",
+    "region": "Puno",
+    "distrito": "Sandia",
+    "altitudMsnm": 1650,
+    "historia": "Soy caficultor de primera generación en Sandia, donde empecé a cultivar café hace seis años después de aprender con mis vecinos. Tengo media hectárea de Typica y Catimor que cuido con mucho esmero junto a mi familia.",
+    "scoreConfianza": 0,
+    "totalCalificaciones": 0,
+    "activo": false,
+    "createdAt": "2026-12-14T00:00:00.000Z"
+  },
+  {
+    "id": "caficultor-006",
+    "nombre": "Elena Vásquez Pérez",
+    "foto": "https://res.cloudinary.com/dtc9meqbc/image/upload/v1/tunaywasi/placeholder-caficultor.jpg",
+    "region": "Cusco",
+    "distrito": "Quellouno",
+    "altitudMsnm": 1600,
+    "historia": "Nací en Quellouno, en la cuenca del Urubamba, donde los cafetales crecen bajo la sombra de árboles maderables nativos que le dan al café una dulzura muy particular. Llevo ocho años cultivando café junto a mi familia, en parcelas que heredamos de mis padres. Vendo mi producción como grano verde porque creo que el tostador merece elegir cómo expresar lo que la tierra de Cusco tiene para dar.",
+    "scoreConfianza": 4.5,
+    "totalCalificaciones": 3,
+    "activo": true,
+    "uid": "caficultor-006",
+    "createdAt": "2026-11-01T00:00:00.000Z"
+  },
+  {
+    "id": "caficultor-007",
+    "nombre": "Rómulo Quispe Condori",
+    "foto": "https://res.cloudinary.com/dtc9meqbc/image/upload/v1/tunaywasi/placeholder-caficultor.jpg",
+    "region": "Amazonas",
+    "distrito": "Rodríguez de Mendoza",
+    "altitudMsnm": 1850,
+    "historia": "Produzco café en Rodríguez de Mendoza desde hace doce años, en la zona más alta del Amazonas cafetalero. La temperatura fría aquí hace que el fruto madure despacio y concentre más azúcares. Proceso y tuesto yo mismo en mi pequeño beneficio seco, y entrego el café listo para servir — tostado en grano o molido — porque quiero que el sabor llegue en su mejor momento.",
+    "scoreConfianza": 4.7,
+    "totalCalificaciones": 5,
+    "activo": true,
+    "uid": "caficultor-007",
+    "createdAt": "2026-10-15T00:00:00.000Z"
   }
 ]

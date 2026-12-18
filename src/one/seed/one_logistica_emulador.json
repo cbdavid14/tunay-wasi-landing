@@ -81,21 +81,80 @@
         "provincia": "",
         "distrito": "Jaén",
         "origenTexto": "Jaén, Cajamarca",
-        "agencias": [
-          "shalom",
-          "olva"
-        ],
-        "agenciasMap": {
-          "shalom": "Shalom",
-          "olva": "Olva Courier"
-        },
-        "agenciasActivas": {
-          "shalom": true,
-          "olva": true
-        }
+        "agencias": ["shalom", "olva"],
+        "agenciasMap": { "shalom": "Shalom", "olva": "Olva Courier" },
+        "agenciasActivas": { "shalom": true, "olva": true }
       },
       "cci": "00219300000000000003"
     },
     "email": "caficultor3@emulador.test"
+  },
+  {
+    "uid": "caficultor-006",
+    "rol": "seller",
+    "nombre": "Elena Vásquez Pérez",
+    "email": "caficultor6@emulador.test",
+    "estadoKyc": "ACTIVO",
+    "fotoDniUrl": "https://res.cloudinary.com/dtc9meqbc/image/upload/v1/tunaywasi/placeholder-kyc.jpg",
+    "fotoSelfieUrl": "https://res.cloudinary.com/dtc9meqbc/image/upload/v1/tunaywasi/placeholder-kyc.jpg",
+    "caficultor": {
+      "caficultorId": "caficultor-006",
+      "activo": true,
+      "region": "Cusco",
+      "distrito": "Quellouno",
+      "altitudMsnm": 1600,
+      "logistica": {
+        "ubigeo": "080000",
+        "departamento": "Cusco",
+        "provincia": "La Convención",
+        "distrito": "Quellouno",
+        "origenTexto": "Quellouno, La Convención, Cusco",
+        "agencias": ["shalom"],
+        "agenciasMap": { "shalom": "Shalom" },
+        "agenciasActivas": { "shalom": true },
+        "gratisAgenciaActivo": true,
+        "gratisAgenciaKg": 20
+      },
+      "cci": "00219300000000000006"
+    }
+  },
+  {
+    "uid": "caficultor-007",
+    "rol": "seller",
+    "nombre": "Rómulo Quispe Condori",
+    "email": "caficultor7@emulador.test",
+    "estadoKyc": "ACTIVO",
+    "fotoDniUrl": "https://res.cloudinary.com/dtc9meqbc/image/upload/v1/tunaywasi/placeholder-kyc.jpg",
+    "fotoSelfieUrl": "https://res.cloudinary.com/dtc9meqbc/image/upload/v1/tunaywasi/placeholder-kyc.jpg",
+    "empresa": {
+      "ruc": "10456789012",
+      "razonSocial": "Rómulo Quispe Condori",
+      "estadoAprobacion": "APPROVED",
+      "aprobadoPor": "admin@tunaywasi.pe",
+      "aprobadoAt": "2026-11-10T00:00:00.000Z"
+    },
+    "caficultor": {
+      "caficultorId": "caficultor-007",
+      "activo": true,
+      "region": "Amazonas",
+      "distrito": "Rodríguez de Mendoza",
+      "altitudMsnm": 1850,
+      "logistica": {
+        "ubigeo": "010000",
+        "departamento": "Amazonas",
+        "provincia": "Rodríguez de Mendoza",
+        "distrito": "Rodríguez de Mendoza",
+        "origenTexto": "Rodríguez de Mendoza, Amazonas",
+        "agencias": ["shalom", "olva"],
+        "agenciasMap": { "shalom": "Shalom", "olva": "Olva Courier" },
+        "agenciasActivas": { "shalom": true, "olva": true },
+        "gratisAgenciaActivo": true,
+        "gratisAgenciaKg": 5,
+        "gratisDomicilioActivo": true,
+        "gratisDomicilioKg": 10,
+        "tarifaFijaDomicilioSoles": 20
+      },
+      "cci": "00219300000000000007"
+    }
   }
 ]

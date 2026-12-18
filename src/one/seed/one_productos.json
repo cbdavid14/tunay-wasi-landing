@@ -33,7 +33,8 @@
     "precioBaseKgCents": 18900,
     "fotos": [
       "https://res.cloudinary.com/dtc9meqbc/image/upload/v1/tunaywasi/placeholder-cafe.jpg"
-    ]
+    ],
+    "tipo": "TYPE_C"
   },
   {
     "id": "producto-001",
@@ -69,7 +70,8 @@
     "precioBaseKgCents": 5655,
     "fotos": [
       "https://res.cloudinary.com/dtc9meqbc/image/upload/v1/tunaywasi/placeholder-cafe.jpg"
-    ]
+    ],
+    "tipo": "TYPE_B"
   },
   {
     "id": "producto-002",
@@ -105,7 +107,8 @@
     "precioBaseKgCents": 5720,
     "fotos": [
       "https://res.cloudinary.com/dtc9meqbc/image/upload/v1/tunaywasi/placeholder-cafe.jpg"
-    ]
+    ],
+    "tipo": "TYPE_C"
   },
   {
     "id": "producto-003",
@@ -141,7 +144,8 @@
     "precioBaseKgCents": 5265,
     "fotos": [
       "https://res.cloudinary.com/dtc9meqbc/image/upload/v1/tunaywasi/placeholder-cafe.jpg"
-    ]
+    ],
+    "tipo": "TYPE_B"
   },
   {
     "id": "producto-004",
@@ -177,7 +181,8 @@
     "precioBaseKgCents": 7070,
     "fotos": [
       "https://res.cloudinary.com/dtc9meqbc/image/upload/v1/tunaywasi/placeholder-cafe.jpg"
-    ]
+    ],
+    "tipo": "TYPE_B"
   },
   {
     "id": "producto-005",
@@ -213,7 +218,8 @@
     "precioBaseKgCents": 5135,
     "fotos": [
       "https://res.cloudinary.com/dtc9meqbc/image/upload/v1/tunaywasi/placeholder-cafe.jpg"
-    ]
+    ],
+    "tipo": "TYPE_B"
   },
   {
     "id": "producto-006",
@@ -249,7 +255,8 @@
     "precioBaseKgCents": 5200,
     "fotos": [
       "https://res.cloudinary.com/dtc9meqbc/image/upload/v1/tunaywasi/placeholder-cafe.jpg"
-    ]
+    ],
+    "tipo": "TYPE_C"
   },
   {
     "id": "producto-007",
@@ -285,7 +292,8 @@
     "precioBaseKgCents": 5395,
     "fotos": [
       "https://res.cloudinary.com/dtc9meqbc/image/upload/v1/tunaywasi/placeholder-cafe.jpg"
-    ]
+    ],
+    "tipo": "TYPE_B"
   },
   {
     "id": "producto-008",
@@ -321,7 +329,8 @@
     "precioBaseKgCents": 5395,
     "fotos": [
       "https://res.cloudinary.com/dtc9meqbc/image/upload/v1/tunaywasi/placeholder-cafe.jpg"
-    ]
+    ],
+    "tipo": "TYPE_B"
   },
   {
     "id": "producto-009",
@@ -357,7 +366,8 @@
     "precioBaseKgCents": 9730,
     "fotos": [
       "https://res.cloudinary.com/dtc9meqbc/image/upload/v1/tunaywasi/placeholder-cafe.jpg"
-    ]
+    ],
+    "tipo": "TYPE_B"
   },
   {
     "id": "producto-010",
@@ -393,7 +403,8 @@
     "precioBaseKgCents": 7290,
     "fotos": [
       "https://res.cloudinary.com/dtc9meqbc/image/upload/v1/tunaywasi/placeholder-cafe.jpg"
-    ]
+    ],
+    "tipo": "TYPE_B"
   },
   {
     "id": "producto-011",
@@ -429,7 +440,8 @@
     "precioBaseKgCents": 7357,
     "fotos": [
       "https://res.cloudinary.com/dtc9meqbc/image/upload/v1/tunaywasi/placeholder-cafe.jpg"
-    ]
+    ],
+    "tipo": "TYPE_C"
   },
   {
     "id": "producto-012",
@@ -465,6 +477,234 @@
     "precioBaseKgCents": 6615,
     "fotos": [
       "https://res.cloudinary.com/dtc9meqbc/image/upload/v1/tunaywasi/placeholder-cafe.jpg"
-    ]
+    ],
+    "tipo": "TYPE_B"
+  },
+  {
+    "id": "lote-verde-001",
+    "caficultorId": "caficultor-001",
+    "caficultorNombre": "María Huamán Díaz",
+    "nombre": "Grano Verde Bourbon Lavado · La Coipa",
+    "variedad": "Bourbon",
+    "proceso": "lavado",
+    "presentacion": "verde",
+    "altitudMsnm": 1850,
+    "cosecha": "Junio 2026",
+    "humedadPct": 11.2,
+    "densidadGrL": 812,
+    "criba": "17/18 mesh",
+    "notasSabor": [
+      "durazno",
+      "panela",
+      "cítrico limpio"
+    ],
+    "descripcion": "Lote de grano verde seleccionado a mano. Bourbon 100%, proceso lavado, secado en camas africanas 18 días. Ideal para tostadores de especialidad que buscan materia prima de altura.",
+    "puntajeReferencial": 86,
+    "kgDisponibles": 200,
+    "kgReservados": 0,
+    "minimoKg": 20,
+    "status": "publicado",
+    "foto": "https://res.cloudinary.com/dtc9meqbc/image/upload/v1/tunaywasi/placeholder-cafe.jpg",
+    "costos": {
+      "precioVerdeKgCents": 1400,
+      "costoTuesteKgCents": 0,
+      "costoBolsaUndCents": 0,
+      "margenPct": 0
+    },
+    "precioBaseKgCents": 1400,
+    "fotos": [
+      "https://res.cloudinary.com/dtc9meqbc/image/upload/v1/tunaywasi/placeholder-cafe.jpg"
+    ],
+    "createdAt": "2026-10-01T00:00:00.000Z",
+    "updatedAt": "2026-10-01T00:00:00.000Z",
+    "tipo": "TYPE_A"
+  },
+  {
+    "id": "lote-verde-006-01",
+    "caficultorId": "caficultor-006",
+    "caficultorNombre": "Elena Vásquez Pérez",
+    "nombre": "Grano Verde Typica Lavado · Quellouno",
+    "variedad": "Typica",
+    "proceso": "lavado",
+    "presentacion": "verde",
+    "altitudMsnm": 1600,
+    "cosecha": "Agosto 2026",
+    "humedadPct": 11.5,
+    "densidadGrL": 795,
+    "criba": "15/16 mesh",
+    "notasSabor": ["naranja", "miel", "madera dulce"],
+    "descripcion": "Typica 100% proceso lavado, secado en camas africanas 16 días a 1600 msnm. Los cafetales crecen bajo sombra de cedros nativos del Urubamba, lo que aporta una dulzura mineral característica. Lote ideal para blend de especialidad o tueste individual.",
+    "puntajeReferencial": 84,
+    "kgDisponibles": 180,
+    "kgReservados": 0,
+    "minimoKg": 20,
+    "status": "publicado",
+    "foto": "https://res.cloudinary.com/dtc9meqbc/image/upload/v1/tunaywasi/placeholder-cafe.jpg",
+    "costos": { "precioVerdeKgCents": 1300, "costoTuesteKgCents": 0, "costoBolsaUndCents": 0, "margenPct": 0 },
+    "precioBaseKgCents": 1300,
+    "fotos": ["https://res.cloudinary.com/dtc9meqbc/image/upload/v1/tunaywasi/placeholder-cafe.jpg"],
+    "createdAt": "2026-11-05T00:00:00.000Z",
+    "updatedAt": "2026-11-05T00:00:00.000Z",
+    "tipo": "TYPE_A"
+  },
+  {
+    "id": "lote-verde-006-02",
+    "caficultorId": "caficultor-006",
+    "caficultorNombre": "Elena Vásquez Pérez",
+    "nombre": "Grano Verde Pache Honey · Quellouno",
+    "variedad": "Pache",
+    "proceso": "honey",
+    "presentacion": "verde",
+    "altitudMsnm": 1580,
+    "cosecha": "Septiembre 2026",
+    "humedadPct": 10.9,
+    "densidadGrL": 782,
+    "criba": "15/16 mesh",
+    "notasSabor": ["durazno", "panela", "cacao"],
+    "descripcion": "Pache honey con mucílago dorado conservado y secado lento en patio de cemento. Variedad poco frecuente en el mercado con una dulzura profunda y cuerpo cremoso. Ideal para tostadores que buscan algo distinto del Cusco.",
+    "puntajeReferencial": 83,
+    "kgDisponibles": 95,
+    "kgReservados": 0,
+    "minimoKg": 20,
+    "status": "publicado",
+    "foto": "https://res.cloudinary.com/dtc9meqbc/image/upload/v1/tunaywasi/placeholder-cafe.jpg",
+    "costos": { "precioVerdeKgCents": 1450, "costoTuesteKgCents": 0, "costoBolsaUndCents": 0, "margenPct": 0 },
+    "precioBaseKgCents": 1450,
+    "fotos": ["https://res.cloudinary.com/dtc9meqbc/image/upload/v1/tunaywasi/placeholder-cafe.jpg"],
+    "createdAt": "2026-11-20T00:00:00.000Z",
+    "updatedAt": "2026-11-20T00:00:00.000Z",
+    "tipo": "TYPE_A"
+  },
+  {
+    "id": "producto-007-01",
+    "caficultorId": "caficultor-007",
+    "caficultorNombre": "Rómulo Quispe Condori",
+    "nombre": "Gesha Lavado — Rodríguez de Mendoza",
+    "variedad": "Gesha",
+    "proceso": "lavado",
+    "presentacion": "tostado_grano",
+    "nivelTueste": "claro",
+    "altitudMsnm": 1850,
+    "cosecha": "Julio 2026",
+    "notasSabor": ["bergamota", "flor blanca", "limón sutil"],
+    "descripcion": "Gesha lavado en el Amazonas peruano, a 1850 msnm. Tueste claro para preservar la delicadeza floral de esta variedad. Rómulo procesa y tuesta en su propio beneficio pequeño, logrando un perfil limpio y expresivo.",
+    "puntajeReferencial": 88,
+    "notaReferencial": "Puntaje referencial basado en catación post-tueste",
+    "costos": {
+      "precioVerdeKgCents": 4800,
+      "costoTuesteKgCents": 1500,
+      "costoBolsaUndCents": 450,
+      "margenPct": 40
+    },
+    "kgDisponibles": 25,
+    "kgReservados": 0,
+    "status": "activo",
+    "foto": "https://res.cloudinary.com/dtc9meqbc/image/upload/v1/tunaywasi/placeholder-cafe.jpg",
+    "createdAt": "2026-11-01T00:00:00.000Z",
+    "updatedAt": "2026-11-01T00:00:00.000Z",
+    "precioBaseKgCents": 9450,
+    "fotos": ["https://res.cloudinary.com/dtc9meqbc/image/upload/v1/tunaywasi/placeholder-cafe.jpg"],
+    "tipo": "TYPE_B"
+  },
+  {
+    "id": "producto-007-02",
+    "caficultorId": "caficultor-007",
+    "caficultorNombre": "Rómulo Quispe Condori",
+    "nombre": "Bourbon Natural — Rodríguez de Mendoza",
+    "variedad": "Bourbon",
+    "proceso": "natural",
+    "presentacion": "tostado_grano",
+    "nivelTueste": "medio",
+    "altitudMsnm": 1850,
+    "cosecha": "Agosto 2026",
+    "notasSabor": ["cereza negra", "chocolate amargo", "uva"],
+    "descripcion": "Bourbon natural de altura extrema con secado en camas africanas 22 días. Las noches frías de Rodríguez de Mendoza concentran los azúcares del fruto. Tueste medio que resalta la fruta oscura y el cuerpo redondo.",
+    "puntajeReferencial": 86,
+    "notaReferencial": "Puntaje referencial basado en catación post-tueste",
+    "costos": {
+      "precioVerdeKgCents": 3200,
+      "costoTuesteKgCents": 1500,
+      "costoBolsaUndCents": 400,
+      "margenPct": 35
+    },
+    "kgDisponibles": 60,
+    "kgReservados": 0,
+    "status": "activo",
+    "foto": "https://res.cloudinary.com/dtc9meqbc/image/upload/v1/tunaywasi/placeholder-cafe.jpg",
+    "createdAt": "2026-11-01T00:00:00.000Z",
+    "updatedAt": "2026-11-01T00:00:00.000Z",
+    "precioBaseKgCents": 7020,
+    "fotos": ["https://res.cloudinary.com/dtc9meqbc/image/upload/v1/tunaywasi/placeholder-cafe.jpg"],
+    "tipo": "TYPE_B"
+  },
+  {
+    "id": "producto-007-03",
+    "caficultorId": "caficultor-007",
+    "caficultorNombre": "Rómulo Quispe Condori",
+    "nombre": "Bourbon Natural — Rodríguez de Mendoza (Molido)",
+    "variedad": "Bourbon",
+    "proceso": "natural",
+    "presentacion": "tostado_molido",
+    "nivelTueste": "medio",
+    "altitudMsnm": 1850,
+    "cosecha": "Agosto 2026",
+    "notasSabor": ["cereza negra", "chocolate amargo", "uva"],
+    "descripcion": "El mismo Bourbon natural de altura, entregado molido a punto espresso. Rómulo muele en pedido para garantizar frescura en la entrega.",
+    "puntajeReferencial": 86,
+    "notaReferencial": "Puntaje referencial basado en catación post-tueste",
+    "costos": {
+      "precioVerdeKgCents": 3200,
+      "costoTuesteKgCents": 1500,
+      "costoBolsaUndCents": 450,
+      "margenPct": 35
+    },
+    "kgDisponibles": 40,
+    "kgReservados": 0,
+    "status": "activo",
+    "foto": "https://res.cloudinary.com/dtc9meqbc/image/upload/v1/tunaywasi/placeholder-cafe.jpg",
+    "createdAt": "2026-11-01T00:00:00.000Z",
+    "updatedAt": "2026-11-01T00:00:00.000Z",
+    "precioBaseKgCents": 7087,
+    "fotos": ["https://res.cloudinary.com/dtc9meqbc/image/upload/v1/tunaywasi/placeholder-cafe.jpg"],
+    "tipo": "TYPE_C"
+  },
+  {
+    "id": "lote-verde-002",
+    "caficultorId": "caficultor-001",
+    "caficultorNombre": "María Huamán Díaz",
+    "nombre": "Grano Verde Caturra Natural · La Coipa",
+    "variedad": "Caturra",
+    "proceso": "natural",
+    "presentacion": "verde",
+    "altitudMsnm": 1820,
+    "cosecha": "Julio 2026",
+    "humedadPct": 10.8,
+    "densidadGrL": 798,
+    "criba": "15/16 mesh",
+    "notasSabor": [
+      "maracuyá",
+      "chocolate con leche",
+      "frambuesa"
+    ],
+    "descripcion": "Caturra natural de secado lento en patio. Perfil frutal muy marcado. Lote pequeño, ideal para blend con cafés más limpios.",
+    "puntajeReferencial": 84,
+    "kgDisponibles": 120,
+    "kgReservados": 0,
+    "minimoKg": 20,
+    "status": "publicado",
+    "foto": "https://res.cloudinary.com/dtc9meqbc/image/upload/v1/tunaywasi/placeholder-cafe.jpg",
+    "costos": {
+      "precioVerdeKgCents": 1250,
+      "costoTuesteKgCents": 0,
+      "costoBolsaUndCents": 0,
+      "margenPct": 0
+    },
+    "precioBaseKgCents": 1250,
+    "fotos": [
+      "https://res.cloudinary.com/dtc9meqbc/image/upload/v1/tunaywasi/placeholder-cafe.jpg"
+    ],
+    "createdAt": "2026-10-15T00:00:00.000Z",
+    "updatedAt": "2026-10-15T00:00:00.000Z",
+    "tipo": "TYPE_A"
   }
 ]
