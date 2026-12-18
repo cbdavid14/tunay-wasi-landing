@@ -63,7 +63,8 @@ const resumen = await ejecutar({
 
 console.log(JSON.stringify(resumen, null, 2))
 if (env.GITHUB_STEP_SUMMARY) {
-  const filas = Object.entries(resumen).filter(([k]) => k !== 'motivos').map(([k, v]) => `| ${k} | ${v} |`)
+  const filas = Object.entries(resumen).filter(([k]) => k !== 'motivos').flatMap(([k, v]) =>
+    v && typeof v === 'object' ? Object.entries(v).map(([k2, v2]) => `| ${k}.${k2} | ${v2} |`) : [`| ${k} | ${v} |`])
   const motivos = Object.entries(resumen.motivos).map(([k, v]) => `| ${k} | ${v} |`)
   appendFileSync(env.GITHUB_STEP_SUMMARY, ['## Validación de caficultores', '', '| Dato | Valor |', '|---|---|', ...filas,
     '', '| Criterio no cumplido o pendiente | Cuentas |', '|---|---|', ...motivos, ''].join('\n'))

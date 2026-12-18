@@ -41,3 +41,18 @@ test('redondeo de céntimos y fecha de Lima', () => {
   assert.equal(p.mto_imp_venta, 3.93)
   assert.equal(fechaLima(new Date('2026-12-18T03:00:00Z')), '2026-12-17')
 })
+
+test('con habilitación de tostado aprobada factura a su RUC, aunque el alta fue solo con DNI', () => {
+  const hab = (estado) => ({ nombre: 'Rosa Huamán', caficultor: {
+    tipoRegistroCaficultor: 'SOLO_DNI', dni: '41234567', tostadoValidationStatus: estado,
+    habilitacionTostado: { ruc: '10412345671', razonSocial: 'HUAMAN TORRES ROSA' },
+  } })
+  const aprobada = cliente(hab('APPROVED'))
+  assert.equal(aprobada.esFactura, true)
+  assert.deepEqual(aprobada.client, { tipo_doc: '6', num_doc: '10412345671', rzn_social: 'HUAMAN TORRES ROSA' })
+  for (const estado of ['PENDING_REVIEW', 'REJECTED']) {
+    const r = cliente(hab(estado))
+    assert.equal(r.esFactura, false, estado)
+    assert.equal(r.client.num_doc, '41234567')
+  }
+})

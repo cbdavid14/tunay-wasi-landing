@@ -4,10 +4,7 @@ import PrecioPergaminoWidget from '../../components/PrecioPergaminoWidget'
 import { navigate } from '@/router'
 import { storage, db } from '@/shared/firebase'
 import { ref as storageRef, uploadBytes } from 'firebase/storage'
-import { doc, updateDoc, serverTimestamp, onSnapshot, deleteField } from 'firebase/firestore'
-import { errorFormatoRuc, esCciValido, normalizarCci } from '../../documentos'
-import type { TipoRegistroCaficultor } from '../../types'
-import { ONE_CONFIG } from '../../config'
+import { doc, updateDoc, serverTimestamp, onSnapshot } from 'firebase/firestore'
 import { NavIcon } from '@/shared/NavIcon'
 import { KYC_CONSENTIMIENTO_TEXTO, registroConsentimientoKyc } from '../../kycConsentimiento'
 import { HabilitarTostadoDrawer, ctaHabilitarTostado } from './_shared/HabilitarTostadoDrawer'
@@ -97,28 +94,9 @@ const FotoSlot: React.FC<{
 
 // ─── Contenido drawer: Validar identidad ─────────────────────────────────────
 // TRIB-04: las mismas modalidades y validaciones que la app Android (KycConsentimiento.kt)
-const MODALIDADES: { id: TipoRegistroCaficultor; etiqueta: string; ayuda: string }[] = [
-  { id: 'SOLO_DNI',    etiqueta: 'Solo DNI',        ayuda: 'Vendes como persona natural sin RUC.' },
-  { id: 'RUC_PROPIO',  etiqueta: 'Con RUC propio',  ayuda: 'Tienes RUC 10 (persona) o 20 (empresa).' },
-  { id: 'COOPERATIVA', etiqueta: 'Por cooperativa', ayuda: 'Vendes a través de una cooperativa con RUC 20.' },
-]
-
-function problemaRucKyc(ruc: string, modalidad: TipoRegistroCaficultor, dni: string): string | null {
-  if (modalidad === 'SOLO_DNI') return null
-  if (modalidad === 'COOPERATIVA') {
-    return /^20\d{9}$/.test(ruc) ? errorFormatoRuc(ruc, ['20']) : 'El RUC de la cooperativa debe tener 11 dígitos y empezar con 20'
-  }
-  if (!/^(10|20)\d{9}$/.test(ruc)) return 'El RUC debe tener 11 dígitos y empezar con 10 o 20'
-  if (ruc.startsWith('10') && ruc.substring(2, 10) !== dni) return 'Tu RUC 10 debe contener tu DNI'
-  return errorFormatoRuc(ruc, ['10', '20'])
-}
-
 const DrawerIdentidad: React.FC<{ onDone: () => void; caficultorId: string }> = ({ onDone, caficultorId }) => {
   const { setEstadoKyc, perfilFiscal } = useCaficultorContext()
   const [dni, setDni] = useState(perfilFiscal?.dni ?? '')
-  const [modalidad, setModalidad] = useState<TipoRegistroCaficultor>(perfilFiscal?.tipoRegistroCaficultor ?? 'SOLO_DNI')
-  const [ruc, setRuc] = useState((perfilFiscal?.tipoRegistroCaficultor === 'COOPERATIVA' ? perfilFiscal?.rucCooperativa : perfilFiscal?.ruc) ?? '')
-  const [cci, setCci] = useState('')
   const [anverso, setAnverso] = useState<{ file: File; preview: string } | null>(null)
   const [reverso, setReverso] = useState<{ file: File; preview: string } | null>(null)
   const [selfie, setSelfie]   = useState<{ file: File; preview: string } | null>(null)
@@ -130,10 +108,8 @@ const DrawerIdentidad: React.FC<{ onDone: () => void; caficultorId: string }> = 
   function makeSlot(f: File) { return { file: f, preview: URL.createObjectURL(f) } }
   function clearSlot(s: { file: File; preview: string } | null) { if (s) URL.revokeObjectURL(s.preview) }
 
-  const errorRucKyc = dni.length === 8 ? problemaRucKyc(ruc, modalidad, dni) : null
+  // Alta = solo DNI y fotos (TRIB-01). El RUC va en la habilitación opcional de tostado y el CCI en Cobros (ESC-06).
   const problema = dni.length !== 8 ? '⚠ Ingresa tu DNI (8 dígitos)'
-    : errorRucKyc ? `⚠ ${errorRucKyc}`
-    : !esCciValido(cci) ? '⚠ Ingresa tu CCI de 20 dígitos (cuenta a tu nombre)'
     : !anverso ? '⚠ Falta foto anverso DNI' : !reverso ? '⚠ Falta foto reverso DNI' : !selfie ? '⚠ Falta selfie con DNI'
     : !acepta ? '⚠ Marca la autorización para usar tus fotos' : null
   const listo = problema === null
@@ -162,10 +138,9 @@ const DrawerIdentidad: React.FC<{ onDone: () => void; caficultorId: string }> = 
       await updateDoc(doc(db, 'one_usuarios', caficultorId), {
         estadoKyc: 'PENDING_REVIEW',
         'caficultor.dni': dni,
-        'caficultor.tipoRegistroCaficultor': modalidad,
-        'caficultor.ruc': modalidad === 'RUC_PROPIO' ? ruc : deleteField(),
-        'caficultor.rucCooperativa': modalidad === 'COOPERATIVA' ? ruc : deleteField(),
-        'caficultor.cci': normalizarCci(cci),
+        // Por defecto vende café verde con su DNI; una cuenta que ya tenía modalidad (cooperativa o RUC
+        // propio de antes del 2026-12-17) la conserva.
+        ...(perfilFiscal?.tipoRegistroCaficultor ? {} : { 'caficultor.tipoRegistroCaficultor': 'SOLO_DNI' }),
         fotoDniUrl: rutas['anverso'],
         fotoSelfieUrl: rutas['selfie'],
         kycDocs: { anverso: rutas['anverso'], reverso: rutas['reverso'], selfie: rutas['selfie'], submittedAt: serverTimestamp() },
@@ -193,31 +168,6 @@ const DrawerIdentidad: React.FC<{ onDone: () => void; caficultorId: string }> = 
         <input
           style={dFi} type="text" placeholder="12345678" maxLength={8}
           value={dni} onChange={e => setDni(e.target.value.replace(/\D/g, ''))}
-        />
-      </div>
-      <div style={dRow}>
-        <label style={dFl}>¿Cómo vendes tu café?</label>
-        {MODALIDADES.filter(m => m.id !== 'COOPERATIVA' || ONE_CONFIG.COOPERATIVA_HABILITADA || perfilFiscal?.tipoRegistroCaficultor === 'COOPERATIVA').map(m => (
-          <label key={m.id} style={{ display: 'flex', gap: 8, alignItems: 'flex-start', fontSize: 11, color: 'var(--tw-text)', lineHeight: 1.4, marginBottom: 6, cursor: 'pointer' }}>
-            <input type="radio" name="modalidad-kyc" checked={modalidad === m.id} onChange={() => setModalidad(m.id)} style={{ marginTop: 2 }} />
-            <span><strong>{m.etiqueta}</strong> · <span style={{ color: 'var(--tw-text-muted)' }}>{m.ayuda}</span></span>
-          </label>
-        ))}
-      </div>
-      {modalidad !== 'SOLO_DNI' && (
-        <div style={dRow}>
-          <label style={dFl}>{modalidad === 'COOPERATIVA' ? 'RUC de la cooperativa' : 'Tu RUC'}</label>
-          <input
-            style={dFi} type="text" inputMode="numeric" placeholder={modalidad === 'COOPERATIVA' ? '20xxxxxxxxx' : '10xxxxxxxxx o 20xxxxxxxxx'} maxLength={11}
-            value={ruc} onChange={e => setRuc(e.target.value.replace(/\D/g, ''))}
-          />
-        </div>
-      )}
-      <div style={dRow}>
-        <label style={dFl}>CCI para cobrar tus ventas (20 dígitos, a tu nombre)</label>
-        <input
-          style={dFi} type="text" inputMode="numeric" placeholder="002-193-000000000000-00" maxLength={26}
-          value={cci} onChange={e => setCci(e.target.value.replace(/[^\d\s-]/g, ''))}
         />
       </div>
       <FotoSlot

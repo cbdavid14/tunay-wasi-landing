@@ -58,16 +58,15 @@ test('simulación, aprobación, rechazo, pendientes e historial', { skip: !emula
   await db.collection('one_kyc_revisiones').add({ uid: 'malo', origen: 'ADMIN', resultado: 'RECHAZADO', fecha: FieldValue.serverTimestamp() })
   assert.equal((await correr()).evaluados, 0)
 
-  // Sin padrón de SUNAT: queda pendiente (no rechazado) y la ejecución se marca con error
-  await db.doc('one_usuarios/conruc').set(seller('55555555', '987000005'))
-  await db.doc('one_usuarios/conruc').update({ 'caficultor.tipoRegistroCaficultor': 'RUC_PROPIO', 'caficultor.ruc': '20131312955' })
+  // Alta solo con DNI: un RUC guardado en la cuenta no cambia nada ni se consulta el padrón
+  await db.doc('one_usuarios/conruc').set(seller('55555555', '987000005', { caficultor: {
+    region: 'Cajamarca', distrito: 'Jaén', activo: false, dni: '55555555', ruc: '20131312955',
+  } }))
   await reservar('55555555', 'conruc')
-  await db.doc('one_documentos/RUC_20131312955').set({ uid: 'conruc' })
-  const caida = await correr({ consultarPadron: async () => { throw new Error('caído') } })
-  assert.deepEqual([caida.pendientes, caida.rechazados, caida.errores], [1, 0, 1])
-  assert.equal((await leer('one_usuarios/conruc')).estadoKyc, 'PENDING_REVIEW')
+  const alta = await correr({ consultarPadron: async () => assert.fail('el alta no consulta SUNAT') })
+  assert.deepEqual([alta.aprobados, alta.rechazados, alta.errores], [1, 0, 0])
+  assert.equal((await leer('one_usuarios/conruc')).estadoKyc, 'ACTIVO')
   await db.doc('one_usuarios/conruc').delete()
-
   // Cuenta de Cloudinary mal configurada: pendiente (no rechazado), con error, y se reintenta al corregirla
   await db.doc('one_usuarios/foto').set(seller('66666666', '987000006'))
   await reservar('66666666', 'foto')
@@ -99,4 +98,73 @@ test('simulación, aprobación, rechazo, pendientes e historial', { skip: !emula
   assert.deepEqual([carrera.aprobados, carrera.errores], [0, 1])
   assert.equal((await historial('cambia')).length, 0)
   assert.equal((await correr()).aprobados, 1)
+})
+
+test('habilitación de tostado: el job revisa el RUC, rechaza o lo deja al admin', { skip: !emulador && 'sin emulador' }, async () => {
+  const db = getFirestore(initializeApp({ projectId: 'demo-kyc-hab' }, 'hab'))
+  const leer = async uid => (await db.doc(`one_usuarios/${uid}`).get()).data().caficultor
+  const caf = (dni, ruc, extra = {}) => ({
+    rol: 'seller', nombre: 'Rosa Huamán Torres', estadoKyc: 'ACTIVO',
+    caficultor: {
+      region: 'Junín', distrito: 'Satipo', activo: true, dni, tipoRegistroCaficultor: 'SOLO_DNI',
+      tostadoValidationStatus: 'PENDING_REVIEW',
+      habilitacionTostado: { ruc, razonSocial: 'Rosa Huamán Torres', registroSanitarioDigesa: 'R-123' },
+      ...extra,
+    },
+  })
+  const ruc10 = dni => { const base = `10${dni}`; const f = [5, 4, 3, 2, 7, 6, 5, 4, 3, 2]
+    const r = 11 - ([...base].reduce((s, d, i) => s + Number(d) * f[i], 0) % 11); return base + (r === 10 ? 0 : r === 11 ? 1 : r) }
+  await db.doc('one_usuarios/ok').set(caf('41234567', ruc10('41234567')))
+  await db.doc('one_usuarios/ajeno').set(caf('42345678', ruc10('41111111')))           // RUC 10 de otro DNI
+  await db.doc('one_usuarios/malformado').set(caf('43456789', '1234'))
+  await db.doc('one_usuarios/sinalta').set(caf('44567890', ruc10('44567890'), {}))
+  await db.doc('one_usuarios/sinalta').update({ estadoKyc: 'PENDING_REVIEW' })
+  await db.doc('one_usuarios/inactivo').set(caf('45678901', ruc10('45678901')))
+  await db.doc('one_usuarios/aprobada').set(caf('46789012', ruc10('46789012'), { tostadoValidationStatus: 'APPROVED' }))
+
+  const padron = new Map([
+    [ruc10('41234567'), { estado: 'ACTIVO', condicion: 'HABIDO', nombre: 'HUAMAN TORRES ROSA' }],
+    [ruc10('44567890'), { estado: 'ACTIVO', condicion: 'HABIDO', nombre: 'HUAMAN TORRES ROSA' }],
+    [ruc10('47890123'), { estado: 'ACTIVO', condicion: 'HABIDO', nombre: 'HUAMAN TORRES ROSA' }],
+    [ruc10('45678901'), { estado: 'BAJA DE OFICIO', condicion: 'HABIDO', nombre: 'HUAMAN TORRES ROSA' }],
+  ])
+  const consultas = []
+  const correr = extra => ejecutar({
+    db, analizarFotos: null, aplicar: true,
+    consultarPadron: async rucs => { consultas.push(...rucs); return padron }, ...extra,
+  })
+
+  const r = await correr()
+  assert.equal(r.habilitaciones.porRevisar, 5)
+  assert.equal(r.errores, 0)
+  assert.ok(!consultas.includes('1234'), 'un RUC mal escrito no se consulta')
+  assert.equal(r.habilitaciones.rucOk, 1)
+  assert.equal(r.habilitaciones.enEspera, 1)   // identidad sin aprobar
+  assert.equal(r.habilitaciones.rechazadas, 3)
+
+  const ok = await leer('ok')
+  assert.equal(ok.tostadoValidationStatus, 'PENDING_REVIEW', 'el job nunca aprueba: DIGESA lo revisa el admin')
+  assert.equal(ok.habilitacionTostado.revisionRuc.resultado, 'RUC_OK')
+  for (const uid of ['ajeno', 'malformado', 'inactivo']) {
+    const c = await leer(uid)
+    assert.equal(c.tostadoValidationStatus, 'REJECTED', uid)
+    assert.equal(c.habilitacionTostado.revisadoPor, 'job-kyc')
+    assert.ok(c.habilitacionTostado.motivoRechazo.length > 10)
+  }
+  assert.ok((await leer('ajeno')).habilitacionTostado.revisionRuc.motivos.includes('RUC_NO_CORRESPONDE_AL_DNI'))
+  const espera = await leer('sinalta')
+  assert.equal(espera.tostadoValidationStatus, 'PENDING_REVIEW')
+  assert.equal(espera.habilitacionTostado.revisionRuc, undefined)
+  assert.equal((await leer('aprobada')).habilitacionTostado.revisionRuc, undefined)
+  // El alta (flujo 1) no se toca
+  assert.equal((await db.doc('one_usuarios/ok').get()).data().estadoKyc, 'ACTIVO')
+
+  // Sin cambios no se revisa otra vez; SUNAT caído deja en espera sin rechazar
+  const segunda = await correr()
+  assert.equal(segunda.habilitaciones.porRevisar, 1)   // solo la que quedó en espera
+  await db.doc('one_usuarios/nuevo').set(caf('47890123', ruc10('47890123')))
+  const caida = await correr({ consultarPadron: async () => { throw new Error('caído') } })
+  assert.equal(caida.habilitaciones.rechazadas, 0)
+  assert.equal((await leer('nuevo')).tostadoValidationStatus, 'PENDING_REVIEW')
+  assert.equal((await leer('nuevo')).habilitacionTostado.revisionRuc, undefined)
 })

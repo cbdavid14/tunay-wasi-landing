@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import {
   esRucValido, normalizarCelular, nombreCoincide, dniEnTexto,
   motivosDeDatos, motivosDePadron, motivosDeFotos, decidir, armarPasos, permiteOmitirRostro, estadoDeCobro,
+  motivosDeHabilitacion, decidirHabilitacion, rucAConsultar,
 } from '../reglas.mjs'
 import { urlPermitida, evaluarCaras } from '../fotos.mjs'
 
@@ -55,15 +56,37 @@ test('el CCI no decide el alta; se informa para el cobro', () => {
   assert.deepEqual(cobro({ cci: '0'.repeat(20) }, true).motivos, ['CCI_REPETIDO'])
 })
 
-test('RUC propio contra el padrón', () => {
-  const p = perfil({ tipoRegistroCaficultor: 'RUC_PROPIO', ruc: RUC10 })
-  assert.deepEqual(motivosDeDatos('u1', p, ctx), [])
+test('alta solo con DNI: sin modalidad o con RUC guardado no se pide ni se mira el RUC', () => {
+  assert.deepEqual(motivosDeDatos('u1', perfil({ tipoRegistroCaficultor: undefined }), ctx), [])
+  assert.deepEqual(motivosDeDatos('u1', perfil({ tipoRegistroCaficultor: 'RUC_PROPIO', ruc: '123' }), ctx), [])
+  assert.equal(rucAConsultar(perfil({ tipoRegistroCaficultor: 'RUC_PROPIO', ruc: RUC10 })), null)
+})
+
+test('habilitación de tostado: el job revisa el RUC y nunca aprueba', () => {
+  const hab = (ruc = RUC10, extra = {}) => perfil({ tostadoValidationStatus: 'PENDING_REVIEW', habilitacionTostado: { ruc, razonSocial: 'Ana Quispe Rojas' } }, { estadoKyc: 'ACTIVO', ...extra })
+  const p = hab()
+  assert.equal(rucAConsultar(p), RUC10)
+  assert.deepEqual(motivosDeHabilitacion('u1', p, {}), [])
+  assert.deepEqual(decidirHabilitacion([]), { resultado: 'RUC_OK' })
+
   const fila = (estado, condicion, nombre = 'QUISPE ROJAS ANA') => new Map([[RUC10, { nombre, estado, condicion }]])
   assert.deepEqual(motivosDePadron(p, fila('ACTIVO', 'HABIDO')), [])
   assert.deepEqual(motivosDePadron(p, fila('BAJA DE OFICIO', 'NO HABIDO', 'OTRA PERSONA')),
     ['RUC_NO_ACTIVO', 'RUC_NO_HABIDO', 'NOMBRE_NO_COINCIDE_CON_SUNAT'])
   assert.deepEqual(motivosDePadron(p, new Map()), ['RUC_NO_FIGURA_EN_SUNAT'])
   assert.deepEqual(motivosDePadron(p, null), ['SIN_PADRON_SUNAT'])
+
+  assert.deepEqual(motivosDeHabilitacion('u1', hab('20131312954'), {}), ['RUC_INVALIDO'])
+  const otroDni = [...'0123456789'].map(d => `1087654321${d}`).find(esRucValido)
+  assert.deepEqual(motivosDeHabilitacion('u1', hab(otroDni), {}), ['RUC_NO_CORRESPONDE_AL_DNI'])
+  assert.deepEqual(motivosDeHabilitacion('u1', p, { duenoRuc: 'otro' }), ['RUC_EN_OTRA_CUENTA'])
+  assert.deepEqual(motivosDeHabilitacion('u1', hab(RUC10, { estadoKyc: 'PENDING_REVIEW' }), {}), ['IDENTIDAD_SIN_APROBAR'])
+
+  assert.equal(decidirHabilitacion(['SIN_PADRON_SUNAT']).resultado, 'ESPERA')
+  assert.equal(decidirHabilitacion(['IDENTIDAD_SIN_APROBAR']).resultado, 'ESPERA')
+  const r = decidirHabilitacion(['RUC_NO_HABIDO', 'SIN_PADRON_SUNAT'])
+  assert.equal(r.resultado, 'RECHAZADA')
+  assert.match(r.motivoRechazo, /no está habido/)
 })
 
 test('fotos: cada fallo impide aprobar', () => {

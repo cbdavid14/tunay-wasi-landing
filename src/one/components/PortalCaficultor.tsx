@@ -307,7 +307,7 @@ const PortalCaficultor: React.FC<Props> = ({ usuarioId: _usuarioId, caficultorId
   const tab: Tab = tabProp ?? 'productos'
   const [caficultor, setCaficultor] = useState<CaficultorONE | null>(null)
   // TRIB-04 / REG: identidad y modalidad tributaria (de one_usuarios.caficultor)
-  const [perfilFiscal, setPerfilFiscal] = useState<Pick<NonNullable<UsuarioONE['caficultor']>, 'dni' | 'tipoRegistroCaficultor' | 'ruc' | 'rucCooperativa'> | null>(null)
+  const [perfilFiscal, setPerfilFiscal] = useState<Pick<NonNullable<UsuarioONE['caficultor']>, 'dni' | 'tipoRegistroCaficultor' | 'ruc' | 'rucCooperativa' | 'tostadoValidationStatus' | 'habilitacionTostado'> | null>(null)
   const [estadoKyc, setEstadoKyc] = useState<'PENDING_REVIEW' | 'ACTIVO' | 'RECHAZADO' | null>(null)
   const [pedidos, setPedidos] = useState<PedidoONE[]>([])
   const [productos, setProductos] = useState<ProductoONE[]>([])
@@ -452,6 +452,8 @@ const PortalCaficultor: React.FC<Props> = ({ usuarioId: _usuarioId, caficultorId
             tipoRegistroCaficultor: usuario.caficultor?.tipoRegistroCaficultor,
             ruc: usuario.caficultor?.ruc,
             rucCooperativa: usuario.caficultor?.rucCooperativa,
+            tostadoValidationStatus: usuario.caficultor?.tostadoValidationStatus,
+            habilitacionTostado: usuario.caficultor?.habilitacionTostado,
           })
         }
       } catch (e) {
@@ -2486,22 +2488,26 @@ const PortalCaficultor: React.FC<Props> = ({ usuarioId: _usuarioId, caficultorId
                     <input style={{ ...inputStyle, opacity: 0.7, cursor: 'not-allowed' }} value={perfilFiscal?.dni ?? (caficultor as any).dni ?? '—'} readOnly aria-readonly="true" />
                   </div>
                 </div>
-                {/* TRIB-04: modalidad tributaria (solo lectura — cambiarla requiere al reviewer) */}
+                {/* TRIB-01/TRIB-04: el alta es con DNI (café verde). El RUC propio viene de la habilitación de tostado. */}
                 <div className="grid-2col" style={{ marginBottom: 10 }}>
                   <div>
                     <div style={fieldLabel}>Modalidad tributaria</div>
                     <input style={{ ...inputStyle, opacity: 0.7, cursor: 'not-allowed' }} readOnly aria-readonly="true"
-                      value={perfilFiscal?.tipoRegistroCaficultor ? { SOLO_DNI: 'Solo DNI — solo café verde', RUC_PROPIO: 'RUC propio', COOPERATIVA: 'Socio de cooperativa' }[perfilFiscal.tipoRegistroCaficultor] : 'No registrada'} />
+                      value={perfilFiscal?.tipoRegistroCaficultor === 'COOPERATIVA' ? 'Socio de cooperativa'
+                        : perfilFiscal?.tostadoValidationStatus === 'APPROVED' ? 'DNI + RUC propio (tostado y molido)'
+                        : perfilFiscal?.tipoRegistroCaficultor === 'RUC_PROPIO' ? 'RUC propio' : 'DNI — café verde'} />
                   </div>
-                  {perfilFiscal?.tipoRegistroCaficultor && perfilFiscal.tipoRegistroCaficultor !== 'SOLO_DNI' && (
+                  {(perfilFiscal?.tipoRegistroCaficultor === 'COOPERATIVA' || perfilFiscal?.tostadoValidationStatus === 'APPROVED' || perfilFiscal?.tipoRegistroCaficultor === 'RUC_PROPIO') && (
                     <div>
-                      <div style={fieldLabel}>{perfilFiscal.tipoRegistroCaficultor === 'COOPERATIVA' ? 'RUC de la cooperativa' : 'RUC'}</div>
+                      <div style={fieldLabel}>{perfilFiscal?.tipoRegistroCaficultor === 'COOPERATIVA' ? 'RUC de la cooperativa' : 'RUC'}</div>
                       <input style={{ ...inputStyle, opacity: 0.7, cursor: 'not-allowed' }} readOnly aria-readonly="true"
-                        value={(perfilFiscal.tipoRegistroCaficultor === 'COOPERATIVA' ? perfilFiscal.rucCooperativa : perfilFiscal.ruc) ?? '—'} />
+                        value={(perfilFiscal?.tipoRegistroCaficultor === 'COOPERATIVA' ? perfilFiscal.rucCooperativa
+                          : perfilFiscal?.tostadoValidationStatus === 'APPROVED' ? perfilFiscal.habilitacionTostado?.ruc
+                          : perfilFiscal?.ruc) ?? '—'} />
                     </div>
                   )}
                 </div>
-                <div style={{ fontSize: 9, color: 'var(--tw-text-muted)', margin: '-4px 0 10px' }}>DNI, modalidad y RUC están vinculados a tu cuenta. Para cambiarlos escribe a tunaywasi@gmail.com.</div>
+                <div style={{ fontSize: 9, color: 'var(--tw-text-muted)', margin: '-4px 0 10px' }}>Tu DNI está vinculado a tu cuenta. Para vender tostado o molido registra tu RUC en Inicio. Para cambiarlos escribe a tunaywasi@gmail.com.</div>
                 <div style={{ marginBottom: 10 }}>
                   <div style={fieldLabel}>Teléfono / WhatsApp</div>
                   <input style={inputStyle} defaultValue={(caficultor as any).telefono ?? ''} placeholder="+51 9xx xxx xxx" />

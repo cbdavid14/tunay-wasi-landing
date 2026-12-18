@@ -31,13 +31,15 @@ export const NOMBRE_PASO: Record<string, string> = {
 
 export const TEXTO_MOTIVO: Record<string, string> = {
   DATOS_INCOMPLETOS: 'Falta nombre, región o distrito',
-  MODALIDAD_AUSENTE: 'No eligió modalidad tributaria',
+  MODALIDAD_AUSENTE: 'Modalidad tributaria no reconocida',
   DNI_INVALIDO: 'El DNI no tiene 8 dígitos',
   DNI_SIN_RESERVA: 'El DNI no está reservado a nombre de esta cuenta',
   DNI_REPETIDO: 'El DNI figura en otra cuenta',
   RUC_INVALIDO: 'El RUC no es válido',
   RUC_NO_CORRESPONDE_AL_DNI: 'El RUC 10 no corresponde al DNI',
   RUC_SIN_RESERVA: 'El RUC no está reservado a nombre de esta cuenta',
+  RUC_EN_OTRA_CUENTA: 'El RUC figura en otra cuenta',
+  IDENTIDAD_SIN_APROBAR: 'La identidad (alta) aún no está aprobada',
   SIN_PADRON_SUNAT: 'No se pudo consultar el padrón de SUNAT (se reintenta)',
   RUC_NO_FIGURA_EN_SUNAT: 'El RUC no figura en SUNAT',
   RUC_NO_ACTIVO: 'El RUC no está ACTIVO',

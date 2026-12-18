@@ -120,6 +120,9 @@ const HabilitacionTostado: React.FC<{
         RUC: {h.ruc} · {h.razonSocial} · DIGESA: {h.registroSanitarioDigesa}
         {h.sunatEstado ? ` · SUNAT: ${h.sunatEstado}${h.sunatCondicion ? ` / ${h.sunatCondicion}` : ''}` : ' · SUNAT sin consultar (verificar en el padrón)'}
       </p>
+      {h.revisionRuc?.resultado === 'RUC_OK' && <p style={{ ...tenue, color: COLOR.APROBADO }}>✓ El job revisó el RUC: formato, DNI y padrón de SUNAT. Falta revisar el Registro Sanitario DIGESA.</p>}
+      {!h.revisionRuc && <p style={tenue}>El job aún no revisa este RUC (corre cada noche).</p>}
+      {caficultor.estadoKyc !== 'ACTIVO' && <p style={{ ...tenue, color: '#f59e0b' }}>La identidad (alta) aún no está aprobada.</p>}
       {rucDni && <p style={{ ...tenue, color: '#ef4444' }}>El RUC 10 no coincide con el DNI registrado ({caficultor.caficultor?.dni}).</p>}
       <button onClick={verCertificado} style={{ marginTop: 8, background: 'none', border: '1px solid var(--tw-border)', borderRadius: 8, padding: '5px 10px', fontSize: 11, color: 'var(--tw-text)', cursor: 'pointer' }}>
         Ver certificado DIGESA

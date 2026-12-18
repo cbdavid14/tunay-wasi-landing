@@ -3,7 +3,8 @@
 import { createHash } from 'node:crypto'
 import { FieldValue } from 'firebase-admin/firestore'
 import {
-  VERSION, normalizarCci, rucAConsultar, motivosDeDatos, motivosDePadron, motivosDeFotos,
+  VERSION, VERSION_HABILITACION, normalizarCci, rucAConsultar, motivosDeDatos, motivosDePadron, motivosDeFotos,
+  motivosDeHabilitacion, decidirHabilitacion, datosHabilitacion,
   esTransitorio, provocaRechazo, decidir, armarPasos, datosValidados, permiteOmitirRostro, PASOS_INFORMATIVOS,
 } from './reglas.mjs'
 
@@ -12,6 +13,7 @@ const REVISIONES = 'one_kyc_revisiones'
 const ESTADO = { APROBADO: 'ACTIVO', RECHAZADO: 'RECHAZADO', PENDIENTE: 'PENDING_REVIEW' }
 
 const huella = perfil => createHash('sha256').update(datosValidados(perfil)).digest('hex')
+const huellaHabilitacion = perfil => createHash('sha256').update(datosHabilitacion(perfil)).digest('hex')
 
 function contar(lista) {
   const m = new Map()
@@ -50,6 +52,8 @@ export async function ejecutar({ db, analizarFotos, consultarPadron, aplicar = f
     caficultores: sellers.length,
     porRevisar: 0, evaluados: 0, sinCambios: 0, aplazados: 0,
     aprobados: 0, rechazados: 0, pendientes: 0, errores: 0,
+    // Flujo 2: habilitaciones de tostado (el job revisa el RUC; el admin aprueba DIGESA)
+    habilitaciones: { porRevisar: 0, rucOk: 0, rechazadas: 0, enEspera: 0 },
     // Cuentas que este job no puede evaluar o que conviene mirar
     sinEstadoDeRevision: datos.filter(p => !p.estadoKyc).length,
     activosSinRegistro: sellers.filter(d => d.data().estadoKyc === 'ACTIVO' && revisiones.get(d.id)?.resultado !== 'APROBADO').length,
@@ -69,7 +73,18 @@ export async function ejecutar({ db, analizarFotos, consultarPadron, aplicar = f
     else resumen.aplazados++
   }
 
-  const rucs = [...new Set(candidatos.map(d => rucAConsultar(d.data())).filter(Boolean))]
+  // Habilitaciones de tostado en revisión que el job aún no revisó con estos mismos datos
+  const habilitaciones = sellers.filter(d => {
+    const c = d.data().caficultor ?? {}
+    if (c.tostadoValidationStatus !== 'PENDING_REVIEW') return false
+    const previa = c.habilitacionTostado?.revisionRuc
+    return !(previa && previa.huella === huellaHabilitacion(d.data()) && previa.version === VERSION_HABILITACION)
+  })
+  resumen.habilitaciones.porRevisar = habilitaciones.length
+  const vecesRucHab = contar(sellers.filter(d => d.data().caficultor?.tostadoValidationStatus !== 'REJECTED')
+    .map(d => d.data().caficultor?.habilitacionTostado?.ruc))
+
+  const rucs = [...new Set(habilitaciones.map(d => rucAConsultar(d.data())).filter(Boolean))]
   let padron = null
   if (rucs.length) {
     try { padron = await consultarPadron(rucs) } catch (e) {
@@ -86,11 +101,11 @@ export async function ejecutar({ db, analizarFotos, consultarPadron, aplicar = f
       const dueno = async clave => (await db.collection('one_documentos').doc(clave).get()).data()?.uid
       const contexto = {
         duenoDni: /^\d{8}$/.test(c.dni ?? '') ? await dueno(`DNI_SELLER_${c.dni}`) : undefined,
-        duenoRuc: /^\d{11}$/.test(c.ruc ?? '') ? await dueno(`RUC_${c.ruc}`) : undefined,
         dniRepetido: vecesDni(c.dni) > 1,
         fotoRepetida: vecesFoto(perfil.fotoDniUrl) > 1 || vecesFoto(perfil.fotoSelfieUrl) > 1,
       }
-      const motivos = [...motivosDeDatos(uid, perfil, contexto), ...motivosDePadron(perfil, padron)]
+      // Flujo 1 (alta): solo DNI, datos y fotos. El RUC no se mira aquí.
+      const motivos = motivosDeDatos(uid, perfil, contexto)
       let similitud = null
       let identidadEvaluada = false
       // Las fotos (de pago) no se analizan si la cuenta ya incumple otro criterio
@@ -145,6 +160,45 @@ export async function ejecutar({ db, analizarFotos, consultarPadron, aplicar = f
     } catch (e) {
       resumen.errores++
       console.error(`Error al revisar un perfil: ${e.name} ${e.code ?? ''}`)
+    }
+  }
+
+  // ── Flujo 2: habilitación de tostado o molido. Nunca aprueba: rechaza por el RUC o la deja al admin.
+  for (const previo of habilitaciones) {
+    const uid = previo.id
+    try {
+      // Se relee: el flujo 1 pudo cambiar el perfil en esta misma ejecución
+      const d = await previo.ref.get()
+      const perfil = d.data()
+      if (perfil?.caficultor?.tostadoValidationStatus !== 'PENDING_REVIEW') continue
+      const ruc = perfil.caficultor?.habilitacionTostado?.ruc
+      const duenoRuc = /^\d{11}$/.test(ruc ?? '')
+        ? (await db.collection('one_documentos').doc(`RUC_${ruc}`).get()).data()?.uid : undefined
+      const motivos = motivosDeHabilitacion(uid, perfil, { duenoRuc, rucRepetido: vecesRucHab(ruc) > 1 })
+      if (!motivos.includes('RUC_INVALIDO')) motivos.push(...motivosDePadron(perfil, padron))
+      const { resultado, motivoRechazo } = decidirHabilitacion(motivos)
+      for (const m of motivos) resumen.motivos[m] = (resumen.motivos[m] ?? 0) + 1
+      resumen.habilitaciones[{ RUC_OK: 'rucOk', RECHAZADA: 'rechazadas', ESPERA: 'enEspera' }[resultado]]++
+      // En espera no se guarda nada: se reintenta la noche siguiente
+      if (!aplicar || resultado === 'ESPERA') continue
+
+      const revisionRuc = {
+        resultado, motivos, version: VERSION_HABILITACION, huella: huellaHabilitacion(perfil),
+        fecha: FieldValue.serverTimestamp(),
+      }
+      const cambios = resultado === 'RECHAZADA'
+        ? {
+            'caficultor.tostadoValidationStatus': 'REJECTED',
+            'caficultor.habilitacionTostado.motivoRechazo': motivoRechazo,
+            'caficultor.habilitacionTostado.revisadoPor': 'job-kyc',
+            'caficultor.habilitacionTostado.revisadoAt': FieldValue.serverTimestamp(),
+            'caficultor.habilitacionTostado.revisionRuc': revisionRuc,
+          }
+        : { 'caficultor.habilitacionTostado.revisionRuc': revisionRuc }
+      await d.ref.update({ ...cambios, updatedAt: FieldValue.serverTimestamp() }, { lastUpdateTime: d.updateTime })
+    } catch (e) {
+      resumen.errores++
+      console.error(`Error al revisar una habilitación: ${e.name} ${e.code ?? ''}`)
     }
   }
   return resumen

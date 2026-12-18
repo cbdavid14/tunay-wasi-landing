@@ -82,12 +82,24 @@ function fechaLima(ahora = new Date()) {
   return new Date(ahora.getTime() - 5 * 3600 * 1000).toISOString().slice(0, 10)
 }
 
-/** Cliente del comprobante: el caficultor. Factura si tiene RUC propio; si no, boleta con su DNI. */
+/**
+ * RUC propio del caficultor, si lo tiene validado: el de su habilitación de tostado aprobada (TRIB-01,
+ * desde 2026-12-17 el alta no pide RUC) o, en cuentas antiguas, el RUC_PROPIO que guardó en el alta.
+ */
+function rucPropio(caf) {
+  const hab = String(caf.habilitacionTostado?.ruc || '').trim()
+  if (caf.tostadoValidationStatus === 'APPROVED' && /^(10|20)\d{9}$/.test(hab)) return hab
+  const ruc = String(caf.ruc || '').trim()
+  if (caf.tipoRegistroCaficultor === 'RUC_PROPIO' && /^(10|20)\d{9}$/.test(ruc)) return ruc
+  return null
+}
+
+/** Cliente del comprobante: el caficultor. Factura si tiene RUC propio validado; si no, boleta con su DNI. */
 function clienteCaficultor(usuario) {
   const caf = usuario?.caficultor || {}
-  const ruc = String(caf.ruc || '').trim()
+  const ruc = rucPropio(caf)
   const nombre = String(caf.habilitacionTostado?.razonSocial || usuario?.nombre || '').trim()
-  if (caf.tipoRegistroCaficultor === 'RUC_PROPIO' && /^(10|20)\d{9}$/.test(ruc)) {
+  if (ruc) {
     return { esFactura: true, client: { tipo_doc: '6', num_doc: ruc, rzn_social: nombre || ruc } }
   }
   const dni = String(caf.dni || '').trim()

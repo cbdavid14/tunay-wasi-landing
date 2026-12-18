@@ -4,7 +4,8 @@
 // Se aprueba solo si TODO pasa. Se rechaza si algún criterio no se cumple. Queda pendiente si lo
 // único que falta es una revisión humana o el job no pudo comprobar algo.
 
-export const VERSION = 3   // 3: el CCI se exige para cobrar y no decide el alta
+export const VERSION = 4   // 4: dos flujos. El alta solo pide DNI y fotos; el RUC se valida en la habilitación de tostado
+export const VERSION_HABILITACION = 1
 export const SIMILITUD_MINIMA = 95
 
 const MODALIDADES = ['SOLO_DNI', 'RUC_PROPIO', 'COOPERATIVA']
@@ -41,11 +42,14 @@ export function dniEnTexto(dni, lineas) {
   return lineas.some(l => (String(l).match(/(?<!\d)\d{8}(?!\d)/g) ?? []).includes(dni))
 }
 
-/** RUC que hay que buscar en el padrón de SUNAT para este perfil (o null). */
+/**
+ * RUC de la habilitación de tostado que espera revisión (flujo 2, opcional), o null.
+ * El alta (flujo 1) no consulta SUNAT: con DNI se vende café verde (TRIB-01).
+ */
 export function rucAConsultar(perfil) {
   const c = perfil.caficultor ?? {}
-  const ruc = c.tipoRegistroCaficultor === 'RUC_PROPIO' ? c.ruc
-    : c.tipoRegistroCaficultor === 'COOPERATIVA' ? c.rucCooperativa : null
+  if (c.tostadoValidationStatus !== 'PENDING_REVIEW') return null
+  const ruc = c.habilitacionTostado?.ruc
   return esRucValido(ruc) ? ruc : null
 }
 
@@ -54,7 +58,8 @@ export function motivosDeDatos(uid, perfil, contexto) {
   const m = []
   const c = perfil.caficultor ?? {}
   const dni = c.dni
-  const modalidad = c.tipoRegistroCaficultor
+  // Sin modalidad guardada vende café verde con su DNI (TRIB-01). El RUC no decide el alta.
+  const modalidad = c.tipoRegistroCaficultor ?? 'SOLO_DNI'
 
   if (!String(perfil.nombre ?? '').trim() || !c.region || !c.distrito) m.push('DATOS_INCOMPLETOS')
 
@@ -66,14 +71,7 @@ export function motivosDeDatos(uid, perfil, contexto) {
 
   if (!MODALIDADES.includes(modalidad)) m.push('MODALIDAD_AUSENTE')
 
-  if (modalidad === 'RUC_PROPIO') {
-    if (!esRucValido(c.ruc)) m.push('RUC_INVALIDO')
-    else {
-      if (c.ruc.startsWith('10') && c.ruc.slice(2, 10) !== dni) m.push('RUC_NO_CORRESPONDE_AL_DNI')
-      if (contexto.duenoRuc !== uid) m.push('RUC_SIN_RESERVA')
-    }
-  }
-
+  // Cooperativa (fase 2, oculta): solo cuentas que ya la tenían guardada
   if (modalidad === 'COOPERATIVA' && (!esRucValido(c.rucCooperativa) || !c.rucCooperativa.startsWith('20'))) m.push('RUC_INVALIDO')
 
   // ESC-06: el CCI se exige para cobrar, no para el alta (ver estadoDeCobro).
@@ -97,6 +95,52 @@ export function motivosDePadron(perfil, padron) {
   if (fila.condicion !== 'HABIDO') m.push('RUC_NO_HABIDO')
   if (ruc.startsWith('10') && !nombreCoincide(perfil.nombre, fila.nombre)) m.push('NOMBRE_NO_COINCIDE_CON_SUNAT')
   return m
+}
+
+// ─── Flujo 2 (opcional): habilitación para vender tostado o molido (TRIB-01) ───────────────────
+// El job revisa el RUC: formato, que el RUC 10 contenga el DNI, que no lo use otra cuenta y el padrón
+// de SUNAT. Si falla, rechaza con un motivo que el caficultor ve. Si pasa, la deja para el admin, que
+// revisa el Registro Sanitario DIGESA y el certificado: el job nunca aprueba una habilitación.
+
+/** Motivos de la habilitación que dependen de los datos guardados. */
+export function motivosDeHabilitacion(uid, perfil, contexto) {
+  const c = perfil.caficultor ?? {}
+  const ruc = c.habilitacionTostado?.ruc
+  const m = []
+  if (!/^(10|20)\d{9}$/.test(ruc ?? '') || !esRucValido(ruc)) return ['RUC_INVALIDO']
+  if (ruc.startsWith('10') && ruc.slice(2, 10) !== c.dni) m.push('RUC_NO_CORRESPONDE_AL_DNI')
+  if ((contexto.duenoRuc && contexto.duenoRuc !== uid) || contexto.rucRepetido) m.push('RUC_EN_OTRA_CUENTA')
+  if (perfil.estadoKyc !== 'ACTIVO') m.push('IDENTIDAD_SIN_APROBAR')
+  return m
+}
+
+/** Lo que el caficultor lee si el job rechaza su habilitación (sin datos personales). */
+export const MENSAJES_HABILITACION = {
+  RUC_INVALIDO: 'El RUC no es válido. Revisa los 11 dígitos.',
+  RUC_NO_CORRESPONDE_AL_DNI: 'Tu RUC 10 debe contener tu DNI (dígitos 3 al 10).',
+  RUC_EN_OTRA_CUENTA: 'Ese RUC ya está registrado en otra cuenta.',
+  RUC_NO_FIGURA_EN_SUNAT: 'El RUC no figura en el padrón de SUNAT.',
+  RUC_NO_ACTIVO: 'SUNAT indica que el RUC no está activo.',
+  RUC_NO_HABIDO: 'SUNAT indica que el RUC no está habido.',
+  NOMBRE_NO_COINCIDE_CON_SUNAT: 'El titular del RUC en SUNAT no coincide con tu nombre.',
+}
+
+/** Esperan sin rechazar: el padrón no respondió o la identidad aún no está aprobada. */
+const HABILITACION_ESPERA = new Set(['SIN_PADRON_SUNAT', 'IDENTIDAD_SIN_APROBAR'])
+
+/** RECHAZADA (con motivo para el caficultor), ESPERA (se reintenta) o RUC_OK (pasa al admin). */
+export function decidirHabilitacion(motivos) {
+  const rechazo = motivos.filter(m => !HABILITACION_ESPERA.has(m))
+  if (rechazo.length) return { resultado: 'RECHAZADA', motivoRechazo: rechazo.map(m => MENSAJES_HABILITACION[m] ?? m).join(' ') }
+  if (motivos.length) return { resultado: 'ESPERA' }
+  return { resultado: 'RUC_OK' }
+}
+
+/** Cambia cuando el caficultor reenvía la habilitación. */
+export function datosHabilitacion(perfil) {
+  const h = perfil.caficultor?.habilitacionTostado ?? {}
+  const enviado = h.enviadoAt?.toMillis?.() ?? h.enviadoAt?._seconds ?? String(h.enviadoAt ?? '')
+  return JSON.stringify([perfil.caficultor?.dni, h.ruc, h.razonSocial, enviado])
 }
 
 /** @param fotos resultado de analizar las imágenes: { mismaImagen, similitud, rostrosEnSelfie, lineasDni } */
@@ -129,8 +173,8 @@ export const decidir = motivos =>
 export const PASOS = {
   DATOS: ['DATOS_INCOMPLETOS', 'MODALIDAD_AUSENTE'],
   DNI: ['DNI_INVALIDO', 'DNI_SIN_RESERVA', 'DNI_REPETIDO'],
-  RUC: ['RUC_INVALIDO', 'RUC_NO_CORRESPONDE_AL_DNI', 'RUC_SIN_RESERVA', 'SIN_PADRON_SUNAT',
-    'RUC_NO_FIGURA_EN_SUNAT', 'RUC_NO_ACTIVO', 'RUC_NO_HABIDO', 'NOMBRE_NO_COINCIDE_CON_SUNAT'],
+  // Solo cooperativas antiguas: el RUC propio se revisa en la habilitación de tostado
+  RUC: ['RUC_INVALIDO'],
   COOPERATIVA: ['COOPERATIVA_REVISION_MANUAL'],
   FOTOS: ['FOTOS_AUSENTES', 'FOTO_USADA_EN_OTRA_CUENTA', 'FOTO_ORIGEN_NO_PERMITIDO', 'FOTO_NO_DISPONIBLE',
     'FOTO_DEMASIADO_GRANDE', 'FOTO_FORMATO_NO_SOPORTADO', 'SELFIE_IGUAL_A_FOTO_DNI'],
@@ -158,12 +202,12 @@ export function estadoDeCobro(perfil, cciRepetido = false) {
 export const PASOS_INFORMATIVOS = new Set(['COBRO'])
 
 export function armarPasos(perfil, motivos, { identidadEvaluada, identidadOmitida = false, cciRepetido = false }) {
-  const modalidad = perfil.caficultor?.tipoRegistroCaficultor
+  const modalidad = perfil.caficultor?.tipoRegistroCaficultor ?? 'SOLO_DNI'
   return [...Object.entries(PASOS).map(([id, codigos]) => {
     const propios = motivos.filter(m => codigos.includes(m))
     let estado = 'CUMPLE'
     if (propios.length) estado = propios.some(provocaRechazo) ? 'NO_CUMPLE' : 'PENDIENTE'
-    else if (id === 'RUC' && modalidad === 'SOLO_DNI') estado = 'NO_APLICA'
+    else if (id === 'RUC' && modalidad !== 'COOPERATIVA') estado = 'NO_APLICA'
     else if (id === 'COOPERATIVA' && modalidad !== 'COOPERATIVA') estado = 'NO_APLICA'
     else if (id === 'IDENTIDAD' && identidadOmitida) estado = 'OMITIDO'
     else if ((id === 'RUC' && !modalidad) || (id === 'IDENTIDAD' && !identidadEvaluada)) estado = 'NO_EVALUADO'
@@ -174,6 +218,6 @@ export function armarPasos(perfil, motivos, { identidadEvaluada, identidadOmitid
 /** Cambia cuando el caficultor modifica algo de lo que se valida. */
 export function datosValidados(perfil) {
   const c = perfil.caficultor ?? {}
-  return JSON.stringify([perfil.nombre, c.region, c.distrito, c.dni, c.tipoRegistroCaficultor, c.ruc,
+  return JSON.stringify([perfil.nombre, c.region, c.distrito, c.dni, c.tipoRegistroCaficultor,
     c.rucCooperativa, perfil.fotoDniUrl, perfil.fotoSelfieUrl])
 }

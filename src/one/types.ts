@@ -59,6 +59,8 @@ export interface HabilitacionTostado {
   motivoRechazo?: string            // solo cuando el admin la rechaza
   revisadoPor?: string
   revisadoAt?: unknown
+  // Revisión automática del RUC por el job de KYC (flujo 2). Nunca aprueba: RUC_OK pasa al admin.
+  revisionRuc?: { resultado: 'RUC_OK' | 'RECHAZADA'; motivos: string[]; version?: number; huella?: string; fecha?: unknown }
 }
 
 // Costos privados del caficultor — no se exponen al comprador
