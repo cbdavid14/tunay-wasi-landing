@@ -42,20 +42,34 @@ interface NegocioLayoutProps {
 export const NegocioLayout: React.FC<NegocioLayoutProps> = ({ usuarioId, isDemo = false, children }) => {
   const ctx = usePortalNegocio(usuarioId, isDemo)
   const pendingApproval = ctx.usuario?.empresa?.estadoAprobacion === 'PENDING_APPROVAL'
+  const emp = ctx.usuario?.empresa
+  const todoCompleto = !!(emp?.ruc && emp?.razonSocial && emp?.docs?.enviadoAt && emp?.cuentaBancaria?.numeroCuenta && emp?.contratoFirmadoAt)
 
   return (
     <NegocioContext.Provider value={ctx}>
       <div style={{ background: 'var(--tw-bg)', minHeight: 'calc(100dvh - 52px)' }}>
         <main style={{ minWidth: 0, padding: 'clamp(16px, 4vw, 24px) clamp(12px, 4vw, 28px) 48px', boxSizing: 'border-box' }}>
-          {pendingApproval && (
+          {pendingApproval && todoCompleto && (
             <div style={{
               marginBottom: 20, padding: '12px 16px', borderRadius: 10,
-              background: 'rgba(232,184,75,.08)', border: '1px solid rgba(232,184,75,.3)',
+              background: 'rgba(37,168,85,.06)', border: '1px solid rgba(37,168,85,.25)',
               display: 'flex', alignItems: 'center', gap: 10,
             }}>
               <span style={{ fontSize: 16 }}>⏳</span>
               <div style={{ flex: 1, fontSize: 12, color: 'var(--tw-text-muted)', fontFamily: 'Montserrat, sans-serif' }}>
-                <strong style={{ color: '#e8b84b' }}>Cuenta en revisión</strong> — Los precios mayoristas y cotizaciones estarán disponibles una vez aprobada tu cuenta (≤24h hábiles).
+                <strong style={{ color: '#25a855' }}>Documentación enviada · En revisión</strong> — Tu solicitud está siendo evaluada. Recibirás acceso completo en ≤24h hábiles.
+              </div>
+            </div>
+          )}
+          {pendingApproval && !todoCompleto && (
+            <div style={{
+              marginBottom: 20, padding: '12px 16px', borderRadius: 10,
+              background: 'rgba(201,110,75,.06)', border: '1px solid rgba(201,110,75,.25)',
+              display: 'flex', alignItems: 'center', gap: 10,
+            }}>
+              <span style={{ fontSize: 16 }}>🏢</span>
+              <div style={{ flex: 1, fontSize: 12, color: 'var(--tw-text-muted)', fontFamily: 'Montserrat, sans-serif' }}>
+                <strong style={{ color: 'var(--tw-terra)' }}>Completa tu documentación</strong> — Puedes explorar el catálogo mayorista ahora. Para confirmar tu primer pedido necesitarás RUC y documentación en el checkout.
               </div>
             </div>
           )}

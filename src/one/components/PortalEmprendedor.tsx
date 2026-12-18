@@ -1091,7 +1091,7 @@ const PortalEmprendedor: React.FC<Props> = ({ usuarioId, nombreUsuario, isDemo =
                 Completa tu información para comprar al por mayor
               </div>
               <div style={{ fontSize: 11, color: 'var(--tw-text-muted)', fontFamily: 'Montserrat, sans-serif', marginTop: 2 }}>
-                Los precios mayoristas (S/kg) y cotizaciones estarán disponibles una vez aprobada tu cuenta (≤24h hábiles).
+                Puedes explorar el catálogo mayorista ahora. Para confirmar tu primer pedido necesitarás RUC y documentación en el checkout.
               </div>
             </div>
           </div>
@@ -4398,7 +4398,7 @@ const PortalEmprendedor: React.FC<Props> = ({ usuarioId, nombreUsuario, isDemo =
                   Completa tu información para comprar al por mayor
                 </div>
                 <div style={{ fontSize: 11, color: 'var(--tw-text-muted)', fontFamily: 'Montserrat, sans-serif', marginTop: 2 }}>
-                  Los precios mayoristas (S/kg) y cotizaciones estarán disponibles una vez aprobada tu cuenta (≤24h hábiles).
+                  Puedes explorar el catálogo mayorista ahora. Para confirmar tu primer pedido necesitarás RUC y documentación en el checkout.
                 </div>
               </div>
             </div>
