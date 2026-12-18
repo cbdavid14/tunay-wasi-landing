@@ -3,6 +3,7 @@ import { navigate } from '@/router'
 import { NegocioLayout, useNegocioContext } from './_shared/NegocioLayout'
 import { updateUsuario } from '../../service'
 import { cerrarSesion } from '../../authService'
+import { selloEmpresa, SELLO_EMPRESA, textoRucEmpresa } from '../../selloEmpresa'
 
 interface Props {
   usuarioId: string
@@ -59,6 +60,11 @@ const NegocioMiCuentaContent: React.FC<{ currentPath: string }> = ({ currentPath
   const emp = (usuario as any)?.negocio ?? { nombreLocal: usuario?.nombre ?? '—', distritoLocal: '', etapa: 'abierto', pedidoIds: [] }
   const empRuc: string = (usuario as any)?.empresa?.ruc ?? emp?.ruc ?? ''
   const empRazonSocial: string = (usuario as any)?.empresa?.razonSocial ?? emp?.razonSocial ?? ''
+  // B2B-05b: "verificada" solo con empresa.estadoAprobacion === 'APPROVED'
+  const sello = selloEmpresa({ ...(usuario as any)?.empresa, ruc: empRuc })
+  const selloInfo = SELLO_EMPRESA[sello]
+  const rucInfo = textoRucEmpresa(sello, empRuc)
+  const selloBadge = <span style={{ fontSize: 9, fontWeight: 700, padding: '3px 10px', borderRadius: 10, background: selloInfo.fondo, color: selloInfo.color, border: `1px solid ${selloInfo.borde}` }}>{selloInfo.ico} {selloInfo.etiqueta}</span>
   async function guardarDatosEmpresa() {
     setEmpGuardando(true)
     try {
@@ -96,7 +102,7 @@ const NegocioMiCuentaContent: React.FC<{ currentPath: string }> = ({ currentPath
           <div style={{ flex: 1 }}>
             <div style={{ fontSize: 15, fontWeight: 700, color: 'var(--tw-text)' }}>{empNombre} {empApellido}</div>
             <div style={{ fontSize: 11, color: 'var(--tw-text-muted)', marginTop: 2 }}>{empCargo || 'Responsable de compras'} · {empRazonSocial || emp.nombreLocal}</div>
-            <div style={{ marginTop: 6 }}><span style={{ fontSize: 9, fontWeight: 700, padding: '3px 10px', borderRadius: 10, background: 'rgba(37,168,85,.12)', color: '#25a855', border: '1px solid rgba(37,168,85,.2)' }}>✅ Cuenta B2B verificada</span></div>
+            <div style={{ marginTop: 6 }}>{selloBadge}</div>
           </div>
         </div>
         <div style={{ display: 'flex', gap: 24, alignItems: 'flex-start', flexWrap: 'wrap' }}>
@@ -122,7 +128,7 @@ const NegocioMiCuentaContent: React.FC<{ currentPath: string }> = ({ currentPath
             <div style={{ background: 'var(--tw-card)', border: '1px solid var(--tw-border)', borderRadius: 14, padding: 16, position: 'sticky', top: 0 }}>
               <div style={{ fontFamily: 'Cormorant Garamond, serif', fontSize: 13, fontWeight: 700, color: 'var(--tw-text)', marginBottom: 14 }}>🏢 Mi Empresa</div>
               {[
-                { ico: empRuc ? '✅' : '⚠️', t: empRazonSocial || emp.nombreLocal || '—', s: empRuc ? `RUC: ${empRuc} verificado` : 'RUC pendiente' },
+                { ico: rucInfo.ico, t: empRazonSocial || emp.nombreLocal || '—', s: rucInfo.texto },
                 { ico: estadoEmpresa === 'PENDING_APPROVAL' ? '⏳' : '✅', t: 'Contrato B2B', s: estadoEmpresa === 'PENDING_APPROVAL' ? 'En revisión' : 'Firmado digitalmente' },
                 { ico: emp?.fotoLocal ? '✅' : '⚠️', t: emp?.fotoLocal ? 'Logo registrado' : 'Logo pendiente', s: emp?.fotoLocal ? 'Tu logo está visible' : 'Sube el logo de empresa' },
               ].map((r, i) => (
@@ -153,7 +159,8 @@ const NegocioMiCuentaContent: React.FC<{ currentPath: string }> = ({ currentPath
         <div style={{ flex: 1 }}>
           <div style={{ fontSize: 15, fontWeight: 700, color: 'var(--tw-text)' }}>{empRazonSocial || emp.nombreLocal || '—'}</div>
           <div style={{ fontSize: 11, color: 'var(--tw-text-muted)', marginTop: 2 }}>{empRuc ? `RUC: ${empRuc}` : 'RUC pendiente'} · {empCiudad || empDistrito || 'Lima'}</div>
-          <div style={{ marginTop: 6 }}><span style={{ fontSize: 9, fontWeight: 700, padding: '3px 10px', borderRadius: 10, background: estadoEmpresa === 'PENDING_APPROVAL' ? 'rgba(201,160,96,.12)' : 'rgba(37,168,85,.12)', color: estadoEmpresa === 'PENDING_APPROVAL' ? '#c9a060' : '#25a855', border: `1px solid ${estadoEmpresa === 'PENDING_APPROVAL' ? 'rgba(201,160,96,.2)' : 'rgba(37,168,85,.2)'}` }}>{estadoEmpresa === 'PENDING_APPROVAL' ? '⏳ En revisión' : '✅ Verificada'}</span></div>
+          <div style={{ marginTop: 6 }}>{selloBadge}</div>
+          {selloInfo.detalle && <div style={{ fontSize: 10, color: 'var(--tw-text-muted)', marginTop: 4 }}>{selloInfo.detalle}</div>}
         </div>
       </div>
       <div style={{ display: 'flex', gap: 24, alignItems: 'flex-start', flexWrap: 'wrap' }}>
@@ -193,7 +200,7 @@ const NegocioMiCuentaContent: React.FC<{ currentPath: string }> = ({ currentPath
           <div style={{ background: 'var(--tw-card)', border: '1px solid var(--tw-border)', borderRadius: 14, padding: 16, position: 'sticky', top: 0 }}>
             <div style={{ fontFamily: 'Cormorant Garamond, serif', fontSize: 13, fontWeight: 700, color: 'var(--tw-text)', marginBottom: 14 }}>🏢 Estado empresa</div>
             {[
-              { ico: empRuc ? '✅' : '⚠️', t: 'RUC verificado', s: empRuc ? 'SUNAT · Contribuyente activo' : 'Pendiente de registro' },
+              { ico: rucInfo.ico, t: 'RUC', s: !empRuc ? 'Se pide en tu primer pedido' : sello === 'VERIFICADA' ? 'Verificado · SUNAT · Contribuyente activo' : sello === 'EN_VALIDACION' ? 'En validación' : 'Sin verificar' },
               { ico: estadoEmpresa === 'PENDING_APPROVAL' ? '⏳' : '✅', t: 'Documentación legal', s: estadoEmpresa === 'PENDING_APPROVAL' ? 'En revisión' : 'Contrato B2B firmado' },
               { ico: (emp as any)?.banco ? '✅' : '⚠️', t: 'Datos bancarios', s: (emp as any)?.banco ? `${(emp as any).banco} · Cuenta registrada` : 'Pendiente de registro' },
               { ico: emp?.fotoLocal ? '✅' : '⚠️', t: 'Logo empresa', s: emp?.fotoLocal ? 'Logo registrado' : 'Sube el logo para tu perfil' },
