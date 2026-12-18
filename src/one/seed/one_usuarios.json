@@ -2,7 +2,6 @@
   {
     "uid": "user-emprendedor-001",
     "rol": "buyer_b2b",
-    "estadoAprobacion": "APPROVED",
     "nombre": "Carlos Mendoza",
     "email": "carlos@cafeelorigenmiraflores.pe",
     "telefono": "+51987654321",
@@ -18,14 +17,14 @@
     },
     "empresa": {
       "ruc": "20601234567",
-      "razonSocial": "Café El Origen S.A.C."
+      "razonSocial": "Café El Origen S.A.C.",
+      "estadoAprobacion": "APPROVED"
     },
     "createdAt": "2026-09-10T00:00:00.000Z"
   },
   {
     "uid": "user-emprendedor-002",
     "rol": "buyer_b2b",
-    "estadoAprobacion": "APPROVED",
     "nombre": "Lucía Torres",
     "email": "lucia@latazaverde.pe",
     "telefono": "+51976543210",
@@ -41,14 +40,14 @@
     },
     "empresa": {
       "ruc": "20601234568",
-      "razonSocial": "La Taza Verde E.I.R.L."
+      "razonSocial": "La Taza Verde E.I.R.L.",
+      "estadoAprobacion": "APPROVED"
     },
     "createdAt": "2026-09-08T00:00:00.000Z"
   },
   {
     "uid": "user-emprendedor-003",
     "rol": "buyer_b2b",
-    "estadoAprobacion": "APPROVED",
     "nombre": "Diego Paredes",
     "email": "diego@altitudcafe.pe",
     "telefono": "+51965432109",
@@ -62,14 +61,14 @@
     },
     "empresa": {
       "ruc": "20601234569",
-      "razonSocial": "Altitud Café S.R.L."
+      "razonSocial": "Altitud Café S.R.L.",
+      "estadoAprobacion": "APPROVED"
     },
     "createdAt": "2026-09-05T00:00:00.000Z"
   },
   {
     "uid": "user-emprendedor-004",
     "rol": "buyer_b2b",
-    "estadoAprobacion": "APPROVED",
     "nombre": "Valeria Quispe",
     "email": "valeria@terracafe.pe",
     "telefono": "+51954321098",
@@ -84,14 +83,14 @@
     },
     "empresa": {
       "ruc": "20601234570",
-      "razonSocial": "Terra Café S.A.C."
+      "razonSocial": "Terra Café S.A.C.",
+      "estadoAprobacion": "APPROVED"
     },
     "createdAt": "2026-09-12T00:00:00.000Z"
   },
   {
     "uid": "user-emprendedor-005",
     "rol": "buyer_b2b",
-    "estadoAprobacion": "APPROVED",
     "nombre": "Andrés Flores",
     "email": "andres@origencafe.pe",
     "telefono": "+51943210987",
@@ -106,14 +105,14 @@
     },
     "empresa": {
       "ruc": "20601234571",
-      "razonSocial": "Origen & Taza E.I.R.L."
+      "razonSocial": "Origen & Taza E.I.R.L.",
+      "estadoAprobacion": "APPROVED"
     },
     "createdAt": "2026-09-14T00:00:00.000Z"
   },
   {
     "uid": "user-b2b-pendiente-001",
     "rol": "buyer_b2b",
-    "estadoAprobacion": "PENDING_APPROVAL",
     "nombre": "Sofía Ramírez",
     "email": "sofia@cafeandino.pe",
     "telefono": "+51932109876",
@@ -123,6 +122,9 @@
       "descripcion": "Cafetería nueva enfocada en cafés de altura del centro del Perú.",
       "etapa": "proxima_apertura",
       "pedidoIds": []
+    },
+    "empresa": {
+      "estadoAprobacion": "PENDING_APPROVAL"
     },
     "createdAt": "2026-12-15T00:00:00.000Z"
   },
