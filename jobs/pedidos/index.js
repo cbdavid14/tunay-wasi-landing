@@ -29,8 +29,12 @@ const FIRESTORE_DATABASE = (process.env.FIRESTORE_DATABASE || '').trim() || '(de
 
 function initFirebase() {
   if (!admin.apps.length) {
-    const serviceAccount = process.env.FIREBASE_SERVICE_ACCOUNT
-      ? JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT)
+    const cuenta = (process.env.FIREBASE_SERVICE_ACCOUNT || '').trim();
+    if (!cuenta && process.env.GITHUB_ACTIONS) {
+      throw new Error('Falta el secreto de la cuenta de servicio (FIREBASE_SERVICE_ACCOUNT o FIREBASE_SERVICE_ACCOUNT_ALPASO) en el repo.');
+    }
+    const serviceAccount = cuenta
+      ? JSON.parse(cuenta)
       : require('../../firebase-service-account.json'); // solo en local, nunca en el repo
     admin.initializeApp({ credential: admin.credential.cert(serviceAccount) });
   }
