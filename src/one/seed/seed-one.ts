@@ -62,6 +62,9 @@ const kits = leerJson<Record<string, unknown>>('one_kits.json')
 // Reglas de envío de prueba (SHP-03), solo en emuladores: 001 gratis desde 2 kg, 002 gratis a agencia
 // desde 5 kg y a domicilio desde 15 kg (si no S/ 25), 003 sin reglas (flete a coordinar).
 const logisticaEmulador = leerJson<Record<string, unknown>>('one_logistica_emulador.json')
+// Caficultores sin verificar, solo en emuladores, para probar el alta de identidad (KYC flujo 1):
+// 004 sin nada enviado; 005 con los datos de la finca ya puestos. Sin estadoKyc y con caficultor.activo=false.
+const kycEmulador = leerJson<Record<string, unknown>>('one_kyc_emulador.json')
 
 // ─── Cargar colección ────────────────────────────────────────────────────────
 
@@ -94,6 +97,8 @@ const CUENTAS_EMULADOR = [
   { uid: 'caficultor-001', email: 'caficultor1@emulador.test', displayName: 'Segundo Rojas Herrera' },
   { uid: 'caficultor-002', email: 'caficultor2@emulador.test', displayName: 'Caficultor 002' },
   { uid: 'caficultor-003', email: 'caficultor3@emulador.test', displayName: 'Caficultor 003' },
+  { uid: 'caficultor-004', email: 'caficultor4@emulador.test', displayName: 'Rosa Quispe (sin verificar)' },
+  { uid: 'caficultor-005', email: 'caficultor5@emulador.test', displayName: 'Julio Huamán (sin verificar)' },
 ]
 
 async function crearCuentasEmulador() {
@@ -120,6 +125,7 @@ async function main() {
   await seedColeccion('one_pedidos', pedidos, 'id')
   await seedColeccion('one_kits', kits, 'id')
   if (USE_EMULATOR) await seedColeccion('one_usuarios', logisticaEmulador, 'uid')
+  if (USE_EMULATOR) await seedColeccion('one_usuarios', kycEmulador, 'uid')
   if (USE_EMULATOR) await crearCuentasEmulador()
 
   console.log('\n✨ Seed completado.\n')

@@ -1,0 +1,26 @@
+[
+  {
+    "uid": "caficultor-004",
+    "rol": "seller",
+    "nombre": "Rosa Quispe Mamani",
+    "caficultor": {
+      "caficultorId": "caficultor-004",
+      "activo": false
+    },
+    "email": "caficultor4@emulador.test"
+  },
+  {
+    "uid": "caficultor-005",
+    "rol": "seller",
+    "nombre": "Julio Huamán Torres",
+    "caficultor": {
+      "caficultorId": "caficultor-005",
+      "activo": false,
+      "region": "Amazonas",
+      "distrito": "Rodríguez de Mendoza",
+      "altitudMsnm": 1650,
+      "historia": "Cultivo café caturra y bourbon en una hectárea y media junto a mi familia."
+    },
+    "email": "caficultor5@emulador.test"
+  }
+]
