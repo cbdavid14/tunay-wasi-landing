@@ -120,6 +120,10 @@ interface Props {
   onGuardado?: () => void
 }
 
+/** Tarifa escrita por el caficultor. Vacío = a coordinar (0). */
+const tarifaSoles = (t: string) => (t.trim() === '' ? 0 : parseFloat(t))
+const tarifaValida = (t: string) => t.trim() === '' || parseFloat(t) >= 0
+
 export const ConfigEnvioForm: React.FC<Props> = ({ compacto = false, onGuardado }) => {
   const { caficultorId, isDemo, toast } = useCaficultorContext()
   const [paso, setPaso] = useState<0 | 1>(0)
@@ -139,8 +143,8 @@ export const ConfigEnvioForm: React.FC<Props> = ({ compacto = false, onGuardado 
   const [gratisAgenciaKg, setGratisAgenciaKg] = useState('5')
   const [gratisDomicilio, setGratisDomicilio] = useState(false)
   const [gratisDomicilioKg, setGratisDomicilioKg] = useState('15')
-  const [tarifaAgencia, setTarifaAgencia] = useState('15')
-  const [tarifaDomicilio, setTarifaDomicilio] = useState('25')
+  const [tarifaAgencia, setTarifaAgencia] = useState('')
+  const [tarifaDomicilio, setTarifaDomicilio] = useState('')
 
   useEffect(() => {
     let vivo = true
@@ -174,8 +178,8 @@ export const ConfigEnvioForm: React.FC<Props> = ({ compacto = false, onGuardado 
       if (log.gratisAgenciaKg !== undefined) setGratisAgenciaKg(String(log.gratisAgenciaKg))
       if (log.gratisDomicilioActivo !== undefined) setGratisDomicilio(log.gratisDomicilioActivo)
       if (log.gratisDomicilioKg !== undefined) setGratisDomicilioKg(String(log.gratisDomicilioKg))
-      if (log.tarifaFijaAgenciaSoles !== undefined) setTarifaAgencia(String(log.tarifaFijaAgenciaSoles))
-      if (log.tarifaFijaDomicilioSoles !== undefined) setTarifaDomicilio(String(log.tarifaFijaDomicilioSoles))
+      if (log.tarifaFijaAgenciaSoles) setTarifaAgencia(String(log.tarifaFijaAgenciaSoles))
+      if (log.tarifaFijaDomicilioSoles) setTarifaDomicilio(String(log.tarifaFijaDomicilioSoles))
     }).catch(() => toast('No pudimos cargar tu configuración de envío', 'error'))
       .finally(() => { if (vivo) setCargando(false) })
     return () => { vivo = false }
@@ -224,7 +228,7 @@ export const ConfigEnvioForm: React.FC<Props> = ({ compacto = false, onGuardado 
     }
     if (gratisAgencia && !(parseFloat(gratisAgenciaKg) > 0)) return 'Indica desde cuántos kg el envío a agencia es gratis'
     if (gratisDomicilio && !(parseFloat(gratisDomicilioKg) > 0)) return 'Indica desde cuántos kg el envío a domicilio es gratis'
-    if (!(parseFloat(tarifaAgencia) >= 0) || !(parseFloat(tarifaDomicilio) >= 0)) return 'Revisa las tarifas de envío'
+    if (!tarifaValida(tarifaAgencia) || !tarifaValida(tarifaDomicilio)) return 'Revisa las tarifas de envío'
     return null
   }
 
@@ -253,7 +257,7 @@ export const ConfigEnvioForm: React.FC<Props> = ({ compacto = false, onGuardado 
       }
     }
     const kgA = parseFloat(gratisAgenciaKg), kgD = parseFloat(gratisDomicilioKg)
-    const tA = parseFloat(tarifaAgencia), tD = parseFloat(tarifaDomicilio)
+    const tA = tarifaSoles(tarifaAgencia), tD = tarifaSoles(tarifaDomicilio)
     const input: SaveLogisticaInput = {
       caficultorId,
       ubigeo: ubigeoSel?.id ?? `${slug(depto)}/${slug(prov)}/${slug(dist)}`,
@@ -262,7 +266,8 @@ export const ConfigEnvioForm: React.FC<Props> = ({ compacto = false, onGuardado 
       agenciasMap, agenciasActivas, agenciasPermiteDomicilio, agenciasDetalle,
       gratisAgenciaActivo: gratisAgencia, gratisAgenciaKg: kgA > 0 ? kgA : 5,
       gratisDomicilioActivo: gratisDomicilio, gratisDomicilioKg: kgD > 0 ? kgD : 15,
-      tarifaFijaAgenciaSoles: tA >= 0 ? tA : 15, tarifaFijaDomicilioSoles: tD >= 0 ? tD : 25,
+      // Vacío = a coordinar (0): el caficultor pone su propia tarifa, no hay monto por defecto
+      tarifaFijaAgenciaSoles: tA, tarifaFijaDomicilioSoles: tD,
     }
     setGuardando(true)
     try {
@@ -410,12 +415,13 @@ export const ConfigEnvioForm: React.FC<Props> = ({ compacto = false, onGuardado 
       </div>
       <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 6 }}>
         <span style={{ fontSize: 9, color: 'var(--tw-text-muted)' }}>{activo ? 'Si no llega al mínimo, cobras S/' : 'Cobras S/'}</span>
-        <input id={`${idBase}-tarifa`} aria-label={`${titulo}: tarifa en soles`} style={{ ...kgInp, width: 60 }} inputMode="decimal" value={tarifa} onChange={e => setTarifa(e.target.value)} />
+        <input id={`${idBase}-tarifa`} aria-label={`${titulo}: tarifa en soles`} style={{ ...kgInp, width: 60 }} inputMode="decimal" placeholder={idBase.includes('domicilio') ? 'Ej. 25' : 'Ej. 15'} value={tarifa} onChange={e => setTarifa(e.target.value)} />
+        <span style={{ fontSize: 9, color: 'var(--tw-text-muted)' }}>Vacío = a coordinar</span>
       </div>
     </div>
   )
 
-  const tA = parseFloat(tarifaAgencia), tD = parseFloat(tarifaDomicilio)
+  const tA = tarifaSoles(tarifaAgencia), tD = tarifaSoles(tarifaDomicilio)
   const vistaPrevia = (
     <div>
       <div style={{ ...card, background: 'var(--tw-bg)' }}>
