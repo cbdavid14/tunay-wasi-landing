@@ -81,4 +81,16 @@ test('Lambda avisos-pedido en emulador', { skip: !EMU && 'sin emuladores' }, asy
   assert.strictEqual((await llamar(comp, { evento: 'pedido_vencido', pedidoId: 'TW-2026-0001' })).status, 400, 'eventos del job no se piden desde la web')
   assert.strictEqual((await llamar(comp, { evento: 'pedido_creado', pedidoId: 'x/y' })).status, 400)
   assert.deepStrictEqual((await avisosDe('otro')), [])
+
+  // Calificación: el comprador avisa y la Lambda recalcula el puntaje del caficultor
+  await db.collection('one_usuarios').doc('caf1').set({ rol: 'seller', nombre: 'Caf 1', caficultor: { region: 'Cusco' } })
+  assert.strictEqual((await llamar(comp, { evento: 'calificacion_creada', pedidoId: 'TW-2026-0001' })).status, 409, 'aún sin calificar')
+  await db.collection('one_calificaciones_caficultor').doc('cal1').set({ pedidoId: 'TW-2026-0001', caficultorId: 'caf1', negocioId: 'comp', estrellas: 4 })
+  await db.collection('one_calificaciones_caficultor').doc('spam').set({ pedidoId: 'TW-2026-0001', caficultorId: 'caf1', negocioId: 'comp', estrellas: 1 })
+  await ref.update({ calificado: true, calificacionId: 'cal1' })
+  assert.strictEqual((await llamar(otro, { evento: 'calificacion_creada', pedidoId: 'TW-2026-0001' })).status, 403)
+  r = await llamar(comp, { evento: 'calificacion_creada', pedidoId: 'TW-2026-0001' })
+  assert.deepStrictEqual([r.status, r.puntaje], [200, { scoreConfianza: 4, totalCalificaciones: 1 }])
+  const caf = (await db.collection('one_usuarios').doc('caf1').get()).data().caficultor
+  assert.deepStrictEqual([caf.scoreConfianza, caf.totalCalificaciones, caf.region], [4, 1, 'Cusco'], 'no borra el resto de caficultor')
 })

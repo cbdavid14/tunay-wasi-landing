@@ -13,11 +13,14 @@
 // - Solo puede pedir el aviso quien pudo hacer el cambio (comprador, caficultor del pedido o admin).
 // - Repetir la llamada no duplica avisos (id fijo por evento y destinatario).
 // - Push al celular (FCM) opcional con PUSH_ACTIVO=true, a los tokens de one_usuarios.
+// - 'calificacion_creada' (comprador, web y app) no avisa: recalcula el puntaje del caficultor
+//   calificado (puntaje.js), que el comprador no puede escribir por las reglas.
 
 const { initializeApp, cert, getApps } = require('firebase-admin/app')
 const { getAuth } = require('firebase-admin/auth')
 const { getFirestore } = require('firebase-admin/firestore')
 const A = require('./avisos')
+const P = require('./puntaje')
 
 function app() {
   if (getApps().length) return getApps()[0]
@@ -105,6 +108,19 @@ module.exports.avisarPedido = async (event) => {
     const pedido = snap.data()
     const esAdmin = A.esAdminToken(token)
     if (!A.puedePedir(evento, pedido, token.uid, esAdmin)) return respuesta(403, headers, { ok: false, error: 'No autorizado' })
+
+    if (evento === 'calificacion_creada') {
+      if (pedido.calificado !== true || typeof pedido.calificacionId !== 'string' || !pedido.calificacionId || pedido.calificacionId.includes('/')) {
+        return respuesta(409, headers, { ok: false, error: 'El pedido no está calificado' })
+      }
+      const cal = await db.collection('one_calificaciones_caficultor').doc(pedido.calificacionId).get()
+      if (!cal.exists || !P.calificacionValida(cal.id, cal.data(), pedido)) {
+        return respuesta(409, headers, { ok: false, error: 'La calificación no corresponde al pedido' })
+      }
+      const puntaje = await P.recalcularPuntaje(db, cal.data().caficultorId)
+      console.log('Puntaje', pedidoId, cal.data().caficultorId, puntaje)
+      return respuesta(200, headers, { ok: true, nuevos: 0, puntaje })
+    }
 
     let pago
     if (evento === 'pago_liberado') {

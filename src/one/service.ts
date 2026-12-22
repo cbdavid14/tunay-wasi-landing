@@ -1164,26 +1164,11 @@ export async function crearCalificacionCaficultor(
     updatedAt: serverTimestamp(),
   })
 
-  await recalcularScoreCaficultor(input.caficultorId)
+  // El puntaje del caficultor (caficultor.scoreConfianza) lo recalcula la Lambda avisos-pedido:
+  // las reglas no dejan que el comprador escriba en one_usuarios del caficultor.
+  void avisarPedido('calificacion_creada', input.pedidoId)
 
   return docRef.id
-}
-
-async function recalcularScoreCaficultor(caficultorId: string): Promise<void> {
-  const snap = await getDocs(
-    query(
-      collection(db, ONE_COLLECTIONS.CALIFICACIONES_CAFICULTOR),
-      where('caficultorId', '==', caficultorId)
-    )
-  )
-  if (snap.empty) return
-  const total = snap.docs.reduce((acc, d) => acc + (d.data().estrellas as number), 0)
-  const promedio = Math.round((total / snap.docs.length) * 10) / 10
-  // Actualizar score en sub-doc caficultor del usuario
-  await updateDoc(doc(db, ONE_COLLECTIONS.USUARIOS, caficultorId), {
-    'caficultor.scoreConfianza': promedio,
-    'caficultor.totalCalificaciones': snap.docs.length,
-  })
 }
 
 export async function fetchCalificacionesByCaficultor(
