@@ -22,6 +22,7 @@ const EVENTOS = [
   'pago_liberado',          // admin (lee one_pagos_caficultor)
   'pedido_vencido',         // job de pedidos
   'conformidad_automatica', // job de pedidos
+  'calificacion_creada',    // comprador: no avisa a nadie, recalcula el puntaje del caficultor (puntaje.js)
 ]
 
 class Rechazo extends Error {
@@ -67,6 +68,7 @@ function puedePedir(evento, pedido, uid, esAdmin) {
     case 'recepcion_confirmada':
     case 'disputa_abierta':
     case 'pedido_cancelado':
+    case 'calificacion_creada':
       return pedido.negocioId === uid
     case 'despachado':
       return caficultoresDe(pedido).includes(uid)

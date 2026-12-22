@@ -13,6 +13,7 @@ export type EventoPedido =
   | 'disputa_abierta'
   | 'pedido_cancelado'
   | 'pago_liberado'
+  | 'calificacion_creada' // no avisa: la Lambda recalcula el puntaje del caficultor
 
 export async function avisarPedido(
   evento: EventoPedido,
