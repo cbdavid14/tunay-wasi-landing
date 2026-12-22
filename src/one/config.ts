@@ -66,7 +66,18 @@ export const ONE_COLLECTIONS = {
   RECLAMOS: 'one_reclamos',
   REPOSICIONES: 'one_reposiciones',
   INCIDENTES: 'one_incidentes',
+  // Copia pública de caficultor.logistica (solo envío): la lee el comprador, que no puede leer
+  // el perfil de un caficultor con KYC o habilitación de tostado.
+  LOGISTICA: 'one_logistica',
 } as const
+
+/** Campos de caficultor.logistica que se copian a one_logistica (solo envío, nada personal). */
+export const CAMPOS_LOGISTICA_PUBLICA = [
+  'ubigeo', 'departamento', 'provincia', 'distrito', 'origenTexto',
+  'agencias', 'agenciasMap', 'agenciasActivas', 'agenciasPermiteDomicilio', 'agenciasDetalle',
+  'gratisAgenciaActivo', 'gratisAgenciaKg', 'gratisDomicilioActivo', 'gratisDomicilioKg',
+  'tarifaFijaAgenciaSoles', 'tarifaFijaDomicilioSoles',
+] as const
 
 // ─── Design system dark unificado ───────────────────────────────────────────
 // Netflix-style: bg oscuro #0a0a0a, cards #141414, crema, terra, sage

@@ -72,6 +72,28 @@
       // ── ONE (portal caficultor/negocio) ──
 
       // ── SEC-01/02: one_usuarios ──────────────────────────────────────────────
+      // Copia pública de caficultor.logistica (SHP-03): solo envío (origen, agencias, envío gratis y
+      // tarifas). La leen el carrito, el detalle del producto y el checkout, porque el comprador no
+      // puede leer el perfil de un caficultor con KYC o habilitación de tostado (get de one_usuarios).
+      // La escribe el propio caficultor al guardar su configuración de envíos (o un admin).
+      match /one_logistica/{cafId} {
+        function camposLogistica() {
+          return request.resource.data.keys().hasOnly([
+            'caficultorId', 'updatedAt', 'ubigeo', 'departamento', 'provincia', 'distrito', 'origenTexto',
+            'agencias', 'agenciasMap', 'agenciasActivas', 'agenciasPermiteDomicilio', 'agenciasDetalle',
+            'gratisAgenciaActivo', 'gratisAgenciaKg', 'gratisDomicilioActivo', 'gratisDomicilioKg',
+            'tarifaFijaAgenciaSoles', 'tarifaFijaDomicilioSoles'
+          ]) && request.resource.data.caficultorId == cafId;
+        }
+        function esCaficultorDueno() {
+          return request.auth != null && request.auth.uid == cafId &&
+                 get(/databases/$(database)/documents/one_usuarios/$(request.auth.uid)).data.rol == 'seller';
+        }
+        allow read: if true;
+        allow create, update: if (esCaficultorDueno() || esAdminVerificado()) && camposLogistica();
+        allow delete: if esAdminVerificado();
+      }
+
       // Lectura pública: solo campos del catálogo (seller). Datos sensibles (DNI,
       // fotos KYC, tokens FCM, empresa.*) requieren ser el propio dueño o admin.
       // Escritura: el usuario no puede cambiar rol, scoreConfianza ni aprobación.
