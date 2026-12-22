@@ -69,6 +69,25 @@ const kycEmulador = leerJson<Record<string, unknown>>('one_kyc_emulador.json')
 // DATOS DE PRUEBA: direcciones y horarios ficticios, no son agencias reales. Nunca cargar en QA ni prod.
 const ubigeosEmulador = leerJson<Record<string, unknown>>('one_ubigeos_emulador.json')
 
+const ONE_COLLECTIONS_LOGISTICA = 'one_logistica'
+const CAMPOS_PUBLICOS = [
+  'ubigeo', 'departamento', 'provincia', 'distrito', 'origenTexto',
+  'agencias', 'agenciasMap', 'agenciasActivas', 'agenciasPermiteDomicilio', 'agenciasDetalle',
+  'gratisAgenciaActivo', 'gratisAgenciaKg', 'gratisDomicilioActivo', 'gratisDomicilioKg',
+  'tarifaFijaAgenciaSoles', 'tarifaFijaDomicilioSoles',
+]
+
+/** one_logistica/{uid} desde caficultor.logistica de cada usuario de prueba que la tenga. */
+function logisticaPublicaDe(usuarios: Record<string, unknown>[]): Record<string, unknown>[] {
+  return usuarios.flatMap(u => {
+    const log = (u.caficultor as Record<string, unknown> | undefined)?.logistica as Record<string, unknown> | undefined
+    if (!log?.ubigeo || typeof u.uid !== 'string') return []
+    const pub: Record<string, unknown> = { caficultorId: u.uid }
+    for (const k of CAMPOS_PUBLICOS) if (log[k] !== undefined) pub[k] = log[k]
+    return [pub]
+  })
+}
+
 // ─── Cargar colección ────────────────────────────────────────────────────────
 
 async function seedColeccion(
@@ -140,6 +159,8 @@ async function main() {
   await seedColeccion('one_pedidos', pedidos, 'id')
   await seedColeccion('one_kits', kits, 'id')
   if (USE_EMULATOR) await seedColeccion('one_usuarios', logisticaEmulador, 'uid')
+  // Copia pública del envío (one_logistica), la que leen los compradores
+  if (USE_EMULATOR) await seedColeccion(ONE_COLLECTIONS_LOGISTICA, logisticaPublicaDe(logisticaEmulador), 'caficultorId')
   if (USE_EMULATOR) await seedColeccion('one_usuarios', kycEmulador, 'uid')
   if (USE_EMULATOR) await seedColeccion('ubigeos', ubigeosEmulador, 'id')
   if (USE_EMULATOR) await crearCuentasEmulador()

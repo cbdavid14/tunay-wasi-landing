@@ -25,7 +25,7 @@ import {
   deleteField,
 } from 'firebase/firestore'
 import { db, auth } from '../shared/firebase'
-import { ONE_COLLECTIONS, ONE_CONFIG, calcularComision, calcularPrecioFinal, calcularSeguroCarga } from './config'
+import { ONE_COLLECTIONS, ONE_CONFIG, CAMPOS_LOGISTICA_PUBLICA, calcularComision, calcularPrecioFinal, calcularSeguroCarga } from './config'
 import type {
   CaficultorONE,
   ProductoONE,
@@ -1328,6 +1328,17 @@ export async function fetchUbigeos(): Promise<UbigeoONE[]> {
 }
 
 export async function fetchLogisticaCaficultor(caficultorId: string): Promise<LogisticaCaficultorONE | null> {
+  // Primero la copia pública (one_logistica): el comprador no puede leer el perfil de un caficultor
+  // con KYC o habilitación de tostado (regla get de one_usuarios). Si no existe, el perfil.
+  try {
+    const pub = await getDoc(doc(db, ONE_COLLECTIONS.LOGISTICA, caficultorId))
+    if (pub.exists() && pub.data()?.ubigeo) {
+      const { caficultorId: _id, updatedAt: _u, ...logistica } = pub.data() as Record<string, unknown>
+      return logistica as unknown as LogisticaCaficultorONE
+    }
+  } catch {
+    // reglas sin desplegar o sin red: probar el perfil
+  }
   try {
     const snap = await getDoc(doc(db, ONE_COLLECTIONS.USUARIOS, caficultorId))
     if (!snap.exists()) return null
@@ -1349,26 +1360,33 @@ export async function fetchLogisticaCaficultor(caficultorId: string): Promise<Lo
 
 export async function saveLogisticaCaficultor(input: SaveLogisticaInput): Promise<void> {
   const origenTexto = `${input.distrito}, ${input.provincia}, ${input.departamento}`
-  await updateDoc(doc(db, ONE_COLLECTIONS.USUARIOS, input.caficultorId), {
-    'caficultor.logistica': {
-      ubigeo: input.ubigeo,
-      departamento: input.departamento,
-      provincia: input.provincia,
-      distrito: input.distrito,
-      origenTexto,
-      agencias: input.agencias,
-      agenciasMap: input.agenciasMap,
-      agenciasActivas: input.agenciasActivas,
-      agenciasPermiteDomicilio: input.agenciasPermiteDomicilio,
-      ...(input.agenciasDetalle && { agenciasDetalle: input.agenciasDetalle }),
-      ...(input.gratisAgenciaActivo !== undefined && { gratisAgenciaActivo: input.gratisAgenciaActivo }),
-      ...(input.gratisAgenciaKg !== undefined && { gratisAgenciaKg: input.gratisAgenciaKg }),
-      ...(input.gratisDomicilioActivo !== undefined && { gratisDomicilioActivo: input.gratisDomicilioActivo }),
-      ...(input.gratisDomicilioKg !== undefined && { gratisDomicilioKg: input.gratisDomicilioKg }),
-      ...(input.tarifaFijaAgenciaSoles !== undefined && { tarifaFijaAgenciaSoles: input.tarifaFijaAgenciaSoles }),
-      ...(input.tarifaFijaDomicilioSoles !== undefined && { tarifaFijaDomicilioSoles: input.tarifaFijaDomicilioSoles }),
-    },
-  })
+  const logistica: Record<string, unknown> = {
+    ubigeo: input.ubigeo,
+    departamento: input.departamento,
+    provincia: input.provincia,
+    distrito: input.distrito,
+    origenTexto,
+    agencias: input.agencias,
+    agenciasMap: input.agenciasMap,
+    agenciasActivas: input.agenciasActivas,
+    agenciasPermiteDomicilio: input.agenciasPermiteDomicilio,
+    ...(input.agenciasDetalle && { agenciasDetalle: input.agenciasDetalle }),
+    ...(input.gratisAgenciaActivo !== undefined && { gratisAgenciaActivo: input.gratisAgenciaActivo }),
+    ...(input.gratisAgenciaKg !== undefined && { gratisAgenciaKg: input.gratisAgenciaKg }),
+    ...(input.gratisDomicilioActivo !== undefined && { gratisDomicilioActivo: input.gratisDomicilioActivo }),
+    ...(input.gratisDomicilioKg !== undefined && { gratisDomicilioKg: input.gratisDomicilioKg }),
+    ...(input.tarifaFijaAgenciaSoles !== undefined && { tarifaFijaAgenciaSoles: input.tarifaFijaAgenciaSoles }),
+    ...(input.tarifaFijaDomicilioSoles !== undefined && { tarifaFijaDomicilioSoles: input.tarifaFijaDomicilioSoles }),
+  }
+  await updateDoc(doc(db, ONE_COLLECTIONS.USUARIOS, input.caficultorId), { 'caficultor.logistica': logistica })
+  // Copia pública para que los compradores vean el envío gratis. Si falla no bloquea el guardado.
+  try {
+    const publica: Record<string, unknown> = { caficultorId: input.caficultorId, updatedAt: serverTimestamp() }
+    for (const k of CAMPOS_LOGISTICA_PUBLICA) if (logistica[k] !== undefined) publica[k] = logistica[k]
+    await setDoc(doc(db, ONE_COLLECTIONS.LOGISTICA, input.caficultorId), publica)
+  } catch (e) {
+    console.warn('No se pudo guardar la copia pública del envío (one_logistica)', e)
+  }
 }
 
 // ─── CUENTAS B2B ─────────────────────────────────────────────────────────────
