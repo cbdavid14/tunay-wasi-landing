@@ -94,7 +94,12 @@
               .hasAny(['fotoDniUrl', 'fotoSelfieUrl', 'kycDocs']) ||
             (resource.data.get('estadoKyc', null) == null &&
              request.resource.data.get('estadoKyc', null) == 'PENDING_REVIEW');
-          return (!request.resource.data.diff(resource.data).affectedKeys()
+          // El puntaje del caficultor (caficultor.scoreConfianza / totalCalificaciones) solo lo
+          // escribe la Lambda avisos-pedido con la cuenta de servicio, nunca el propio caficultor.
+          let puntajeIntacto = !request.resource.data.get('caficultor', {})
+            .diff(resource.data.get('caficultor', {})).affectedKeys()
+            .hasAny(['scoreConfianza', 'totalCalificaciones']);
+          return puntajeIntacto && (!request.resource.data.diff(resource.data).affectedKeys()
             .hasAny(['rol', 'scoreConfianza', 'totalCalificaciones', 'fcmTokens']) ||
             (asignacionRolInicial &&
              !request.resource.data.diff(resource.data).affectedKeys()
@@ -190,6 +195,8 @@
         allow create: if esDueno() &&
                          request.resource.data.uid == uid &&
                          !request.resource.data.keys().hasAny(
+                           ['scoreConfianza', 'totalCalificaciones']) &&
+                         !request.resource.data.get('caficultor', {}).keys().hasAny(
                            ['scoreConfianza', 'totalCalificaciones']) &&
                          !request.resource.data.get('empresa', {}).keys().hasAny(
                            ['aprobadoPor', 'aprobadoAt', 'motivoRechazo']) &&
