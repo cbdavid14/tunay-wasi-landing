@@ -14,8 +14,8 @@ provider:
     FIRESTORE_DATABASE: ${env:FIRESTORE_DATABASE, '(default)'}
     # Orígenes de la app separados por coma, ej: https://alpaso-mvp.web.app (sin '*')
     ALLOWED_ORIGIN: ${env:ALLOWED_ORIGIN}
-    # 'true' para mandar también push (FCM) a los tokens de one_usuarios
-    PUSH_ACTIVO: ${env:PUSH_ACTIVO, 'false'}
+    # Push (FCM) a los tokens que la app guarda en one_usuarios.fcmTokens. 'false' lo apaga.
+    PUSH_ACTIVO: ${env:PUSH_ACTIVO, 'true'}
 
 functions:
   avisarPedido:
@@ -26,4 +26,13 @@ functions:
           method: POST
       - httpApi:
           path: /avisos/pedido
+          method: OPTIONS
+  tokenPush:
+    handler: handler.tokenPush
+    events:
+      - httpApi:
+          path: /avisos/token
+          method: POST
+      - httpApi:
+          path: /avisos/token
           method: OPTIONS

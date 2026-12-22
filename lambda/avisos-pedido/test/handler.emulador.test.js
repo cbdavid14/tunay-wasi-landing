@@ -82,3 +82,37 @@ test('Lambda avisos-pedido en emulador', { skip: !EMU && 'sin emuladores' }, asy
   assert.strictEqual((await llamar(comp, { evento: 'pedido_creado', pedidoId: 'x/y' })).status, 400)
   assert.deepStrictEqual((await avisosDe('otro')), [])
 })
+
+test('Lambda tokenPush en emulador', { skip: !EMU && 'sin emuladores' }, async () => {
+  const { tokenPush, _app } = require('../handler')
+  const { getAuth } = require('firebase-admin/auth')
+  const { getFirestore } = require('firebase-admin/firestore')
+  const app = _app()
+  const db = getFirestore(app)
+  const auth = getAuth(app)
+  await auth.createUser({ uid: 'cafPush', email: 'cafpush@prueba.test', emailVerified: true, password: 'clave-prueba-123' }).catch(() => {})
+  const r0 = await fetch(`http://${process.env.FIREBASE_AUTH_EMULATOR_HOST}/identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=demo`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email: 'cafpush@prueba.test', password: 'clave-prueba-123', returnSecureToken: true }),
+  })
+  const sesion = (await r0.json()).idToken
+  const llamar = async (token, body) => {
+    const r = await tokenPush({
+      requestContext: { http: { method: 'POST' } },
+      headers: { authorization: token ? `Bearer ${token}` : '' },
+      body: JSON.stringify(body),
+    })
+    return r.statusCode
+  }
+  const TOK = 'token-fcm-de-prueba-0123456789abcdef'
+  assert.strictEqual(await llamar(null, { token: TOK }), 401)
+  assert.strictEqual(await llamar(sesion, { token: 'corto' }), 400)
+  assert.strictEqual(await llamar(sesion, { token: TOK }), 404, 'sin perfil no guarda')
+  const ref = db.collection('one_usuarios').doc('cafPush')
+  await ref.set({ rol: 'seller', fcmTokens: ['token-viejo-0123456789abcdef'] })
+  assert.strictEqual(await llamar(sesion, { token: TOK }), 200)
+  assert.strictEqual(await llamar(sesion, { token: TOK }), 200)
+  assert.deepStrictEqual((await ref.get()).data().fcmTokens, ['token-viejo-0123456789abcdef', TOK], 'no repite')
+  assert.strictEqual(await llamar(sesion, { token: TOK, quitar: true }), 200)
+  assert.deepStrictEqual((await ref.get()).data().fcmTokens, ['token-viejo-0123456789abcdef'])
+})
