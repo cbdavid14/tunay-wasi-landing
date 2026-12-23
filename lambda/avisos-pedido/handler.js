@@ -12,7 +12,8 @@
 //   el pedido que lee de Firestore; si el pedido no está en el estado del evento, no avisa (409).
 // - Solo puede pedir el aviso quien pudo hacer el cambio (comprador, caficultor del pedido o admin).
 // - Repetir la llamada no duplica avisos (id fijo por evento y destinatario).
-// - Push al celular (FCM) opcional con PUSH_ACTIVO=true, a los tokens de one_usuarios.
+// - Push al celular (FCM) con PUSH_ACTIVO=true, a los tokens de one_usuarios.fcmTokens (ver push.js).
+//   La app guarda su token con la Lambda tokenPush (POST /avisos/token).
 // - 'calificacion_creada' (comprador, web y app) no avisa: recalcula el puntaje del caficultor
 //   calificado (puntaje.js), que el comprador no puede escribir por las reglas.
 
@@ -21,6 +22,7 @@ const { getAuth } = require('firebase-admin/auth')
 const { getFirestore } = require('firebase-admin/firestore')
 const A = require('./avisos')
 const P = require('./puntaje')
+const Push = require('./push')
 
 function app() {
   if (getApps().length) return getApps()[0]
@@ -56,19 +58,65 @@ function respuesta(statusCode, headers, data) {
 async function enviarPush(db, avisos) {
   if (process.env.PUSH_ACTIVO !== 'true' || !avisos.length) return
   const { getMessaging } = require('firebase-admin/messaging')
+  const { FieldValue } = require('firebase-admin/firestore')
   for (const a of avisos) {
     try {
-      const u = (await db.collection('one_usuarios').doc(a.data.destinatarioId).get()).data() || {}
-      const tokens = [...new Set([...(u.fcmTokens || []), ...(u.fcmToken ? [u.fcmToken] : [])])].filter(Boolean)
+      const ref = db.collection('one_usuarios').doc(a.data.destinatarioId)
+      const tokens = Push.tokensDe((await ref.get()).data())
       if (!tokens.length) continue
-      await getMessaging(app()).sendEachForMulticast({
-        tokens,
-        notification: { title: a.data.titulo, body: a.data.descripcion },
-        data: { pedidoId: a.data.pedidoId, tipo: a.data.tipo },
-      })
+      const res = await getMessaging(app()).sendEachForMulticast(Push.mensajePush(a, tokens))
+      const muertos = Push.tokensMuertos(tokens, res)
+      if (muertos.length) await ref.update({ fcmTokens: FieldValue.arrayRemove(...muertos) })
+      console.log('Push', a.id, `${res.successCount}/${tokens.length}`, muertos.length ? `(${muertos.length} borrados)` : '')
     } catch (err) {
       console.warn('Push no enviado:', a.data.destinatarioId, err.message)
     }
+  }
+}
+
+/** Sesión de Firebase del header Authorization; null si falta o no vale. */
+async function sesionDe(event) {
+  const authHeader = event.headers?.authorization || event.headers?.Authorization || ''
+  const idToken = authHeader.startsWith('Bearer ') ? authHeader.slice(7) : ''
+  if (!idToken) return null
+  try {
+    return await getAuth(app()).verifyIdToken(idToken)
+  } catch (err) {
+    console.error('Token inválido:', err.code || err.message)
+    return null
+  }
+}
+
+// Lambda tokenPush: la app guarda (o quita) el token FCM de este teléfono en one_usuarios/{uid}.fcmTokens.
+// Body: { token, quitar? }. Solo el propio usuario, y solo si su perfil existe.
+module.exports.tokenPush = async (event) => {
+  const origin  = event.headers?.origin || event.headers?.Origin || ''
+  const headers = corsHeaders(origin)
+  const method = event.requestContext?.http?.method || event.httpMethod || ''
+  if (method === 'OPTIONS') return { statusCode: 204, headers, body: '' }
+
+  const token = await sesionDe(event)
+  if (!token) return respuesta(401, headers, { ok: false, error: 'Falta la sesión' })
+
+  let body
+  try { body = JSON.parse(event.body || '{}') } catch { return respuesta(400, headers, { ok: false, error: 'Body inválido' }) }
+  const quitar = body.quitar === true
+  if (!Push.tokenValido(body.token)) return respuesta(400, headers, { ok: false, error: 'Token inválido' })
+
+  try {
+    const db = base()
+    const ref = db.collection('one_usuarios').doc(token.uid)
+    const encontrado = await db.runTransaction(async (tx) => {
+      const snap = await tx.get(ref)
+      if (!snap.exists) return false
+      tx.update(ref, { fcmTokens: Push.tokensActualizados(snap.data().fcmTokens, body.token, quitar) })
+      return true
+    })
+    if (!encontrado) return respuesta(404, headers, { ok: false, error: 'Perfil no encontrado' })
+    return respuesta(200, headers, { ok: true })
+  } catch (err) {
+    console.error('Error guardando token:', err)
+    return respuesta(500, headers, { ok: false, error: 'No se pudo guardar el token' })
   }
 }
 
@@ -79,16 +127,8 @@ module.exports.avisarPedido = async (event) => {
   if (method === 'OPTIONS') return { statusCode: 204, headers, body: '' }
 
   // 1. Sesión
-  const authHeader = event.headers?.authorization || event.headers?.Authorization || ''
-  const idToken = authHeader.startsWith('Bearer ') ? authHeader.slice(7) : ''
-  if (!idToken) return respuesta(401, headers, { ok: false, error: 'Falta la sesión' })
-  let token
-  try {
-    token = await getAuth(app()).verifyIdToken(idToken)
-  } catch (err) {
-    console.error('Token inválido:', err.code || err.message)
-    return respuesta(401, headers, { ok: false, error: 'Sesión vencida' })
-  }
+  const token = await sesionDe(event)
+  if (!token) return respuesta(401, headers, { ok: false, error: 'Falta la sesión' })
 
   // 2. Datos
   let body
