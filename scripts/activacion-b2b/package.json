@@ -8,7 +8,7 @@
   "scripts": {
     "validar": "node main.mjs",
     "test": "node --test test/reglas.test.mjs",
-    "test:emulador": "node --test --test-concurrency=1 test/job.emulador.test.mjs test/reglas-firestore.emulador.test.mjs"
+    "test:emulador": "node --test --test-concurrency=1 test/job.emulador.test.mjs test/reglas-firestore.emulador.test.mjs test/pedidos-b2b-validacion.emulador.test.mjs"
   },
   "dependencies": {
     "@aws-sdk/client-rekognition": "3.1161.0",

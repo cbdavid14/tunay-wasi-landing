@@ -449,6 +449,15 @@
           let ruta = /databases/$(database)/documents/one_usuarios/$(uid);
           return exists(ruta) ? get(ruta).data.get('rol', '') : '';
         }
+        // B2B-06 / SEC-02: una empresa sin aprobar sí puede hacer su primer pedido, pero solo en validación
+        // (sin cobro hasta que el admin o el job nocturno la apruebe). Una empresa aprobada no lo marca.
+        // El get() repite el de rolDe sobre el mismo documento, así que no suma otra lectura.
+        function validacionB2bCoherente(uid) {
+          let d = request.resource.data;
+          let aprobada = get(/databases/$(database)/documents/one_usuarios/$(uid))
+            .data.get('empresa', {}).get('estadoAprobacion', '') == 'APPROVED';
+          return aprobada ? !('validacionB2b' in d) : d.get('validacionB2b', '') == 'PENDIENTE_VALIDACION';
+        }
         // Checkout: el comprador crea su propio pedido; si su cuenta es B2B, el pedido es B2B (con seguro).
         // El rol se consulta una sola vez (ver nota de las 1000 expresiones).
         function creaDesdeCheckout() {
@@ -456,8 +465,10 @@
           return d.negocioId == request.auth.uid &&
                  !('origenCotizacion' in d) &&
                  (rolDe(request.auth.uid) == 'buyer_b2b'
-                   ? d.get('rolComprador', '') == 'buyer_b2b' && totalesCoherentes(true)
-                   : d.get('rolComprador', '') != 'buyer_b2b' && totalesCoherentes(false));
+                   ? d.get('rolComprador', '') == 'buyer_b2b' && totalesCoherentes(true) &&
+                     validacionB2bCoherente(request.auth.uid)
+                   : d.get('rolComprador', '') != 'buyer_b2b' && !('validacionB2b' in d) &&
+                     totalesCoherentes(false));
         }
         // Cotización aceptada: lo crea el comprador o el caficultor de la cotización, una sola vez,
         // al precio de la última ronda, y en la misma escritura que marca la cotización.
@@ -487,7 +498,9 @@
                                     'kitGenerado', 'kitId', 'reposicionIds',
                                     'cancelado', 'motivoCancelacion', 'canceladoAt', 'updatedAt']) &&
                  (sinCambio('pagoStatus') ||
-                  (n.pagoStatus == 'voucher_subido' && resource.data.pagoStatus in ['pendiente', 'rechazado'])) &&
+                  (n.pagoStatus == 'voucher_subido' && resource.data.pagoStatus in ['pendiente', 'rechazado'] &&
+                   // B2B-06: el pedido de una empresa en validación (o rechazada) no se paga todavía.
+                   !(resource.data.get('validacionB2b', '') in ['PENDIENTE_VALIDACION', 'RECHAZADA']))) &&
                  cambiaA('logisticaStatus', ['entregado', 'en_disputa']) &&
                  cambiaA('recepcionConfirmada', [true]) &&
                  (sinCambio('escrowStatus') ||
