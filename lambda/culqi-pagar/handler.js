@@ -113,6 +113,9 @@ async function reservarPedido(db, pedidoRef, uid) {
     if (p.culqiChargeId) return { yaCobrado: p.culqiChargeId }
     if (p.metodoPago !== 'culqi') throw new Rechazo(409, 'Este pedido no se paga con tarjeta')
     if (p.pagoStatus !== 'pendiente' || p.cancelado === true) throw new Rechazo(409, 'Este pedido ya no está pendiente de pago')
+    // B2B-06 / SEC-02: el primer pedido de una empresa sin aprobar espera la validación antes de cobrarse.
+    if (p.validacionB2b === 'PENDIENTE_VALIDACION') throw new Rechazo(409, 'Este pedido espera la validación de tu empresa')
+    if (p.validacionB2b === 'RECHAZADA') throw new Rechazo(409, 'La validación de tu empresa fue rechazada')
     if (!Number.isInteger(p.totalCents) || p.totalCents <= 0) throw new Rechazo(422, 'El pedido no tiene un total válido')
     if ((p.culqiIntentos || 0) >= MAX_INTENTOS) throw new Rechazo(429, 'Demasiados intentos de pago para este pedido. Escríbenos para ayudarte.')
 
