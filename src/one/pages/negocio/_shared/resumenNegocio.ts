@@ -82,6 +82,10 @@ export function kgMinimo(p: ProductoONE): number | null {
   return esVerde(p) ? p.kgMinPedido || p.pedidoMin || 5 : null
 }
 
+/** Lote por el que se puede ofertar ahora. PR-04: solo se negocia café verde. */
+export const esNegociable = (p: ProductoONE) =>
+  p.pricingMode === 'NEGOTIABLE' && esVerde(p) && p.status === 'activo' && kgLibres(p) >= (kgMinimo(p) ?? 1)
+
 /** Umbrales de los motivos de BUS-04. */
 const STOCK_LIMITADO_KG = 500
 const NUEVO_DIAS = 14

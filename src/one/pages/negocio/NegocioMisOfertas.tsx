@@ -2,9 +2,9 @@
  * Ofertas y negociaciones B2B. Mockup: tunay-wasi-docs/static/mockups/screens/negocio-ofertas.html
  *   /negocio/mis-ofertas              bandeja
  *   /negocio/mis-ofertas/:id          bandeja con esa negociación
- *   /negocio/mis-ofertas/nueva        elegir un lote negociable
  *   /negocio/mis-ofertas/lote/:id     hacer una oferta (?kg= opcional)
  *   /negocio/mis-ofertas/:id/pago     pagar el pedido acordado
+ * El lote de una oferta nueva se elige en el catálogo filtrado (RUTA_NUEVA_OFERTA).
  */
 import React, { useCallback, useEffect, useMemo, useState } from 'react'
 import { navigate } from '@/router'
@@ -15,11 +15,10 @@ import {
 } from '../../service'
 import { estaAbierta, MAX_RONDAS, meToca, ultimaRonda, type Condiciones } from '../../negociacion'
 import type { CotizacionONE, LogisticaCaficultorONE, PedidoONE, ProductoONE } from '../../types'
-import { esVerde, kgLibres, kgMinimo } from './_shared/resumenNegocio'
-import { RUTA_NUEVA_OFERTA, RUTA_OFERTAS_NEGOCIO, rutaOferta, rutaOfertarLote, rutaPagoOferta } from './_shared/rutas'
+import { esNegociable } from './_shared/resumenNegocio'
+import { RUTA_NUEVA_OFERTA, RUTA_OFERTAS_NEGOCIO, rutaOferta, rutaPagoOferta } from './_shared/rutas'
 import { OFERTAS_CSS } from './ofertas/estilos'
 import Bandeja, { filtroDe, pasaFiltro, type Filtro } from './ofertas/Bandeja'
-import NuevaNegociacion from './ofertas/NuevaNegociacion'
 import HacerOferta from './ofertas/HacerOferta'
 import PagoOferta from './ofertas/PagoOferta'
 import DialogoOferta, { type Accion } from './ofertas/DialogoOferta'
@@ -30,10 +29,6 @@ interface Props {
   isDemo?: boolean
   currentPath: string
 }
-
-/** PR-04: solo se negocia café verde. */
-const esNegociable = (p: ProductoONE) =>
-  p.pricingMode === 'NEGOTIABLE' && esVerde(p) && p.status === 'activo' && kgLibres(p) >= (kgMinimo(p) ?? 1)
 
 const Vacio: React.FC<{ texto: string; boton: string; ruta: string }> = ({ texto, boton, ruta }) => (
   <div className="nx-vacio">{texto}<br /><button type="button" className="nx-btn" onClick={() => navigate(ruta)}>{boton}</button></div>
@@ -87,7 +82,7 @@ const Contenido: React.FC<{ partes: string[] }> = ({ partes }) => {
   const abiertaDe = (productoId: string) => lista.find(c => c.productoId === productoId && estaAbierta(c))
   const pedidoDe = (c: CotizacionONE) => pedidos.find(p => p.id === c.pedidoId || p.origenCotizacion === c.id)
 
-  const elegida = vista && !esLote && vista !== 'nueva' ? lista.find(c => c.id === vista) : undefined
+  const elegida = vista && !esLote ? lista.find(c => c.id === vista) : undefined
   const enDialogo = dialogo ? lista.find(c => c.id === dialogo.id) : undefined
   const loteOferta = esLote ? lotes[sub] : undefined
   const abiertaDelLote = esLote ? abiertaDe(sub) : undefined
@@ -102,7 +97,7 @@ const Contenido: React.FC<{ partes: string[] }> = ({ partes }) => {
   }, [cafId]) // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => { setDialogo(null); setFicha(null) }, [vista, sub])
-  useEffect(() => { window.scrollTo({ top: 0 }) }, [esLote, vista === 'nueva', sub]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { window.scrollTo({ top: 0 }) }, [esLote, sub]) // eslint-disable-line react-hooks/exhaustive-deps
   // La negociación abierta sigue a la vista aunque cambie de estado.
   useEffect(() => { if (elegida && !pasaFiltro(elegida, filtro)) setFiltro(filtroDe(elegida)) }, [elegida]) // eslint-disable-line react-hooks/exhaustive-deps
   // Ya hay una negociación en curso por ese lote: se sigue esa, no se abre otra.
@@ -162,16 +157,12 @@ const Contenido: React.FC<{ partes: string[] }> = ({ partes }) => {
         <button type="button" className="nx-btn pri" onClick={() => abrir('aceptar')}>Aceptar</button>
       </>
     }
-    if (c) return <button type="button" className="nx-btn" onClick={cerrar}>Volver a la negociación</button>
-    const id = ficha!.productoId
-    const abierta = abiertaDe(id)
-    return <button type="button" className="nx-btn pri" onClick={() => navigate(abierta ? rutaOferta(abierta.id) : rutaOfertarLote(id))}>{abierta ? 'Ver negociación' : 'Negociar este lote'}</button>
+    return <button type="button" className="nx-btn" onClick={cerrar}>Volver a la negociación</button>
   }
 
   function vistaActual(): React.ReactNode {
     if (error) return <div className="nx-vacio">No se pudieron cargar tus negociaciones. Recarga la página en un momento.</div>
-    if (cotizaciones === null || ((esLote || vista === 'nueva') && !catalogo.length && !isDemo)) return <div className="nx-vacio" role="status">Cargando…</div>
-    if (vista === 'nueva') return <NuevaNegociacion lotes={catalogo.filter(esNegociable)} abiertaDe={abiertaDe} onFicha={p => setFicha({ productoId: p.id })} />
+    if (cotizaciones === null || (esLote && !catalogo.length && !isDemo)) return <div className="nx-vacio" role="status">Cargando…</div>
     if (esLote) {
       if (!loteOferta || !esNegociable(loteOferta)) return <Vacio texto="Este lote ya no está disponible para negociar." boton="Buscar otro lote" ruta={RUTA_NUEVA_OFERTA} />
       const kg = Number(new URLSearchParams(window.location.search).get('kg'))

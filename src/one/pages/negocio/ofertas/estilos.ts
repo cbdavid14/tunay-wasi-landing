@@ -66,11 +66,6 @@ export const OFERTAS_CSS = `
 .nx-tabla .d{text-align:right;padding-right:0;padding-left:8px;font-variant-numeric:tabular-nums;white-space:nowrap}
 .nx-vacio{padding:44px 20px;text-align:center;color:var(--tw-text-muted);border:1px dashed var(--tw-border-dark);border-radius:12px}
 .nx-vacio .nx-btn{margin-top:12px}
-.nx-lotes{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:16px}
-.nx-lotes .nx-card{margin:0;display:flex;flex-direction:column}
-.nx-lotes .pie{margin:10px 0 14px}
-.nx-dos{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:auto}
-.nx-dos .nx-btn{padding:0 8px}
 .nx-2{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:20px;align-items:start}
 .nx-pega{position:sticky;top:68px}
 .nx-copia{border:0;background:none;color:var(--tw-terra);font-size:11px;font-weight:700;cursor:pointer;margin-left:10px;padding:2px 0}
