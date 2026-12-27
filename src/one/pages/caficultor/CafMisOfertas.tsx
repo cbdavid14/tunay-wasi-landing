@@ -17,7 +17,7 @@ import type { CotizacionONE, EnvioRonda, LogisticaCaficultorONE, PedidoONE, Prod
 import { kgLibres, kgMinimo } from '../negocio/_shared/resumenNegocio'
 import { esSinPago, estadoPedido } from '../consumo/_shared/pedidoB2C'
 import { OFERTAS_CSS } from '../negocio/ofertas/estilos'
-import { Capa, CondicionesTrato, Dato, Desglose, loteTxt } from '../negocio/ofertas/piezas'
+import { Capa, CondicionesTrato, Dato, Desglose, loteTxt, pasaFiltro, TabsOfertas, vacioFiltro, type Filtro } from '../negocio/ofertas/piezas'
 
 type Accion = 'aceptar' | 'rechazar' | 'contraofertar'
 type Log = LogisticaCaficultorONE | null | undefined   // undefined mientras carga
@@ -205,6 +205,7 @@ const OfertasView: React.FC = () => {
   const [pct, setPct] = useState(0)
   const [dialogo, setDialogo] = useState<{ id: string; accion: Accion } | null>(null)
   const [enviando, setEnviando] = useState(false)
+  const [filtro, setFiltro] = useState<Filtro>('activas')
   const [, tic] = useState(0)
 
   const cargar = useCallback(async () => {
@@ -231,6 +232,8 @@ const OfertasView: React.FC = () => {
       setDialogo(null)
       toast(accion === 'aceptar' ? `Condiciones aceptadas. Se creó el pedido ${pedidoId}` : accion === 'rechazar' ? 'Oferta rechazada' : `Contraoferta enviada a ${empresa(c)}`)
       await cargar()
+      // La oferta respondida sigue a la vista: se pasa al filtro donde quedó.
+      setFiltro(accion === 'aceptar' ? 'aceptadas' : accion === 'rechazar' ? 'noconcretadas' : 'activas')
       if (pedidoId) setPedidos(await fetchPedidosByCaficultor(caficultorId))
     } catch (e) {
       console.error('[CafMisOfertas] responder', e)
@@ -242,12 +245,10 @@ const OfertasView: React.FC = () => {
   const lista = cotizaciones ?? []
   const loteDe = (c: CotizacionONE) => productos.find(p => p.id === c.productoId)
   const porResponder = lista.filter(leToca).sort((a, b) => (a.expiraAt ?? '').localeCompare(b.expiraAt ?? ''))
-  const grupos = [
-    { t: 'Requiere tu respuesta', l: porResponder },
-    { t: 'Esperando al negocio', l: lista.filter(c => estaAbierta(c) && !leToca(c)) },
-    { t: 'Aceptadas', l: lista.filter(c => c.estado === 'ACEPTADA') },
-    { t: 'No concretadas', l: lista.filter(c => c.estado === 'RECHAZADA' || estaVencida(c)) },
-  ].filter(g => g.l.length)
+  const visibles = lista.filter(c => pasaFiltro(c, filtro, leToca))
+  const grupos = (filtro === 'activas'
+    ? [{ t: 'Requiere tu respuesta', l: porResponder }, { t: 'Esperando al negocio', l: visibles.filter(c => !leToca(c)) }]
+    : [{ t: '', l: filtro === 'responder' ? porResponder : visibles }]).filter(g => g.l.length)
 
   const sel = dialogo ? lista.find(c => c.id === dialogo.id && leToca(c)) : undefined
   const r = sel && ultimaRonda(sel)
@@ -264,10 +265,12 @@ const OfertasView: React.FC = () => {
       </div></div>
       {error ? <div className="nx-vacio">No se pudieron cargar tus ofertas. Recarga la página en un momento.</div>
         : cotizaciones === null ? <div className="nx-vacio" role="status">Cargando ofertas…</div>
-        : !grupos.length ? <div className="nx-vacio"><b>Sin ofertas por ahora</b><br />Los negocios enviarán aquí sus propuestas por tus lotes negociables.</div>
-        : grupos.map(g => (
+        : !lista.length ? <div className="nx-vacio"><b>Sin ofertas por ahora</b><br />Los negocios enviarán aquí sus propuestas por tus lotes negociables.</div>
+        : <TabsOfertas cotizaciones={lista} filtro={filtro} onFiltro={setFiltro} toca={leToca} />}
+      {!!lista.length && !grupos.length && <div className="nx-vacio">{vacioFiltro(filtro)}</div>}
+      {grupos.map(g => (
           <div key={g.t}>
-            <div className="nx-sec" style={{ margin: '6px 0 8px' }}>{g.t}</div>
+            {g.t && <div className="nx-sec" style={{ margin: '6px 0 8px' }}>{g.t}</div>}
             {g.l.map(c => (
               <Tarjeta key={c.id} c={c} lote={loteDe(c)} pedido={pedidos.find(p => p.id === c.pedidoId)} log={log} pct={pct}
                 onAccion={accion => setDialogo({ id: c.id, accion })} />

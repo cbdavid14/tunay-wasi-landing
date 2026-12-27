@@ -9,19 +9,7 @@ import {
 import { estadoPedido, TONO_COLOR } from '../../consumo/_shared/pedidoB2C'
 import { RUTA_NUEVA_OFERTA, RUTA_OFERTAS_NEGOCIO, RUTA_PEDIDOS_NEGOCIO, rutaOferta, rutaOfertarLote, rutaPagoOferta, rutaPedidoNegocio } from '../_shared/rutas'
 import type { Accion } from './DialogoOferta'
-import { caficultorTxt, CondicionesTrato, horasParaPagar, loteTxt, PillOferta, Plazo, Sellos } from './piezas'
-
-export type Filtro = 'activas' | 'responder' | 'aceptadas' | 'noconcretadas'
-
-const FILTROS: Record<Filtro, { label: string; vacio: string; pasa: (c: CotizacionONE) => boolean }> = {
-  activas: { label: 'Activas', vacio: 'No tienes negociaciones activas.', pasa: estaAbierta },
-  responder: { label: 'Por responder', vacio: 'No tienes ofertas por responder.', pasa: meToca },
-  aceptadas: { label: 'Aceptadas', vacio: 'Aún no tienes ofertas aceptadas.', pasa: c => c.estado === 'ACEPTADA' },
-  noconcretadas: { label: 'No concretadas', vacio: 'No tienes ofertas rechazadas ni vencidas.', pasa: c => c.estado === 'RECHAZADA' || estaVencida(c) },
-}
-
-export const filtroDe = (c: CotizacionONE): Filtro => estaAbierta(c) ? 'activas' : c.estado === 'ACEPTADA' ? 'aceptadas' : 'noconcretadas'
-export const pasaFiltro = (c: CotizacionONE, f: Filtro) => FILTROS[f].pasa(c)
+import { caficultorTxt, CondicionesTrato, horasParaPagar, loteTxt, pasaFiltro, PillOferta, Plazo, Sellos, TabsOfertas, vacioFiltro, type Filtro } from './piezas'
 
 interface Props {
   cotizaciones: CotizacionONE[]
@@ -142,7 +130,7 @@ const Detalle: React.FC<{ c: CotizacionONE; lote?: ProductoONE; pedido?: PedidoO
 }
 
 const Bandeja: React.FC<Props> = ({ cotizaciones, lotes, pedidoDe, filtro, onFiltro, elegida, onAccion, onFicha }) => {
-  const visibles = cotizaciones.filter(FILTROS[filtro].pasa)
+  const visibles = cotizaciones.filter(c => pasaFiltro(c, filtro))
   const grupos = filtro === 'activas'
     ? [{ t: 'Requiere tu respuesta', l: visibles.filter(meToca) }, { t: 'Esperando al caficultor', l: visibles.filter(c => !meToca(c)) }]
     : [{ t: '', l: visibles }]
@@ -168,15 +156,9 @@ const Bandeja: React.FC<Props> = ({ cotizaciones, lotes, pedidoDe, filtro, onFil
           </button>
         </div>
       )}
-      <div className="nx-tabs">
-        {(Object.keys(FILTROS) as Filtro[]).map(k => (
-          <button key={k} type="button" className={`nx-tab${k === filtro ? ' on' : ''}`} aria-pressed={k === filtro} onClick={() => onFiltro(k)}>
-            {FILTROS[k].label}<b>{cotizaciones.filter(FILTROS[k].pasa).length}</b>
-          </button>
-        ))}
-      </div>
+      <TabsOfertas cotizaciones={cotizaciones} filtro={filtro} onFiltro={onFiltro} />
       {!sel ? (
-        <div className="nx-vacio">{FILTROS[filtro].vacio}<br /><button type="button" className="nx-btn" onClick={() => navigate(RUTA_NUEVA_OFERTA)}>Buscar un lote para negociar</button></div>
+        <div className="nx-vacio">{vacioFiltro(filtro)}<br /><button type="button" className="nx-btn" onClick={() => navigate(RUTA_NUEVA_OFERTA)}>Buscar un lote para negociar</button></div>
       ) : (
         // En móvil se ve la lista y, al elegir una, solo su detalle.
         <div className={`nx-split ${elegida ? 'detalle' : 'lista'}`}>

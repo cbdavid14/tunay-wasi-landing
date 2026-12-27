@@ -113,3 +113,35 @@ export const Capa: React.FC<{ titulo: string; lado?: boolean; onCerrar: () => vo
     </div>
   )
 }
+
+export type Filtro = 'activas' | 'responder' | 'aceptadas' | 'noconcretadas'
+const FILTROS: Record<Filtro, { label: string; vacio: string }> = {
+  activas: { label: 'Activas', vacio: 'No tienes negociaciones activas.' },
+  responder: { label: 'Por responder', vacio: 'No tienes ofertas por responder.' },
+  aceptadas: { label: 'Aceptadas', vacio: 'Aún no tienes ofertas aceptadas.' },
+  noconcretadas: { label: 'No concretadas', vacio: 'No tienes ofertas rechazadas ni vencidas.' },
+}
+export const vacioFiltro = (f: Filtro) => FILTROS[f].vacio
+export const filtroDe = (c: CotizacionONE): Filtro => estaAbierta(c) ? 'activas' : c.estado === 'ACEPTADA' ? 'aceptadas' : 'noconcretadas'
+/** `toca`: si le toca responder a quien mira la pantalla (negocio o caficultor). */
+export const pasaFiltro = (c: CotizacionONE, f: Filtro, toca: (c: CotizacionONE) => boolean = meToca) =>
+  f === 'responder' ? toca(c) : filtroDe(c) === f
+
+export const TabsOfertas: React.FC<{ cotizaciones: CotizacionONE[]; filtro: Filtro; onFiltro: (f: Filtro) => void; toca?: (c: CotizacionONE) => boolean }> = ({ cotizaciones, filtro, onFiltro, toca }) => {
+  const caja = useRef<HTMLDivElement>(null)
+  // En móvil los filtros se desplazan: el elegido queda a la vista.
+  useEffect(() => {
+    const el = caja.current
+    const on = el?.querySelector<HTMLElement>('.on')
+    if (el && on) el.scrollLeft += on.getBoundingClientRect().left - el.getBoundingClientRect().left - (el.clientWidth - on.offsetWidth) / 2
+  }, [filtro])
+  return (
+    <div className="nx-tabs" ref={caja} role="group" aria-label="Filtrar ofertas por estado">
+      {(Object.keys(FILTROS) as Filtro[]).map(k => (
+        <button key={k} type="button" className={`nx-tab${k === filtro ? ' on' : ''}`} aria-pressed={k === filtro} onClick={() => onFiltro(k)}>
+          {FILTROS[k].label}<b>{cotizaciones.filter(c => pasaFiltro(c, k, toca)).length}</b>
+        </button>
+      ))}
+    </div>
+  )
+}
