@@ -1,4 +1,4 @@
-// Helpers compartidos por la lista y el detalle de pedidos del consumidor (B2C).
+// Helpers compartidos por la lista (B2C y B2B) y el detalle de pedidos del consumidor (B2C).
 import type { AgenciaONE, FormatoONE, PedidoONE } from '../../../types'
 
 export function formatCents(cents: number | undefined | null): string {
@@ -68,6 +68,8 @@ export function esSinPago(p: PedidoONE): boolean {
 /** Puede subir (o volver a subir) el voucher: Yape/transferencia sin comprobante adjunto o rechazado. */
 export function puedeSubirVoucher(p: PedidoONE): boolean {
   if (p.cancelado || p.metodoPago === 'culqi') return false
+  // B2B-06: no se paga hasta que se valide la empresa
+  if (p.validacionB2b === 'PENDIENTE_VALIDACION' || p.validacionB2b === 'RECHAZADA') return false
   return p.pagoStatus === 'pendiente' || p.pagoStatus === 'rechazado' || (p.pagoStatus === 'voucher_subido' && !p.voucherUrl)
 }
 
@@ -113,6 +115,8 @@ export function estadoPedido(p: PedidoONE): { label: string; ico: string; tono: 
   if (esEntregado(p)) return { label: 'Entregado', ico: '✅', tono: 'sage' }
   if (p.logisticaStatus === 'en_agencia') return { label: 'En camino', ico: '🚚', tono: 'info' }
   if (p.pagoStatus === 'rechazado') return { label: 'Pago rechazado', ico: '⚠', tono: 'error' }
+  if (p.pagoStatus === 'pendiente' && p.validacionB2b === 'PENDIENTE_VALIDACION') return { label: 'Validando tu empresa', ico: '🏢', tono: 'warning' }
+  if (p.pagoStatus === 'pendiente' && p.validacionB2b === 'RECHAZADA') return { label: 'Empresa no validada', ico: '✕', tono: 'error' }
   if (p.pagoStatus === 'pendiente' && p.metodoPago !== 'culqi') return { label: 'Pendiente de pago', ico: '⏳', tono: 'terra' }
   if (p.pagoStatus === 'pendiente') return { label: 'Verificando pago', ico: '🕐', tono: 'warning' }
   if (p.pagoStatus === 'voucher_subido') return { label: 'Verificando pago', ico: '🕐', tono: 'warning' }

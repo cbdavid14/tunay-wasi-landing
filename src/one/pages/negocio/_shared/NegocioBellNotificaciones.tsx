@@ -21,9 +21,9 @@ interface Notif {
 
 // Tipos que guarda one_notificaciones (ver NotificacionesNegocio) → presentación de la campana.
 const PRESENTACION: Record<string, { tipo: Notif['tipo']; ico: string; accion: string; accionLabel: string }> = {
-  pago_confirmado:      { tipo: 'pago',    ico: '💰', accion: '/portal?tab=mis_compras', accionLabel: 'Ver pedido →' },
-  pedido_en_camino:     { tipo: 'pedido',  ico: '📦', accion: '/portal?tab=mis_compras', accionLabel: 'Ver pedido →' },
-  pedido_entregado:     { tipo: 'pedido',  ico: '✅', accion: '/portal?tab=mis_compras', accionLabel: 'Ver pedido →' },
+  pago_confirmado:      { tipo: 'pago',    ico: '💰', accion: '/negocio/pedidos', accionLabel: 'Ver pedido →' },
+  pedido_en_camino:     { tipo: 'pedido',  ico: '📦', accion: '/negocio/pedidos', accionLabel: 'Ver pedido →' },
+  pedido_entregado:     { tipo: 'pedido',  ico: '✅', accion: '/negocio/pedidos', accionLabel: 'Ver pedido →' },
   cotizacion_respuesta: { tipo: 'oferta',  ico: '🤝', accion: '/negocio/mis-ofertas',     accionLabel: 'Ver oferta →' },
   stock_bajo:           { tipo: 'stock',   ico: '⚠️', accion: '/',                accionLabel: 'Ver catálogo →' },
   oferta_especial:      { tipo: 'oferta',  ico: '🏷️', accion: '/',                accionLabel: 'Ver catálogo →' },

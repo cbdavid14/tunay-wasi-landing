@@ -10,7 +10,7 @@
  *   /checkout             → CheckoutONEv2 pasos 2-4 (requiere auth)
  *   /portal               → PortalEmprendedor (requiere auth + rol negocio)
  *   /consumo/*            → PortalEmprendedor B2C (inicio, favoritos, mi-cuenta, mis-pedidos…)
- *   /negocio/*            → PortalEmprendedor B2B (inicio, mi-empresa, muestras, mis-compras…)
+ *   /negocio/*            → PortalEmprendedor B2B (inicio, mi-empresa, muestras, pedidos…)
  *   /inicio               → PortalEmprendedor caficultor (requiere auth + rol seller)
  *   /mis-lotes            → CafMisLotes
  *   /mis-pedidos          → CafMisPedidos
@@ -64,6 +64,7 @@ const NegocioMiConfiguracion = lazy(() => import('@/one/pages/negocio/NegocioMiC
 import NegocioBellNotificaciones from '@/one/pages/negocio/_shared/NegocioBellNotificaciones'
 import NegocioCuentaDropdown from '@/one/pages/negocio/_shared/NegocioCuentaDropdown'
 import CuentaDropdownGenerico from '@/one/pages/negocio/_shared/CuentaDropdownGenerico'
+const NegocioPedidos = lazy(() => import('@/one/pages/negocio/NegocioPedidos'))
 const NegocioMuestras = lazy(() => import('@/one/pages/negocio/NegocioMuestras'))
 const NegocioMisOfertas = lazy(() => import('@/one/pages/negocio/NegocioMisOfertas'))
 const NegocioMisDirecciones = lazy(() => import('@/one/pages/negocio/NegocioMisDirecciones'))
@@ -595,7 +596,7 @@ function GlobalHeader({
                 menuExternalLink('n-inicio',    <NavIcon name="home" />,    'Dashboard',         '/negocio/inicio'),
                 menuExternalLink('n-catalogo',  <NavIcon name="coffee" />,  'Catálogo de Lotes', '/'),
                 menuExternalLink('n-carrito',   <NavIcon name="cart" />,    'Mi Carrito',        '/carrito'),
-                menuExternalLink('n-pedidos',   <NavIcon name="package" />, 'Pedidos',           '/portal?tab=mis_compras'),
+                menuExternalLink('n-pedidos',   <NavIcon name="package" />, 'Pedidos',           '/negocio/pedidos'),
                 menuExternalLink('n-muestras',  <NavIcon name="lab" />,     'Muestras',          '/negocio/muestras'),
                 menuExternalLink('n-ofertas',   <NavIcon name="handshake" />,'Mis Ofertas',      '/negocio/mis-ofertas'),
                 sectionLabel('EMPRESA'),
@@ -1630,8 +1631,24 @@ const AppONE: React.FC = () => {
       return withHeader(<NegocioMiCuenta usuarioId={uid} isDemo={isDemo} currentPath={ruta} />)
     if (ruta === '/negocio/mi-configuracion')
       return withHeader(<NegocioMiConfiguracion usuarioId={uid} isDemo={isDemo} />)
-    // Mis compras B2B vive en el portal (detalle, voucher, recepción, reclamo); la lista simple no tenía acciones.
-    if (ruta === '/negocio/mis-compras') { navigate('/portal?tab=mis_compras'); return null }
+    if (ruta === '/negocio/mis-compras') { navigate('/negocio/pedidos'); return null }
+    if (ruta === '/negocio/pedidos')
+      return withHeader(<NegocioPedidos usuarioId={uid} isDemo={isDemo} currentPath={ruta} />)
+    // El detalle B2B (mensajes, recepción, reclamo, reseña) sigue en el portal, abierto por ruta.
+    if (ruta.startsWith('/negocio/pedidos/')) {
+      const pedidoId = decodeURIComponent(ruta.slice('/negocio/pedidos/'.length).replace(/\/+$/, ''))
+      if (!pedidoId) { navigate('/negocio/pedidos'); return null }
+      return withHeader(
+        <PortalEmprendedor
+          key={pedidoId}
+          usuarioId={uid}
+          nombreUsuario={usuarioONE?.nombre ?? user?.displayName ?? 'Negocio'}
+          isDemo={isDemo}
+          pedidoInicialId={pedidoId}
+          onCerrarPedido={() => navigate('/negocio/pedidos')}
+        />
+      )
+    }
     if (ruta === '/negocio/muestras') {
       const aprobado = isDemo || usuarioONE?.empresa?.estadoAprobacion === 'APPROVED'
       if (!aprobado) { navigate('/negocio/inicio'); return null }

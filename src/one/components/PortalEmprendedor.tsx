@@ -361,6 +361,10 @@ interface Props {
   isDemo?: boolean
   tab?: Tab
   onTabChange?: (t: Tab) => void
+  /** Abre el detalle de este pedido al cargar (/negocio/pedidos/:id). */
+  pedidoInicialId?: string
+  /** Al cerrar el detalle abierto por ruta (p. ej. volver a la lista). */
+  onCerrarPedido?: () => void
 }
 
 // ─── ReseniaFormCaficultor — formulario de reseña por caficultor ──────────────
@@ -572,7 +576,7 @@ function CatacionForm({ muestraId, onDone, responderMuestra: respMuestra }: Cata
   )
 }
 
-const PortalEmprendedor: React.FC<Props> = ({ usuarioId, nombreUsuario, isDemo = false, tab: tabProp, onTabChange }) => {
+const PortalEmprendedor: React.FC<Props> = ({ usuarioId, nombreUsuario, isDemo = false, tab: tabProp, onTabChange, pedidoInicialId, onCerrarPedido }) => {
   const [tabInterno, setTabInterno] = useState<Tab>('mis_compras')
   const tab = tabProp ?? tabInterno
   const setTab = (t: Tab) => { setTabInterno(t); onTabChange?.(t) }
@@ -798,6 +802,11 @@ const PortalEmprendedor: React.FC<Props> = ({ usuarioId, nombreUsuario, isDemo =
     } finally { setAccionando(null) }
   }
 
+  function cerrarDetalle() {
+    setPedidoDetalle(null)
+    onCerrarPedido?.()
+  }
+
   async function handleCancelarPedido(pedido: PedidoONE) {
     setCelandoPedido(true)
     try {
@@ -807,7 +816,7 @@ const PortalEmprendedor: React.FC<Props> = ({ usuarioId, nombreUsuario, isDemo =
         : p
       ))
       setModalCancelarPedido(null)
-      setPedidoDetalle(null)
+      cerrarDetalle()
       toast('Pedido cancelado. Reembolso en 3-5 días hábiles.', 'ok')
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : 'Error al cancelar'
@@ -827,7 +836,11 @@ const PortalEmprendedor: React.FC<Props> = ({ usuarioId, nombreUsuario, isDemo =
         if (u.negocio?.direcciones) setDirecciones(u.negocio.direcciones)
 
         const sinCalificar = data.find(p => p.logisticaStatus === 'entregado' && !p.calificado && p.recepcionConfirmada)
-        if (sinCalificar) setPedidoACalificar(sinCalificar)
+        if (pedidoInicialId) {
+          const inicial = data.find(p => p.id === pedidoInicialId)
+          if (inicial) setPedidoDetalle(inicial)
+          else onCerrarPedido?.()
+        } else if (sinCalificar) setPedidoACalificar(sinCalificar)
 
       } catch (e) {
         toast('No se pudo cargar tu portal.', 'error')
@@ -1568,7 +1581,7 @@ const PortalEmprendedor: React.FC<Props> = ({ usuarioId, nombreUsuario, isDemo =
             : isAgencia ? 'var(--tw-info)' : 'var(--tw-sage)'
 
           return (
-            <div style={{ position: 'fixed', inset: 0, zIndex: 400, display: 'flex' }} onClick={() => setPedidoDetalle(null)}>
+            <div style={{ position: 'fixed', inset: 0, zIndex: 400, display: 'flex' }} onClick={cerrarDetalle}>
               <div className="detalle-overlay" style={{ flex: 1, background: 'rgba(0,0,0,0.7)' }} />
               <div
                 className="detalle-panel"
@@ -1582,7 +1595,7 @@ const PortalEmprendedor: React.FC<Props> = ({ usuarioId, nombreUsuario, isDemo =
                     <h2 style={{ margin: '0 0 2px', fontSize: 22, fontFamily: 'Cormorant Garamond, serif', color: 'var(--tw-text)', fontWeight: 700 }}>{p.nombreLocal}</h2>
                     <p style={{ margin: 0, fontSize: 12, color: 'var(--tw-text-muted)' }}>{formatFecha(p.createdAt)}</p>
                   </div>
-                  <button onClick={() => setPedidoDetalle(null)} style={{ background: 'none', border: 'none', color: 'var(--tw-text-muted)', fontSize: 22, cursor: 'pointer', padding: '0 0 0 16px', lineHeight: 1 }}>×</button>
+                  <button onClick={cerrarDetalle} style={{ background: 'none', border: 'none', color: 'var(--tw-text-muted)', fontSize: 22, cursor: 'pointer', padding: '0 0 0 16px', lineHeight: 1 }}>×</button>
                 </div>
 
                 {/* Sub-tabs strip */}

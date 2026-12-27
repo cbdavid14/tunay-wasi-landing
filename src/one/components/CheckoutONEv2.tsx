@@ -1578,7 +1578,7 @@ const PasoListo: React.FC<{ pedidoId: string; totalCents: number; esB2b: boolean
     </div>
     <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', justifyContent: 'center' }}>
       <button onClick={() => navigate('/')} style={{ padding: '10px 20px', borderRadius: 10, border: 'none', background: 'var(--tw-terra)', color: '#fff', fontSize: 11, fontWeight: 700, cursor: 'pointer', fontFamily: 'Montserrat, sans-serif' }}>Seguir comprando →</button>
-      {esB2b && <button onClick={() => navigate('/negocio/mis-compras')} style={{ padding: '10px 20px', borderRadius: 10, border: '1px solid var(--tw-border)', background: 'transparent', color: 'var(--tw-text)', fontSize: 11, fontWeight: 600, cursor: 'pointer', fontFamily: 'Montserrat, sans-serif' }}>Ver mis compras</button>}
+      {esB2b && <button onClick={() => navigate('/negocio/pedidos')} style={{ padding: '10px 20px', borderRadius: 10, border: '1px solid var(--tw-border)', background: 'transparent', color: 'var(--tw-text)', fontSize: 11, fontWeight: 600, cursor: 'pointer', fontFamily: 'Montserrat, sans-serif' }}>Ver mis compras</button>}
     </div>
     <style>{`
       @keyframes popIn{from{transform:scale(0);opacity:0}to{transform:scale(1);opacity:1}}
