@@ -2,6 +2,8 @@ import React, { useState } from 'react'
 import type { ProductoONE, FormatoONE } from '../../types'
 import { PROCESO_BADGE, FORMATOS_DETALLE } from './catalogoData'
 import { navigate } from '@/router'
+import { esVerde } from '../../pages/negocio/_shared/resumenNegocio'
+import CompraNegociable, { CajaNegociable, EtiquetaNegociable } from './CompraNegociable'
 
 interface Props {
   producto: ProductoONE
@@ -12,12 +14,12 @@ interface Props {
   onVolver: () => void
   onSetFormato: (f: string) => void
   onSetCantidad: React.Dispatch<React.SetStateAction<number>>
-  onAgregar: (p: ProductoONE, formato: FormatoONE) => void
+  onAgregar: (p: ProductoONE, formato: FormatoONE, qty?: number) => void
   onVerOtro: (p: ProductoONE) => void
   rolUsuario?: string | null
   estadoAprobacionB2B?: string | null
   userUid?: string | null
-  onSolicitarCotizacion?: (p: ProductoONE) => void
+  onSolicitarCotizacion?: (p: ProductoONE, kg?: number) => void
   onRegistrarNegocio?: () => void
   esFavorito?: boolean
   onToggleFavorito?: (productoId: string, agregar: boolean) => void
@@ -55,11 +57,6 @@ function presentacionLabel(tipoCafe: string | undefined, productType: string | u
   if (t === 'TYPE_C' || t === 'molido') return '🫘 Tostado y molido'
   return null
 }
-
-/** El lote tiene precio publicado y además acepta ofertas: la etiqueta avisa que se puede solicitar cotización. */
-const EtiquetaNegociable: React.FC = () => (
-  <span style={{ fontSize: 10, fontWeight: 700, background: 'rgba(143,175,138,.15)', color: 'var(--tw-sage-d)', border: '1px solid rgba(143,175,138,.4)', borderRadius: 4, padding: '2px 7px' }}>🤝 Negociable</span>
-)
 
 export const DetalleProductoInline: React.FC<Props> = ({
   producto,
@@ -109,19 +106,14 @@ export const DetalleProductoInline: React.FC<Props> = ({
   const presentacion = presentacionLabel((producto as any).tipoCafe, (producto as any).productType)
 
   // ── Reglas de negocio §7 (PR) + §2 (TIPO-01) ────────────────────────────────
-  const esNegociable    = producto.pricingMode === 'NEGOTIABLE'
+  const esNegociable    = producto.pricingMode === 'NEGOTIABLE' && esVerde(producto)   // PR-04: solo café verde
   const esTipoA         = (producto as any).tipoCafe === 'verde' ||
-                           (producto as any).productType === 'TYPE_A'
+                           (producto as any).productType === 'TYPE_A' || esNegociable
   const esB2bAprobado   = rolUsuario === 'buyer_b2b' && estadoAprobacionB2B === 'APPROVED'
-  const esB2bPendiente  = rolUsuario === 'buyer_b2b' && estadoAprobacionB2B !== 'APPROVED'
   // El caficultor dueño del producto puede ver sus propios datos técnicos
   const esPropietario   = !!userUid && userUid === producto.caficultorId
   // Puede ver datos técnicos B2B: buyer_b2b aprobado O el dueño del producto
   const puedeVerDatosTecnicos = esB2bAprobado || esPropietario
-  // Acciones comerciales bloqueadas: NEGOTIABLE sin aprobación, o TYPE_A sin aprobación B2B
-  const bloqueadoNeg    = esNegociable && !esB2bAprobado
-  const bloqueadoTipoA  = esTipoA && !esB2bAprobado
-  const ocultarFormatos = bloqueadoNeg || bloqueadoTipoA
 
   // CAL-02: el badge SCA solo es válido cuando la evidencia de respaldo es N2 o N3 con estado
   // APPROVED. Si el backend serializa evidenciaNivel/evidenciaStatus los usamos para validación
@@ -404,9 +396,13 @@ export const DetalleProductoInline: React.FC<Props> = ({
                     <span style={{ fontSize: 11, color: 'var(--tw-text-muted)' }}>{esNegociable ? '/kg' : '/kg · precio retail'}</span>
                     {esNegociable && <EtiquetaNegociable />}
                   </div>
-                  <div style={{ fontSize: 9, color: 'var(--tw-text-muted)', background: 'rgba(201,110,75,.06)', borderRadius: 6, padding: '6px 9px', border: '1px solid rgba(201,110,75,.15)', marginBottom: 14 }}>
-                    🔒 {esNegociable ? 'Solicitar cotización · Solo para' : 'Precio mayorista disponible solo para'} <strong style={{ color: 'var(--tw-terra)' }}>negocios verificados</strong>
-                  </div>
+                  {esNegociable ? (
+                    <div style={{ marginBottom: 14 }}><CajaNegociable>Solo negocios verificados pueden hacer ofertas.</CajaNegociable></div>
+                  ) : (
+                    <div style={{ fontSize: 9, color: 'var(--tw-text-muted)', background: 'rgba(201,110,75,.06)', borderRadius: 6, padding: '6px 9px', border: '1px solid rgba(201,110,75,.15)', marginBottom: 14 }}>
+                      🔒 Precio mayorista disponible solo para <strong style={{ color: 'var(--tw-terra)' }}>negocios verificados</strong>
+                    </div>
+                  )}
                   <div style={{ background: 'rgba(143,175,138,.06)', border: '1px solid rgba(143,175,138,.2)', borderRadius: 10, padding: '14px', textAlign: 'center' }}>
                     <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--tw-sage)', marginBottom: 4 }}>¿Eres tostador o cafetería?</div>
                     <div style={{ fontSize: 10, color: 'var(--tw-text-muted)', marginBottom: 12, lineHeight: 1.5 }}>Regístrate como negocio para ver precios mayoristas, ficha técnica completa y comprar por fracción de lote.</div>
@@ -433,26 +429,9 @@ export const DetalleProductoInline: React.FC<Props> = ({
                   </span>
                 </div>
 
-                {/* NEGOTIABLE: precio publicado + etiqueta + CTA cotización */}
+                {/* NEGOTIABLE: compra a precio publicado o hacer oferta */}
                 {esNegociable ? (
-                  <div style={{ background: 'var(--tw-card)', border: '1px solid rgba(192,128,48,.3)', borderRadius: 12, padding: '14px' }}>
-                    <div style={{ fontSize: 10, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.07em', color: 'var(--tw-text-muted)', marginBottom: 10 }}>Precio</div>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8, flexWrap: 'wrap' }}>
-                      <span style={{ fontFamily: 'Cormorant Garamond, serif', fontSize: 26, fontWeight: 800, color: 'var(--tw-terra)' }}>S/ {precioKg.toFixed(2)}</span>
-                      <span style={{ fontSize: 11, color: 'var(--tw-text-muted)' }}>/kg</span>
-                      <EtiquetaNegociable />
-                    </div>
-                    <div style={{ fontSize: 10, color: 'var(--tw-text-muted)', marginBottom: 14, lineHeight: 1.5 }}>
-                      Precio publicado por el caficultor. Puedes proponer otro según el volumen y las condiciones.
-                    </div>
-                    <button
-                      onClick={() => onSolicitarCotizacion?.(producto)}
-                      style={{ width: '100%', padding: '12px 16px', borderRadius: 10, border: 'none', background: 'var(--tw-terra)', color: '#fff', fontSize: 13, fontWeight: 700, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontFamily: 'Montserrat, sans-serif' }}
-                    >
-                      <span>Solicitar cotización</span>
-                      <span style={{ fontWeight: 800 }}>→</span>
-                    </button>
-                  </div>
+                  <CompraNegociable producto={producto} negocioId={esB2bAprobado ? userUid : null} onAgregar={onAgregar} onOfertar={onSolicitarCotizacion} />
                 ) : (
                   <>
                     {/* Precios mayoristas por volumen (solo para FIXED) */}
@@ -516,14 +495,13 @@ export const DetalleProductoInline: React.FC<Props> = ({
 
                 {/* Precio principal */}
                 <div style={{ marginBottom: 10 }}>
-                  <span style={{ fontFamily: 'Cormorant Garamond, serif', fontSize: 28, fontWeight: 800, color: 'var(--tw-terra)' }}>S/ {(esNegociable ? precioKg : precioUnitario).toFixed(2)}</span>
-                  <span style={{ fontSize: 11, color: 'var(--tw-text-muted)', margin: '0 8px 0 4px' }}>/ {esNegociable ? 'kg' : fmtActual.label}</span>
+                  <span style={{ fontFamily: 'Cormorant Garamond, serif', fontSize: 28, fontWeight: 800, color: 'var(--tw-terra)' }}>S/ {precioUnitario.toFixed(2)}</span>
+                  <span style={{ fontSize: 11, color: 'var(--tw-text-muted)', marginLeft: 4 }}>/ {fmtActual.label}</span>
                   {esNegociable && <EtiquetaNegociable />}
                 </div>
 
-                {/* Selector formato + cantidad: solo si hay acción comercial */}
-                {!ocultarFormatos && (
-                  <>
+                {/* Selector formato + cantidad */}
+                <>
                     <div style={{ fontSize: 10, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.07em', color: 'var(--tw-text-muted)', marginBottom: 6 }}>Selecciona el formato</div>
                     <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 12 }}>
                       {FORMATOS_DETALLE.map(f => (
@@ -544,29 +522,9 @@ export const DetalleProductoInline: React.FC<Props> = ({
                         <button type="button" onClick={() => onSetCantidad(c => c + 1)} style={{ width: 32, height: 32, border: 'none', background: 'var(--tw-card)', color: 'var(--tw-text)', fontSize: 16, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>+</button>
                       </div>
                     </div>
-                  </>
-                )}
+                </>
 
-                {/* Botón de acción: condicional por rol, tipo y modalidad */}
-                {esNegociable ? (
-                  esB2bAprobado ? (
-                    <button
-                      onClick={() => onSolicitarCotizacion?.(producto)}
-                      style={{ width: '100%', padding: '12px 16px', borderRadius: 10, border: 'none', background: 'var(--tw-terra)', color: '#fff', fontSize: 13, fontWeight: 700, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontFamily: 'Montserrat, sans-serif' }}
-                    >
-                      <span>Solicitar cotización</span>
-                      <span style={{ fontWeight: 800 }}>→</span>
-                    </button>
-                  ) : esB2bPendiente ? (
-                    <button disabled style={{ width: '100%', padding: '12px 16px', borderRadius: 10, border: '1px solid var(--tw-border)', background: 'var(--tw-card)', color: 'var(--tw-text-muted)', fontSize: 13, fontWeight: 700, cursor: 'not-allowed', fontFamily: 'Montserrat, sans-serif', opacity: 0.6 }}>
-                      Solo para empresas aprobadas
-                    </button>
-                  ) : (
-                    <div style={{ padding: '10px 12px', borderRadius: 10, border: '1px solid var(--tw-border)', background: 'var(--tw-card)', fontSize: 12, color: 'var(--tw-text-muted)', textAlign: 'center' }}>
-                      Los negocios verificados pueden solicitar cotización
-                    </div>
-                  )
-                ) : (
+                {/* Botón de acción */}
                   <div style={{ display: 'flex', gap: 8 }}>
                     {agregado ? (
                       <button
@@ -596,7 +554,6 @@ export const DetalleProductoInline: React.FC<Props> = ({
                       </button>
                     )}
                   </div>
-                )}
               </div>
             )}
 

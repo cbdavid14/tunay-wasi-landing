@@ -1044,7 +1044,7 @@ const AppONE: React.FC = () => {
     }
   }, [carritoItems])
 
-  function agregarAlCarrito(producto: ProductoONE, formato: FormatoONE = '1kg') {
+  function agregarAlCarrito(producto: ProductoONE, formato: FormatoONE = '1kg', qty = 1) {
     if (esCaficultor) {
       // TIPO-02: seller no puede comprar con su cuenta de caficultor
       setCarritoBlockToast(true)
@@ -1054,8 +1054,8 @@ const AppONE: React.FC = () => {
     setCarritoItems(prev => {
       const existente = prev.find(i => i.producto.id === producto.id && i.formato === formato)
       const siguiente = existente
-        ? prev.map(i => i.producto.id === producto.id && i.formato === formato ? { ...i, qty: i.qty + 1 } : i)
-        : [...prev, { producto, formato, qty: 1 }]
+        ? prev.map(i => i.producto.id === producto.id && i.formato === formato ? { ...i, qty: i.qty + qty } : i)
+        : [...prev, { producto, formato, qty }]
       track('carrito_agregado', {
         productoId: producto.id,
         productoNombre: producto.nombre,
@@ -1527,8 +1527,8 @@ const AppONE: React.FC = () => {
           }}
         />)
       : withHeader(<CatalogoPublicoV2
-          onSeleccionar={(p, fmt) => { agregarAlCarrito(p, fmt) }}
-          onSolicitarCotizacion={usuarioONE?.empresa?.estadoAprobacion === 'APPROVED' ? (p) => navigate(rutaOfertarLote(p.id)) : undefined}
+          onSeleccionar={(p, fmt, qty) => { agregarAlCarrito(p, fmt, qty) }}
+          onSolicitarCotizacion={usuarioONE?.empresa?.estadoAprobacion === 'APPROVED' ? (p, kg) => navigate(rutaOfertarLote(p.id, kg)) : undefined}
           carritoCount={carritoItems.length}
           totalCarritoCents={totalCarritoCents}
           carritoProductoIds={carritoProductoIds}
@@ -1786,7 +1786,7 @@ const AppONE: React.FC = () => {
         canonical={BASE_URL}
       />
       <CatalogoPublicoV2
-        onSeleccionar={(producto, fmt) => { agregarAlCarrito(producto, fmt) }}
+        onSeleccionar={(producto, fmt, qty) => { agregarAlCarrito(producto, fmt, qty) }}
         carritoCount={carritoItems.length}
         totalCarritoCents={totalCarritoCents}
         carritoProductoIds={carritoProductoIds}
@@ -1800,12 +1800,12 @@ const AppONE: React.FC = () => {
         estadoAprobacionB2B={usuarioONE?.empresa?.estadoAprobacion ?? null}
         searchValue={catalogoSearch}
         onSearchChange={setCatalogoSearch}
-        onSolicitarCotizacion={(producto) => {
+        onSolicitarCotizacion={(producto, kg) => {
           if (!user && !isDemo) {
             irALogin()
             return
           }
-          navigate(rutaOfertarLote(producto.id))
+          navigate(rutaOfertarLote(producto.id, kg))
         }}
         onIrAlCheckout={() => {
           track('checkout_intentado', { itemCount: carritoItems.length, totalCents: totalCarritoCents })

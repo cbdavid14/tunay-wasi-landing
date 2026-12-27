@@ -635,7 +635,7 @@ export function LotCard({
         {/* Chips notas / técnicos */}
         {/* rendimiento solo va en ficha técnica B2B (CAL-02) */}
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 5 }}>
-          {producto.pricingMode === 'NEGOTIABLE' && (
+          {producto.pricingMode === 'NEGOTIABLE' && esVerde(producto) && (
             <span style={{ fontFamily: 'Montserrat, sans-serif', fontSize: 10, fontWeight: 700, padding: '2px 8px', borderRadius: 999, background: '#8faf8a22', border: '1px solid #8faf8a66', color: 'var(--ed-sage)' }}>🤝 Negociable</span>
           )}
           {isGreen ? (
@@ -1126,7 +1126,7 @@ export const CatalogoPublicoV2: React.FC<CatalogoProps> = ({
           }}
           onSetFormato={setDetalleFormato}
           onSetCantidad={setDetalleCantidad}
-          onAgregar={(p, fmt) => { onSeleccionar?.(p, fmt); showToast(`Agregado: ${p.nombre.split(' — ')[0]}`) }}
+          onAgregar={(p, fmt, qty) => { onSeleccionar?.(p, fmt, qty); showToast(`Agregado: ${p.nombre.split(' — ')[0]}`) }}
           onVerOtro={p => { setProductoDetalle(p); setDetalleFormato('1kg'); setDetalleCantidad(1); window.scrollTo(0, 0) }}
           // Solo en lotes negociables: el panel mayorista de precio fijo aún agrega 1 kg sea cual sea la cantidad elegida.
           {...(productoDetalle.pricingMode === 'NEGOTIABLE' ? { rolUsuario, estadoAprobacionB2B, userUid, onSolicitarCotizacion } : {})}
