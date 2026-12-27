@@ -2,6 +2,7 @@
  * Ofertas y negociaciones B2B. Mockup: tunay-wasi-docs/static/mockups/screens/negocio-ofertas.html
  *   /negocio/mis-ofertas              bandeja
  *   /negocio/mis-ofertas/:id          bandeja con esa negociación
+ *   ?muestra=ID                       solo las ofertas de esa muestra, con flecha para volver a ella
  *   /negocio/mis-ofertas/lote/:id     hacer una oferta (?kg= opcional)
  *   /negocio/mis-ofertas/:id/pago     pagar el pedido acordado
  * El lote de una oferta nueva se elige en el catálogo filtrado (RUTA_NUEVA_OFERTA).
@@ -11,10 +12,11 @@ import { navigate } from '@/router'
 import { NegocioLayout, useNegocioContext } from './_shared/NegocioLayout'
 import {
   createCotizacion, fetchCotizacionesNegocio, fetchLogisticaCaficultor, fetchPedidosByNegocio, fetchProductos,
-  fetchProductosByIds, responderCotizacion,
+  fetchProductosByIds, getMuestrasByNegocio, responderCotizacion,
 } from '../../service'
 import { estaAbierta, MAX_RONDAS, meToca, ultimaRonda, type Condiciones } from '../../negociacion'
-import type { CotizacionONE, LogisticaCaficultorONE, PedidoONE, ProductoONE } from '../../types'
+import { FALTA_CATA, faltaCata, muestraParaOfertar, ofertasDe } from '../../muestras'
+import type { CotizacionONE, LogisticaCaficultorONE, Muestra, PedidoONE, ProductoONE } from '../../types'
 import { esNegociable } from './_shared/resumenNegocio'
 import { RUTA_NUEVA_OFERTA, RUTA_OFERTAS_NEGOCIO, rutaOferta, rutaPagoOferta } from './_shared/rutas'
 import { OFERTAS_CSS } from './ofertas/estilos'
@@ -38,6 +40,7 @@ const Vacio: React.FC<{ texto: string; boton: string; ruta: string }> = ({ texto
 const Contenido: React.FC<{ partes: string[] }> = ({ partes }) => {
   const { usuario, usuarioId, isDemo, toast, pedidos, setPedidos } = useNegocioContext()
   const [cotizaciones, setCotizaciones] = useState<CotizacionONE[] | null>(null)
+  const [muestras, setMuestras] = useState<Muestra[]>([])
   const [catalogo, setCatalogo] = useState<ProductoONE[]>([])
   const [error, setError] = useState(false)
   const [filtro, setFiltro] = useState<Filtro>('activas')
@@ -52,7 +55,8 @@ const Contenido: React.FC<{ partes: string[] }> = ({ partes }) => {
   const esLote = vista === 'lote'
 
   const cargarOfertas = useCallback(async () => {
-    const lista = isDemo ? [] : await fetchCotizacionesNegocio(usuarioId)
+    const [lista, mias] = isDemo ? [[], []] : await Promise.all([fetchCotizacionesNegocio(usuarioId), getMuestrasByNegocio(usuarioId)])
+    setMuestras(mias)
     setCotizaciones(lista.filter(c => c.rondas?.length))
     return lista
   }, [usuarioId, isDemo])
@@ -83,6 +87,8 @@ const Contenido: React.FC<{ partes: string[] }> = ({ partes }) => {
   const abiertaDe = (productoId: string) => lista.find(c => c.productoId === productoId && estaAbierta(c))
   const pedidoDe = (c: CotizacionONE) => pedidos.find(p => p.id === c.pedidoId || p.origenCotizacion === c.id)
 
+  const muestraId = new URLSearchParams(window.location.search).get('muestra')
+  const muestra = muestraId && !esLote ? muestras.find(m => m.id === muestraId) : undefined
   const elegida = vista && !esLote ? lista.find(c => c.id === vista) : undefined
   const enDialogo = dialogo ? lista.find(c => c.id === dialogo.id) : undefined
   const loteOferta = esLote ? lotes[sub] : undefined
@@ -107,6 +113,11 @@ const Contenido: React.FC<{ partes: string[] }> = ({ partes }) => {
   async function enviarOferta(p: ProductoONE, o: Condiciones) {
     setEnviando(true)
     try {
+      // MUE-08: se revisa con lo último, por si la muestra se pidió o se cató en otra pestaña.
+      const mias = await getMuestrasByNegocio(usuarioId)
+      setMuestras(mias)
+      if (faltaCata(mias, p.id)) { toast(FALTA_CATA, 'info'); return }
+      const catada = muestraParaOfertar(mias, p.id)
       const id = await createCotizacion({
         productoId: p.id, productoNombre: p.nombre, caficultorId: p.caficultorId, caficultorNombre: p.caficultorNombre ?? '',
         negocioId: usuarioId, negocioNombre: usuario?.nombre ?? '',
@@ -114,6 +125,7 @@ const Contenido: React.FC<{ partes: string[] }> = ({ partes }) => {
         ...(usuario?.empresa?.ruc ? { negocioRuc: usuario.empresa.ruc } : {}),
         precioListaCents: p.precioBaseKgCents,
         ...o,
+        ...(catada ? { muestra: { id: catada.id, estado: catada.estado } } : {}),
       })
       await cargarOfertas()
       setFiltro('activas')
@@ -137,7 +149,7 @@ const Contenido: React.FC<{ partes: string[] }> = ({ partes }) => {
         navigate(rutaPagoOferta(c.id))
       } else {
         toast(accion === 'rechazar' ? 'Negociación rechazada' : 'Contraoferta enviada. Ahora le toca al caficultor', 'ok')
-        navigate(rutaOferta(c.id))
+        navigate(rutaOferta(c.id, muestra?.id))
       }
     } catch (e) {
       console.error('[NegocioMisOfertas] responder', e)
@@ -169,7 +181,8 @@ const Contenido: React.FC<{ partes: string[] }> = ({ partes }) => {
       const kg = Number(new URLSearchParams(window.location.search).get('kg'))
       return (
         <HacerOferta key={loteOferta.id} lote={loteOferta} usuario={usuario} log={logisticas[loteOferta.caficultorId]} aprobada={aprobada}
-          kgInicial={kg > 0 ? kg : undefined} enviando={enviando} onFicha={() => setFicha({ productoId: loteOferta.id })} onEnviar={o => void enviarOferta(loteOferta, o)} />
+          kgInicial={kg > 0 ? kg : undefined} enviando={enviando} porCatar={faltaCata(muestras, loteOferta.id)}
+          onFicha={() => setFicha({ productoId: loteOferta.id })} onEnviar={o => void enviarOferta(loteOferta, o)} />
       )
     }
     if (vista && !elegida) return <Vacio texto="No encontramos esta negociación en tu cuenta." boton="Ver mis negociaciones" ruta={RUTA_OFERTAS_NEGOCIO} />
@@ -183,7 +196,7 @@ const Contenido: React.FC<{ partes: string[] }> = ({ partes }) => {
       }
     }
     return (
-      <Bandeja cotizaciones={lista} lotes={lotes} pedidoDe={pedidoDe} filtro={filtro} elegida={elegida}
+      <Bandeja cotizaciones={muestra ? ofertasDe(muestra, lista) : lista} muestra={muestra} lotes={lotes} pedidoDe={pedidoDe} filtro={filtro} elegida={elegida}
         onFiltro={f => { setFiltro(f); if (vista) navigate(RUTA_OFERTAS_NEGOCIO) }}
         onAccion={(c, accion) => setDialogo({ id: c.id, accion })}
         onFicha={c => setFicha({ productoId: c.productoId, cotizacionId: c.id })} />
@@ -203,7 +216,7 @@ const Contenido: React.FC<{ partes: string[] }> = ({ partes }) => {
           onConfirmar={o => void responder(enDialogo, dialogo.accion, o)} />
       )}
       {loteFicha && (
-        <FichaLote p={loteFicha} aprobada={aprobada} pie={pieFicha()} onCerrar={() => setFicha(null)}
+        <FichaLote p={loteFicha} aprobada={aprobada} muestras={muestras} pie={pieFicha()} onCerrar={() => setFicha(null)}
           precio={deFicha && {
             label: deFicha.estado === 'ACEPTADA' ? 'Precio acordado' : ultimaRonda(deFicha).autorRol === 'buyer_b2b' ? 'Tu oferta' : 'Pide el caficultor',
             cents: ultimaRonda(deFicha).precioOfertadoCents,

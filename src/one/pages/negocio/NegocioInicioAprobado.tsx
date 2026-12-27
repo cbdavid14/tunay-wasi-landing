@@ -5,8 +5,9 @@ import { estadoPedido, kgLibres, kgMinimo, lotesDestacados, puedePagar, resumirN
 import type { LoteDestacado } from './_shared/resumenNegocio'
 import { fetchCotizacionesNegocio, fetchProductos, responderCotizacion } from '../../service'
 import { calcularSeguroCarga } from '../../config'
+import { configMuestra } from '../../muestras'
 import type { CotizacionONE, PedidoONE } from '../../types'
-import { rutaOferta, RUTA_OFERTAS_NEGOCIO as RUTA_OFERTAS } from './_shared/rutas'
+import { rutaNuevaMuestra, rutaOferta, RUTA_MUESTRAS_NEGOCIO, RUTA_OFERTAS_NEGOCIO as RUTA_OFERTAS } from './_shared/rutas'
 
 const FUENTE = 'Montserrat, sans-serif'
 const MAX_FILAS = 6
@@ -112,9 +113,14 @@ const LoteCard: React.FC<LoteDestacado> = ({ lote, motivo }) => {
           <div style={{ fontSize: 16, fontWeight: 800, color: 'var(--tw-terra)' }}>{soles(lote.precioBaseKgCents)}/kg</div>
           <div style={{ fontSize: 9, color: 'var(--tw-text-muted)' }}>{minimo ? `Mínimo: ${minimo} kg` : negociable ? 'Negociable' : 'Precio base'}</div>
         </div>
-        <button type="button" style={btnTerra} onClick={e => { e.stopPropagation(); abrir() }}>
-          {negociable ? '🤝 Negociar' : 'Ver lote →'}
-        </button>
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
+          {(configMuestra(lote)?.stock ?? 0) > 0 && (
+            <button type="button" style={btnOutline} onClick={e => { e.stopPropagation(); navigate(rutaNuevaMuestra(lote.id)) }}>🧪 Muestra</button>
+          )}
+          <button type="button" style={btnTerra} onClick={e => { e.stopPropagation(); abrir() }}>
+            {negociable ? '🤝 Negociar' : 'Ver lote →'}
+          </button>
+        </div>
       </div>
     </div>
   )
@@ -248,8 +254,8 @@ const NegocioInicioAprobado: React.FC = () => {
         <Kpi ico="🤝" label="Negociaciones en curso" accent="#8faf8a" href={RUTA_OFERTAS}
           value={hayCotizaciones ? `${negActivas} ${negActivas === 1 ? 'activa' : 'activas'}` : '—'}
           sub={hayCotizaciones ? `Valor en trato: ${soles(k.enTratoCents)}` : errorCotizaciones ? 'No se pudo cargar' : 'Cargando…'} />
-        <Kpi ico="🧪" label="Muestras solicitadas" value={`${k.muestrasEnCamino} en camino`} accent="#c9a060" href="/negocio/muestras"
-          sub={`${k.muestrasPorEnviar} por enviar`} />
+        <Kpi ico="🧪" label="Muestras solicitadas" value={`${k.muestrasEnCamino} en camino`} accent="#c9a060" href={RUTA_MUESTRAS_NEGOCIO}
+          sub={`${k.muestrasPorPagar} por pagar`} />
       </div>
 
       {carritoCount > 0 && (

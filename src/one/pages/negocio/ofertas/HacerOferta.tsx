@@ -1,9 +1,10 @@
 import React from 'react'
 import { navigate } from '@/router'
-import type { LogisticaCaficultorONE, ProductoONE, UsuarioONE } from '../../../types'
+import type { LogisticaCaficultorONE, Muestra, ProductoONE, UsuarioONE } from '../../../types'
 import { contraListaTxt, errorOferta, HORAS_PAGO, HORAS_RESPUESTA, MAX_RONDAS, soles, type Condiciones } from '../../../negociacion'
 import { kgLibres, kgMinimo } from '../_shared/resumenNegocio'
-import { RUTA_NUEVA_OFERTA } from '../_shared/rutas'
+import { codigoMuestra, etiquetaMuestra, FALTA_CATA } from '../../../muestras'
+import { RUTA_NUEVA_OFERTA, rutaMuestra } from '../_shared/rutas'
 import { CampoEnvio, CampoKg, CampoMensaje, CampoPago, CampoPrecio, useFormOferta } from './CamposOferta'
 import { caficultorTxt, Desglose } from './piezas'
 
@@ -16,9 +17,11 @@ const HacerOferta: React.FC<{
   aprobada: boolean
   kgInicial?: number
   enviando: boolean
+  /** MUE-08: muestra activa del lote que aún no se cata. */
+  porCatar?: Muestra
   onFicha: () => void
   onEnviar: (o: Condiciones) => void
-}> = ({ lote, usuario, log, aprobada, kgInicial, enviando, onFicha, onEnviar }) => {
+}> = ({ lote, usuario, log, aprobada, kgInicial, enviando, porCatar, onFicha, onEnviar }) => {
   const lista = lote.precioBaseKgCents
   const disponible = kgLibres(lote)
   const minimo = kgMinimo(lote) ?? 1
@@ -35,7 +38,13 @@ const HacerOferta: React.FC<{
         <p>{lote.nombre} · {caficultorTxt(lote.caficultorNombre, lote)}</p>
         <button type="button" className="nx-link" onClick={onFicha}>Ver ficha del lote</button>
       </div></div>
-      <div className="nx-2">
+      {porCatar ? (
+        <div className="nx-aviso">
+          <b>Primero cata tu muestra</b>
+          <div className="nx-s">{FALTA_CATA} Tu muestra {codigoMuestra(porCatar.id)} está en estado «{etiquetaMuestra(porCatar, 'neg').label}».</div>
+          <div className="nx-acc"><button type="button" className="nx-btn pri" onClick={() => navigate(rutaMuestra(porCatar.id))}>Ver mi muestra</button></div>
+        </div>
+      ) : <div className="nx-2">
         <div>
           <div className="nx-card">
             <h3>1. Cantidad a negociar</h3>
@@ -69,7 +78,7 @@ const HacerOferta: React.FC<{
             Inicia la ronda 1 de {MAX_RONDAS}. El caficultor tiene {HORAS_RESPUESTA} h para responder. Si acepta, el trato te obliga con estas condiciones y se crea el pedido. Si no responde, la oferta expira y no debes nada.
           </p>
         </div>
-      </div>
+      </div>}
     </>
   )
 }

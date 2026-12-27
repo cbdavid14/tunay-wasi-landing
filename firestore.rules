@@ -279,6 +279,23 @@
                  nuevo <= resource.data.get('kgDisponibles', 0) &&
                  request.resource.data.get('updatedAt', null) == request.time;
         }
+        // Muestras B2B (MUE-02/07): pedir una muestra aparta 1 del stock y cancelarla lo devuelve, siempre en la
+        // misma escritura que crea o cancela la muestra. El caficultor la devuelve como dueño del lote.
+        function stockDeMuestras() {
+          let antes = resource.data.get('muestras', {});
+          let nuevo = request.resource.data.get('muestras', {});
+          let ruta = /databases/$(database)/documents/one_muestras/$(nuevo.get('ultimaMuestraId', '-'));
+          let m = getAfter(ruta).data;
+          return request.resource.data.diff(resource.data).affectedKeys().hasOnly(['muestras', 'updatedAt']) &&
+                 nuevo.diff(antes).affectedKeys().hasOnly(['stock', 'ultimaMuestraId']) &&
+                 request.resource.data.get('updatedAt', null) == request.time &&
+                 m.loteId == id && m.buyerId == request.auth.uid &&
+                 ((!exists(ruta) && m.estado == 'pendiente' && antes.get('on', false) == true &&
+                   string(resource.data.get('status', '')).lower() in ['activo', 'available', 'active'] &&
+                   nuevo.stock == antes.stock - 1 && nuevo.stock >= 0) ||
+                  (exists(ruta) && get(ruta).data.estado in ['pendiente', 'por_pagar'] && m.estado == 'cancelada' &&
+                   nuevo.stock == antes.stock + 1));
+        }
         // TRIB-01: un lote de tostado o molido puede guardarse como borrador, pero solo sale de borrador
         // (o de rechazado) si el dueño tiene la habilitación de tostado APPROVED.
         function tostadoPermitido() {
@@ -339,7 +356,8 @@
                            request.resource.data.caficultorId == request.auth.uid &&
                            estadoDelDuenoPermitido() && tostadoPermitido() && kycPermitePublicar()) ||
                           revisionDelAdmin() ||
-                          reservaDeStock());
+                          reservaDeStock() ||
+                          stockDeMuestras());
         allow delete: if request.auth != null &&
                          resource.data.caficultorId == request.auth.uid;
       }
@@ -766,7 +784,13 @@
                          && request.resource.data.negocioId == request.auth.uid
                          && request.resource.data.get('caficultorId', '') != request.auth.uid   // B2B-09
                          && get(/databases/$(database)/documents/one_usuarios/$(request.auth.uid))
-                              .data.get('empresa', {}).get('estadoAprobacion', '') == 'APPROVED';
+                              .data.get('empresa', {}).get('estadoAprobacion', '') == 'APPROVED'
+                         // MUE-08: una oferta solo se une a una muestra propia, del mismo lote y ya catada
+                         && (!('muestraId' in request.resource.data) || muestraCatada(request.resource.data));
+        function muestraCatada(c) {
+          let m = get(/databases/$(database)/documents/one_muestras/$(c.muestraId)).data;
+          return m.buyerId == request.auth.uid && m.loteId == c.productoId && m.estado in ['catada', 'evaluada', 'ofertada'];
+        }
         // SEC-03: leer: buyer (negocioId), seller (caficultorId) o admin verificado.
         allow read: if request.auth != null &&
                        (resource.data.negocioId == request.auth.uid ||
@@ -841,10 +865,83 @@
       // GAP-MUE-03: colección protegida por rol (empresaId = B2B, caficultorId = caficultor).
       // Creación: solo el B2B con empresaId == uid puede crear.
       // Lectura: B2B (empresaId) o caficultor (caficultorId) del documento, o admin.
-      // Actualización: caficultor solo campos de envío/estado; B2B solo campos de recepción/catación.
+      // Cada parte solo hace el paso que le toca (§10c). El pago lo confirma el admin: ni el negocio ni el
+      // caficultor pueden pasar una muestra con costo a «preparando».
+      // MUE-02 (máx. 2 activas) lo revisa la app: las reglas no pueden contar documentos.
       // Eliminación: nunca (registro permanente de auditoría).
       match /one_muestras/{id} {
-        // La web y Android consultan por buyerId (nombre de iter.26); empresaId se mantiene por compatibilidad.
+        function esCompradorDeMuestra() {
+          return resource.data.get('empresaId', '') == request.auth.uid ||
+                 resource.data.get('buyerId', '') == request.auth.uid;
+        }
+        // Las muestras creadas antes de este flujo guardan los nombres anteriores de los estados.
+        function de(estados) { return resource.data.estado in estados; }
+        function a(estado) { return request.resource.data.estado == estado; }
+        function toca(campos) {
+          return request.resource.data.diff(resource.data).affectedKeys().hasOnly(campos.concat(['updatedAt']));
+        }
+        function textoEntre(v, minimo, maximo) { return v is string && v.size() >= minimo && v.size() <= maximo; }
+
+        // La solicitud lleva el peso y el precio que el caficultor puso en el lote (MUE-03), la tarifa normal
+        // de envío (MUE-04) y aparta una muestra del stock en la misma escritura.
+        function solicitudValida() {
+          let m = request.resource.data;
+          let ruta = /databases/$(database)/documents/one_productos/$(m.loteId);
+          let lote = get(ruta).data;
+          let despues = getAfter(ruta).data.muestras;
+          let log = /databases/$(database)/documents/one_logistica/$(m.caficultorId);
+          return m.keys().hasOnly(['buyerId', 'empresaId', 'buyerNombre', 'buyerContacto', 'caficultorId', 'caficultorNombre',
+                   'region', 'loteId', 'loteNombre', 'variedad', 'proceso', 'puntajeLote', 'pesoGramos', 'costoMuestraCents',
+                   'envio', 'totalCents', 'metodoPago', 'pagoStatus', 'notaComprador', 'estado', 'fechaSolicitud', 'createdAt', 'updatedAt']) &&
+                 m.estado == 'pendiente' && m.pagoStatus == 'pendiente' &&
+                 m.metodoPago in ['transferencia', 'culqi'] &&
+                 textoEntre(m.get('notaComprador', ''), 0, 300) &&
+                 m.caficultorId == lote.caficultorId &&
+                 m.pesoGramos == int(string(lote.muestras.peso).replace('[^0-9]', '')) &&
+                 m.costoMuestraCents == (lote.muestras.get('costo', '') == 'pagada' ? int(math.round(lote.muestras.get('precio', 0) * 100)) : 0) &&
+                 m.envio.modo in ['agencia', 'domicilio'] &&
+                 m.envio.costoCents is int && m.envio.costoCents > 0 &&
+                 (!exists(log) ||
+                  m.envio.costoCents == int(math.round(get(log).data.get(
+                    m.envio.modo == 'agencia' ? 'tarifaFijaAgenciaSoles' : 'tarifaFijaDomicilioSoles', 0) * 100))) &&
+                 m.totalCents == m.costoMuestraCents + m.envio.costoCents &&
+                 despues.ultimaMuestraId == id && despues.stock == lote.muestras.stock - 1;
+        }
+
+        function pasoDelCaficultor() {
+          let nuevo = request.resource.data;
+          return (de(['pendiente', 'solicitada']) &&
+                  ((a('por_pagar') && resource.data.get('totalCents', 0) > 0 && toca(['estado', 'fechaAceptada'])) ||
+                   (a('preparando') && resource.data.get('totalCents', 0) == 0 && toca(['estado', 'fechaAceptada', 'fechaPreparando'])) ||
+                   (a('declinada') && toca(['estado', 'motivoDeclinacion', 'fechaCierre']) &&
+                    textoEntre(nuevo.get('motivoDeclinacion', ''), 3, 200)))) ||
+                 (((de(['preparando']) && a('despachada')) || (de(['despachada', 'enviada']) && nuevo.estado == resource.data.estado)) &&
+                  toca(['estado', 'agenciaEnvio', 'codigoTracking', 'fechaDespachada']) &&
+                  textoEntre(nuevo.get('agenciaEnvio', ''), 2, 60) && textoEntre(nuevo.get('codigoTracking', ''), 1, 40));
+        }
+
+        function pasoDelComprador() {
+          let antes = resource.data;
+          let nuevo = request.resource.data;
+          let sinPagar = antes.get('pagoStatus', 'pendiente') in ['pendiente', 'rechazado'] &&
+                         (!('culqiCobroEnCursoAt' in antes) || request.time > antes.culqiCobroEnCursoAt + duration.value(2, 'm'));
+          return (de(['pendiente', 'solicitada', 'por_pagar']) && a('cancelada') && sinPagar && toca(['estado', 'fechaCierre'])) ||
+                 (de(['por_pagar']) && a('por_pagar') && sinPagar && toca(['metodoPago']) &&
+                  nuevo.metodoPago in ['transferencia', 'culqi']) ||
+                 (de(['por_pagar']) && a('por_pagar') && sinPagar && toca(['voucherUrl', 'pagoStatus']) &&
+                  nuevo.pagoStatus == 'voucher_subido' && textoEntre(nuevo.voucherUrl, 10, 2000)) ||
+                 (de(['despachada', 'enviada']) && a('recibida') && toca(['estado', 'fechaRecibida'])) ||
+                 (de(['recibida']) && a('catada') &&
+                  toca(['estado', 'cataPuntajeSca', 'cataSabores', 'cataNotes', 'fechaCatada']) &&
+                  nuevo.cataPuntajeSca is number && nuevo.cataPuntajeSca >= 60 && nuevo.cataPuntajeSca <= 100 &&
+                  nuevo.get('cataSabores', []) is list && nuevo.get('cataSabores', []).size() <= 6 &&
+                  textoEntre(nuevo.get('cataNotes', ''), 0, 500)) ||
+                 (de(['recibida', 'catada', 'evaluada']) && a('descartada') && toca(['estado', 'fechaCierre'])) ||
+                 // MUE-08: solo pasa a «ofertada» junto con la oferta que nace de ella
+                 (de(['catada', 'evaluada']) && a('ofertada') && toca(['estado', 'ofertaId', 'fechaCierre']) &&
+                  getAfter(/databases/$(database)/documents/one_cotizaciones/$(nuevo.ofertaId)).data.muestraId == id);
+        }
+
         allow read: if request.auth != null &&
                        (resource.data.get('empresaId', '') == request.auth.uid ||
                         resource.data.get('buyerId', '') == request.auth.uid ||
@@ -852,22 +949,16 @@
                         esAdminVerificado());
         allow create: if request.auth != null &&
                          request.resource.data.empresaId == request.auth.uid &&
-                         request.resource.data.get('buyerId', request.auth.uid) == request.auth.uid &&
-                         request.resource.data.get('caficultorId', '') != request.auth.uid &&   // B2B-09
+                         request.resource.data.buyerId == request.auth.uid &&
+                         request.resource.data.caficultorId != request.auth.uid &&   // B2B-09
                          // MUE-01: solo un comprador B2B aprobado pide muestras
                          get(/databases/$(database)/documents/one_usuarios/$(request.auth.uid))
-                           .data.get('empresa', {}).get('estadoAprobacion', '') == 'APPROVED';
+                           .data.get('empresa', {}).get('estadoAprobacion', '') == 'APPROVED' &&
+                         solicitudValida();
         allow update: if request.auth != null &&
-                         ((resource.data.caficultorId == request.auth.uid &&
-                           request.resource.data.diff(resource.data).affectedKeys()
-                             .hasOnly(['estado', 'agenciaEnvio', 'codigoTracking',
-                                       'fechaPreparando', 'fechaEnviada', 'motivoDeclinacion', 'updatedAt'])) ||
-                          ((resource.data.get('empresaId', '') == request.auth.uid ||
-                            resource.data.get('buyerId', '') == request.auth.uid) &&
-                           request.resource.data.diff(resource.data).affectedKeys()
-                             .hasOnly(['estado', 'fechaRecibida', 'cataPuntajeSca', 'cataNotes',
-                                       'ofertaId', 'fechaEvaluada', 'updatedAt'])) ||
-                          esAdminVerificado());
+                         (esAdminVerificado() ||
+                          (resource.data.caficultorId == request.auth.uid && pasoDelCaficultor()) ||
+                          (esCompradorDeMuestra() && pasoDelComprador()));
         allow delete: if false;
       }
 

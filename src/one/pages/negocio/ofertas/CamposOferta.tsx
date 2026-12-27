@@ -12,7 +12,7 @@ export const METODOS_PAGO: { id: MetodoPagoTrato; ico: string; t: string; sub: s
 ]
 
 /** Opción de una lista de selección única. */
-const Opcion: React.FC<{
+export const Opcion: React.FC<{
   on: boolean; ico?: string; t: string; sub?: string; der?: string; disabled?: boolean; onClick: () => void
 }> = ({ on, ico, t, sub, der, disabled, onClick }) => (
   <button type="button" className="nx-env-h" aria-pressed={on} disabled={disabled} onClick={onClick}>
@@ -43,7 +43,7 @@ export interface FormOferta {
   direcciones: string[]
 }
 
-function direccionesDe(u: UsuarioONE | null): string[] {
+export function direccionesDe(u: UsuarioONE | null): string[] {
   const guardadas = [...(u?.negocio?.direcciones ?? [])]
     .sort((a, b) => Number(b.esPrincipal) - Number(a.esPrincipal))
     .map(d => [d.direccion, d.distrito, d.provincia].filter(Boolean).join(', '))

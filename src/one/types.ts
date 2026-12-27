@@ -111,6 +111,8 @@ export interface ProductoONE {
 
   status: StatusProductoONE
   revisadoAt?: string             // ISO — última revisión del admin (aprobarLote / rechazarLote)
+  /** Muestras que ofrece el caficultor (MUE-03). `precio` en soles; `peso` como «200g». */
+  muestras?: { on?: boolean; costo?: 'gratis' | 'pagada'; precio?: number; peso?: string; stock?: number; ultimaMuestraId?: string } | null
   rejectionReason?: string        // Solo presente cuando status === 'rechazado' y fraud:false
   pricingMode?: 'FIXED' | 'NEGOTIABLE'  // NEGOTIABLE habilita flujo de cotización B2B
   kgMinPedido?: number            // Volumen mínimo del lote verde, lo define el caficultor (PR-05)
@@ -746,6 +748,7 @@ export interface CotizacionONE {
   precioListaCents?: number          // precio por kg del lote al abrir la negociación (OFR-05)
   expiraAt?: string | null           // ISO — 48 h para responder (OFR-02); null al ACEPTAR/RECHAZAR
   pedidoId?: string                  // si se convirtió en pedido
+  muestraId?: string                 // muestra catada de la que nació la oferta (MUE-08)
   createdAt: string
   updatedAt: string
 }
@@ -766,6 +769,8 @@ export interface CreateCotizacionInput {
   precioListaCents?: number
   envio?: EnvioRonda
   metodoPago?: MetodoPagoTrato
+  /** Muestra catada (pasa a «ofertada») o ya ofertada del mismo lote. */
+  muestra?: Pick<Muestra, 'id' | 'estado'>
 }
 
 export interface ResponderCotizacionInput {
@@ -812,6 +817,7 @@ export interface PagoCaficultorONE {
   motivo?: string                    // Si está retenido: motivo
   // Plan de pagos (Regla de los Dos Candados + Regla del Calendario)
   tipoPago?: 'B2C' | 'B2B'
+  muestraId?: string                 // cobro de una muestra: pedidoId lleva el id de la muestra
   fechaPagoEstimada?: string         // ISO — estimada al verificar voucher
   fechaPagoPrometida?: string        // ISO — definitiva al confirmar recepción
   createdAt: string
@@ -1001,14 +1007,14 @@ export interface CreateReposicionInput {
 }
 
 // ─── Muestras ────────────────────────────────────────────────────────────────
-// Estados canónicos §10c business-rules / f14-muestras.md iter.26
-// Mapeo desde vocabulario anterior: pendiente→solicitada, despachada→enviada,
-// catada/ofertada→evaluada, declinada→rechazada, +expirada
-export type EstadoMuestra = 'solicitada' | 'preparando' | 'enviada' | 'recibida' | 'evaluada' | 'expirada' | 'rechazada' | 'descartada'
+// Estados y reglas: business-rules §10c. Los nombres anteriores (solicitada, enviada, evaluada, rechazada, expirada)
+// se convierten al leer: ver normalizarEstado en src/one/muestras.ts.
+export type EstadoMuestra = 'pendiente' | 'por_pagar' | 'preparando' | 'despachada' | 'recibida' | 'catada' | 'ofertada'
+  | 'descartada' | 'declinada' | 'cancelada'
 
 export interface Muestra {
   id: string
-  // Empresa compradora (B2B) — GAP-MUE-FIELD-02: usar buyerId/buyerNombre (spec iter.26)
+  // Empresa compradora (B2B)
   buyerId: string
   buyerNombre: string
   buyerContacto?: string
@@ -1022,64 +1028,50 @@ export interface Muestra {
   loteNombre: string
   variedad?: string
   proceso?: string
+  puntajeLote?: number           // puntaje de la ficha del lote al pedirla, si tiene evidencia verificada
   // Detalles de la muestra
-  formato?: string               // 'verde' | 'tostado'
   pesoGramos: number
   notaComprador?: string
   motivoDeclinacion?: string
-  agenciaPreferida?: string
-  direccionDestino?: string
-  // Envío
+  // Entrega y pago (MUE-04): muestra + envío se pagan juntos, solo si el caficultor acepta
+  envio?: EnvioRonda
+  costoMuestraCents: number
+  totalCents: number
+  metodoPago?: MetodoPagoTrato
+  pagoStatus?: 'pendiente' | 'voucher_subido' | 'verificado' | 'rechazado'
+  voucherUrl?: string
+  culqiChargeId?: string
+  culqiMontoCents?: number
+  // Envío del caficultor
   codigoTracking?: string
   agenciaEnvio?: string
   // Estado
   estado: EstadoMuestra
-  // Fechas
+  // Fechas (ISO)
   fechaSolicitud?: string
-  fechaPreparando?: string
-  fechaEnviada?: string
+  fechaAceptada?: string
+  fechaPreparando?: string       // pago confirmado
+  fechaDespachada?: string
   fechaRecibida?: string
-  fechaEvaluada?: string
-  fechaVencimiento?: string
-  // Catación
+  fechaCatada?: string
+  fechaCierre?: string           // ofertada, descartada, declinada o cancelada
+  // Catación (la ven el negocio y el caficultor del lote; no cambia el puntaje del lote)
   cataPuntajeSca?: number
+  cataSabores?: string[]
   cataNotes?: string
   ofertaId?: string
-  // Timestamps Firestore
   createdAt: string
   updatedAt: string
 }
 
 export interface SolicitarMuestraInput {
   loteId: string
-  loteNombre: string
-  caficultorId: string
-  caficultorNombre: string
-  // GAP-MUE-FIELD-02: buyerId/buyerNombre (spec iter.26, antes empresaId/empresaNombre)
   buyerId: string
   buyerNombre: string
-  // GAP-MUE-14: contacto de la empresa (nombre del representante + cargo)
   buyerContacto?: string
-  pesoGramos: number
+  envio: EnvioRonda
+  metodoPago: MetodoPagoTrato
   notaComprador?: string
-  agenciaPreferida?: string
-  direccionDestino?: string
-  formato?: string
-}
-
-export interface ResponderMuestraInput {
-  estado: EstadoMuestra
-  motivoDeclinacion?: string
-  // GAP-MUE-09: campo canónico en código es 'codigoTracking' (más descriptivo).
-  // El schema doc f14-muestras.md usa 'tracking' — doc actualizado para alinearse al código.
-  codigoTracking?: string
-  agenciaEnvio?: string
-  // Campos de catación (B2B → catada)
-  cataPuntajeSca?: number
-  cataNotes?: string
-  ofertaId?: string
-  // Timestamps opcionales que el llamador puede incluir
-  fechaRecibida?: string
 }
 
 // ─── Incidentes ───────────────────────────────────────────────────────────────

@@ -6,6 +6,7 @@ import type { CotizacionONE, FormatoONE, LogisticaCaficultorONE, ProductoONE } f
 import { calcularPrecioFinal } from '../../config'
 import { fetchCotizacionesNegocio, fetchLogisticaCaficultor } from '../../service'
 import { costoTxt, envioTrato, estaAbierta, HORAS_RESPUESTA, soles } from '../../negociacion'
+import { FALTA_CATA } from '../../muestras'
 import { kgLibres, kgMinimo } from '../../pages/negocio/_shared/resumenNegocio'
 import { rutaOferta } from '../../pages/negocio/_shared/rutas'
 
@@ -38,7 +39,9 @@ const CompraNegociable: React.FC<{
   negocioId: string | null
   onAgregar: (p: ProductoONE, formato: FormatoONE, qty: number) => void
   onOfertar?: (p: ProductoONE, kg: number) => void
-}> = ({ producto, negocioId, onAgregar, onOfertar }) => {
+  /** MUE-08: tiene una muestra activa de este lote sin catar. */
+  porCatar?: boolean
+}> = ({ producto, negocioId, onAgregar, onOfertar, porCatar = false }) => {
   const disponible = kgLibres(producto)
   const minimo = kgMinimo(producto) ?? 1
   const [formato, setFormato] = useState(FORMATOS[0])
@@ -125,7 +128,7 @@ const CompraNegociable: React.FC<{
       </>}
 
       <CajaNegociable>
-        {!negocioId ? 'Los negocios verificados pueden hacerte ofertas por este lote.' : !enVenta && !abierta ? 'No recibe ofertas por ahora.' : <>
+        {!negocioId ? 'Los negocios verificados pueden hacerte ofertas por este lote.' : !enVenta && !abierta ? 'No recibe ofertas por ahora.' : porCatar && !abierta ? FALTA_CATA : <>
           Propón precio, cantidad y envío. El caficultor responde en un máximo de {HORAS_RESPUESTA} h.
           {log && <><br />🚚 Agencia: {envio('agencia')} · Domicilio: {envio('domicilio')}. El envío gratis aplica solo a precio de lista.</>}
           <button type="button" onClick={() => abierta ? navigate(rutaOferta(abierta.id)) : onOfertar?.(producto, Math.max(minimo, Math.min(kg, disponible)))}

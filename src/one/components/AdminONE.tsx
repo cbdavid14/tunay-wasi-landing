@@ -7,6 +7,7 @@
  * Tab 3 — Soporte: pedidos por día con filtros
  * Tab 4 — Perfil: identidad + detección de pagos + cerrar sesión
  */
+import AdminMuestrasPago from './AdminMuestrasPago'
 import React, { useState, useEffect, useCallback } from 'react'
 import { navigate } from '@/router'
 import { auth } from '@/shared/firebase'
@@ -527,6 +528,8 @@ const TabPagos: React.FC<{
         })}
         </div>
       )}
+
+      {!isDemo && <AdminMuestrasPago onToast={onToast} />}
 
       {/* G-05: Pagos retenidos de caficultores — botón Liberar pago */}
       {!isDemo && (

@@ -9,6 +9,7 @@ import type { ProductoONE, CaficultorONE, FormatoONE } from '../types'
 import type { CatalogoProps } from './catalogo/catalogoData'
 import { DetalleProductoInline } from './catalogo/DetalleProductoInline'
 import { navigate } from '@/router'
+import { configMuestra } from '../muestras'
 import { esNegociable } from '../pages/negocio/_shared/resumenNegocio'
 import { RUTA_OFERTAS_NEGOCIO } from '../pages/negocio/_shared/rutas'
 
@@ -543,7 +544,6 @@ export function LotCard({
   /** compact: oculta selector de gramaje y botones de carrito — para home del portal */
   variant?: 'full' | 'compact'
 }) {
-  void puedeComprarVerde
   const packs = packsParaProducto(producto)
   const foto = fotoParaProducto(producto)
   const isGreen = producto.tipoCafe === 'verde'
@@ -639,6 +639,9 @@ export function LotCard({
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 5 }}>
           {producto.pricingMode === 'NEGOTIABLE' && esVerde(producto) && (
             <span style={{ fontFamily: 'Montserrat, sans-serif', fontSize: 10, fontWeight: 700, padding: '2px 8px', borderRadius: 999, background: '#8faf8a22', border: '1px solid #8faf8a66', color: 'var(--ed-sage)' }}>🤝 Negociable</span>
+          )}
+          {puedeComprarVerde && esVerde(producto) && (configMuestra(producto)?.stock ?? 0) > 0 && (
+            <span style={{ fontFamily: 'Montserrat, sans-serif', fontSize: 10, fontWeight: 700, padding: '2px 8px', borderRadius: 999, background: '#8faf8a22', border: '1px solid #8faf8a66', color: 'var(--ed-sage)' }}>🧪 Muestra disponible</span>
           )}
           {isGreen ? (
             <>
@@ -1131,6 +1134,9 @@ export const CatalogoPublicoV2: React.FC<CatalogoProps> = ({
     setAdv({ tipo: 'all', region: 'all', variedad: 'all', proceso: 'all', perfil: 'all', presentacion: 'all', precioMin: '', precioMax: '', orden: 'relevancia' })
   }
 
+  // MUE-01: solo una empresa aprobada ve y pide muestras.
+  const negocioMuestras = rolUsuario === 'buyer_b2b' && estadoAprobacionB2B === 'APPROVED' ? userUid ?? null : null
+
   if (productoDetalle) {
     return (
       <>
@@ -1149,6 +1155,7 @@ export const CatalogoPublicoV2: React.FC<CatalogoProps> = ({
           onSetCantidad={setDetalleCantidad}
           onAgregar={(p, fmt, qty) => { onSeleccionar?.(p, fmt, qty); showToast(`Agregado: ${p.nombre.split(' — ')[0]}`) }}
           onVerOtro={p => { setProductoDetalle(p); setDetalleFormato('1kg'); setDetalleCantidad(1); window.scrollTo(0, 0) }}
+          negocioMuestras={negocioMuestras}
           // Solo en lotes negociables: el panel mayorista de precio fijo aún agrega 1 kg sea cual sea la cantidad elegida.
           {...(productoDetalle.pricingMode === 'NEGOTIABLE' ? { rolUsuario, estadoAprobacionB2B, userUid, onSolicitarCotizacion } : {})}
         />
