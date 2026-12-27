@@ -598,7 +598,7 @@ function GlobalHeader({
                 menuExternalLink('n-carrito',   <NavIcon name="cart" />,    'Mi Carrito',        '/carrito'),
                 menuExternalLink('n-pedidos',   <NavIcon name="package" />, 'Pedidos',           '/negocio/pedidos'),
                 menuExternalLink('n-muestras',  <NavIcon name="lab" />,     'Muestras',          '/negocio/muestras'),
-                menuExternalLink('n-ofertas',   <NavIcon name="handshake" />,'Mis Ofertas',      '/negocio/mis-ofertas'),
+                menuExternalLink('n-ofertas',   <NavIcon name="handshake" />,'Negociaciones',    '/negocio/mis-ofertas'),
                 sectionLabel('EMPRESA'),
                 menuExternalLink('n-empresa',   <NavIcon name="building" />, 'Mi Empresa',       '/negocio/mi-empresa'),
                 menuExternalLink('n-cuenta',    <NavIcon name="person" />,   'Mi Cuenta',        '/negocio/mi-cuenta'),

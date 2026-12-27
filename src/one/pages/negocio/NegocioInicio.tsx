@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react'
-import { navigate } from '@/router'
 import { NegocioLayout, useNegocioContext } from './_shared/NegocioLayout'
+import NegocioInicioAprobado from './NegocioInicioAprobado'
 import PrecioPergaminoWidget from '../../components/PrecioPergaminoWidget'
 import {
   guardarEmpresaB2B,
@@ -15,11 +15,6 @@ interface Props {
   usuarioId: string
   isDemo?: boolean
   currentPath: string
-}
-
-function formatCents(cents: number): string {
-  const val = cents / 100
-  return `S/ ${Number.isInteger(val) ? val.toString() : val.toFixed(2)}`
 }
 
 // ── Paso checklist reutilizable ───────────────────────────────────────────────
@@ -71,28 +66,6 @@ const PasoChecklist: React.FC<PasoProps> = ({ done, ico, label, desc, accion, on
     >
       {accion}
     </button>
-  </div>
-)
-
-// ── KPI card ──────────────────────────────────────────────────────────────────
-interface KpiProps { ico: string; label: string; value: string; sub: string; accent: string; href: string }
-const KpiCard: React.FC<KpiProps> = ({ ico, label, value, sub, accent, href }) => (
-  <div
-    onClick={() => navigate(href)}
-    style={{
-      flex: '1 1 180px', background: 'var(--tw-card)', border: '1px solid var(--tw-border)',
-      borderRadius: 12, padding: '16px 18px', cursor: 'pointer',
-    }}
-    onMouseEnter={e => (e.currentTarget.style.borderColor = accent)}
-    onMouseLeave={e => (e.currentTarget.style.borderColor = 'var(--tw-border)')}
-  >
-    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 }}>
-      <span style={{ fontSize: 20 }}>{ico}</span>
-      <div style={{ width: 7, height: 7, borderRadius: '50%', background: accent }} />
-    </div>
-    <div style={{ fontSize: 18, fontWeight: 800, color: 'var(--tw-text)', fontFamily: 'Montserrat, sans-serif', marginBottom: 2 }}>{value}</div>
-    <div style={{ fontSize: 10, fontWeight: 700, color: 'var(--tw-text-muted)', textTransform: 'uppercase', letterSpacing: '.04em', fontFamily: 'Montserrat, sans-serif', marginBottom: 2 }}>{label}</div>
-    <div style={{ fontSize: 9, color: 'var(--tw-text-muted)', fontFamily: 'Montserrat, sans-serif' }}>{sub}</div>
   </div>
 )
 
@@ -544,108 +517,6 @@ const NegocioInicioPending: React.FC = () => {
 
       <div style={{ marginTop: 16 }}>
         <PrecioPergaminoWidget />
-      </div>
-    </div>
-  )
-}
-
-// ── Estado APPROVED: dashboard completo ──────────────────────────────────────
-const NegocioInicioAprobado: React.FC = () => {
-  const { usuario, pedidos, carritoCount, muestrasCount } = useNegocioContext()
-  const nombre = usuario?.nombre?.split(' ')[0] ?? 'bienvenido'
-  const razonSocial = usuario?.empresa?.razonSocial ?? ''
-
-  const pedidosEntregados = pedidos.filter(p => p.logisticaStatus === 'entregado' || p.logisticaStatus === 'resuelto_ok')
-  const totalGastadoCents = pedidosEntregados.reduce((s, p) => s + (p.totalCents ?? 0), 0)
-  const pedidosPendientes = pedidos.filter(p => p.pagoStatus === 'pendiente' && !p.cancelado).length
-  const pedidosEnCamino = pedidos.filter(p => p.logisticaStatus === 'en_agencia').length
-
-  // Negociaciones abiertas (cotizaciones con estado pendiente)
-  const negAbiertas = pedidos.filter(p => (p as any).estado === 'ENVIADA' || (p as any).estado === 'RESPONDIDA' || (p as any).estado === 'CONTRAOFERTA').length
-
-  return (
-    <div style={{ maxWidth: 900 }}>
-      {/* Bienvenida + CTA explorar */}
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 20, flexWrap: 'wrap', gap: 12 }}>
-        <div>
-          <div style={{ fontFamily: 'Montserrat, sans-serif', fontSize: 18, fontWeight: 700, color: 'var(--tw-text)', marginBottom: 3 }}>
-            Buenos días, {nombre} 👋
-          </div>
-          <div style={{ fontSize: 11, color: 'var(--tw-text-muted)', fontFamily: 'Montserrat, sans-serif' }}>
-            {razonSocial ? `${razonSocial} · ` : ''}Comprador verificado
-          </div>
-        </div>
-        <button
-          onClick={() => navigate('/')}
-          style={{ padding: '10px 20px', borderRadius: 10, background: 'var(--tw-terra)', border: 'none', color: '#fff', fontSize: 13, fontWeight: 700, cursor: 'pointer', fontFamily: 'Montserrat, sans-serif', flexShrink: 0 }}
-        >
-          🔍 Explorar lotes disponibles
-        </button>
-      </div>
-
-      {/* Alertas activas */}
-      {(pedidosPendientes > 0 || pedidosEnCamino > 0) && (
-        <div style={{ marginBottom: 20, display: 'flex', flexDirection: 'column', gap: 8 }}>
-          {pedidosPendientes > 0 && (
-            <div style={{ padding: '10px 16px', borderRadius: 10, background: 'rgba(232,184,75,.08)', border: '1px solid rgba(232,184,75,.3)', display: 'flex', alignItems: 'center', gap: 10 }}>
-              <span>⏳</span>
-              <span style={{ flex: 1, fontSize: 12, color: 'var(--tw-text-muted)', fontFamily: 'Montserrat, sans-serif' }}>
-                {pedidosPendientes} pedido{pedidosPendientes > 1 ? 's' : ''} esperando voucher de pago
-              </span>
-              <button onClick={() => navigate('/negocio/mis-compras')} style={{ padding: '5px 12px', borderRadius: 7, border: '1px solid rgba(232,184,75,.4)', background: 'transparent', color: '#c9a060', fontSize: 11, fontWeight: 700, cursor: 'pointer', fontFamily: 'Montserrat, sans-serif' }}>
-                Ver →
-              </button>
-            </div>
-          )}
-          {pedidosEnCamino > 0 && (
-            <div style={{ padding: '10px 16px', borderRadius: 10, background: 'rgba(100,140,200,.07)', border: '1px solid rgba(100,140,200,.22)', display: 'flex', alignItems: 'center', gap: 10 }}>
-              <span>🚚</span>
-              <span style={{ flex: 1, fontSize: 12, color: 'var(--tw-text-muted)', fontFamily: 'Montserrat, sans-serif' }}>
-                {pedidosEnCamino} pedido{pedidosEnCamino > 1 ? 's' : ''} en camino
-              </span>
-              <button onClick={() => navigate('/negocio/mis-compras')} style={{ padding: '5px 12px', borderRadius: 7, border: '1px solid rgba(100,140,200,.3)', background: 'transparent', color: '#7090c0', fontSize: 11, fontWeight: 700, cursor: 'pointer', fontFamily: 'Montserrat, sans-serif' }}>
-                Ver →
-              </button>
-            </div>
-          )}
-        </div>
-      )}
-
-      {/* KPIs: 4 cards igual que mockup */}
-      <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', marginBottom: 28 }}>
-        <KpiCard ico="💰" label="Monto negociado" value={formatCents(totalGastadoCents)} sub="Esta campaña" accent="var(--tw-terra)" href="/negocio/mis-compras" />
-        <KpiCard ico="📦" label="Pedidos realizados" value={pedidos.length.toString()} sub="Historial de compras" accent="#7090c0" href="/negocio/mis-compras" />
-        <KpiCard ico="🧪" label="Muestras activas" value={muestrasCount > 0 ? muestrasCount.toString() : '—'} sub={muestrasCount > 0 ? 'En evaluación' : 'Solicitar muestras'} accent="#c9a060" href="/negocio/muestras" />
-        <KpiCard ico="🤝" label="Negociaciones" value={negAbiertas > 0 ? negAbiertas.toString() : '—'} sub={negAbiertas > 0 ? 'abiertas' : 'Sin negociaciones activas'} accent="#8faf8a" href="/negocio/mis-compras" />
-      </div>
-
-      {/* Carrito si tiene items */}
-      {carritoCount > 0 && (
-        <div style={{ padding: '12px 16px', borderRadius: 10, background: 'rgba(201,110,75,.07)', border: '1px solid rgba(201,110,75,.25)', display: 'flex', alignItems: 'center', gap: 10, marginBottom: 20 }}>
-          <span>🛒</span>
-          <span style={{ flex: 1, fontSize: 12, color: 'var(--tw-text-muted)', fontFamily: 'Montserrat, sans-serif' }}>
-            Tienes {carritoCount} ítem{carritoCount > 1 ? 's' : ''} en tu carrito
-          </span>
-          <button onClick={() => navigate('/carrito')} style={{ padding: '5px 12px', borderRadius: 7, border: '1px solid rgba(201,110,75,.4)', background: 'transparent', color: 'var(--tw-terra)', fontSize: 11, fontWeight: 700, cursor: 'pointer', fontFamily: 'Montserrat, sans-serif' }}>
-            Ir al carrito →
-          </button>
-        </div>
-      )}
-
-      {/* CTAs secundarios */}
-      <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
-        <button
-          onClick={() => navigate('/negocio/mis-compras')}
-          style={{ padding: '11px 22px', borderRadius: 10, background: 'transparent', border: '1px solid var(--tw-border)', color: 'var(--tw-text-muted)', fontWeight: 600, fontSize: 13, cursor: 'pointer', fontFamily: 'Montserrat, sans-serif' }}
-        >
-          📦 Mis compras
-        </button>
-        <button
-          onClick={() => navigate('/negocio/muestras')}
-          style={{ padding: '11px 22px', borderRadius: 10, background: 'transparent', border: '1px solid var(--tw-border)', color: 'var(--tw-text-muted)', fontWeight: 600, fontSize: 13, cursor: 'pointer', fontFamily: 'Montserrat, sans-serif' }}
-        >
-          🧪 Muestras
-        </button>
       </div>
     </div>
   )
