@@ -408,14 +408,14 @@
                  sub(n, 8) +
                  sub(n, 9);
         }
-        // Montos: subtotal = suma de líneas, envío acotado (B2B = 0, flete se cotiza aparte), seguro de config,
-        // total = subtotal + envío + seguro.
-        function totalesCoherentes(esB2b) {
+        // Montos: subtotal = suma de líneas, envío acotado (B2B en el checkout = 0; en una cotización, el
+        // acordado), seguro de config, total = subtotal + envío + seguro.
+        function totalesCoherentes(esB2b, maxEnvio) {
           let d = request.resource.data;
           let seguro = seguroEsperado(d.subtotalCents, esB2b);
           return d.subtotalCents is int && d.subtotalCents == sumaLineas(d.items.size()) &&
                  d.deliveryCents is int && d.deliveryCents >= 0 &&
-                 d.deliveryCents <= (esB2b ? 0 : maxDeliveryCents()) &&
+                 d.deliveryCents <= maxEnvio &&
                  d.get('seguroCargaCents', 0) == seguro &&
                  (seguro == 0
                    ? !d.keys().hasAny(['seguroCarga'])
@@ -465,10 +465,10 @@
           return d.negocioId == request.auth.uid &&
                  !('origenCotizacion' in d) &&
                  (rolDe(request.auth.uid) == 'buyer_b2b'
-                   ? d.get('rolComprador', '') == 'buyer_b2b' && totalesCoherentes(true) &&
+                   ? d.get('rolComprador', '') == 'buyer_b2b' && totalesCoherentes(true, 0) &&
                      validacionB2bCoherente(request.auth.uid)
                    : d.get('rolComprador', '') != 'buyer_b2b' && !('validacionB2b' in d) &&
-                     totalesCoherentes(false));
+                     totalesCoherentes(false, maxDeliveryCents()));
         }
         // Cotización aceptada: lo crea el comprador o el caficultor de la cotización, una sola vez,
         // al precio de la última ronda, y en la misma escritura que marca la cotización.
@@ -486,7 +486,8 @@
                  it.productoId == cot.productoId && it.caficultorId == cot.caficultorId &&
                  it.qty == 1 && it.subtotalCents == it.unitCents &&
                  it.unitCents == math.round(ronda.precioOfertadoCents * ronda.kgSolicitados) &&
-                 totalesCoherentes(true);
+                 d.deliveryCents == ronda.get('envio', {}).get('costoCents', 0) &&
+                 totalesCoherentes(true, maxDeliveryCents());
         }
 
         // Comprador: comprobante, recepción, reclamo, calificación, kit y cancelación (US-447).
@@ -496,7 +497,11 @@
                  cambios().hasOnly(['voucherUrl', 'pagoStatus', 'logisticaStatus', 'recepcionConfirmada',
                                     'escrowStatus', 'enviosCaficultor', 'disputaId', 'calificado', 'calificacionId',
                                     'kitGenerado', 'kitId', 'reposicionIds',
-                                    'cancelado', 'motivoCancelacion', 'canceladoAt', 'updatedAt']) &&
+                                    'cancelado', 'motivoCancelacion', 'canceladoAt', 'updatedAt', 'metodoPago']) &&
+                 // Un pedido nacido de una oferta puede pagarse con otro método que el acordado, mientras no se pague.
+                 (sinCambio('metodoPago') ||
+                  ('origenCotizacion' in resource.data && n.metodoPago in ['transferencia', 'culqi', 'yape'] &&
+                   resource.data.pagoStatus in ['pendiente', 'rechazado'] && resource.data.get('cancelado', false) != true)) &&
                  (sinCambio('pagoStatus') ||
                   (n.pagoStatus == 'voucher_subido' && resource.data.pagoStatus in ['pendiente', 'rechazado'] &&
                    // B2B-06: el pedido de una empresa en validación (o rechazada) no se paga todavía.

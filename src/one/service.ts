@@ -6,6 +6,7 @@ import { obtenerComisionPct } from './comision'
 import { esCciValido, normalizarCci } from './documentos'
 import { calcularFechaPagoB2C, calcularFechaPagoB2B } from './pagos'
 import { calcularEnvio, kgDePresentacion, type ModoEnvio } from './envio'
+import { estaAbierta, estaVencida, HORAS_PAGO, HORAS_RESPUESTA, MAX_RONDAS, ponerEnvio } from './negociacion'
 import {
   collection,
   doc,
@@ -516,6 +517,11 @@ export async function subirVoucher(pedidoId: string, url: string): Promise<void>
   })
 }
 
+/** Cambia cómo se pagará un pedido que aún no se paga (los que nacen de una oferta acordada). */
+export async function cambiarMetodoPago(pedidoId: string, metodoPago: PedidoONE['metodoPago']): Promise<void> {
+  await updateDoc(doc(db, ONE_COLLECTIONS.PEDIDOS, pedidoId), { metodoPago, updatedAt: serverTimestamp() })
+}
+
 // Obtener todos los pedidos de un grupo de checkout.
 // Con negocioId (comprador) la consulta queda dentro de lo que las reglas le dejan leer; sin él, solo el admin.
 export async function fetchPedidosByGrupo(grupoCheckoutId: string, negocioId?: string): Promise<PedidoONE[]> {
@@ -668,7 +674,15 @@ async function revisarEnvioPedido(pedido: PedidoONE, cafs: string[], soles: (c: 
   const dif: string[] = []
   const delivery = pedido.deliveryCents ?? 0
   const detalle = (pedido as PedidoONE & { envioDetalle?: Record<string, { tipo: ModoEnvio; costoCents: number }> }).envioDetalle
-  if (pedido.rolComprador === 'buyer_b2b' || (pedido as PedidoONE & { origenCotizacion?: string }).origenCotizacion) {
+  if (pedido.origenCotizacion) {
+    // El envío es el que acordaron las partes en la última ronda.
+    const cot = await getDoc(doc(db, ONE_COLLECTIONS.COTIZACIONES, pedido.origenCotizacion))
+    const rondas = (cot.data() as CotizacionONE | undefined)?.rondas ?? []
+    const acordado = rondas[rondas.length - 1]?.envio?.costoCents ?? 0
+    if (delivery !== acordado) dif.push(`Envío ${soles(delivery)} y en la negociación se acordó ${soles(acordado)}`)
+    return dif
+  }
+  if (pedido.rolComprador === 'buyer_b2b') {
     if (delivery !== 0) dif.push(`Envío ${soles(delivery)} en un pedido B2B (el flete se cotiza aparte)`)
     return dif
   }
@@ -1584,13 +1598,14 @@ export async function rechazarSolicitudB2B(uid: string, admin: { uid: string; em
 
 // ─── COTIZACIONES B2B ─────────────────────────────────────────────────────────
 
-function expiraAt7d(): string {
-  return new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString()
+/** OFR-02: plazo para responder una oferta. */
+function plazoRespuesta(): string {
+  return new Date(Date.now() + HORAS_RESPUESTA * 60 * 60 * 1000).toISOString()
 }
 
 /** ORD-03: B2B orders expire in 72 h (3 days) after payment window opens */
 function expiraAtB2BPedido(): string {
-  return new Date(Date.now() + 72 * 60 * 60 * 1000).toISOString()
+  return new Date(Date.now() + HORAS_PAGO * 60 * 60 * 1000).toISOString()
 }
 
 export async function createCotizacion(input: CreateCotizacionInput): Promise<string> {
@@ -1602,6 +1617,8 @@ export async function createCotizacion(input: CreateCotizacionInput): Promise<st
     precioOfertadoCents: input.precioOfertadoCents,
     plazoEntrega: input.plazoEntrega,
     mensaje: input.mensaje ?? '',
+    ...(input.envio ? { envio: input.envio } : {}),
+    ...(input.metodoPago ? { metodoPago: input.metodoPago } : {}),
     createdAt: now,
   }
   const payload = {
@@ -1616,7 +1633,8 @@ export async function createCotizacion(input: CreateCotizacionInput): Promise<st
     estado: 'ENVIADA',
     rondas: [ronda1],
     rondaActual: 1,
-    expiraAt: expiraAt7d(),
+    ...(input.precioListaCents ? { precioListaCents: input.precioListaCents } : {}),
+    expiraAt: plazoRespuesta(),
     createdAt: now,
     updatedAt: now,
   }
@@ -1659,17 +1677,17 @@ export async function fetchCotizacionesCaficultor(caficultorId: string): Promise
     .sort((a, b) => (b.updatedAt ?? '').localeCompare(a.updatedAt ?? ''))
 }
 
-export async function responderCotizacion(input: ResponderCotizacionInput): Promise<void> {
+/** Responde una oferta. Al aceptar devuelve el id del pedido creado. */
+export async function responderCotizacion(input: ResponderCotizacionInput): Promise<string | undefined> {
   const ref = doc(db, ONE_COLLECTIONS.COTIZACIONES, input.cotizacionId)
   const snap = await getDoc(ref)
   if (!snap.exists()) throw new Error('Cotización no encontrada')
   const cot = snap.data() as CotizacionONE
+  if (estaVencida(cot)) throw new Error('La oferta venció sin respuesta')
+  if (!estaAbierta(cot)) throw new Error('Esta negociación ya está cerrada')
 
-  if (input.accion === 'aceptar') {
-    await updateDoc(ref, { estado: 'ACEPTADA', updatedAt: new Date().toISOString(), expiraAt: null })
-    await createPedidoFromCotizacion(input.cotizacionId)
-    return
-  }
+  // createPedidoFromCotizacion marca la cotización y crea el pedido en la misma escritura.
+  if (input.accion === 'aceptar') return createPedidoFromCotizacion(input.cotizacionId)
   if (input.accion === 'rechazar') {
     await updateDoc(ref, { estado: 'RECHAZADA', updatedAt: new Date().toISOString(), expiraAt: null })
     return
@@ -1677,21 +1695,30 @@ export async function responderCotizacion(input: ResponderCotizacionInput): Prom
 
   // contraofertar
   const rondaSig = cot.rondaActual + 1
-  if (rondaSig > 3) throw new Error('Máximo 3 rondas de negociación')
+  if (rondaSig > MAX_RONDAS) throw new Error(`Máximo ${MAX_RONDAS} rondas de negociación`)
+  const previa = cot.rondas[cot.rondas.length - 1]
+  const kg = input.kgSolicitados ?? previa.kgSolicitados
+  const precio = input.precioOfertadoCents ?? previa.precioOfertadoCents
+  const envio = input.envio ?? (previa.envio
+    ? ponerEnvio(previa.envio, await fetchLogisticaCaficultor(cot.caficultorId), kg, precio, cot.precioListaCents ?? 0, previa)
+    : undefined)
+  const metodoPago = input.metodoPago ?? previa.metodoPago
   const nuevaRonda = {
     ronda: rondaSig,
     autorRol: input.autorRol,
-    kgSolicitados: input.kgSolicitados ?? cot.rondas[cot.rondas.length - 1].kgSolicitados,
-    precioOfertadoCents: input.precioOfertadoCents ?? cot.rondas[cot.rondas.length - 1].precioOfertadoCents,
-    plazoEntrega: input.plazoEntrega ?? cot.rondas[cot.rondas.length - 1].plazoEntrega,
+    kgSolicitados: kg,
+    precioOfertadoCents: precio,
+    plazoEntrega: input.plazoEntrega ?? previa.plazoEntrega,
     mensaje: input.mensaje ?? '',
+    ...(envio ? { envio } : {}),
+    ...(metodoPago ? { metodoPago } : {}),
     createdAt: new Date().toISOString(),
   }
   await updateDoc(ref, {
     estado: input.autorRol === 'buyer_b2b' ? 'CONTRAOFERTA' : 'RESPONDIDA',
     rondas: [...cot.rondas, nuevaRonda],
     rondaActual: rondaSig,
-    expiraAt: expiraAt7d(),
+    expiraAt: plazoRespuesta(),
     updatedAt: new Date().toISOString(),
   })
 }
@@ -1711,7 +1738,10 @@ export async function createPedidoFromCotizacion(cotizacionId: string): Promise<
   const subtotalCents = Math.round(precioKgCents * kgSolicitados)
   // Pedido B2B: lleva seguro de carga desde el umbral, igual que en el checkout (SEG-02/03).
   const seguroCargaCents = calcularSeguroCarga(subtotalCents, true)
-  const totalCents = subtotalCents + seguroCargaCents
+  // Envío acordado en la última ronda: lo paga el negocio junto con el pedido.
+  const envio = ultimaRonda.envio
+  const deliveryCents = envio?.costoCents ?? 0
+  const totalCents = subtotalCents + deliveryCents + seguroCargaCents
 
   const pedidoId = generarIdPedido()
   const now = new Date().toISOString()
@@ -1740,13 +1770,23 @@ export async function createPedidoFromCotizacion(cotizacionId: string): Promise<
     ],
     caficultorIds: [cot.caficultorId],
     subtotalCents,
-    deliveryCents: 0,
+    deliveryCents,
     totalCents,
+    ...(envio ? {
+      envioDetalle: {
+        [cot.caficultorId]: {
+          tipo: envio.modo, ...(envio.agenciaId ? { agencia: envio.agenciaId } : {}),
+          costoCents: envio.costoCents, gratis: envio.estado === 'gratis',
+        },
+      },
+      ...(envio.direccion ? { direccionEntrega: envio.direccion } : {}),
+      notasEntrega: `Despacho: ${ultimaRonda.plazoEntrega}`,
+    } : {}),
     ...(seguroCargaCents > 0 ? {
       seguroCargaCents,
       seguroCarga: { pct: ONE_CONFIG.SEGURO_CARGA_PCT, montoCents: seguroCargaCents, estado: 'PENDIENTE' as const },
     } : {}),
-    metodoPago: 'transferencia' as const,
+    metodoPago: ultimaRonda.metodoPago ?? 'transferencia',
     pagoStatus: 'pendiente' as const,
     logisticaStatus: 'preparando' as const,
     estado: 'confirmado',
@@ -1777,6 +1817,7 @@ export async function createPedidoFromCotizacion(cotizacionId: string): Promise<
   batch.update(cotRef, {
     estado: 'ACEPTADA',
     pedidoId,
+    expiraAt: null,
     updatedAt: now,
   })
 

@@ -6,11 +6,11 @@ import type { LoteDestacado } from './_shared/resumenNegocio'
 import { fetchCotizacionesNegocio, fetchProductos, responderCotizacion } from '../../service'
 import { calcularSeguroCarga } from '../../config'
 import type { CotizacionONE, PedidoONE } from '../../types'
+import { rutaOferta, RUTA_OFERTAS_NEGOCIO as RUTA_OFERTAS } from './_shared/rutas'
 
 const FUENTE = 'Montserrat, sans-serif'
 const MAX_FILAS = 6
 const RUTA_COMPRAS = '/negocio/pedidos'
-const RUTA_OFERTAS = '/negocio/mis-ofertas'
 
 const btnTerra: React.CSSProperties = {
   padding: '8px 14px', borderRadius: 10, border: 'none', background: 'var(--tw-terra)', color: '#fff',
@@ -122,16 +122,17 @@ const LoteCard: React.FC<LoteDestacado> = ({ lote, motivo }) => {
 
 const NegociacionFila: React.FC<{ c: CotizacionONE; confirmando: boolean; enviando: boolean; bloqueado: boolean; onAceptar: () => void }> = ({ c, confirmando, enviando, bloqueado, onAceptar }) => {
   const ronda = c.rondas[c.rondas.length - 1]
-  // Lo que costará el pedido: createPedidoFromCotizacion suma el seguro de carga (SEG-02).
+  // Lo que costará el pedido: createPedidoFromCotizacion suma el seguro de carga (SEG-02) y el envío acordado.
   const subtotal = totalNegociacionCents(c)
   const seguro = calcularSeguroCarga(subtotal, true)
+  const total = subtotal + seguro + (ronda?.envio?.costoCents ?? 0)
   // RESPONDIDA = el caficultor puso el último precio: es la única que el comprador puede aceptar.
   const recibida = c.estado === 'RESPONDIDA'
   const { label, color } = recibida
     ? { label: '🔵 Contraoferta', color: '#7090c0' }
     : c.estado === 'CONTRAOFERTA' ? { label: '🟡 Esperando respuesta', color: '#c9a060' } : { label: '🟡 Nueva', color: '#c9a060' }
   return (
-    <div className="nd-card nd-fila" onClick={() => navigate(RUTA_OFERTAS)}>
+    <div className="nd-card nd-fila" onClick={() => navigate(rutaOferta(c.id))}>
       <span style={{ width: 10, height: 10, borderRadius: '50%', background: color, flexShrink: 0 }} />
       <div style={{ flex: 1, minWidth: 0 }}>
         <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--tw-text)', marginBottom: 2 }}>{c.productoNombre}</div>
@@ -143,7 +144,7 @@ const NegociacionFila: React.FC<{ c: CotizacionONE; confirmando: boolean; envian
       </div>
       {recibida && (
         <button type="button" disabled={bloqueado} style={{ ...btnTerra, opacity: bloqueado ? .6 : 1 }} onClick={e => { e.stopPropagation(); onAceptar() }}>
-          {enviando ? 'Aceptando…' : confirmando ? `Confirmar ${soles(subtotal + seguro)}${seguro ? ' (con seguro)' : ''}` : 'Aceptar precio'}
+          {enviando ? 'Aceptando…' : confirmando ? `Confirmar ${soles(total)}${total > subtotal ? ' (total)' : ''}` : 'Aceptar precio'}
         </button>
       )}
     </div>

@@ -60,9 +60,12 @@ export function pedidoIdVisible(p: PedidoONE): string {
   return p.id
 }
 
-/** Sin pago: aún no hay voucher o fue rechazado. Un pago con tarjeta no se cuenta: ya se cobró en el checkout. */
+/**
+ * Sin pago: aún no hay voucher o fue rechazado. Un pago con tarjeta no se cuenta: ya se cobró en el checkout.
+ * Salvo en los pedidos que nacen de una oferta: ahí la tarjeta es solo el método acordado y se paga después.
+ */
 export function esSinPago(p: PedidoONE): boolean {
-  return !p.cancelado && p.metodoPago !== 'culqi' && (p.pagoStatus === 'pendiente' || p.pagoStatus === 'rechazado')
+  return !p.cancelado && (p.metodoPago !== 'culqi' || !!p.origenCotizacion) && (p.pagoStatus === 'pendiente' || p.pagoStatus === 'rechazado')
 }
 
 /** Puede subir (o volver a subir) el voucher: Yape/transferencia sin comprobante adjunto o rechazado. */
@@ -117,7 +120,7 @@ export function estadoPedido(p: PedidoONE): { label: string; ico: string; tono: 
   if (p.pagoStatus === 'rechazado') return { label: 'Pago rechazado', ico: '⚠', tono: 'error' }
   if (p.pagoStatus === 'pendiente' && p.validacionB2b === 'PENDIENTE_VALIDACION') return { label: 'Validando tu empresa', ico: '🏢', tono: 'warning' }
   if (p.pagoStatus === 'pendiente' && p.validacionB2b === 'RECHAZADA') return { label: 'Empresa no validada', ico: '✕', tono: 'error' }
-  if (p.pagoStatus === 'pendiente' && p.metodoPago !== 'culqi') return { label: 'Pendiente de pago', ico: '⏳', tono: 'terra' }
+  if (esSinPago(p)) return { label: 'Por pagar', ico: '⏳', tono: 'terra' }
   if (p.pagoStatus === 'pendiente') return { label: 'Verificando pago', ico: '🕐', tono: 'warning' }
   if (p.pagoStatus === 'voucher_subido') return { label: 'Verificando pago', ico: '🕐', tono: 'warning' }
   return { label: 'Preparando envío', ico: '📦', tono: 'sage' }

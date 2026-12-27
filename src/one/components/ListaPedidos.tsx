@@ -5,13 +5,15 @@ import { navigate } from '@/router'
 import { subirVoucher, subirVoucherGrupo } from '../service'
 import { demoSubirVoucher, demoSubirVoucherGrupo } from '../demoService'
 import type { PedidoONE } from '../types'
+import { entregaTxt, HORAS_URGENTE, horasRestantes, soles } from '../negociacion'
+import { rutaOfertarLote, rutaPagoOferta } from '../pages/negocio/_shared/rutas'
 import { PEDIDOS_B2C_CSS } from '../pages/consumo/_shared/pedidosB2CStyles'
 import {
   agenciaLabel, caficultoresDe, esEnCamino, esEntregado, esSinPago, estadoPedido, formatCents, formatFechaCorta,
   pedidoIdVisible, presentacionLabel, puedeSubirVoucher, TONO_COLOR,
 } from '../pages/consumo/_shared/pedidoB2C'
 
-type Filtro = 'todos' | 'sinpago' | 'camino'
+type Filtro = 'todos' | 'sinpago' | 'camino' | 'cancelado'
 
 type Bloque =
   | { tipo: 'grupo'; grupoId: string; pedidos: PedidoONE[]; fecha: string }
@@ -20,10 +22,28 @@ type Bloque =
 function pasaFiltro(p: PedidoONE, f: Filtro): boolean {
   if (f === 'sinpago') return esSinPago(p)
   if (f === 'camino') return esEnCamino(p)
+  if (f === 'cancelado') return !!p.cancelado
   return true
 }
 
 const MAX_ITEMS_CARD = 3
+
+/** Pedido que nació de una oferta aceptada: lo acordado, el plazo para pagar y la acción que toca. */
+function datosDeOferta(p: PedidoONE) {
+  if (!p.origenCotizacion) return null
+  const it = p.items?.[0]
+  const kg = parseFloat(it?.presentacion ?? '') || 0
+  const envio = Object.values(p.envioDetalle ?? {})[0]
+  const debe = esSinPago(p)
+  return {
+    cantidad: it && kg ? `${kg} kg a ${soles(Math.round(it.subtotalCents / kg))}` : '',
+    entrega: entregaTxt(envio && { modo: envio.tipo, agenciaNombre: agenciaLabel(envio.agencia as PedidoONE['agencia']), direccion: p.direccionEntrega }),
+    costoEnvio: p.deliveryCents ? soles(p.deliveryCents) : envio?.gratis ? 'Gratis' : 'A coordinar',
+    horas: debe ? horasRestantes(p.expiraAt ?? p.expiresAt) : null,
+    accion: debe ? { t: 'Pagar', ruta: rutaPagoOferta(p.origenCotizacion) }
+      : p.cancelado && it ? { t: 'Volver a ofertar', ruta: rutaOfertarLote(it.productoId, kg) } : null,
+  }
+}
 
 const PedidoCard: React.FC<{ p: PedidoONE; enGrupo: boolean; onSubirVoucher?: () => void; subiendo: boolean; rutaDetalle: (id: string) => string }> = ({ p, enGrupo, onSubirVoucher, subiendo, rutaDetalle }) => {
   const est = estadoPedido(p)
@@ -31,6 +51,7 @@ const PedidoCard: React.FC<{ p: PedidoONE; enGrupo: boolean; onSubirVoucher?: ()
   const items = p.items ?? []
   const nProductos = items.length
   const tracking = esEnCamino(p) && p.codigoAgencia ? `${agenciaLabel(p.agencia) || 'Agencia'}: ${p.codigoAgencia}` : ''
+  const oferta = datosDeOferta(p)
   const abrir = () => navigate(rutaDetalle(p.id))
 
   return (
@@ -44,7 +65,7 @@ const PedidoCard: React.FC<{ p: PedidoONE; enGrupo: boolean; onSubirVoucher?: ()
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 10, marginBottom: 8 }}>
         <div className="twp-id">{pedidoIdVisible(p)}</div>
         <div className="twp-date">
-          {formatFechaCorta(p.createdAt)} · {nProductos} producto{nProductos === 1 ? '' : 's'}
+          {formatFechaCorta(p.createdAt)} · {oferta ? '🤝 Desde una oferta' : `${nProductos} producto${nProductos === 1 ? '' : 's'}`}
         </div>
       </div>
       <div>
@@ -54,7 +75,7 @@ const PedidoCard: React.FC<{ p: PedidoONE; enGrupo: boolean; onSubirVoucher?: ()
             <div style={{ flex: 1, minWidth: 0 }}>
               <div className="twp-prod-name">{it.productoNombre}</div>
               <div className="twp-prod-sub">
-                {presentacionLabel(it.presentacion)} × {it.qty}
+                {oferta?.cantidad || `${presentacionLabel(it.presentacion)} × ${it.qty}`}
                 {i === 0 && tracking ? ` · ${tracking}` : ''}
               </div>
             </div>
@@ -67,13 +88,27 @@ const PedidoCard: React.FC<{ p: PedidoONE; enGrupo: boolean; onSubirVoucher?: ()
           </div>
         )}
       </div>
+      {oferta && (
+        <div style={{ margin: '4px 0 8px' }}>
+          <div className="twp-kv"><span className="twp-k">Entrega</span><span className="twp-v">{oferta.entrega}</span></div>
+          <div className="twp-kv"><span className="twp-k">Costo de envío</span><span className="twp-v">{oferta.costoEnvio}</span></div>
+        </div>
+      )}
       <div className="twp-footer">
         <div>
           <div className="twp-mini">{enGrupo && p.subPedidoLetra ? `Subtotal ${p.subPedidoLetra}` : 'Total'}</div>
           <div className="twp-total">{formatCents(p.totalCents)}</div>
+          {oferta && oferta.horas !== null && (
+            <div style={{ fontSize: 11, fontWeight: 700, color: oferta.horas <= HORAS_URGENTE ? 'var(--tw-error)' : 'var(--tw-terra)' }}>
+              {oferta.horas ? `Tienes ${oferta.horas} h para pagar` : 'Venció el plazo para pagar'}
+            </div>
+          )}
         </div>
         <div style={{ display: 'flex', gap: 6 }}>
-          {onSubirVoucher && (
+          {oferta?.accion && (
+            <button className="twp-btn" onClick={e => { e.stopPropagation(); navigate(oferta.accion!.ruta) }}>{oferta.accion.t}</button>
+          )}
+          {onSubirVoucher && !oferta && (
             <button className="twp-btn" disabled={subiendo} onClick={e => { e.stopPropagation(); onSubirVoucher() }}>
               {subiendo ? 'Subiendo…' : 'Subir voucher'}
             </button>
@@ -93,7 +128,7 @@ interface Props {
   toast: (text: string, tipo?: 'ok' | 'error' | 'info') => void
   isDemo: boolean
   rutaDetalle: (id: string) => string
-  /** Los entregados y cancelados salen de la lista y quedan en un "Historial" plegado al final. */
+  /** Los entregados salen de la lista y quedan en un "Historial" plegado al final; los cancelados van últimos y tienen su filtro. */
   separarHistorial?: boolean
 }
 
@@ -108,14 +143,16 @@ const ListaPedidos: React.FC<Props> = ({ titulo, subtitulo, pedidos, setPedidos,
 
   const { ordenados, historial } = useMemo(() => {
     const todos = [...pedidos].sort((a, b) => (b.createdAt ?? '').localeCompare(a.createdAt ?? ''))
-    const cerrado = (p: PedidoONE) => separarHistorial && (!!p.cancelado || esEntregado(p))
-    return { ordenados: todos.filter(p => !cerrado(p)), historial: todos.filter(cerrado) }
+    const cerrado = (p: PedidoONE) => separarHistorial && !p.cancelado && esEntregado(p)
+    const vigentes = todos.filter(p => !cerrado(p))
+    return { ordenados: [...vigentes.filter(p => !p.cancelado), ...vigentes.filter(p => p.cancelado)], historial: todos.filter(cerrado) }
   }, [pedidos, separarHistorial])
 
   const conteo = useMemo(() => ({
     todos: ordenados.length,
     sinpago: ordenados.filter(esSinPago).length,
     camino: ordenados.filter(esEnCamino).length,
+    cancelado: ordenados.filter(p => p.cancelado).length,
   }), [ordenados])
 
   // Bloques: pedidos sueltos y grupos de checkout (solo si el grupo tiene 2+ pedidos)
@@ -178,8 +215,9 @@ const ListaPedidos: React.FC<Props> = ({ titulo, subtitulo, pedidos, setPedidos,
 
   const chips: { id: Filtro; label: string }[] = [
     { id: 'todos', label: `Todos (${conteo.todos})` },
-    { id: 'sinpago', label: `Sin pago (${conteo.sinpago})` },
+    { id: 'sinpago', label: `Por pagar (${conteo.sinpago})` },
     { id: 'camino', label: `En camino (${conteo.camino})` },
+    ...(conteo.cancelado ? [{ id: 'cancelado' as const, label: `Cancelados (${conteo.cancelado})` }] : []),
   ]
 
   let visibles = 0

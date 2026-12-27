@@ -114,6 +114,7 @@ export interface ProductoONE {
   rejectionReason?: string        // Solo presente cuando status === 'rechazado' y fraud:false
   pricingMode?: 'FIXED' | 'NEGOTIABLE'  // NEGOTIABLE habilita flujo de cotización B2B
   kgMinPedido?: number            // Volumen mínimo del lote verde, lo define el caficultor (PR-05)
+  pedidoMin?: number | null       // El mismo mínimo, con el nombre que guarda "Agregar lote"
   formatosDisponibles?: FormatoONE[]    // Presentaciones que ofrece (solo tostado/molido)
   fotos: string[]                 // URLs Firebase Storage (hasta 5)
   foto: string                    // Foto principal (primera de fotos o legacy)
@@ -277,6 +278,7 @@ export interface PedidoONE {
 
   // ORD-02: expiresAt = createdAt + 24h — comprador tiene 24h para subir voucher
   expiresAt?: string
+  expiraAt?: string               // lo mismo, en los pedidos que nacen de una cotización (72 h)
 
   createdAt: string
   updatedAt: string
@@ -703,6 +705,19 @@ export type EstadoCotizacion =
   | 'RECHAZADA'      // cualquiera rechazó en alguna ronda
   | 'EXPIRADA'       // sin respuesta en 7 días
 
+export type MetodoPagoTrato = PedidoONE['metodoPago']
+
+/** Entrega acordada en una ronda y lo que paga el negocio por ella. */
+export interface EnvioRonda {
+  modo: 'agencia' | 'domicilio'
+  agenciaId?: string
+  agenciaNombre?: string
+  direccion?: string
+  costoCents: number
+  estado: 'gratis' | 'tarifa' | 'coordinar'
+  ajustado?: boolean                 // el caficultor cambió el costo en su contraoferta
+}
+
 export interface RondaCotizacion {
   ronda: number                      // 1, 2 o 3
   autorRol: 'buyer_b2b' | 'seller'
@@ -710,6 +725,8 @@ export interface RondaCotizacion {
   precioOfertadoCents: number        // precio por kg en centavos
   plazoEntrega: string               // "7 días", "10-15 días"
   mensaje?: string
+  envio?: EnvioRonda                 // sin valor en ofertas anteriores a diciembre 2026 o hechas en Android
+  metodoPago?: MetodoPagoTrato
   createdAt: string
 }
 
@@ -726,7 +743,8 @@ export interface CotizacionONE {
   estado: EstadoCotizacion
   rondas: RondaCotizacion[]
   rondaActual: number                // 1–3
-  expiraAt?: string                  // ISO — 7d para negociación activa; null al ACEPTAR/RECHAZAR
+  precioListaCents?: number          // precio por kg del lote al abrir la negociación (OFR-05)
+  expiraAt?: string | null           // ISO — 48 h para responder (OFR-02); null al ACEPTAR/RECHAZAR
   pedidoId?: string                  // si se convirtió en pedido
   createdAt: string
   updatedAt: string
@@ -745,6 +763,9 @@ export interface CreateCotizacionInput {
   precioOfertadoCents: number
   plazoEntrega: string
   mensaje?: string
+  precioListaCents?: number
+  envio?: EnvioRonda
+  metodoPago?: MetodoPagoTrato
 }
 
 export interface ResponderCotizacionInput {
@@ -755,6 +776,8 @@ export interface ResponderCotizacionInput {
   precioOfertadoCents?: number
   plazoEntrega?: string
   mensaje?: string
+  envio?: EnvioRonda                 // sin valor: se mantiene la entrega y se recalcula su costo
+  metodoPago?: MetodoPagoTrato
 }
 
 // ─── PAGOS CAFICULTOR ─────────────────────────────────────────────────────────

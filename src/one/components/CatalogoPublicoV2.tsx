@@ -810,6 +810,8 @@ export const CatalogoPublicoV2: React.FC<CatalogoProps> = ({
   isDemo = false,
   rolUsuario = null,
   estadoAprobacionB2B = null,
+  userUid = null,
+  onSolicitarCotizacion,
 }) => {
   void carritoCount; void totalCarritoCents; void onIrAlCheckout
   const puedeComprarVerde = rolUsuario === 'buyer_b2b' && estadoAprobacionB2B === 'APPROVED'
@@ -998,7 +1000,6 @@ export const CatalogoPublicoV2: React.FC<CatalogoProps> = ({
   }, [])
 
   const handleVerDetalle = (p: ProductoONE) => {
-    if (p.id.startsWith('__mock_')) return
     setProductoDetalle(p)
     setDetalleFormato('1kg')
     setDetalleCantidad(1)
@@ -1124,6 +1125,8 @@ export const CatalogoPublicoV2: React.FC<CatalogoProps> = ({
           onSetCantidad={setDetalleCantidad}
           onAgregar={(p, fmt) => { onSeleccionar?.(p, fmt); showToast(`Agregado: ${p.nombre.split(' — ')[0]}`) }}
           onVerOtro={p => { setProductoDetalle(p); setDetalleFormato('1kg'); setDetalleCantidad(1); window.scrollTo(0, 0) }}
+          // Solo en lotes negociables: el panel mayorista de precio fijo aún agrega 1 kg sea cual sea la cantidad elegida.
+          {...(productoDetalle.pricingMode === 'NEGOTIABLE' ? { rolUsuario, estadoAprobacionB2B, userUid, onSolicitarCotizacion } : {})}
         />
       </>
     )
