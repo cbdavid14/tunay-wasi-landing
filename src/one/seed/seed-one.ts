@@ -130,6 +130,8 @@ const CUENTAS_EMULADOR = [
   // B2B aprobado y pendiente (reusan UIDs de one_usuarios.json)
   { uid: 'user-emprendedor-001',   email: 'carlos@cafeelorigenmiraflores.pe', displayName: 'Carlos Mendoza (B2B aprobado)' },
   { uid: 'user-b2b-pendiente-001', email: 'sofia@cafeandino.pe',              displayName: 'Sofía Ramírez (B2B sin verificar)' },
+  // Caficultor recién registrado: seller sin KYC, sin finca ni lotes (reusa UID de one_usuarios.json)
+  { uid: 'user-caficultor-sin-datos-001', email: 'rosa@caficultor.test', displayName: 'Rosa Mamani (caficultor sin datos)' },
   // B2C aprobado y sin verificar
   { uid: 'b2c-aprobado-001',       email: 'b2c1@emulador.test',              displayName: 'Ana Fernández (B2C aprobada)' },
   { uid: 'b2c-pendiente-001',      email: 'b2c2@emulador.test',              displayName: 'Roberto Salas (B2C sin verificar)' },

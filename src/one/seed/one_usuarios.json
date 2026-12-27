@@ -114,6 +114,7 @@
     "uid": "user-b2b-pendiente-001",
     "rol": "buyer_b2b",
     "nombre": "Sofía Ramírez",
+    "cargo": "Gerente de Compras",
     "email": "sofia@cafeandino.pe",
     "telefono": "+51932109876",
     "negocio": {
@@ -124,9 +125,50 @@
       "pedidoIds": []
     },
     "empresa": {
-      "estadoAprobacion": "PENDING_APPROVAL"
+      "ruc": "20601234572",
+      "razonSocial": "Café Andino S.A.C.",
+      "dirFiscal": "Jr. Arnaldo Márquez 123, Jesús María, Lima",
+      "dirEnvio": "Jr. Arnaldo Márquez 123, Jesús María, Lima",
+      "estadoAprobacion": "PENDING_APPROVAL",
+      "solicitudAt": "2026-12-15T10:30:00.000Z",
+      "fichaRucUrl": "https://res.cloudinary.com/dtc9meqbc/image/upload/v1/seed/ficha-ruc-cafe-andino.pdf",
+      "docs": {
+        "fichaSunatUrl": "https://res.cloudinary.com/dtc9meqbc/image/upload/v1/seed/ficha-ruc-cafe-andino.pdf",
+        "poderNotarialUrl": "https://res.cloudinary.com/dtc9meqbc/image/upload/v1/seed/poder-notarial-cafe-andino.pdf",
+        "enviadoAt": "2026-12-15T10:30:00.000Z"
+      },
+      "cuentaBancaria": {
+        "banco": "BCP",
+        "tipoCuenta": "corriente",
+        "numeroCuenta": "193-20601234-0-72",
+        "cci": "00219320601234007292",
+        "titular": "Café Andino S.A.C.",
+        "guardadoAt": "2026-12-15T10:28:00.000Z"
+      },
+      "contratoFirmadoAt": "2026-12-15T10:29:00.000Z",
+      "encargado": {
+        "dni": "45678901",
+        "nombre": "Sofía Ramírez",
+        "cargo": "Gerente de Compras",
+        "whatsapp": "+51932109876"
+      }
     },
     "createdAt": "2026-12-15T00:00:00.000Z"
+  },
+  {
+    "uid": "user-b2b-sin-datos-001",
+    "rol": "buyer_b2b",
+    "nombre": "Pedro Villanueva",
+    "email": "pedro@cafenorte.pe",
+    "telefono": "+51921098765",
+    "negocio": {
+      "nombreLocal": "Café Norte",
+      "distritoLocal": "Los Olivos",
+      "descripcion": "Cafetería de barrio en Los Olivos, aún por inaugurar.",
+      "etapa": "proxima_apertura",
+      "pedidoIds": []
+    },
+    "createdAt": "2026-12-18T00:00:00.000Z"
   },
   {
     "uid": "user-caficultor-001",
@@ -151,6 +193,14 @@
       "caficultorId": "caficultor-002"
     },
     "createdAt": "2026-12-14T00:00:00.000Z"
+  },
+  {
+    "uid": "user-caficultor-sin-datos-001",
+    "rol": "seller",
+    "nombre": "Rosa Mamani",
+    "email": "rosa@caficultor.test",
+    "telefono": "+51900000002",
+    "createdAt": "2026-12-19T00:00:00.000Z"
   },
   {
     "uid": "user-admin-001",
