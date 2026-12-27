@@ -8,6 +8,7 @@ import { calcularPrecioFinal } from '../config'
 import type { ProductoONE, CaficultorONE, FormatoONE } from '../types'
 import type { CatalogoProps } from './catalogo/catalogoData'
 import { DetalleProductoInline } from './catalogo/DetalleProductoInline'
+import { navigate } from '@/router'
 
 // ─── Colores editoriales (compatibles con modo claro y oscuro) ────────────────
 
@@ -828,6 +829,25 @@ export const CatalogoPublicoV2: React.FC<CatalogoProps> = ({
 
   const [selectedPacks, setSelectedPacks] = useState<Record<string, FormatoONE>>({})
 
+  // Filtro por caficultor (?caficultor=<id>), llega desde su perfil público.
+  // Filtra en memoria los productos ya cargados: no agrega lecturas a Firestore.
+  const [filtroCaf, setFiltroCaf] = useState<string | null>(
+    () => new URLSearchParams(window.location.search).get('caficultor')
+  )
+  // Al llegar filtrado, ir directo a la sección de lotes (la cabecera del filtro queda a la vista)
+  useEffect(() => {
+    if (!filtroCaf || loading) return
+    requestAnimationFrame(() => document.getElementById('ed-mercado')?.scrollIntoView({ block: 'start' }))
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [loading])
+  const quitarFiltroCaf = () => {
+    setFiltroCaf(null)
+    const q = new URLSearchParams(window.location.search)
+    q.delete('caficultor')
+    const qs = q.toString()
+    window.history.replaceState(window.history.state, '', window.location.pathname + (qs ? `?${qs}` : ''))
+  }
+
   const [toast, setToast] = useState('')
   const [toastVis, setToastVis] = useState(false)
   const toastTimerRef = React.useRef<ReturnType<typeof setTimeout>>()
@@ -988,6 +1008,7 @@ export const CatalogoPublicoV2: React.FC<CatalogoProps> = ({
 
   const productosFiltrados = useMemo(() => {
     let result = productos.filter(p => {
+      if (filtroCaf && p.caficultorId !== filtroCaf) return false
       const caf = caficultores.get(p.caficultorId)
       // Tipo
       if (adv.tipo === 'verde' && !esVerde(p)) return false
@@ -1032,7 +1053,7 @@ export const CatalogoPublicoV2: React.FC<CatalogoProps> = ({
     if (adv.orden === 'precio_asc') result = [...result].sort((a, b) => a.precioBaseKgCents - b.precioBaseKgCents)
     if (adv.orden === 'precio_desc') result = [...result].sort((a, b) => b.precioBaseKgCents - a.precioBaseKgCents)
     return result
-  }, [productos, caficultores, adv])
+  }, [productos, caficultores, adv, filtroCaf])
 
   const grupos = useMemo(() => {
     const NORM: Record<string, string> = {
@@ -1184,6 +1205,40 @@ export const CatalogoPublicoV2: React.FC<CatalogoProps> = ({
               {productosFiltrados.length} lotes visibles
             </div>
           </div>
+
+          {filtroCaf && (() => {
+            const caf = caficultores.get(filtroCaf)
+            const nombre = caf?.nombre ?? productos.find(p => p.caficultorId === filtroCaf)?.caficultorNombre ?? 'Caficultor'
+            return (
+              <div style={{
+                display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap',
+                background: 'var(--ed-card, var(--tw-card))', border: '1px solid var(--ed-border)',
+                borderRadius: 12, padding: '10px 14px', marginBottom: 14, fontFamily: 'Montserrat, sans-serif',
+              }}>
+                <div style={{ flex: 1, minWidth: 0 }}>
+                  <div style={{ fontSize: 9, fontWeight: 700, letterSpacing: '0.14em', textTransform: 'uppercase', color: 'var(--ed-sage)' }}>
+                    Lotes de
+                  </div>
+                  <div style={{ fontSize: 14, fontWeight: 700, color: 'var(--ed-ink)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                    {nombre}{caf?.region ? <span style={{ fontWeight: 500, opacity: 0.7 }}> · {caf.region}</span> : null}
+                  </div>
+                  <a href={`/caficultor/${encodeURIComponent(filtroCaf)}`}
+                    onClick={e => { e.preventDefault(); navigate(`/caficultor/${encodeURIComponent(filtroCaf)}`) }}
+                    style={{ fontSize: 11, fontWeight: 700, color: 'var(--ed-terra)', textDecoration: 'none' }}>
+                    Ver perfil →
+                  </a>
+                </div>
+                <button onClick={quitarFiltroCaf} title="Ver todo el catálogo" style={{
+                  display: 'inline-flex', alignItems: 'center', gap: 6, whiteSpace: 'nowrap',
+                  padding: '6px 12px', borderRadius: 999, border: '1px solid var(--ed-terra)',
+                  background: 'transparent', color: 'var(--ed-terra)', fontSize: 12, fontWeight: 700,
+                  cursor: 'pointer', fontFamily: 'Montserrat, sans-serif',
+                }}>
+                  🌱 {nombre.split(' ')[0]} ✕
+                </button>
+              </div>
+            )
+          })()}
 
           {/* Panel de filtros avanzados */}
           {(() => {

@@ -4,12 +4,17 @@
  */
 import React, { useEffect, useState } from 'react'
 import { navigate } from '@/router'
-import { fetchCaficultor, fetchProductos, crearCalificacionCafeteria } from '../service'
+import { fetchCaficultor, fetchLotesPublicosDeCaficultor, crearCalificacionCafeteria } from '../service'
 import { demoFetchCaficultor, demoFetchProductosByCaficultor, demoCrearCalificacionCafeteria } from '../demoService'
 import type { CaficultorONE, ProductoONE } from '../types'
 import { PROCESO_LABELS, calcularPrecioFinal } from '../config'
+import { miniatura } from '../imagenes'
 import seedCaficultores from '../seed/one_caficultores.json'
 import seedProductos from '../seed/one_productos.json'
+
+/** Tarjetas visibles en el carrusel del perfil; el resto se ve en el catálogo filtrado. */
+const MAX_PREVIEW = 4
+const ANCHO_TARJETA = 160
 
 function formatCents(cents: number): string {
   const val = cents / 100
@@ -50,7 +55,7 @@ const PerfilCaficultor: React.FC<Props> = ({ caficultorId, isDemo = false }) => 
             : fetchCaficultor(caficultorId).catch(() => null),
           isDemo
             ? demoFetchProductosByCaficultor(caficultorId)
-            : fetchProductos().then(all => all.filter(x => x.caficultorId === caficultorId)),
+            : fetchLotesPublicosDeCaficultor(caficultorId),
         ])
         clearTimeout(timer)
         setCaficultor(c)
@@ -108,12 +113,17 @@ const PerfilCaficultor: React.FC<Props> = ({ caficultorId, isDemo = false }) => 
     )
   }
 
+  const primerNombre = caficultor.nombre.split(' ')[0]
+  const verLotesEnCatalogo = () => navigate(`/catalogo-v2?caficultor=${encodeURIComponent(caficultorId)}`)
+
   return (
     <div style={{ minHeight: '100vh', background: 'var(--tw-bg)', fontFamily: 'Montserrat, sans-serif' }}>
       <style>{`
         @media (max-width: 480px) {
           .caf-perfil-stats { grid-template-columns: 1fr !important; }
         }
+        .caf-perfil-lotes { scrollbar-width: none; }
+        .caf-perfil-lotes::-webkit-scrollbar { display: none; }
       `}</style>
 
       {/* Header */}
@@ -230,74 +240,90 @@ const PerfilCaficultor: React.FC<Props> = ({ caficultorId, isDemo = false }) => 
           </div>
         </section>
 
-        {/* Sus cafés */}
-        {productos.length > 0 && (
-          <section style={{ marginBottom: 40 }}>
+        {/* Sus lotes — vista previa liviana; la lista completa vive en el catálogo filtrado */}
+        <section style={{ marginBottom: 40 }}>
+          <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', margin: '0 0 12px' }}>
             <h2 style={{
-              margin: '0 0 16px', fontSize: 13, fontWeight: 700,
+              margin: 0, fontSize: 13, fontWeight: 700,
               color: 'var(--tw-text-faint)', textTransform: 'uppercase', letterSpacing: '0.1em',
             }}>
-              Sus cafés disponibles
+              Sus lotes{productos.length > 0 ? ` · ${productos.length}` : ''}
             </h2>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-              {productos.map(p => (
-                <div key={p.id} style={{
-                  background: 'var(--tw-card)', borderRadius: 10, padding: '16px 18px',
-                  display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start',
-                  gap: 12,
-                }}>
-                  <div style={{ flex: 1 }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 6 }}>
-                      <span style={{
-                        padding: '2px 8px', borderRadius: 4,
-                        background: 'var(--tw-terra)', color: 'var(--tw-text-inverse)',
-                        fontSize: 9, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.06em',
-                      }}>
-                        {PROCESO_LABELS[p.proceso]}
-                      </span>
-                      {p.puntajeReferencial && (
-                        <span style={{ fontSize: 10, color: 'var(--tw-sage)' }}>
-                          ~{p.puntajeReferencial} pts
-                        </span>
-                      )}
-                    </div>
-                    <p style={{
-                      margin: '0 0 4px', fontSize: 15, fontWeight: 700,
-                      color: 'var(--tw-text)', fontFamily: 'Cormorant Garamond, serif',
+            {productos.length > MAX_PREVIEW && (
+              <button onClick={verLotesEnCatalogo} style={{
+                background: 'none', border: 'none', padding: 0, cursor: 'pointer',
+                color: 'var(--tw-terra)', fontSize: 12, fontWeight: 700, fontFamily: 'Montserrat, sans-serif',
+              }}>
+                Ver todos →
+              </button>
+            )}
+          </div>
+
+          {productos.length === 0 ? (
+            <p style={{
+              margin: 0, padding: '16px', borderRadius: 10, textAlign: 'center',
+              border: '1px dashed var(--tw-text-faint)', color: 'var(--tw-text-faint)', fontSize: 13,
+            }}>
+              🌱 {primerNombre} aún no tiene lotes publicados.
+            </p>
+          ) : (
+            <>
+              <div className="caf-perfil-lotes" style={{
+                display: 'flex', gap: 12, overflowX: 'auto', scrollSnapType: 'x mandatory',
+                paddingBottom: 6, marginBottom: 16,
+              }}>
+                {productos.slice(0, MAX_PREVIEW).map(p => {
+                  const img = miniatura(p.foto || p.fotos?.[0], ANCHO_TARJETA)
+                  const verde = p.tipoCafe === 'verde'
+                  const ev = p.evidenciaStatus === 'APPROVED' ? p.evidenciaNivel : undefined
+                  return (
+                    <button key={p.id} onClick={() => navigate(`/catalogo-v2?detalle=${encodeURIComponent(p.id)}`)} style={{
+                      flex: `0 0 ${ANCHO_TARJETA}px`, scrollSnapAlign: 'start', textAlign: 'left',
+                      background: 'var(--tw-card)', border: 'none', borderRadius: 12, padding: 0,
+                      overflow: 'hidden', cursor: 'pointer', fontFamily: 'Montserrat, sans-serif',
                     }}>
-                      {p.nombre}
-                    </p>
-                    <p style={{ margin: '0 0 6px', fontSize: 11, color: 'var(--tw-text-faint)' }}>
-                      {p.variedad} · {p.cosecha}
-                    </p>
-                    <p style={{ margin: 0, fontSize: 12, color: 'var(--tw-text)' + '99', fontStyle: 'italic' }}>
-                      {p.notasSabor.join(' · ')}
-                    </p>
-                  </div>
-                    <div style={{ textAlign: 'right', flexShrink: 0 }}>
-                    <p style={{ margin: '0 0 2px', fontSize: 13, fontWeight: 700, color: 'var(--tw-terra)' }}>
-                      desde {formatCents(calcularPrecioFinal(p.precioBaseKgCents, '1kg'))}
-                    </p>
-                    <button
-                      onClick={() => {
-                        sessionStorage.setItem('one_carrito_producto', JSON.stringify(p))
-                        navigate('/checkout')
-                      }}
-                      style={{
-                        display: 'inline-block', marginTop: 8,
-                        padding: '6px 14px', borderRadius: 5,
-                        background: 'var(--tw-terra)', color: 'var(--tw-text-inverse)',
-                        fontSize: 11, fontWeight: 700, cursor: 'pointer',
-                        border: 'none', fontFamily: 'Montserrat, sans-serif',
-                      }}>
-                      Comprar →
+                      <div style={{ position: 'relative', height: 96, background: verde ? 'var(--tw-sage)' : 'var(--tw-terra)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 28 }}>
+                        {verde ? '🌿' : '☕'}
+                        {img && (
+                          <img src={img} alt="" loading="lazy" decoding="async" width={ANCHO_TARJETA} height={96}
+                            onError={e => { e.currentTarget.style.display = 'none' }}
+                            style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
+                        )}
+                        {ev && (
+                          <span style={{
+                            position: 'absolute', top: 6, left: 6, padding: '2px 6px', borderRadius: 6,
+                            background: 'rgba(0,0,0,.65)', color: '#fff', fontSize: 9, fontWeight: 700,
+                          }}>{ev}</span>
+                        )}
+                      </div>
+                      <div style={{ padding: '8px 10px 10px' }}>
+                        <p style={{
+                          margin: '0 0 3px', fontSize: 12, fontWeight: 700, color: 'var(--tw-text)', lineHeight: 1.3,
+                          display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden', minHeight: 31,
+                        }}>
+                          {p.nombre}
+                        </p>
+                        <p style={{ margin: '0 0 5px', fontSize: 10, color: 'var(--tw-text-faint)' }}>
+                          {[verde ? 'Verde' : null, PROCESO_LABELS[p.proceso] ?? p.proceso, p.puntajeReferencial ? `~${p.puntajeReferencial} pts` : null].filter(Boolean).join(' · ')}
+                        </p>
+                        <p style={{ margin: 0, fontSize: 12, fontWeight: 700, color: 'var(--tw-terra)' }}>
+                          desde {formatCents(calcularPrecioFinal(p.precioBaseKgCents, '1kg'))}
+                        </p>
+                      </div>
                     </button>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </section>
-        )}
+                  )
+                })}
+              </div>
+              <button onClick={verLotesEnCatalogo} style={{
+                width: '100%', padding: '12px 0', borderRadius: 10, border: 'none',
+                background: 'var(--tw-terra)', color: 'var(--tw-text-inverse)',
+                fontSize: 13, fontWeight: 700, cursor: 'pointer', fontFamily: 'Montserrat, sans-serif',
+              }}>
+                {productos.length === 1 ? `Ver el lote de ${primerNombre} en el catálogo →` : `Ver los ${productos.length} lotes de ${primerNombre} en el catálogo →`}
+              </button>
+            </>
+          )}
+        </section>
 
         {/* Calificación del cliente final */}
         <section style={{ marginBottom: 32 }}>
