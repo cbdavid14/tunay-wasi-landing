@@ -8,6 +8,7 @@ import { navigate } from '@/router'
 import { CafLayout, useCaficultorContext } from './_shared/CafLayout'
 import { fetchCotizacionesCaficultor, fetchLogisticaCaficultor, fetchPedidosByCaficultor, responderCotizacion } from '../../service'
 import { obtenerComisionPct } from '../../comision'
+import { codigoMuestra, ofertasDe } from '../../muestras'
 import { calcularComision } from '../../config'
 import {
   cafeCents, contraListaTxt, entregaTxt, envioCents, envioTrato, errorOferta, estaAbierta, estaVencida, HORAS_URGENTE,
@@ -198,7 +199,7 @@ const Contraoferta: React.FC<{
 }
 
 const OfertasView: React.FC = () => {
-  const { caficultorId, isDemo, productos, pedidos, setPedidos, toast } = useCaficultorContext()
+  const { caficultorId, isDemo, productos, pedidos, setPedidos, muestras, toast } = useCaficultorContext()
   const [cotizaciones, setCotizaciones] = useState<CotizacionONE[] | null>(null)
   const [error, setError] = useState(false)
   const [log, setLog] = useState<Log>(undefined)
@@ -242,11 +243,15 @@ const OfertasView: React.FC = () => {
     } finally { setEnviando(false) }
   }
 
-  const lista = cotizaciones ?? []
+  // Se abrió desde una muestra: solo sus ofertas, sin filtros, y flecha para volver a ella.
+  const params = new URLSearchParams(window.location.search)
+  const muestra = muestras.find(m => m.id === params.get('muestra'))
+  const ofertaId = params.get('oferta')
+  const lista = muestra ? ofertasDe(muestra, cotizaciones ?? []) : cotizaciones ?? []
   const loteDe = (c: CotizacionONE) => productos.find(p => p.id === c.productoId)
   const porResponder = lista.filter(leToca).sort((a, b) => (a.expiraAt ?? '').localeCompare(b.expiraAt ?? ''))
   const visibles = lista.filter(c => pasaFiltro(c, filtro, leToca))
-  const grupos = (filtro === 'activas'
+  const grupos = (muestra ? [{ t: '', l: [...lista].sort((a, b) => Number(b.id === ofertaId) - Number(a.id === ofertaId)) }] : filtro === 'activas'
     ? [{ t: 'Requiere tu respuesta', l: porResponder }, { t: 'Esperando al negocio', l: visibles.filter(c => !leToca(c)) }]
     : [{ t: '', l: filtro === 'responder' ? porResponder : visibles }]).filter(g => g.l.length)
 
@@ -259,6 +264,7 @@ const OfertasView: React.FC = () => {
   return (
     <div className="nx" style={{ maxWidth: 760, margin: 0 }}>
       <style>{OFERTAS_CSS}</style>
+      {muestra && <button type="button" className="nx-back" onClick={() => navigate(`/mis-muestras/${encodeURIComponent(muestra.id)}`)}>← Volver a la muestra</button>}
       <div className="nx-head"><div>
         <h2>Ofertas B2B {porResponder.length > 0 && <span className="nx-pill toca" style={{ fontFamily: 'Montserrat, sans-serif', verticalAlign: 'middle' }}>{porResponder.length} por responder</span>}</h2>
         <p>Acuerda precio, cantidad y envío con el negocio, en un máximo de {MAX_RONDAS} rondas.</p>
@@ -266,7 +272,12 @@ const OfertasView: React.FC = () => {
       {error ? <div className="nx-vacio">No se pudieron cargar tus ofertas. Recarga la página en un momento.</div>
         : cotizaciones === null ? <div className="nx-vacio" role="status">Cargando ofertas…</div>
         : !lista.length ? <div className="nx-vacio"><b>Sin ofertas por ahora</b><br />Los negocios enviarán aquí sus propuestas por tus lotes negociables.</div>
-        : <TabsOfertas cotizaciones={lista} filtro={filtro} onFiltro={setFiltro} toca={leToca} />}
+        : muestra ? (
+          <div className="nx-aviso nx-fila">
+            <span>Muestra {codigoMuestra(muestra.id)} · {lista.length} {lista.length === 1 ? 'oferta' : 'ofertas'} por esta muestra</span>
+            <button type="button" className="nx-link" onClick={() => navigate('/mis-ofertas')}>Ver todas</button>
+          </div>
+        ) : <TabsOfertas cotizaciones={lista} filtro={filtro} onFiltro={setFiltro} toca={leToca} />}
       {!!lista.length && !grupos.length && <div className="nx-vacio">{vacioFiltro(filtro)}</div>}
       {grupos.map(g => (
           <div key={g.t}>

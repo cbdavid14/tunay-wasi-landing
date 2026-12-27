@@ -12,8 +12,8 @@ import { destroyCulqiEmbebido, initCulqiEmbebido, pagarPedidoConCulqi, setCulqiT
 import { METODOS_PAGO, SelectorMetodo } from './CamposOferta'
 import { CondicionesTrato, Dato, Desglose, loteTxt, Plazo } from './piezas'
 
-/** Formulario de Culqi dentro de la página: tokeniza la tarjeta y cobra un pedido que ya existe. */
-const PagoTarjeta: React.FC<{ totalCents: number; usuario: UsuarioONE | null; onToken: (t: { token: string; email: string }) => Promise<string | null> }> = ({ totalCents, usuario, onToken }) => {
+/** Formulario de Culqi dentro de la página: tokeniza la tarjeta y cobra un pedido o una muestra que ya existe. */
+export const PagoTarjeta: React.FC<{ totalCents: number; usuario: UsuarioONE | null; onToken: (t: { token: string; email: string }) => Promise<string | null> }> = ({ totalCents, usuario, onToken }) => {
   const [error, setError] = useState('')
   const [cobrando, setCobrando] = useState(false)
   const [intento, setIntento] = useState(0)
@@ -49,6 +49,44 @@ const PagoTarjeta: React.FC<{ totalCents: number; usuario: UsuarioONE | null; on
   )
 }
 
+/** Cuenta de TunayWasi para transferir y comprobante de pago. */
+export const Transferencia: React.FC<{
+  totalCents: number
+  archivo: File | null
+  onArchivo: (f: File | null) => void
+  toast: (t: string, tipo?: 'ok' | 'error' | 'info') => void
+  children?: React.ReactNode
+}> = ({ totalCents, archivo, onArchivo, toast, children }) => {
+  const inputRef = useRef<HTMLInputElement>(null)
+  const sinCuenta = !ONE_CONFIG.BCP_CUENTA && !ONE_CONFIG.BCP_CCI
+  const cuentas = [
+    { k: 'Banco', v: ONE_CONFIG.BCP_CUENTA || ONE_CONFIG.BCP_CCI ? 'BCP' : '' },
+    { k: 'Cuenta', v: ONE_CONFIG.BCP_CUENTA, copiar: true },
+    { k: 'CCI', v: ONE_CONFIG.BCP_CCI, copiar: true },
+    { k: 'A nombre de', v: ONE_CONFIG.BCP_TITULAR },
+  ].filter(x => x.v)
+  function copiar(v: string) {
+    navigator.clipboard?.writeText(v).then(() => toast(`Copiado: ${v}`, 'ok')).catch(() => toast('No se pudo copiar', 'error'))
+  }
+  return (
+    <div className="nx-card">
+      <h3>Transfiere el monto exacto</h3>
+      {sinCuenta && <p className="nx-s nx-rojo">Pronto publicaremos la cuenta. Por ahora escríbenos a soporte antes de pagar.</p>}
+      {!sinCuenta && cuentas.map(x => (
+        <Dato key={x.k} k={x.k}>{x.v}{x.copiar && <button type="button" className="nx-copia" aria-label={`Copiar ${x.k}`} onClick={() => copiar(x.v)}>Copiar</button>}</Dato>
+      ))}
+      <Dato k="Monto">{soles(totalCents)}</Dato>
+      <h3 style={{ margin: '18px 0 10px' }}>Comprobante de pago</h3>
+      <button type="button" className={`nx-subir${archivo ? ' ok' : ''}`} onClick={() => { if (archivo) onArchivo(null); else inputRef.current?.click() }}>
+        {archivo ? `✅ ${archivo.name} · Quitar` : '📎 Elegir imagen o PDF'}
+      </button>
+      <input ref={inputRef} type="file" accept="image/*,application/pdf" style={{ display: 'none' }}
+        onChange={ev => { onArchivo(ev.target.files?.[0] ?? null); ev.target.value = '' }} />
+      {children}
+    </div>
+  )
+}
+
 const PagoOferta: React.FC<{
   c: CotizacionONE
   pedido: PedidoONE
@@ -64,20 +102,12 @@ const PagoOferta: React.FC<{
   const metodo: MetodoPagoTrato = rechazado ? 'transferencia' : elegido
   const [archivo, setArchivo] = useState<File | null>(null)
   const [enviando, setEnviando] = useState(false)
-  const inputRef = useRef<HTMLInputElement>(null)
   const r = ultimaRonda(c)
   const est = estadoPedido(pedido)
   const debe = esSinPago(pedido)
   const pagado = pedido.pagoStatus === 'verificado'
   const paso = debe ? 1 : pagado ? 3 : 2
   const monto = soles(pedido.totalCents)
-  const cuentas = [
-    { k: 'Banco', v: ONE_CONFIG.BCP_CUENTA || ONE_CONFIG.BCP_CCI ? 'BCP' : '' },
-    { k: 'Cuenta', v: ONE_CONFIG.BCP_CUENTA, copiar: true },
-    { k: 'CCI', v: ONE_CONFIG.BCP_CCI, copiar: true },
-    { k: 'A nombre de', v: ONE_CONFIG.BCP_TITULAR },
-  ].filter(x => x.v)
-  const sinCuenta = !ONE_CONFIG.BCP_CUENTA && !ONE_CONFIG.BCP_CCI
 
   const [titulo, texto] = pagado ? [est.label, 'El dinero queda retenido hasta que confirmes la entrega. Sigue el envío en el detalle del pedido.']
     : !debe ? ['Verificando tu pago', 'Estamos revisando tu pago. Puede tardar hasta 24 h.']
@@ -122,10 +152,6 @@ const PagoOferta: React.FC<{
     }
   }
 
-  function copiar(v: string) {
-    navigator.clipboard?.writeText(v).then(() => toast(`Copiado: ${v}`, 'ok')).catch(() => toast('No se pudo copiar', 'error'))
-  }
-
   const e = usuario?.empresa
   return (
     <>
@@ -147,20 +173,7 @@ const PagoOferta: React.FC<{
                 <p className="nx-s" style={{ marginTop: 10 }}>Acordaste {metodoTxt(r.metodoPago).toLowerCase()}. Puedes cambiarlo sin afectar el trato.</p>
               </div>}
               {metodo === 'culqi' ? <PagoTarjeta totalCents={pedido.totalCents} usuario={usuario} onToken={pagarConTarjeta} /> : (
-                <div className="nx-card">
-                  <h3>Transfiere el monto exacto</h3>
-                  {sinCuenta && <p className="nx-s nx-rojo">Pronto publicaremos la cuenta. Por ahora escríbenos a soporte antes de pagar.</p>}
-                  {!sinCuenta && cuentas.map(x => (
-                    <Dato key={x.k} k={x.k}>{x.v}{x.copiar && <button type="button" className="nx-copia" aria-label={`Copiar ${x.k}`} onClick={() => copiar(x.v)}>Copiar</button>}</Dato>
-                  ))}
-                  <Dato k="Monto">{monto}</Dato>
-                  <h3 style={{ margin: '18px 0 10px' }}>Comprobante de pago</h3>
-                  <button type="button" className={`nx-subir${archivo ? ' ok' : ''}`} onClick={() => { if (archivo) setArchivo(null); else inputRef.current?.click() }}>
-                    {archivo ? `✅ ${archivo.name} · Quitar` : '📎 Elegir imagen o PDF'}
-                  </button>
-                  <input ref={inputRef} type="file" accept="image/*,application/pdf" style={{ display: 'none' }}
-                    onChange={ev => { setArchivo(ev.target.files?.[0] ?? null); ev.target.value = '' }} />
-                </div>
+                <Transferencia totalCents={pedido.totalCents} archivo={archivo} onArchivo={setArchivo} toast={toast} />
               )}
               <div className="nx-card">
                 <h3>Datos de facturación</h3>

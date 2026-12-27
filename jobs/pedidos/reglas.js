@@ -4,12 +4,16 @@
  *   ORD-02  Un pedido sin pago vence en expiresAt (B2C 24 h; B2B aprobado 72 h). Al vencer se cancela.
  *   INV     Todo pedido cancelado devuelve sus kg reservados (kgReservados del lote) una sola vez.
  *   ESC-02  7 días calendario después de dejar el pedido en la agencia, sin reclamo, se confirma solo.
- *   MUE-04  El caficultor tiene 48 h para responder una solicitud de muestra; sin respuesta, expira.
+ *   MUE-06  El caficultor tiene 48 h para responder una solicitud de muestra; sin respuesta se cierra y no se cobra nada.
+ *   MUE-05  El negocio tiene 15 días desde que la recibe para catarla o descartarla; si no, se descarta sola.
  */
 'use strict';
 
 const DIAS_CONFIRMACION_AUTOMATICA = 7;
 const HORAS_RESPUESTA_MUESTRA = 48;
+const DIAS_CATA_MUESTRA = 15;
+/** Igual que SIN_RESPUESTA de src/one/muestras.ts: con este motivo las apps muestran «Venció sin respuesta». */
+const MOTIVO_SIN_RESPUESTA = 'Sin respuesta en 48 h';
 
 /** Igual que parseKgFromPresentacion de src/one/service.ts (lo que reservó el checkout). */
 function kgDeItem(item) {
@@ -95,11 +99,26 @@ function debeAutoConfirmar(p, ahora) {
   return ahora.getTime() - inicio.getTime() >= DIAS_CONFIRMACION_AUTOMATICA * 86_400_000;
 }
 
-/** ¿La solicitud de muestra lleva más de 48 h sin respuesta del caficultor? (MUE-04) */
+/** ¿La solicitud de muestra lleva 48 h sin respuesta del caficultor? (MUE-06). «solicitada» es el nombre anterior de «pendiente». */
 function debeExpirarMuestra(m, ahora) {
-  if (m.estado !== 'solicitada') return false;
+  if (!['pendiente', 'solicitada'].includes(m.estado)) return false;
   const desde = aFecha(m.fechaSolicitud) ?? aFecha(m.createdAt);
   return !!desde && ahora.getTime() - desde.getTime() >= HORAS_RESPUESTA_MUESTRA * 3_600_000;
+}
+
+/** ¿Pasaron 15 días desde que el negocio la recibió, sin cata ni descarte? (MUE-05) */
+function debeDescartarMuestra(m, ahora) {
+  if (m.estado !== 'recibida') return false;
+  const desde = aFecha(m.fechaRecibida) ?? aFecha(m.updatedAt);
+  return !!desde && ahora.getTime() - desde.getTime() >= DIAS_CATA_MUESTRA * 86_400_000;
+}
+
+/** Cambio que le toca a la muestra por vencimiento, o null. */
+function vencimientoMuestra(m, ahora) {
+  const cierre = { fechaCierre: ahora.toISOString(), cerradaPor: 'job-pedidos', updatedAt: ahora.toISOString() };
+  if (debeExpirarMuestra(m, ahora)) return { estado: 'declinada', motivoDeclinacion: MOTIVO_SIN_RESPUESTA, ...cierre };
+  if (debeDescartarMuestra(m, ahora)) return { estado: 'descartada', ...cierre };
+  return null;
 }
 
 // Cifras públicas de las landings (configurations/landing_cifras). Solo conteos y regiones: nada personal.
@@ -130,6 +149,6 @@ function armarCifras(productos, regionDe, { caficultoresActivos, negociosAprobad
 
 module.exports = {
   STATUS_EN_VENTA, CUPOS_BETA, armarCifras,
-  DIAS_CONFIRMACION_AUTOMATICA, HORAS_RESPUESTA_MUESTRA, debeExpirarMuestra, kgDeItem, aFecha, debeVencer, kgPorLote, debeLiberarStock,
+  DIAS_CONFIRMACION_AUTOMATICA, HORAS_RESPUESTA_MUESTRA, debeExpirarMuestra, DIAS_CATA_MUESTRA, debeDescartarMuestra, vencimientoMuestra, kgDeItem, aFecha, debeVencer, kgPorLote, debeLiberarStock,
   caficultoresDe, inicioVentana, debeAutoConfirmar,
 };

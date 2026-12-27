@@ -1,13 +1,14 @@
 // Bandeja de negociaciones: pestañas, lista y detalle de la negociación elegida.
 import React from 'react'
 import { navigate } from '@/router'
-import type { CotizacionONE, PedidoONE, ProductoONE } from '../../../types'
+import type { CotizacionONE, Muestra, PedidoONE, ProductoONE } from '../../../types'
+import { codigoMuestra } from '../../../muestras'
 import {
   cafeCents, cambiosTrato, codigoOferta, contraListaTxt, estaAbierta, estaVencida, HORAS_URGENTE, horasRestantes,
   MAX_RONDAS, meToca, soles, totalCents, ultimaRonda,
 } from '../../../negociacion'
 import { estadoPedido, TONO_COLOR } from '../../consumo/_shared/pedidoB2C'
-import { RUTA_NUEVA_OFERTA, RUTA_OFERTAS_NEGOCIO, RUTA_PEDIDOS_NEGOCIO, rutaOferta, rutaOfertarLote, rutaPagoOferta, rutaPedidoNegocio } from '../_shared/rutas'
+import { RUTA_NUEVA_OFERTA, RUTA_OFERTAS_NEGOCIO, RUTA_PEDIDOS_NEGOCIO, rutaMuestra, rutaOferta, rutaOfertarLote, rutaPagoOferta, rutaPedidoNegocio } from '../_shared/rutas'
 import type { Accion } from './DialogoOferta'
 import { caficultorTxt, CondicionesTrato, horasParaPagar, loteTxt, pasaFiltro, PillOferta, Plazo, Sellos, TabsOfertas, vacioFiltro, type Filtro } from './piezas'
 
@@ -19,15 +20,17 @@ interface Props {
   onFiltro: (f: Filtro) => void
   /** Negociación de la URL; sin ella, en pantallas anchas se muestra la primera. */
   elegida?: CotizacionONE
+  /** Se abrió desde una muestra: `cotizaciones` trae solo sus ofertas, sin filtros. */
+  muestra?: Muestra
   onAccion: (c: CotizacionONE, a: Accion) => void
   onFicha: (c: CotizacionONE) => void
 }
 
-const Item: React.FC<{ c: CotizacionONE; sel: boolean; lote?: ProductoONE; pedido?: PedidoONE }> = ({ c, sel, lote, pedido }) => {
+const Item: React.FC<{ c: CotizacionONE; sel: boolean; lote?: ProductoONE; pedido?: PedidoONE; muestra?: Muestra }> = ({ c, sel, lote, pedido, muestra }) => {
   const r = ultimaRonda(c)
   const urgente = estaAbierta(c) && (horasRestantes(c.expiraAt) ?? Infinity) <= HORAS_URGENTE
   return (
-    <button type="button" className={`nx-item${sel ? ' on' : ''}${urgente ? ' urg' : ''}`} aria-current={sel || undefined} onClick={() => navigate(rutaOferta(c.id))}>
+    <button type="button" className={`nx-item${sel ? ' on' : ''}${urgente ? ' urg' : ''}`} aria-current={sel || undefined} onClick={() => navigate(rutaOferta(c.id, muestra?.id))}>
       <div className="nx-fila"><span className="nx-t">{c.productoNombre}</span><PillOferta c={c} /></div>
       <div className="nx-s">{caficultorTxt(c.caficultorNombre, lote)}</div>
       <div className="nx-fila" style={{ marginTop: 6 }}>
@@ -129,9 +132,9 @@ const Detalle: React.FC<{ c: CotizacionONE; lote?: ProductoONE; pedido?: PedidoO
   )
 }
 
-const Bandeja: React.FC<Props> = ({ cotizaciones, lotes, pedidoDe, filtro, onFiltro, elegida, onAccion, onFicha }) => {
-  const visibles = cotizaciones.filter(c => pasaFiltro(c, filtro))
-  const grupos = filtro === 'activas'
+const Bandeja: React.FC<Props> = ({ cotizaciones, lotes, pedidoDe, filtro, onFiltro, elegida, muestra, onAccion, onFicha }) => {
+  const visibles = muestra ? cotizaciones : cotizaciones.filter(c => pasaFiltro(c, filtro))
+  const grupos = !muestra && filtro === 'activas'
     ? [{ t: 'Requiere tu respuesta', l: visibles.filter(meToca) }, { t: 'Esperando al caficultor', l: visibles.filter(c => !meToca(c)) }]
     : [{ t: '', l: visibles }]
   const sel = elegida ?? grupos.flatMap(g => g.l)[0]
@@ -141,11 +144,12 @@ const Bandeja: React.FC<Props> = ({ cotizaciones, lotes, pedidoDe, filtro, onFil
     .sort((a, b) => a.h - b.h)
   return (
     <>
+      {muestra && <button type="button" className="nx-back" onClick={() => navigate(rutaMuestra(muestra.id))}>← Volver a la muestra</button>}
       <div className="nx-head">
         <div><h2>Ofertas y negociaciones</h2><p>Acuerda precio, cantidad, envío y pago con el caficultor, en un máximo de {MAX_RONDAS} rondas.</p></div>
         <button type="button" className="nx-btn pri" onClick={() => navigate(RUTA_NUEVA_OFERTA)}>+ Nueva negociación</button>
       </div>
-      {porPagar.length > 0 && (
+      {!muestra && porPagar.length > 0 && (
         <div className="nx-aviso nx-fila">
           <div>
             <b>Tienes {porPagar.length} {porPagar.length > 1 ? 'pedidos' : 'pedido'} por pagar</b>
@@ -156,9 +160,14 @@ const Bandeja: React.FC<Props> = ({ cotizaciones, lotes, pedidoDe, filtro, onFil
           </button>
         </div>
       )}
-      <TabsOfertas cotizaciones={cotizaciones} filtro={filtro} onFiltro={onFiltro} />
+      {muestra ? (
+        <div className="nx-aviso nx-fila">
+          <span>Muestra {codigoMuestra(muestra.id)} · {cotizaciones.length} {cotizaciones.length === 1 ? 'oferta' : 'ofertas'} por esta muestra</span>
+          <button type="button" className="nx-link" onClick={() => navigate(RUTA_OFERTAS_NEGOCIO)}>Ver todas</button>
+        </div>
+      ) : <TabsOfertas cotizaciones={cotizaciones} filtro={filtro} onFiltro={onFiltro} />}
       {!sel ? (
-        <div className="nx-vacio">{vacioFiltro(filtro)}<br /><button type="button" className="nx-btn" onClick={() => navigate(RUTA_NUEVA_OFERTA)}>Buscar un lote para negociar</button></div>
+        <div className="nx-vacio">{muestra ? 'Aún no hay ofertas por esta muestra.' : vacioFiltro(filtro)}<br /><button type="button" className="nx-btn" onClick={() => navigate(RUTA_NUEVA_OFERTA)}>Buscar un lote para negociar</button></div>
       ) : (
         // En móvil se ve la lista y, al elegir una, solo su detalle.
         <div className={`nx-split ${elegida ? 'detalle' : 'lista'}`}>
@@ -166,12 +175,12 @@ const Bandeja: React.FC<Props> = ({ cotizaciones, lotes, pedidoDe, filtro, onFil
             {grupos.filter(g => g.l.length).map(g => (
               <React.Fragment key={g.t}>
                 {g.t && <div className="nx-sec">{g.t}</div>}
-                {g.l.map(c => <Item key={c.id} c={c} sel={c.id === sel.id} lote={lotes[c.productoId]} pedido={pedidoDe(c)} />)}
+                {g.l.map(c => <Item key={c.id} c={c} sel={c.id === sel.id} lote={lotes[c.productoId]} pedido={pedidoDe(c)} muestra={muestra} />)}
               </React.Fragment>
             ))}
           </div>
           <div className="nx-det">
-            <button type="button" className="nx-back nx-solo-movil" onClick={() => navigate(RUTA_OFERTAS_NEGOCIO)}>← Negociaciones</button>
+            <button type="button" className="nx-back nx-solo-movil" hidden={!!muestra && cotizaciones.length < 2} onClick={() => navigate(muestra ? `${RUTA_OFERTAS_NEGOCIO}?muestra=${encodeURIComponent(muestra.id)}` : RUTA_OFERTAS_NEGOCIO)}>← Negociaciones</button>
             <Detalle c={sel} lote={lotes[sel.productoId]} pedido={pedidoDe(sel)} onAccion={onAccion} onFicha={onFicha} />
           </div>
         </div>

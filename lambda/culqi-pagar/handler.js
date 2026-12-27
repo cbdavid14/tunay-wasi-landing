@@ -1,6 +1,7 @@
 'use strict'
 
-// Lambda procesarPago: cobra con tarjeta (Culqi) un pedido que ya existe en one_pedidos.
+// Lambda procesarPago: cobra con tarjeta (Culqi) un pedido de one_pedidos (pedidoRef) o una muestra B2B
+// aceptada de one_muestras (muestraRef). Las reglas son las mismas para los dos.
 //
 // Reglas:
 // - Pide la sesión de Firebase del comprador (Authorization: Bearer <ID token>).
@@ -49,7 +50,7 @@ function respuesta(statusCode, headers, data) {
 
 // ─── Cargo Culqi server-side ──────────────────────────────────────────────────
 
-async function cobrarCulqi({ token, email, amount, pedidoId }) {
+async function cobrarCulqi({ token, email, amount, pedidoId, esMuestra }) {
   const secretKey = process.env.CULQI_SECRET_KEY
   if (!secretKey) throw new Error('CULQI_SECRET_KEY env var no configurada')
 
@@ -64,9 +65,10 @@ async function cobrarCulqi({ token, email, amount, pedidoId }) {
       currency_code: 'PEN',
       email,
       source_id:     token,
-      description:   `Pedido TunayWasi ${pedidoId}`,
+      description:   `${esMuestra ? 'Muestra' : 'Pedido'} TunayWasi ${pedidoId}`,
       metadata: {
         pedido_id:  pedidoId,
+        ...(esMuestra ? { tipo: 'muestra' } : {}),
         plataforma: 'tunaywasi-one',
       },
     }),
@@ -102,25 +104,26 @@ class Rechazo extends Error {
 
 // En una transacción: valida el pedido y lo marca con un cobro en curso.
 // Devuelve { yaCobrado: chargeId } si ya tenía cargo, o { totalCents }.
-async function reservarPedido(db, pedidoRef, uid) {
-  const ref = db.collection('one_pedidos').doc(pedidoRef)
+async function reservarCobro(db, ref, uid, esMuestra) {
+  const cosa = esMuestra ? { este: 'Esta muestra', tuyo: 'tuya' } : { este: 'Este pedido', tuyo: 'tuyo' }
   return db.runTransaction(async (tx) => {
     const snap = await tx.get(ref)
-    if (!snap.exists) throw new Rechazo(404, 'Pedido no encontrado')
+    if (!snap.exists) throw new Rechazo(404, esMuestra ? 'Muestra no encontrada' : 'Pedido no encontrado')
     const p = snap.data()
 
-    if (p.negocioId !== uid) throw new Rechazo(403, 'Este pedido no es tuyo')
+    if ((esMuestra ? p.buyerId : p.negocioId) !== uid) throw new Rechazo(403, `${cosa.este} no es ${cosa.tuyo}`)
     if (p.culqiChargeId) return { yaCobrado: p.culqiChargeId }
-    if (p.metodoPago !== 'culqi') throw new Rechazo(409, 'Este pedido no se paga con tarjeta')
-    if (p.pagoStatus !== 'pendiente' || p.cancelado === true) throw new Rechazo(409, 'Este pedido ya no está pendiente de pago')
+    if (p.metodoPago !== 'culqi') throw new Rechazo(409, `${cosa.este} no se paga con tarjeta`)
+    // MUE-04: la muestra se cobra solo después de que el caficultor la acepta.
+    if (p.pagoStatus !== 'pendiente' || p.cancelado === true || (esMuestra && p.estado !== 'por_pagar')) throw new Rechazo(409, `${cosa.este} ya no está pendiente de pago`)
     // B2B-06 / SEC-02: el primer pedido de una empresa sin aprobar espera la validación antes de cobrarse.
     if (p.validacionB2b === 'PENDIENTE_VALIDACION') throw new Rechazo(409, 'Este pedido espera la validación de tu empresa')
     if (p.validacionB2b === 'RECHAZADA') throw new Rechazo(409, 'La validación de tu empresa fue rechazada')
-    if (!Number.isInteger(p.totalCents) || p.totalCents <= 0) throw new Rechazo(422, 'El pedido no tiene un total válido')
-    if ((p.culqiIntentos || 0) >= MAX_INTENTOS) throw new Rechazo(429, 'Demasiados intentos de pago para este pedido. Escríbenos para ayudarte.')
+    if (!Number.isInteger(p.totalCents) || p.totalCents <= 0) throw new Rechazo(422, `${cosa.este} no tiene un total válido`)
+    if ((p.culqiIntentos || 0) >= MAX_INTENTOS) throw new Rechazo(429, 'Demasiados intentos de pago. Escríbenos para ayudarte.')
 
     const enCurso = p.culqiCobroEnCursoAt?.toMillis?.() ?? 0
-    if (enCurso && Date.now() - enCurso < COBRO_EN_CURSO_MS) throw new Rechazo(409, 'Ya estamos procesando un pago para este pedido')
+    if (enCurso && Date.now() - enCurso < COBRO_EN_CURSO_MS) throw new Rechazo(409, 'Ya estamos procesando este pago')
 
     tx.update(ref, {
       culqiCobroEnCursoAt: FieldValue.serverTimestamp(),
@@ -159,20 +162,22 @@ module.exports.procesarPago = async (event) => {
   } catch {
     return respuesta(400, headers, { ok: false, error: 'Body inválido' })
   }
-  const { token, email, pedidoRef } = body
-  if (!token || !email || typeof pedidoRef !== 'string' || !pedidoRef) {
-    return respuesta(400, headers, { ok: false, error: 'token, email y pedidoRef son requeridos' })
+  const { token, email, muestraRef } = body
+  const esMuestra = typeof muestraRef === 'string' && !!muestraRef
+  const pedidoRef = esMuestra ? muestraRef : body.pedidoRef
+  if (!token || !email || typeof pedidoRef !== 'string' || !pedidoRef || pedidoRef.includes('/')) {
+    return respuesta(400, headers, { ok: false, error: 'token, email y pedidoRef (o muestraRef) son requeridos' })
   }
 
   // QA (alpaso-app) usa '(default)'; prod (tunay-wasi) solo tiene la base 'default'
   const dbNombre = process.env.FIRESTORE_DATABASE || '(default)'
   const db  = dbNombre === '(default)' ? getFirestore(app()) : getFirestore(app(), dbNombre)
-  const ref = db.collection('one_pedidos').doc(pedidoRef)
+  const ref = db.collection(esMuestra ? 'one_muestras' : 'one_pedidos').doc(pedidoRef)
 
   // 3. Validar y reservar el pedido
   let reserva
   try {
-    reserva = await reservarPedido(db, pedidoRef, uid)
+    reserva = await reservarCobro(db, ref, uid, esMuestra)
   } catch (err) {
     if (err instanceof Rechazo) return respuesta(err.statusCode, headers, { ok: false, error: err.message })
     console.error('Error leyendo pedido:', err)
@@ -185,7 +190,7 @@ module.exports.procesarPago = async (event) => {
   // 4. Cobrar el total del pedido
   let chargeId
   try {
-    chargeId = (await cobrarCulqi({ token, email, amount: reserva.totalCents, pedidoId: pedidoRef })).chargeId
+    chargeId = (await cobrarCulqi({ token, email, amount: reserva.totalCents, pedidoId: pedidoRef, esMuestra })).chargeId
     console.log('Cargo Culqi exitoso:', pedidoRef, chargeId, reserva.totalCents)
   } catch (err) {
     console.error('Error Culqi:', pedidoRef, err.message)
@@ -201,7 +206,8 @@ module.exports.procesarPago = async (event) => {
       culqiPagadoAt: FieldValue.serverTimestamp(),
       culqiCobroEnCursoAt: FieldValue.delete(),
       pagoStatus: 'voucher_subido',
-      updatedAt: FieldValue.serverTimestamp(),
+      // one_muestras guarda sus fechas en ISO
+      updatedAt: esMuestra ? new Date().toISOString() : FieldValue.serverTimestamp(),
     })
   } catch (err) {
     // El cargo ya se hizo: no revertir. Queda en los logs para conciliar a mano.

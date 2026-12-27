@@ -1,11 +1,13 @@
 import React from 'react'
-import type { ProductoONE } from '../../../types'
+import type { Muestra, ProductoONE } from '../../../types'
 import { soles } from '../../../negociacion'
+import { activaDelLote, configMuestra, etiquetaMuestra, pesoTxt } from '../../../muestras'
 import { kgLibres } from '../_shared/resumenNegocio'
+import { rutaMuestra, rutaNuevaMuestra } from '../_shared/rutas'
 import { Capa, caficultorTxt, Dato, evidenciaDe, procesoTxt, Sellos } from './piezas'
 
 /** Campos que el formulario de lotes guarda y el tipo ProductoONE aún no declara. */
-type DatosTecnicos = { humedad?: number | null; rendimiento?: number | null; criba?: string | null; muestras?: { on?: boolean; stock?: number } | null }
+type DatosTecnicos = { humedad?: number | null; rendimiento?: number | null; criba?: string | null }
 
 /**
  * Ficha del lote: panel lateral sobre la negociación, no cambia de página ni borra lo escrito.
@@ -15,9 +17,12 @@ const FichaLote: React.FC<{
   p: ProductoONE
   aprobada: boolean
   precio?: { label: string; cents: number }
+  muestras: Muestra[]
   pie: React.ReactNode
   onCerrar: () => void
-}> = ({ p, aprobada, precio, pie, onCerrar }) => {
+}> = ({ p, aprobada, precio, muestras, pie, onCerrar }) => {
+  const config = configMuestra(p)
+  const activa = activaDelLote(muestras, p.id)
   const t = p as ProductoONE & DatosTecnicos
   const ev = evidenciaDe(p)
   const foto = p.fotos?.[0] || p.foto
@@ -57,9 +62,12 @@ const FichaLote: React.FC<{
         {p.descripcion && <p className="nx-s">{p.descripcion}</p>}
         <h4>Muestra</h4>
         <p className="nx-s">
-          {t.muestras?.on && (t.muestras.stock ?? 0) > 0
-            ? <>El caficultor ofrece muestras de este lote. <a className="nx-link" href={`/?detalle=${encodeURIComponent(p.id)}`} target="_blank" rel="noopener noreferrer">Pedirla en otra pestaña ↗</a></>
-            : 'El caficultor no ofrece muestras de este lote.'}
+          {activa ? <>Ya tienes una muestra de este lote: {etiquetaMuestra(activa, 'neg').label.toLowerCase()}. <a className="nx-link" href={rutaMuestra(activa.id)}>Ver mi muestra</a></>
+            : config && config.stock > 0 ? <>
+              Muestra de {pesoTxt(config.pesoGramos)} · {config.costoCents ? soles(config.costoCents) : 'Gratis'}. El envío se paga aparte.
+              {aprobada && <> <a className="nx-link" href={rutaNuevaMuestra(p.id)}>Solicitar muestra</a></>}
+            </>
+            : config ? 'No quedan muestras de este lote.' : 'El caficultor no ofrece muestras de este lote.'}
         </p>
       </div>
       <div className="nx-ficha-pie">{pie}</div>

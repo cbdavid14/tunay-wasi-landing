@@ -1,5 +1,8 @@
-import React, { useState } from 'react'
-import type { ProductoONE, FormatoONE } from '../../types'
+import React, { useEffect, useState } from 'react'
+import type { Muestra, ProductoONE, FormatoONE } from '../../types'
+import { getMuestrasByNegocio } from '../../service'
+import { faltaCata } from '../../muestras'
+import CajaMuestra from './CajaMuestra'
 import { PROCESO_BADGE, FORMATOS_DETALLE } from './catalogoData'
 import { navigate } from '@/router'
 import { esVerde } from '../../pages/negocio/_shared/resumenNegocio'
@@ -21,6 +24,8 @@ interface Props {
   userUid?: string | null
   onSolicitarCotizacion?: (p: ProductoONE, kg?: number) => void
   onRegistrarNegocio?: () => void
+  /** Empresa aprobada que puede pedir una muestra del lote (MUE-01). */
+  negocioMuestras?: string | null
   esFavorito?: boolean
   onToggleFavorito?: (productoId: string, agregar: boolean) => void
 }
@@ -74,12 +79,22 @@ export const DetalleProductoInline: React.FC<Props> = ({
   userUid = null,
   onSolicitarCotizacion,
   onRegistrarNegocio,
+  negocioMuestras = null,
   esFavorito = false,
   onToggleFavorito,
 }) => {
   const [imgIdx, setImgIdx] = useState(0)
   const [cantidadKgVerde, setCantidadKgVerde] = useState(10)
   const [agregado, setAgregado] = useState(false)
+  const compradorId = negocioMuestras && negocioMuestras !== producto.caficultorId && esVerde(producto) ? negocioMuestras : null
+  /** null mientras cargan o si no aplica */
+  const [muestras, setMuestras] = useState<Muestra[] | null>(null)
+  useEffect(() => {
+    if (!compradorId) { setMuestras(null); return }
+    let vigente = true
+    getMuestrasByNegocio(compradorId).then(ms => { if (vigente) setMuestras(ms) }).catch(e => console.error('[Detalle] muestras', e))
+    return () => { vigente = false }
+  }, [compradorId, producto.id])
 
   const proc = PROCESO_BADGE[(producto.proceso || '').toLowerCase()] ?? {
     bg: 'var(--tw-card)', color: 'var(--tw-text-muted)', border: 'var(--tw-border)', label: producto.proceso,
@@ -431,7 +446,7 @@ export const DetalleProductoInline: React.FC<Props> = ({
 
                 {/* NEGOTIABLE: compra a precio publicado o hacer oferta */}
                 {esNegociable ? (
-                  <CompraNegociable producto={producto} negocioId={esB2bAprobado ? userUid : null} onAgregar={onAgregar} onOfertar={onSolicitarCotizacion} />
+                  <CompraNegociable producto={producto} negocioId={esB2bAprobado ? userUid : null} onAgregar={onAgregar} onOfertar={onSolicitarCotizacion} porCatar={!!faltaCata(muestras ?? [], producto.id)} />
                 ) : (
                   <>
                     {/* Precios mayoristas por volumen (solo para FIXED) */}
@@ -488,6 +503,8 @@ export const DetalleProductoInline: React.FC<Props> = ({
                 )}
               </>
             )}
+
+            {compradorId && muestras && <CajaMuestra producto={producto} negocioId={compradorId} muestras={muestras} />}
 
             {/* ══ PANEL ESTÁNDAR (TYPE_B / TYPE_C) ══ */}
             {!esTipoA && (

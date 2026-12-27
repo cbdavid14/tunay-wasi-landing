@@ -1,4 +1,5 @@
 import { estaAbierta } from '../../../negociacion'
+import { debePagar } from '../../../muestras'
 import type { CotizacionONE, Muestra, PedidoONE, ProductoONE } from '../../../types'
 
 /**
@@ -16,7 +17,7 @@ export interface ResumenNegocio {
   negociaciones: CotizacionONE[]
   enTratoCents: number
   muestrasEnCamino: number
-  muestrasPorEnviar: number
+  muestrasPorPagar: number
 }
 
 /** Se puede pagar ya: ni pagado, ni en verificación, ni a la espera de que se valide la empresa (B2B-06). */
@@ -51,8 +52,8 @@ export function resumirNegocio(pedidos: PedidoONE[], cotizaciones: CotizacionONE
     entregados: pagados.filter(p => p.logisticaStatus === 'entregado' || p.logisticaStatus === 'resuelto_ok').length,
     negociaciones,
     enTratoCents: negociaciones.reduce((t, c) => t + totalNegociacionCents(c), 0),
-    muestrasEnCamino: muestras.filter(m => m.estado === 'enviada').length,
-    muestrasPorEnviar: muestras.filter(m => m.estado === 'solicitada' || m.estado === 'preparando').length,
+    muestrasEnCamino: muestras.filter(m => m.estado === 'despachada').length,
+    muestrasPorPagar: muestras.filter(debePagar).length,
   }
 }
 

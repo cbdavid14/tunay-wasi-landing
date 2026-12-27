@@ -144,7 +144,7 @@ export function destroyCulqiEmbebido() {
  * en el pedido (no el del navegador) y lo deja listo para que el admin lo verifique.
  */
 export async function pagarPedidoConCulqi(
-  { token, email, pedidoRef }: CulqiTokenData & { pedidoRef: string },
+  { token, email, ...cobro }: CulqiTokenData & ({ pedidoRef: string } | { muestraRef: string }),
 ): Promise<CheckoutResult> {
   const base = (import.meta.env.VITE_LAMBDA_CULQI_URL as string | undefined)?.replace(/\/$/, '')
   if (!base) return { ok: false, error: 'El pago con tarjeta no está configurado. Usa transferencia o escríbenos.' }
@@ -157,7 +157,7 @@ export async function pagarPedidoConCulqi(
     const res = await fetch(`${base}/culqi/pagar`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${idToken}` },
-      body: JSON.stringify({ token, email, pedidoRef }),
+      body: JSON.stringify({ token, email, ...cobro }),
     })
     const data = await res.json().catch(() => ({})) as { ok?: boolean; chargeId?: string; error?: string }
     if (res.ok && data.ok && data.chargeId) return { ok: true, orderId: data.chargeId }

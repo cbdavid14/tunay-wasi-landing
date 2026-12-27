@@ -28,7 +28,7 @@ import { onAuthStateChanged } from 'firebase/auth'
 import { auth } from '@/shared/firebase'
 import type { User } from 'firebase/auth'
 import { fetchUsuario } from '@/one/service'
-import { RUTA_OFERTAS_NEGOCIO, rutaOfertarLote } from '@/one/pages/negocio/_shared/rutas'
+import { RUTA_MUESTRAS_NEGOCIO, RUTA_OFERTAS_NEGOCIO, rutaOfertarLote } from '@/one/pages/negocio/_shared/rutas'
 import { cerrarSesion } from '@/one/authService'
 import type { UsuarioONE, ProductoONE, FormatoONE } from '@/one/types'
 import { calcularPrecioFinal } from '@/one/config'
@@ -1014,7 +1014,7 @@ const AppONE: React.FC = () => {
 
   // Al entrar al portal: marcar todos los estados actuales como vistos
   useEffect(() => {
-    if ((ruta !== '/portal' && !ruta.startsWith('/caficultor') && ruta !== '/mis-lotes' && ruta !== '/mis-pedidos' && ruta !== '/mis-ofertas' && ruta !== '/mis-muestras' && ruta !== '/mi-finca' && ruta !== '/mi-cuenta' && ruta !== '/mi-configuracion') || !usuarioONE) return
+    if ((ruta !== '/portal' && !ruta.startsWith('/caficultor') && ruta !== '/mis-lotes' && ruta !== '/mis-pedidos' && ruta !== '/mis-ofertas' && ruta !== '/mis-muestras' && !ruta.startsWith('/mis-muestras/') && ruta !== '/mi-finca' && ruta !== '/mi-cuenta' && ruta !== '/mi-configuracion') || !usuarioONE) return
     async function marcarVisto() {
       try {
         const { fetchPedidosByNegocio, fetchPedidosByCaficultor } = await import('./one/service')
@@ -1597,7 +1597,7 @@ const AppONE: React.FC = () => {
       if (pedidoId) return withHeader(<NegocioPedidos usuarioId={uid} isDemo={isDemo} currentPath={ruta} pedidoId={pedidoId} />)
       navigate('/negocio/pedidos'); return null
     }
-    if (ruta === '/negocio/muestras') {
+    if (ruta === RUTA_MUESTRAS_NEGOCIO || ruta.startsWith(`${RUTA_MUESTRAS_NEGOCIO}/`)) {
       const aprobado = isDemo || usuarioONE?.empresa?.estadoAprobacion === 'APPROVED'
       if (!aprobado) { navigate('/negocio/inicio'); return null }
       return withHeader(<NegocioMuestras usuarioId={uid} isDemo={isDemo} currentPath={ruta} />)
@@ -1645,7 +1645,7 @@ const AppONE: React.FC = () => {
 
   if (ruta === '/inicio' || ruta === '/portal-caficultores' || ruta === '/caficultor-portal' ||
       ruta === '/mis-lotes' || ruta === '/mis-lotes/nuevo' || ruta.startsWith('/mis-lotes/') || ruta === '/mis-pedidos' || ruta === '/mis-ofertas' ||
-      ruta === '/mis-muestras' || ruta === '/mis-cobros' || ruta === '/mi-finca' || ruta === '/mi-cuenta' || ruta === '/mi-configuracion') {
+      ruta === '/mis-muestras' || ruta.startsWith('/mis-muestras/') || ruta === '/mis-cobros' || ruta === '/mi-finca' || ruta === '/mi-cuenta' || ruta === '/mi-configuracion') {
     if (!user && !isDemo) { irALogin(); return null }
     if (user && !usuarioONE && !isDemo) {
       // Si aún está cargando el perfil, mostrar spinner mínimo en vez de redirigir
@@ -1662,8 +1662,8 @@ const AppONE: React.FC = () => {
       return withHeader(<CafMisPedidos caficultorId={caficultorId} isDemo={isDemo} />)
     if (ruta === '/mis-ofertas')
       return withHeader(<CafMisOfertas caficultorId={caficultorId} isDemo={isDemo} />)
-    if (ruta === '/mis-muestras')
-      return withHeader(<CafMisMuestras caficultorId={caficultorId} isDemo={isDemo} />)
+    if (ruta === '/mis-muestras' || ruta.startsWith('/mis-muestras/'))
+      return withHeader(<CafMisMuestras caficultorId={caficultorId} isDemo={isDemo} muestraId={decodeURIComponent(ruta.slice('/mis-muestras/'.length)) || undefined} />)
     if (ruta === '/mis-cobros')
       return withHeader(<CafMisCobros caficultorId={caficultorId} isDemo={isDemo} />)
     if (ruta === '/mi-finca')

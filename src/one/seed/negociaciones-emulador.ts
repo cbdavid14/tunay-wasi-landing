@@ -35,7 +35,7 @@ export const lotesNegociables = [
   lote('lote-neg-003', 'Verde Typica Natural · Jaén', PEDRO, 2600, { proceso: 'natural', variedad: 'Typica' }),
   lote('lote-neg-004', 'Verde Gesha Lavado · San Ignacio', NELLY, 5200, { ...VERIFICADO, variedad: 'Gesha', kgDisponibles: 60 }),
   lote('lote-neg-005', 'Verde Catuaí Lavado · La Coipa', SEGUNDO, 2400, { variedad: 'Catuaí' }),
-  lote('lote-neg-006', 'Verde Pache Lavado · San Ignacio', NELLY, 2500, { variedad: 'Pache', kgDisponibles: 45 }),
+  lote('lote-neg-006', 'Verde Pache Lavado · San Ignacio', NELLY, 2500, { variedad: 'Pache', kgDisponibles: 45, muestras: { on: true, costo: 'gratis', precio: 0, peso: '200g', stock: 5 } }),
 ]
 
 const agencia = (costoCents: number, estado: EnvioRonda['estado'], extra: Partial<EnvioRonda> = {}): EnvioRonda =>

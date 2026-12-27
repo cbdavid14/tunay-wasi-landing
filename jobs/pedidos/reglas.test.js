@@ -43,12 +43,19 @@ test('varios caficultores: espera a que todos despachen', () => {
     y: { logisticaStatus: 'entregado', enAgenciaAt: hace(24 * 8) } } }, ahora));
 });
 
-test('expira la muestra sin respuesta del caficultor en 48 h (MUE-04)', () => {
-  assert.ok(R.debeExpirarMuestra({ estado: 'solicitada', fechaSolicitud: hace(49) }, ahora));
+test('cierra la muestra sin respuesta del caficultor en 48 h (MUE-06)', () => {
+  assert.ok(R.debeExpirarMuestra({ estado: 'pendiente', fechaSolicitud: hace(49) }, ahora));
   assert.ok(R.debeExpirarMuestra({ estado: 'solicitada', createdAt: hace(48) }, ahora));
-  assert.ok(!R.debeExpirarMuestra({ estado: 'solicitada', fechaSolicitud: hace(47) }, ahora));
-  assert.ok(!R.debeExpirarMuestra({ estado: 'preparando', fechaSolicitud: hace(100) }, ahora));
-  assert.ok(!R.debeExpirarMuestra({ estado: 'solicitada' }, ahora));
+  assert.ok(!R.debeExpirarMuestra({ estado: 'pendiente', fechaSolicitud: hace(47) }, ahora));
+  assert.ok(!R.debeExpirarMuestra({ estado: 'por_pagar', fechaSolicitud: hace(100) }, ahora));
+  assert.ok(!R.debeExpirarMuestra({ estado: 'pendiente' }, ahora));
+  assert.equal(R.vencimientoMuestra({ estado: 'pendiente', fechaSolicitud: hace(49) }, ahora).estado, 'declinada');
+});
+
+test('descarta la muestra recibida hace 15 días sin catar (MUE-05)', () => {
+  assert.equal(R.vencimientoMuestra({ estado: 'recibida', fechaRecibida: hace(24 * 15) }, ahora).estado, 'descartada');
+  assert.equal(R.vencimientoMuestra({ estado: 'recibida', fechaRecibida: hace(24 * 15 - 1) }, ahora), null);
+  assert.equal(R.vencimientoMuestra({ estado: 'catada', fechaRecibida: hace(24 * 60) }, ahora), null);
 });
 
 test('cifras de landing: solo lotes en venta, regiones sin repetir y cupos con tope', () => {

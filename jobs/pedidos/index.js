@@ -5,7 +5,8 @@
  *   2. Devuelve los kg reservados de todo pedido cancelado que aún no los devolvió (stockLiberado).
  *   3. Confirma solo un pedido 7 días después de dejarlo en la agencia, sin reclamo (ESC-02),
  *      y pone la fecha prometida de pago al caficultor (ESC-05).
- *   4. Expira las solicitudes de muestra sin respuesta del caficultor en 48 h (MUE-04).
+ *   4. Cierra las solicitudes de muestra sin respuesta en 48 h (devuelve la muestra al lote) y descarta
+ *      las recibidas hace 15 días sin catar (MUE-05/06).
  *   5. Publica las cifras reales de las landings en configurations/landing_cifras
  *      (caficultores en catálogo, regiones y cupos beta tomados), en vez de números fijos en el código.
  *
@@ -150,29 +151,35 @@ async function confirmarSinReclamo(db, ahora) {
   return n;
 }
 
-async function expirarMuestras(db, ahora) {
-  const snap = await db.collection(COL.MUESTRAS).where('estado', '==', 'solicitada').get();
+async function vencerMuestras(db, ahora) {
+  const snap = await db.collection(COL.MUESTRAS).where('estado', 'in', ['pendiente', 'solicitada', 'recibida']).get();
   let n = 0;
   for (const d of snap.docs) {
-    if (!R.debeExpirarMuestra(d.data(), ahora)) continue;
+    const previsto = R.vencimientoMuestra(d.data(), ahora);
+    if (!previsto) continue;
     n++;
-    log(`Expira la muestra ${d.id} (${R.HORAS_RESPUESTA_MUESTRA} h sin respuesta del caficultor)`);
+    log(`Cierra la muestra ${d.id}: ${previsto.estado}${previsto.motivoDeclinacion ? ` (${previsto.motivoDeclinacion})` : ` (${R.DIAS_CATA_MUESTRA} días sin catar)`}`);
     if (DRY_RUN) continue;
-    // Transacción: si el caficultor respondió justo ahora, no se pisa su respuesta.
-    const expirada = await db.runTransaction(async (tx) => {
+    // Transacción: si alguien respondió o cató justo ahora, no se pisa.
+    const cerrada = await db.runTransaction(async (tx) => {
       const ms = await tx.get(d.ref);
-      if (!ms.exists || !R.debeExpirarMuestra(ms.data(), ahora)) return false;
-      tx.update(d.ref, {
-        estado: 'expirada',
-        fechaExpirada: ahora.toISOString(),
-        expiradaPor: 'job-pedidos',
-        updatedAt: ahora.toISOString(),
-      });
-      return true;
+      const m = ms.data();
+      const cambios = m && R.vencimientoMuestra(m, ahora);
+      if (!cambios) return null;
+      // Sin respuesta: la muestra apartada vuelve al lote. Las anteriores a este flujo (sin envío) no apartaron stock.
+      if (cambios.estado === 'declinada' && m.envio && m.loteId) {
+        const loteRef = db.collection(COL.PRODUCTOS).doc(m.loteId);
+        const lote = (await tx.get(loteRef)).data();
+        if (typeof lote?.muestras?.stock === 'number') {
+          tx.update(loteRef, { 'muestras.stock': lote.muestras.stock + 1, updatedAt: admin.firestore.FieldValue.serverTimestamp() });
+        }
+      }
+      tx.update(d.ref, cambios);
+      return cambios.estado;
     });
-    if (expirada && !DRY_RUN) {
+    if (cerrada) {
       await db.collection(COL.AUDITORIA).add({
-        accion: 'MUESTRA_EXPIRADA', muestraId: d.id, origen: 'job-pedidos',
+        accion: cerrada === 'declinada' ? 'MUESTRA_EXPIRADA' : 'MUESTRA_DESCARTADA', muestraId: d.id, origen: 'job-pedidos',
         fecha: admin.firestore.FieldValue.serverTimestamp(),
       }).catch(() => {});
     }
@@ -207,10 +214,10 @@ async function main() {
   const vencidos = await vencerSinPago(db, ahora);
   const liberados = await liberarStock(db);
   const confirmados = await confirmarSinReclamo(db, ahora);
-  const muestras = await expirarMuestras(db, ahora);
+  const muestras = await vencerMuestras(db, ahora);
   // Las cifras no deben frenar el resto del job si fallan
   await publicarCifras(db, ahora).catch(e => log(`No se pudieron publicar las cifras de landing: ${e.message}`));
-  log(`Listo: ${vencidos} vencidos, ${liberados} con stock devuelto, ${confirmados} confirmados solos, ${muestras} muestras expiradas.`);
+  log(`Listo: ${vencidos} vencidos, ${liberados} con stock devuelto, ${confirmados} confirmados solos, ${muestras} muestras vencidas.`);
 }
 
 if (require.main === module) {
