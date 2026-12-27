@@ -893,7 +893,17 @@ interface Props {
 }
 
 const CafMisPedidosInner: React.FC<{ caficultorId: string }> = ({ caficultorId }) => {
+  const { pedidos } = useCaficultorContext()
   const [pedidoDetalle, setPedidoDetalle] = useState<PedidoONE | null>(null)
+  // /mis-pedidos?pedido=<id> abre ese pedido (desde Ofertas B2B); se quita de la URL para poder volver a la lista.
+  useEffect(() => {
+    const id = new URLSearchParams(window.location.search).get('pedido')
+    const p = id && pedidos.find(x => x.id === id)
+    if (!p) return
+    setPedidoDetalle(p)
+    window.history.replaceState(null, '', window.location.pathname)
+    window.scrollTo(0, 0)
+  }, [pedidos])
   const detalleId = pedidoDetalle?.id
   // El detalle sigue al pedido en vivo: al despachar (o cuando el comprador confirma) la vista pasa
   // al paso siguiente sin volver a la lista. Si no hay permiso o falla, se queda con lo que ya tenía.

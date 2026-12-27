@@ -29,14 +29,14 @@ export const CondicionesTrato: React.FC<{ r: Condiciones; previa?: Condiciones; 
   )
 }
 
-export const Desglose: React.FC<{ r: Condiciones }> = ({ r }) => {
+export const Desglose: React.FC<{ r: Condiciones; total?: string }> = ({ r, total = 'Total a pagar' }) => {
   const seguro = seguroCents(r)
   return (
     <>
       <Dato k={`${r.kgSolicitados || 0} kg a ${soles(r.precioOfertadoCents || 0)}`}>{soles(cafeCents(r) || 0)}</Dato>
       {seguro > 0 && <Dato k="Seguro de carga (1 %)">{soles(seguro)}</Dato>}
       <Dato k="Costo de envío">{envioTxt(r.envio)}</Dato>
-      <Dato k="Total a pagar" clase="tot">{soles(totalCents(r) || 0)}</Dato>
+      <Dato k={total} clase="tot">{soles(totalCents(r) || 0)}</Dato>
     </>
   )
 }
