@@ -27,7 +27,8 @@ import { Helmet } from 'react-helmet-async'
 import { onAuthStateChanged } from 'firebase/auth'
 import { auth } from '@/shared/firebase'
 import type { User } from 'firebase/auth'
-import { fetchUsuario, createCotizacion } from '@/one/service'
+import { fetchUsuario } from '@/one/service'
+import { RUTA_OFERTAS_NEGOCIO, rutaOfertarLote } from '@/one/pages/negocio/_shared/rutas'
 import { cerrarSesion } from '@/one/authService'
 import type { UsuarioONE, ProductoONE, FormatoONE } from '@/one/types'
 import { calcularPrecioFinal } from '@/one/config'
@@ -944,50 +945,7 @@ const AppONE: React.FC = () => {
   }, [path, ruta])
   const [catalogoSearch, setCatalogoSearch] = useState('')
 
-  // ── Modal cotización (para cuando CatalogoPublico se usa fuera del portal) ──
-  const [modalCotizProducto, setModalCotizProducto] = useState<ProductoONE | null>(null)
-  const [cotizForm, setCotizForm] = useState({ kg: '', precioCents: '', plazo: '', mensaje: '' })
-  const [cotizEnviando, setCotizEnviando] = useState(false)
-  const [cotizToast, setCotizToast] = useState<{ msg: string; tipo: 'ok' | 'error' } | null>(null)
   const [carritoBlockToast, setCarritoBlockToast] = useState(false)
-
-  function showCotizToast(msg: string, tipo: 'ok' | 'error' = 'ok') {
-    setCotizToast({ msg, tipo })
-    setTimeout(() => setCotizToast(null), 3000)
-  }
-
-  async function handleEnviarCotizacion() {
-    if (!modalCotizProducto || !user) return
-    const kg     = parseFloat(cotizForm.kg)
-    const precio = parseFloat(cotizForm.precioCents)
-    if (!kg || kg <= 0)        { showCotizToast('Ingresa una cantidad válida', 'error'); return }
-    if (!precio || precio <= 0) { showCotizToast('Ingresa un precio válido', 'error'); return }
-    if (!cotizForm.plazo.trim()) { showCotizToast('Indica el plazo de entrega', 'error'); return }
-    setCotizEnviando(true)
-    try {
-      await createCotizacion({
-        productoId:          modalCotizProducto.id,
-        productoNombre:      modalCotizProducto.nombre,
-        caficultorId:        modalCotizProducto.caficultorId,
-        caficultorNombre:    modalCotizProducto.caficultorNombre ?? '',
-        negocioId:           user.uid,
-        negocioNombre:       usuarioONE?.nombre ?? user.displayName ?? '',
-        negocioRazonSocial:  usuarioONE?.empresa?.razonSocial ?? usuarioONE?.nombre ?? '',
-        kgSolicitados:       kg,
-        precioOfertadoCents: Math.round(precio * 100),
-        plazoEntrega:        cotizForm.plazo.trim(),
-        mensaje:             cotizForm.mensaje.trim(),
-      })
-      showCotizToast('Cotización enviada. El caficultor responderá en 72 h.', 'ok')
-      setModalCotizProducto(null)
-      setCotizForm({ kg: '', precioCents: '', plazo: '', mensaje: '' })
-    } catch (err) {
-      console.error('[Cotizacion] Error al enviar cotización:', err)
-      showCotizToast('Error al enviar cotización', 'error')
-    } finally {
-      setCotizEnviando(false)
-    }
-  }
 
   // Badge en avatar: cuenta novedades no vistas en pedidos activos
   const BADGE_SEEN_KEY = 'one_badge_seen_states' // JSON: { [pedidoId]: "pagoStatus|logisticaStatus" }
@@ -1086,7 +1044,7 @@ const AppONE: React.FC = () => {
     }
   }, [carritoItems])
 
-  function agregarAlCarrito(producto: ProductoONE, formato: FormatoONE = '1kg') {
+  function agregarAlCarrito(producto: ProductoONE, formato: FormatoONE = '1kg', qty = 1) {
     if (esCaficultor) {
       // TIPO-02: seller no puede comprar con su cuenta de caficultor
       setCarritoBlockToast(true)
@@ -1096,8 +1054,8 @@ const AppONE: React.FC = () => {
     setCarritoItems(prev => {
       const existente = prev.find(i => i.producto.id === producto.id && i.formato === formato)
       const siguiente = existente
-        ? prev.map(i => i.producto.id === producto.id && i.formato === formato ? { ...i, qty: i.qty + 1 } : i)
-        : [...prev, { producto, formato, qty: 1 }]
+        ? prev.map(i => i.producto.id === producto.id && i.formato === formato ? { ...i, qty: i.qty + qty } : i)
+        : [...prev, { producto, formato, qty }]
       track('carrito_agregado', {
         productoId: producto.id,
         productoNombre: producto.nombre,
@@ -1569,8 +1527,8 @@ const AppONE: React.FC = () => {
           }}
         />)
       : withHeader(<CatalogoPublicoV2
-          onSeleccionar={(p, fmt) => { agregarAlCarrito(p, fmt) }}
-          onSolicitarCotizacion={usuarioONE?.empresa?.estadoAprobacion === 'APPROVED' ? (p) => setModalCotizProducto(p) : undefined}
+          onSeleccionar={(p, fmt, qty) => { agregarAlCarrito(p, fmt, qty) }}
+          onSolicitarCotizacion={usuarioONE?.empresa?.estadoAprobacion === 'APPROVED' ? (p, kg) => navigate(rutaOfertarLote(p.id, kg)) : undefined}
           carritoCount={carritoItems.length}
           totalCarritoCents={totalCarritoCents}
           carritoProductoIds={carritoProductoIds}
@@ -1644,7 +1602,7 @@ const AppONE: React.FC = () => {
       if (!aprobado) { navigate('/negocio/inicio'); return null }
       return withHeader(<NegocioMuestras usuarioId={uid} isDemo={isDemo} currentPath={ruta} />)
     }
-    if (ruta === '/negocio/mis-ofertas')
+    if (ruta === RUTA_OFERTAS_NEGOCIO || ruta.startsWith(`${RUTA_OFERTAS_NEGOCIO}/`))
       return withHeader(<NegocioMisOfertas usuarioId={uid} isDemo={isDemo} currentPath={ruta} />)
     if (ruta === '/negocio/mis-direcciones')
       return withHeader(<NegocioMisDirecciones usuarioId={uid} isDemo={isDemo} currentPath={ruta} />)
@@ -1828,7 +1786,7 @@ const AppONE: React.FC = () => {
         canonical={BASE_URL}
       />
       <CatalogoPublicoV2
-        onSeleccionar={(producto, fmt) => { agregarAlCarrito(producto, fmt) }}
+        onSeleccionar={(producto, fmt, qty) => { agregarAlCarrito(producto, fmt, qty) }}
         carritoCount={carritoItems.length}
         totalCarritoCents={totalCarritoCents}
         carritoProductoIds={carritoProductoIds}
@@ -1842,13 +1800,12 @@ const AppONE: React.FC = () => {
         estadoAprobacionB2B={usuarioONE?.empresa?.estadoAprobacion ?? null}
         searchValue={catalogoSearch}
         onSearchChange={setCatalogoSearch}
-        onSolicitarCotizacion={(producto) => {
+        onSolicitarCotizacion={(producto, kg) => {
           if (!user && !isDemo) {
             irALogin()
             return
           }
-          setModalCotizProducto(producto)
-          setCotizForm({ kg: '', precioCents: '', plazo: '', mensaje: '' })
+          navigate(rutaOfertarLote(producto.id, kg))
         }}
         onIrAlCheckout={() => {
           track('checkout_intentado', { itemCount: carritoItems.length, totalCents: totalCarritoCents })
@@ -1856,58 +1813,6 @@ const AppONE: React.FC = () => {
         }}
       />
 
-      {/* ── Modal solicitar cotización (catálogo fuera del portal) ── */}
-      {modalCotizProducto && (
-        <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,.75)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 999, padding: 16 }}>
-          <div style={{ background: 'var(--tw-card)', borderRadius: 16, padding: 24, width: '100%', maxWidth: 420, border: '1px solid var(--tw-border)', fontFamily: 'Montserrat, sans-serif' }}>
-            <h3 style={{ margin: '0 0 4px', fontFamily: 'Cormorant Garamond, serif', fontSize: 20, color: 'var(--tw-text)' }}>Solicitar cotización</h3>
-            <p style={{ fontSize: 12, color: 'var(--tw-terra)', marginBottom: 20 }}>{modalCotizProducto.nombre} · {modalCotizProducto.caficultorNombre}</p>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-              <div>
-                <label style={{ fontSize: 11, color: 'var(--tw-text-muted)', display: 'block', marginBottom: 4 }}>Cantidad (kg)</label>
-                <input type="number" min="1" value={cotizForm.kg}
-                  onChange={e => setCotizForm(f => ({ ...f, kg: e.target.value }))}
-                  style={{ width: '100%', boxSizing: 'border-box', padding: '8px 10px', borderRadius: 8, border: '1px solid var(--tw-border)', background: 'var(--tw-bg)', color: 'var(--tw-text)', fontSize: 13, fontFamily: 'Montserrat, sans-serif' }} />
-              </div>
-              <div>
-                <label style={{ fontSize: 11, color: 'var(--tw-text-muted)', display: 'block', marginBottom: 4 }}>Precio ofertado por kg (S/)</label>
-                <input type="number" step="0.01" min="0" value={cotizForm.precioCents}
-                  onChange={e => setCotizForm(f => ({ ...f, precioCents: e.target.value }))}
-                  style={{ width: '100%', boxSizing: 'border-box', padding: '8px 10px', borderRadius: 8, border: '1px solid var(--tw-border)', background: 'var(--tw-bg)', color: 'var(--tw-text)', fontSize: 13, fontFamily: 'Montserrat, sans-serif' }} />
-              </div>
-              <div>
-                <label style={{ fontSize: 11, color: 'var(--tw-text-muted)', display: 'block', marginBottom: 4 }}>Plazo de entrega requerido</label>
-                <input type="text" placeholder="Ej: 15 días" value={cotizForm.plazo}
-                  onChange={e => setCotizForm(f => ({ ...f, plazo: e.target.value }))}
-                  style={{ width: '100%', boxSizing: 'border-box', padding: '8px 10px', borderRadius: 8, border: '1px solid var(--tw-border)', background: 'var(--tw-bg)', color: 'var(--tw-text)', fontSize: 13, fontFamily: 'Montserrat, sans-serif' }} />
-              </div>
-              <div>
-                <label style={{ fontSize: 11, color: 'var(--tw-text-muted)', display: 'block', marginBottom: 4 }}>Mensaje / condiciones adicionales (opcional)</label>
-                <textarea rows={3} value={cotizForm.mensaje}
-                  onChange={e => setCotizForm(f => ({ ...f, mensaje: e.target.value }))}
-                  style={{ width: '100%', boxSizing: 'border-box', padding: '8px 10px', borderRadius: 8, border: '1px solid var(--tw-border)', background: 'var(--tw-bg)', color: 'var(--tw-text)', fontSize: 13, fontFamily: 'Montserrat, sans-serif', resize: 'vertical' }} />
-              </div>
-            </div>
-            <div style={{ display: 'flex', gap: 8, marginTop: 20 }}>
-              <button onClick={handleEnviarCotizacion} disabled={cotizEnviando}
-                style={{ flex: 1, padding: '10px 0', borderRadius: 8, border: 'none', background: 'var(--tw-terra)', color: '#fff', fontSize: 13, fontWeight: 700, cursor: cotizEnviando ? 'default' : 'pointer', opacity: cotizEnviando ? 0.6 : 1, fontFamily: 'Montserrat, sans-serif' }}>
-                {cotizEnviando ? 'Enviando...' : 'Enviar cotización →'}
-              </button>
-              <button onClick={() => setModalCotizProducto(null)}
-                style={{ padding: '10px 16px', borderRadius: 8, border: '1px solid var(--tw-border)', background: 'none', color: 'var(--tw-text-muted)', fontSize: 13, cursor: 'pointer', fontFamily: 'Montserrat, sans-serif' }}>
-                Cancelar
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Toast del modal de cotización */}
-      {cotizToast && (
-        <div style={{ position: 'fixed', bottom: 20, right: 20, background: cotizToast.tipo === 'ok' ? 'rgba(143,175,138,.95)' : 'rgba(239,68,68,.95)', color: '#fff', borderRadius: 10, padding: '10px 16px', fontSize: 12, fontWeight: 700, zIndex: 1000, fontFamily: 'Montserrat, sans-serif', boxShadow: '0 4px 20px rgba(0,0,0,.3)' }}>
-          {cotizToast.msg}
-        </div>
-      )}
     </>
   )
 }

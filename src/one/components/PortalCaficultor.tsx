@@ -743,7 +743,7 @@ const PortalCaficultor: React.FC<Props> = ({ usuarioId: _usuarioId, caficultorId
       )
     }
 
-    function horasRestantes(expiraAt?: string): { texto: string; urgente: boolean } {
+    function horasRestantes(expiraAt?: string | null): { texto: string; urgente: boolean } {
       if (!expiraAt) return { texto: '', urgente: false }
       const diff = new Date(expiraAt).getTime() - Date.now()
       if (diff <= 0) return { texto: 'Expirada', urgente: true }

@@ -1,8 +1,29 @@
-import React, { useEffect, useState } from 'react'
+/**
+ * Ofertas y negociaciones B2B. Mockup: tunay-wasi-docs/static/mockups/screens/negocio-ofertas.html
+ *   /negocio/mis-ofertas              bandeja
+ *   /negocio/mis-ofertas/:id          bandeja con esa negociación
+ *   /negocio/mis-ofertas/lote/:id     hacer una oferta (?kg= opcional)
+ *   /negocio/mis-ofertas/:id/pago     pagar el pedido acordado
+ * El lote de una oferta nueva se elige en el catálogo filtrado (RUTA_NUEVA_OFERTA).
+ */
+import React, { useCallback, useEffect, useMemo, useState } from 'react'
 import { navigate } from '@/router'
 import { NegocioLayout, useNegocioContext } from './_shared/NegocioLayout'
-import { fetchCotizacionesNegocio } from '../../service'
-import type { CotizacionONE } from '../../types'
+import {
+  createCotizacion, fetchCotizacionesNegocio, fetchLogisticaCaficultor, fetchPedidosByNegocio, fetchProductos,
+  fetchProductosByIds, responderCotizacion,
+} from '../../service'
+import { estaAbierta, MAX_RONDAS, meToca, ultimaRonda, type Condiciones } from '../../negociacion'
+import type { CotizacionONE, LogisticaCaficultorONE, PedidoONE, ProductoONE } from '../../types'
+import { esNegociable } from './_shared/resumenNegocio'
+import { RUTA_NUEVA_OFERTA, RUTA_OFERTAS_NEGOCIO, rutaOferta, rutaPagoOferta } from './_shared/rutas'
+import { OFERTAS_CSS } from './ofertas/estilos'
+import Bandeja from './ofertas/Bandeja'
+import { filtroDe, pasaFiltro, type Filtro } from './ofertas/piezas'
+import HacerOferta from './ofertas/HacerOferta'
+import PagoOferta from './ofertas/PagoOferta'
+import DialogoOferta, { type Accion } from './ofertas/DialogoOferta'
+import FichaLote from './ofertas/FichaLote'
 
 interface Props {
   usuarioId: string
@@ -10,138 +31,183 @@ interface Props {
   currentPath: string
 }
 
-function formatCents(cents: number): string {
-  const val = cents / 100
-  return `S/ ${Number.isInteger(val) ? val.toString() : val.toFixed(2)}`
-}
+const Vacio: React.FC<{ texto: string; boton: string; ruta: string }> = ({ texto, boton, ruta }) => (
+  <div className="nx-vacio">{texto}<br /><button type="button" className="nx-btn" onClick={() => navigate(ruta)}>{boton}</button></div>
+)
 
-function estadoCotizacion(c: CotizacionONE): { label: string; color: string } {
-  if (c.estado === 'ACEPTADA') return { label: 'Aceptada', color: '#5a9e6e' }
-  if (c.estado === 'RECHAZADA') return { label: 'Rechazada', color: '#c95a4b' }
-  if (c.estado === 'EXPIRADA') return { label: 'Expirada', color: '#888' }
-  if (c.estado === 'CONTRAOFERTA') return { label: `Ronda ${c.rondaActual}/3 · Contraoferta`, color: '#e8b84b' }
-  if (c.estado === 'RESPONDIDA') return { label: `Ronda ${c.rondaActual}/3 · Respondida`, color: '#4a90c4' }
-  return { label: `Ronda ${c.rondaActual}/3 · Enviada`, color: '#e8b84b' }
-}
+const Contenido: React.FC<{ partes: string[] }> = ({ partes }) => {
+  const { usuario, usuarioId, isDemo, toast, pedidos, setPedidos } = useNegocioContext()
+  const [cotizaciones, setCotizaciones] = useState<CotizacionONE[] | null>(null)
+  const [catalogo, setCatalogo] = useState<ProductoONE[]>([])
+  const [error, setError] = useState(false)
+  const [filtro, setFiltro] = useState<Filtro>('activas')
+  const [dialogo, setDialogo] = useState<{ id: string; accion: Accion } | null>(null)
+  const [ficha, setFicha] = useState<{ productoId: string; cotizacionId?: string } | null>(null)
+  const [enviando, setEnviando] = useState(false)
+  const [logisticas, setLogisticas] = useState<Record<string, LogisticaCaficultorONE | null>>({})
+  const [, tic] = useState(0)
 
-const NegocioMisOfertasContent: React.FC = () => {
-  const { usuario, isDemo, toast } = useNegocioContext()
-  const [cotizaciones, setCotizaciones] = useState<CotizacionONE[]>([])
-  const [loading, setLoading] = useState(true)
+  const aprobada = usuario?.empresa?.estadoAprobacion === 'APPROVED'
+  const [vista, sub] = partes
+  const esLote = vista === 'lote'
+
+  const cargarOfertas = useCallback(async () => {
+    const lista = isDemo ? [] : await fetchCotizacionesNegocio(usuarioId)
+    setCotizaciones(lista.filter(c => c.rondas?.length))
+    return lista
+  }, [usuarioId, isDemo])
 
   useEffect(() => {
-    if (!usuario?.uid) return
-    if (isDemo) { setLoading(false); return }
-    fetchCotizacionesNegocio(usuario.uid)
-      .then(setCotizaciones)
-      .catch((e) => { console.error('[NegocioMisOfertas] Error al cargar ofertas', e); toast('No se pudieron cargar las ofertas', 'error') })
-      .finally(() => setLoading(false))
-  }, [usuario?.uid, isDemo])
+    let vigente = true
+    const cargar = async () => {
+      const [lista, enVenta] = await Promise.all([cargarOfertas(), fetchProductos()])
+      // Los lotes que ya no están en venta también se muestran en sus negociaciones.
+      const faltan = [...new Set(lista.map(c => c.productoId))].filter(id => !enVenta.some(p => p.id === id))
+      const otros = await fetchProductosByIds(faltan)
+      if (vigente) setCatalogo([...enVenta, ...otros])
+    }
+    cargar().catch(e => { console.error('[NegocioMisOfertas] cargar', e); if (vigente) setError(true) })
+    return () => { vigente = false }
+  }, [cargarOfertas])
 
-  const activas = cotizaciones.filter(c => c.estado === 'ENVIADA' || c.estado === 'CONTRAOFERTA' || c.estado === 'RESPONDIDA')
-  const cerradas = cotizaciones.filter(c => c.estado === 'ACEPTADA' || c.estado === 'RECHAZADA' || c.estado === 'EXPIRADA')
+  // La otra parte responde desde su cuenta: al volver a la pestaña se releen las ofertas. Cada minuto se actualizan los plazos.
+  useEffect(() => {
+    const releer = () => { if (document.visibilityState === 'visible') cargarOfertas().catch(() => { /* queda lo que ya se veía */ }) }
+    document.addEventListener('visibilitychange', releer)
+    const reloj = setInterval(() => tic(n => n + 1), 60_000)
+    return () => { document.removeEventListener('visibilitychange', releer); clearInterval(reloj) }
+  }, [cargarOfertas])
 
+  const lotes = useMemo(() => Object.fromEntries(catalogo.map(p => [p.id, p])), [catalogo])
+  const lista = cotizaciones ?? []
+  const abiertaDe = (productoId: string) => lista.find(c => c.productoId === productoId && estaAbierta(c))
+  const pedidoDe = (c: CotizacionONE) => pedidos.find(p => p.id === c.pedidoId || p.origenCotizacion === c.id)
+
+  const elegida = vista && !esLote ? lista.find(c => c.id === vista) : undefined
+  const enDialogo = dialogo ? lista.find(c => c.id === dialogo.id) : undefined
+  const loteOferta = esLote ? lotes[sub] : undefined
+  const abiertaDelLote = esLote ? abiertaDe(sub) : undefined
+
+  // Configuración de envío del caficultor con el que se va a ofertar.
+  const cafId = loteOferta?.caficultorId ?? enDialogo?.caficultorId
+  useEffect(() => {
+    if (!cafId || cafId in logisticas) return
+    let vigente = true
+    fetchLogisticaCaficultor(cafId).catch(() => null).then(l => { if (vigente) setLogisticas(m => ({ ...m, [cafId]: l })) })
+    return () => { vigente = false }
+  }, [cafId]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => { setDialogo(null); setFicha(null) }, [vista, sub])
+  useEffect(() => { window.scrollTo({ top: 0 }) }, [esLote, sub]) // eslint-disable-line react-hooks/exhaustive-deps
+  // La negociación abierta sigue a la vista aunque cambie de estado.
+  useEffect(() => { if (elegida && !pasaFiltro(elegida, filtro)) setFiltro(filtroDe(elegida)) }, [elegida]) // eslint-disable-line react-hooks/exhaustive-deps
+  // Ya hay una negociación en curso por ese lote: se sigue esa, no se abre otra.
+  useEffect(() => { if (abiertaDelLote && !enviando) navigate(rutaOferta(abiertaDelLote.id)) }, [abiertaDelLote?.id]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  async function enviarOferta(p: ProductoONE, o: Condiciones) {
+    setEnviando(true)
+    try {
+      const id = await createCotizacion({
+        productoId: p.id, productoNombre: p.nombre, caficultorId: p.caficultorId, caficultorNombre: p.caficultorNombre ?? '',
+        negocioId: usuarioId, negocioNombre: usuario?.nombre ?? '',
+        negocioRazonSocial: usuario?.empresa?.razonSocial ?? usuario?.nombre ?? '',
+        ...(usuario?.empresa?.ruc ? { negocioRuc: usuario.empresa.ruc } : {}),
+        precioListaCents: p.precioBaseKgCents,
+        ...o,
+      })
+      await cargarOfertas()
+      setFiltro('activas')
+      toast(`Oferta enviada a ${p.caficultorNombre}`, 'ok')
+      navigate(rutaOferta(id))
+    } catch (e) {
+      console.error('[NegocioMisOfertas] ofertar', e)
+      toast('No se pudo enviar la oferta. Inténtalo de nuevo.', 'error')
+    } finally { setEnviando(false) }
+  }
+
+  async function responder(c: CotizacionONE, accion: Accion, o?: Condiciones) {
+    setEnviando(true)
+    try {
+      const pedidoId = await responderCotizacion({ cotizacionId: c.id, autorRol: 'buyer_b2b', accion, ...o })
+      if (pedidoId) setPedidos(await fetchPedidosByNegocio(usuarioId))
+      await cargarOfertas()
+      setDialogo(null)
+      if (pedidoId) {
+        toast(`Condiciones aceptadas. Se creó el pedido ${pedidoId}`, 'ok')
+        navigate(rutaPagoOferta(c.id))
+      } else {
+        toast(accion === 'rechazar' ? 'Negociación rechazada' : 'Contraoferta enviada. Ahora le toca al caficultor', 'ok')
+        navigate(rutaOferta(c.id))
+      }
+    } catch (e) {
+      console.error('[NegocioMisOfertas] responder', e)
+      toast('No se pudo enviar tu respuesta. Revisa el estado de la oferta e inténtalo de nuevo.', 'error')
+      cargarOfertas().catch(() => { /* ya se avisó */ })
+    } finally { setEnviando(false) }
+  }
+
+  function pieFicha(): React.ReactNode {
+    const cerrar = () => setFicha(null)
+    if (dialogo || esLote) return <button type="button" className="nx-btn pri" onClick={cerrar}>Volver a mi oferta</button>
+    const c = lista.find(x => x.id === ficha?.cotizacionId)
+    if (c && meToca(c)) {
+      const abrir = (accion: Accion) => { cerrar(); setDialogo({ id: c.id, accion }) }
+      return <>
+        <button type="button" className="nx-btn no" onClick={() => abrir('rechazar')}>Rechazar</button>
+        {c.rondas.length < MAX_RONDAS && <button type="button" className="nx-btn" onClick={() => abrir('contraofertar')}>Contraofertar</button>}
+        <button type="button" className="nx-btn pri" onClick={() => abrir('aceptar')}>Aceptar</button>
+      </>
+    }
+    return <button type="button" className="nx-btn" onClick={cerrar}>Volver a la negociación</button>
+  }
+
+  function vistaActual(): React.ReactNode {
+    if (error) return <div className="nx-vacio">No se pudieron cargar tus negociaciones. Recarga la página en un momento.</div>
+    if (cotizaciones === null || (esLote && !catalogo.length && !isDemo)) return <div className="nx-vacio" role="status">Cargando…</div>
+    if (esLote) {
+      if (!loteOferta || !esNegociable(loteOferta)) return <Vacio texto="Este lote ya no está disponible para negociar." boton="Buscar otro lote" ruta={RUTA_NUEVA_OFERTA} />
+      const kg = Number(new URLSearchParams(window.location.search).get('kg'))
+      return (
+        <HacerOferta key={loteOferta.id} lote={loteOferta} usuario={usuario} log={logisticas[loteOferta.caficultorId]} aprobada={aprobada}
+          kgInicial={kg > 0 ? kg : undefined} enviando={enviando} onFicha={() => setFicha({ productoId: loteOferta.id })} onEnviar={o => void enviarOferta(loteOferta, o)} />
+      )
+    }
+    if (vista && !elegida) return <Vacio texto="No encontramos esta negociación en tu cuenta." boton="Ver mis negociaciones" ruta={RUTA_OFERTAS_NEGOCIO} />
+    if (elegida && sub === 'pago') {
+      const pedido = pedidoDe(elegida)
+      if (pedido && !pedido.cancelado) {
+        return (
+          <PagoOferta key={pedido.id} c={elegida} pedido={pedido} lote={lotes[elegida.productoId]} usuario={usuario} usuarioId={usuarioId} toast={toast}
+            onPedido={(cambios: Partial<PedidoONE>) => setPedidos(ps => ps.map(p => p.id === pedido.id ? { ...p, ...cambios } : p))} />
+        )
+      }
+    }
+    return (
+      <Bandeja cotizaciones={lista} lotes={lotes} pedidoDe={pedidoDe} filtro={filtro} elegida={elegida}
+        onFiltro={f => { setFiltro(f); if (vista) navigate(RUTA_OFERTAS_NEGOCIO) }}
+        onAccion={(c, accion) => setDialogo({ id: c.id, accion })}
+        onFicha={c => setFicha({ productoId: c.productoId, cotizacionId: c.id })} />
+    )
+  }
+
+  const loteFicha = ficha && lotes[ficha.productoId]
+  const deFicha = lista.find(c => c.id === ficha?.cotizacionId)
   return (
-    <div style={{ maxWidth: 900 }}>
-      <div style={{ marginBottom: 20 }}>
-        <h1 style={{ fontFamily: 'Cormorant Garamond, serif', fontSize: 22, fontWeight: 700, color: 'var(--tw-text)', margin: '0 0 4px' }}>
-          Mis Ofertas
-        </h1>
-        <p style={{ fontSize: 11, color: 'var(--tw-text-muted)', fontFamily: 'Montserrat, sans-serif', margin: 0 }}>
-          Negociaciones y cotizaciones con caficultores (máx. 3 rondas por cotización)
-        </p>
-      </div>
-
-      {loading ? (
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', minHeight: 160 }}>
-          <div style={{ width: 24, height: 24, border: '3px solid var(--tw-terra)', borderTopColor: 'transparent', borderRadius: '50%', animation: 'spin 0.8s linear infinite' }} />
-          <style>{`@keyframes spin{to{transform:rotate(360deg)}}`}</style>
-        </div>
-      ) : cotizaciones.length === 0 ? (
-        <div style={{ textAlign: 'center', padding: '48px 20px', color: 'var(--tw-text-muted)', fontFamily: 'Montserrat, sans-serif', fontSize: 12 }}>
-          <div style={{ fontSize: 36, marginBottom: 12 }}>🤝</div>
-          <div style={{ fontWeight: 700, marginBottom: 6, fontSize: 13 }}>Sin negociaciones activas</div>
-          <div>Desde el catálogo puedes enviar una oferta al caficultor para negociar el precio</div>
-          <button onClick={() => navigate('/')} style={{
-            marginTop: 16, padding: '9px 22px', background: 'var(--tw-terra)', color: '#fff',
-            border: 'none', borderRadius: 8, fontSize: 11, fontWeight: 700,
-            fontFamily: 'Montserrat, sans-serif', cursor: 'pointer',
-          }}>Ver catálogo</button>
-        </div>
-      ) : (
-        <>
-          {activas.length > 0 && (
-            <div style={{ marginBottom: 24 }}>
-              <div style={{ fontSize: 10, fontWeight: 700, color: 'var(--tw-text-muted)', letterSpacing: '0.08em', textTransform: 'uppercase', fontFamily: 'Montserrat, sans-serif', marginBottom: 10 }}>
-                En negociación ({activas.length})
-              </div>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-                {activas.map(c => {
-                  const { label, color } = estadoCotizacion(c)
-                  const ultimaRonda = c.rondas[c.rondas.length - 1]
-                  const fecha = c.updatedAt ? new Date(c.updatedAt).toLocaleDateString('es-PE', { day: '2-digit', month: 'short', year: 'numeric' }) : '—'
-                  return (
-                    <div key={c.id} style={{
-                      background: 'var(--tw-card)', border: '1px solid var(--tw-terra)44',
-                      borderRadius: 10, padding: '14px 16px',
-                      display: 'flex', alignItems: 'center', gap: 14,
-                    }}>
-                      <span style={{ fontSize: 22, flexShrink: 0 }}>🤝</span>
-                      <div style={{ flex: 1, minWidth: 0 }}>
-                        <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--tw-text)', fontFamily: 'Montserrat, sans-serif', marginBottom: 2 }}>
-                          {c.productoNombre}
-                        </div>
-                        <div style={{ fontSize: 10, color: 'var(--tw-text-muted)', fontFamily: 'Montserrat, sans-serif' }}>
-                          {fecha} · {c.caficultorNombre}
-                          {ultimaRonda ? ` · Oferta: ${formatCents(ultimaRonda.precioOfertadoCents)} /kg` : ''}
-                        </div>
-                      </div>
-                      <span style={{
-                        fontSize: 10, fontWeight: 700, padding: '3px 10px', borderRadius: 20, flexShrink: 0,
-                        background: `${color}22`, color, fontFamily: 'Montserrat, sans-serif',
-                      }}>{label}</span>
-                    </div>
-                  )
-                })}
-              </div>
-            </div>
-          )}
-
-          {cerradas.length > 0 && (
-            <div>
-              <div style={{ fontSize: 10, fontWeight: 700, color: 'var(--tw-text-muted)', letterSpacing: '0.08em', textTransform: 'uppercase', fontFamily: 'Montserrat, sans-serif', marginBottom: 10 }}>
-                Historial ({cerradas.length})
-              </div>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 8, opacity: 0.65 }}>
-                {cerradas.map(c => {
-                  const { label, color } = estadoCotizacion(c)
-                  const fecha = c.updatedAt ? new Date(c.updatedAt).toLocaleDateString('es-PE', { day: '2-digit', month: 'short', year: 'numeric' }) : '—'
-                  return (
-                    <div key={c.id} style={{
-                      background: 'var(--tw-card)', border: '1px solid var(--tw-border)',
-                      borderRadius: 10, padding: '14px 16px',
-                      display: 'flex', alignItems: 'center', gap: 14,
-                    }}>
-                      <span style={{ fontSize: 22, flexShrink: 0 }}>🤝</span>
-                      <div style={{ flex: 1, minWidth: 0 }}>
-                        <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--tw-text)', fontFamily: 'Montserrat, sans-serif', marginBottom: 2 }}>
-                          {c.productoNombre}
-                        </div>
-                        <div style={{ fontSize: 10, color: 'var(--tw-text-muted)', fontFamily: 'Montserrat, sans-serif' }}>
-                          {fecha} · {c.caficultorNombre}
-                        </div>
-                      </div>
-                      <span style={{
-                        fontSize: 10, fontWeight: 700, padding: '3px 10px', borderRadius: 20, flexShrink: 0,
-                        background: `${color}22`, color, fontFamily: 'Montserrat, sans-serif',
-                      }}>{label}</span>
-                    </div>
-                  )
-                })}
-              </div>
-            </div>
-          )}
-        </>
+    <div className="nx">
+      <style>{OFERTAS_CSS}</style>
+      {vistaActual()}
+      {dialogo && enDialogo && meToca(enDialogo) && (
+        <DialogoOferta key={`${enDialogo.id}-${dialogo.accion}`} c={enDialogo} lote={lotes[enDialogo.productoId]} usuario={usuario} log={logisticas[enDialogo.caficultorId]}
+          accion={dialogo.accion} enviando={enviando} onCerrar={() => setDialogo(null)}
+          onFicha={lotes[enDialogo.productoId] ? () => setFicha({ productoId: enDialogo.productoId, cotizacionId: enDialogo.id }) : undefined}
+          onConfirmar={o => void responder(enDialogo, dialogo.accion, o)} />
+      )}
+      {loteFicha && (
+        <FichaLote p={loteFicha} aprobada={aprobada} pie={pieFicha()} onCerrar={() => setFicha(null)}
+          precio={deFicha && {
+            label: deFicha.estado === 'ACEPTADA' ? 'Precio acordado' : ultimaRonda(deFicha).autorRol === 'buyer_b2b' ? 'Tu oferta' : 'Pide el caficultor',
+            cents: ultimaRonda(deFicha).precioOfertadoCents,
+          }} />
       )}
     </div>
   )
@@ -149,7 +215,7 @@ const NegocioMisOfertasContent: React.FC = () => {
 
 const NegocioMisOfertas: React.FC<Props> = ({ usuarioId, isDemo = false, currentPath }) => (
   <NegocioLayout usuarioId={usuarioId} isDemo={isDemo} currentPath={currentPath}>
-    <NegocioMisOfertasContent />
+    <Contenido partes={currentPath.slice(RUTA_OFERTAS_NEGOCIO.length).split('/').filter(Boolean).map(decodeURIComponent)} />
   </NegocioLayout>
 )
 

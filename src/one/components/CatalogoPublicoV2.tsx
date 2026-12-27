@@ -9,6 +9,8 @@ import type { ProductoONE, CaficultorONE, FormatoONE } from '../types'
 import type { CatalogoProps } from './catalogo/catalogoData'
 import { DetalleProductoInline } from './catalogo/DetalleProductoInline'
 import { navigate } from '@/router'
+import { esNegociable } from '../pages/negocio/_shared/resumenNegocio'
+import { RUTA_OFERTAS_NEGOCIO } from '../pages/negocio/_shared/rutas'
 
 // ─── Colores editoriales (compatibles con modo claro y oscuro) ────────────────
 
@@ -473,7 +475,7 @@ const CSS = `
 // ─── Tipos ────────────────────────────────────────────────────────────────────
 
 type AdvFilters = {
-  tipo: 'all' | 'verde' | 'tostado' | 'molido'
+  tipo: 'all' | 'verde' | 'negociable' | 'tostado' | 'molido'
   region: string
   variedad: string
   proceso: string
@@ -635,6 +637,9 @@ export function LotCard({
         {/* Chips notas / técnicos */}
         {/* rendimiento solo va en ficha técnica B2B (CAL-02) */}
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 5 }}>
+          {producto.pricingMode === 'NEGOTIABLE' && esVerde(producto) && (
+            <span style={{ fontFamily: 'Montserrat, sans-serif', fontSize: 10, fontWeight: 700, padding: '2px 8px', borderRadius: 999, background: '#8faf8a22', border: '1px solid #8faf8a66', color: 'var(--ed-sage)' }}>🤝 Negociable</span>
+          )}
           {isGreen ? (
             <>
               {humedad && <span style={{ fontFamily: 'Montserrat, sans-serif', fontSize: 10, fontWeight: 600, padding: '2px 8px', borderRadius: 999, border: '1px solid var(--ed-sage)', color: 'var(--ed-sage)' }}>💧 {humedad}</span>}
@@ -797,6 +802,9 @@ const VITRINA_CAFICULTORES: Array<CaficultorONE & { detalle?: string }> = [
   },
 ]
 
+/** ?tipo=negociable: el catálogo llega filtrado desde «Nueva negociación». */
+const urlNegociable = () => new URLSearchParams(window.location.search).get('tipo') === 'negociable'
+
 // ─── Componente principal ─────────────────────────────────────────────────────
 
 export const CatalogoPublicoV2: React.FC<CatalogoProps> = ({
@@ -810,6 +818,8 @@ export const CatalogoPublicoV2: React.FC<CatalogoProps> = ({
   isDemo = false,
   rolUsuario = null,
   estadoAprobacionB2B = null,
+  userUid = null,
+  onSolicitarCotizacion,
 }) => {
   void carritoCount; void totalCarritoCents; void onIrAlCheckout
   const puedeComprarVerde = rolUsuario === 'buyer_b2b' && estadoAprobacionB2B === 'APPROVED'
@@ -821,11 +831,22 @@ export const CatalogoPublicoV2: React.FC<CatalogoProps> = ({
   const [detalleCantidad, setDetalleCantidad] = useState(1)
 
   const [filtersOpen, setFiltersOpen] = useState(false)
-  const [adv, setAdv] = useState<AdvFilters>({
-    tipo: 'all', region: 'all', variedad: 'all', proceso: 'all',
+  const [adv, setAdv] = useState<AdvFilters>(() => ({
+    tipo: urlNegociable() ? 'negociable' : 'all', region: 'all', variedad: 'all', proceso: 'all',
     perfil: 'all', presentacion: 'all', precioMin: '', precioMax: '',
     orden: 'relevancia',
-  })
+  }))
+  const negociables = adv.tipo === 'negociable'
+  // La URL sigue al filtro, para que recargar o volver del detalle lo conserve.
+  useEffect(() => {
+    if (productoDetalle || urlNegociable() === negociables) return
+    const q = new URLSearchParams(window.location.search)
+    if (q.has('detalle')) return
+    if (negociables) q.set('tipo', 'negociable')
+    else q.delete('tipo')
+    const qs = q.toString()
+    window.history.replaceState(window.history.state, '', window.location.pathname + (qs ? `?${qs}` : ''))
+  }, [negociables, productoDetalle])
 
   const [selectedPacks, setSelectedPacks] = useState<Record<string, FormatoONE>>({})
 
@@ -836,10 +857,10 @@ export const CatalogoPublicoV2: React.FC<CatalogoProps> = ({
   )
   // Al llegar filtrado, ir directo a la sección de lotes (la cabecera del filtro queda a la vista)
   useEffect(() => {
-    if (!filtroCaf || loading) return
+    if (!(filtroCaf || negociables) || loading || productoDetalle) return
     requestAnimationFrame(() => document.getElementById('ed-mercado')?.scrollIntoView({ block: 'start' }))
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [loading])
+  }, [loading, productoDetalle])
   const quitarFiltroCaf = () => {
     setFiltroCaf(null)
     const q = new URLSearchParams(window.location.search)
@@ -990,7 +1011,11 @@ export const CatalogoPublicoV2: React.FC<CatalogoProps> = ({
         // botón atrás del browser — leer ?detalle= de la URL actual
         const id = new URLSearchParams(window.location.search).get('detalle')
         if (id) fetchProducto(id).then(p => { setProductoDetalle(p); setDetalleFormato('1kg'); setDetalleCantidad(1) }).catch(() => {})
-        else setProductoDetalle(null)
+        else {
+          setProductoDetalle(null)
+          const tipo = urlNegociable()
+          setAdv(a => tipo === (a.tipo === 'negociable') ? a : { ...a, tipo: tipo ? 'negociable' : 'all' })
+        }
       }
     }
     window.addEventListener('popstate', onNav)
@@ -998,7 +1023,6 @@ export const CatalogoPublicoV2: React.FC<CatalogoProps> = ({
   }, [])
 
   const handleVerDetalle = (p: ProductoONE) => {
-    if (p.id.startsWith('__mock_')) return
     setProductoDetalle(p)
     setDetalleFormato('1kg')
     setDetalleCantidad(1)
@@ -1012,6 +1036,7 @@ export const CatalogoPublicoV2: React.FC<CatalogoProps> = ({
       const caf = caficultores.get(p.caficultorId)
       // Tipo
       if (adv.tipo === 'verde' && !esVerde(p)) return false
+      if (adv.tipo === 'negociable' && (!esNegociable(p) || p.id.startsWith('__mock_'))) return false
       if (adv.tipo === 'tostado' && (esVerde(p) || esMolido(p))) return false  // Tostado = en grano (TYPE_B); molido va aparte
       if (adv.tipo === 'molido' && !esMolido(p)) return false
       // Región
@@ -1122,8 +1147,10 @@ export const CatalogoPublicoV2: React.FC<CatalogoProps> = ({
           }}
           onSetFormato={setDetalleFormato}
           onSetCantidad={setDetalleCantidad}
-          onAgregar={(p, fmt) => { onSeleccionar?.(p, fmt); showToast(`Agregado: ${p.nombre.split(' — ')[0]}`) }}
+          onAgregar={(p, fmt, qty) => { onSeleccionar?.(p, fmt, qty); showToast(`Agregado: ${p.nombre.split(' — ')[0]}`) }}
           onVerOtro={p => { setProductoDetalle(p); setDetalleFormato('1kg'); setDetalleCantidad(1); window.scrollTo(0, 0) }}
+          // Solo en lotes negociables: el panel mayorista de precio fijo aún agrega 1 kg sea cual sea la cantidad elegida.
+          {...(productoDetalle.pricingMode === 'NEGOTIABLE' ? { rolUsuario, estadoAprobacionB2B, userUid, onSolicitarCotizacion } : {})}
         />
       </>
     )
@@ -1195,11 +1222,16 @@ export const CatalogoPublicoV2: React.FC<CatalogoProps> = ({
         </div>
 
         {/* Marketplace */}
-        <main className="ed-market" id="ed-mercado">
+        <main className="ed-market" id="ed-mercado" style={{ scrollMarginTop: 96 }}>
           <div className="ed-market-head">
             <div>
-              <div className="ed-eyebrow">Catálogo activo del marketplace</div>
-              <h2>Lotes publicados por caficultores</h2>
+              {negociables && rolUsuario === 'buyer_b2b' && (
+                <button onClick={() => navigate(RUTA_OFERTAS_NEGOCIO)} style={{ background: 'none', border: 'none', padding: '4px 0', marginBottom: 6, cursor: 'pointer', color: 'var(--ed-terra)', fontFamily: 'Montserrat, sans-serif', fontSize: 12, fontWeight: 700 }}>
+                  ← Mis Ofertas
+                </button>
+              )}
+              <div className="ed-eyebrow">{negociables ? 'Café verde con precio negociable' : 'Catálogo activo del marketplace'}</div>
+              <h2>{negociables ? 'Elige un lote para negociar' : 'Lotes publicados por caficultores'}</h2>
             </div>
             <div className="ed-market-meta">
               {productosFiltrados.length} lotes visibles
@@ -1254,7 +1286,7 @@ export const CatalogoPublicoV2: React.FC<CatalogoProps> = ({
 
             // filtros activos (excluyendo defaults)
             const activeChips: { label: string; clear: () => void }[] = []
-            if (adv.tipo !== 'all') activeChips.push({ label: { verde: '🌿 Verde', tostado: '☕ Tostado', molido: '🫘 Molido' }[adv.tipo] ?? adv.tipo, clear: () => setAdv(a => ({ ...a, tipo: 'all' })) })
+            if (adv.tipo !== 'all') activeChips.push({ label: { verde: '🌿 Verde', negociable: '🤝 Verde negociable', tostado: '☕ Tostado', molido: '🫘 Molido' }[adv.tipo] ?? adv.tipo, clear: () => setAdv(a => ({ ...a, tipo: 'all' })) })
             if (adv.region !== 'all') activeChips.push({ label: adv.region, clear: () => setAdv(a => ({ ...a, region: 'all' })) })
             if (adv.variedad !== 'all') activeChips.push({ label: adv.variedad, clear: () => setAdv(a => ({ ...a, variedad: 'all' })) })
             if (adv.proceso !== 'all') activeChips.push({ label: adv.proceso, clear: () => setAdv(a => ({ ...a, proceso: 'all' })) })
@@ -1315,7 +1347,7 @@ export const CatalogoPublicoV2: React.FC<CatalogoProps> = ({
                     <div style={{ marginBottom: 12 }}>
                       <span style={EYEBROW}>TIPO</span>
                       <div style={row}>
-                        {([['all', 'Todos'], ['verde', '🌿 Verde'], ['tostado', '☕ Tostado'], ['molido', '🫘 Molido']] as const).map(([v, l]) => (
+                        {([['all', 'Todos'], ['verde', '🌿 Verde'], ['negociable', '🤝 Verde negociable'], ['tostado', '☕ Tostado'], ['molido', '🫘 Molido']] as const).map(([v, l]) => (
                           <button key={v} style={chipStyle(adv.tipo === v)} onClick={() => setAdv(a => ({ ...a, tipo: v }))}>{l}</button>
                         ))}
                       </div>
