@@ -706,7 +706,7 @@ const AgregarLoteForm: React.FC = () => {
                 </div>
                 {precioModo === 'negociable' && (
                   <div style={{ fontSize: 9, color: 'var(--tw-text-muted)', marginBottom: 10, padding: '6px 8px', background: 'rgba(201,110,75,.06)', borderRadius: 6 }}>
-                    Solo negocios verificados pueden hacer ofertas. El precio ingresado es de referencia.
+                    Tu precio se publica igual. Los negocios verificados además pueden hacerte ofertas.
                   </div>
                 )}
               </>
@@ -812,7 +812,7 @@ const AgregarLoteForm: React.FC = () => {
 
             {!esEmpacado && (
               <>
-                <div style={fl}>{esVerde && precioModo === 'negociable' ? 'Precio de referencia (S/ / kg)' : 'Precio por kg (S/)'}</div>
+                <div style={fl}>Precio por kg (S/)</div>
                 <input style={{ ...fi, marginBottom: 10 }} type="number" min="0" step="0.5" placeholder="50" value={precioKg} onChange={e => setPrecioKg(e.target.value)} />
               </>
             )}

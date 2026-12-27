@@ -56,6 +56,11 @@ function presentacionLabel(tipoCafe: string | undefined, productType: string | u
   return null
 }
 
+/** El lote tiene precio publicado y además acepta ofertas: la etiqueta avisa que se puede solicitar cotización. */
+const EtiquetaNegociable: React.FC = () => (
+  <span style={{ fontSize: 10, fontWeight: 700, background: 'rgba(143,175,138,.15)', color: 'var(--tw-sage-d)', border: '1px solid rgba(143,175,138,.4)', borderRadius: 4, padding: '2px 7px' }}>🤝 Negociable</span>
+)
+
 export const DetalleProductoInline: React.FC<Props> = ({
   producto,
   productos,
@@ -394,19 +399,13 @@ export const DetalleProductoInline: React.FC<Props> = ({
                 {/* Precio referencial bloqueado */}
                 <div style={{ background: 'var(--tw-card)', border: '1px solid var(--tw-border)', borderRadius: 12, padding: '16px' }}>
                   <div style={{ fontSize: 10, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.07em', color: 'var(--tw-text-muted)', marginBottom: 8 }}>Precio</div>
-                  {esNegociable ? (
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8 }}>
-                      <span style={{ fontFamily: 'Cormorant Garamond, serif', fontSize: 24, fontWeight: 800, color: 'var(--tw-text-muted)' }}>A negociar</span>
-                      <span style={{ fontSize: 9, fontWeight: 700, background: 'rgba(192,128,48,.12)', color: '#d4a800', border: '1px solid rgba(192,128,48,.3)', borderRadius: 4, padding: '2px 7px' }}>PRECIO A NEGOCIAR</span>
-                    </div>
-                  ) : (
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 8 }}>
-                      <span style={{ fontFamily: 'Cormorant Garamond, serif', fontSize: 26, fontWeight: 800, color: 'var(--tw-terra)' }}>S/ {precioKg.toFixed(2)}</span>
-                      <span style={{ fontSize: 11, color: 'var(--tw-text-muted)' }}>/kg · precio retail</span>
-                    </div>
-                  )}
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 8, flexWrap: 'wrap' }}>
+                    <span style={{ fontFamily: 'Cormorant Garamond, serif', fontSize: 26, fontWeight: 800, color: 'var(--tw-terra)' }}>S/ {precioKg.toFixed(2)}</span>
+                    <span style={{ fontSize: 11, color: 'var(--tw-text-muted)' }}>{esNegociable ? '/kg' : '/kg · precio retail'}</span>
+                    {esNegociable && <EtiquetaNegociable />}
+                  </div>
                   <div style={{ fontSize: 9, color: 'var(--tw-text-muted)', background: 'rgba(201,110,75,.06)', borderRadius: 6, padding: '6px 9px', border: '1px solid rgba(201,110,75,.15)', marginBottom: 14 }}>
-                    🔒 {esNegociable ? 'Precio a negociar · Solo para' : 'Precio mayorista disponible solo para'} <strong style={{ color: 'var(--tw-terra)' }}>negocios verificados</strong>
+                    🔒 {esNegociable ? 'Solicitar cotización · Solo para' : 'Precio mayorista disponible solo para'} <strong style={{ color: 'var(--tw-terra)' }}>negocios verificados</strong>
                   </div>
                   <div style={{ background: 'rgba(143,175,138,.06)', border: '1px solid rgba(143,175,138,.2)', borderRadius: 10, padding: '14px', textAlign: 'center' }}>
                     <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--tw-sage)', marginBottom: 4 }}>¿Eres tostador o cafetería?</div>
@@ -430,26 +429,21 @@ export const DetalleProductoInline: React.FC<Props> = ({
                 <div style={{ display: 'flex', alignItems: 'center', gap: 7, background: 'rgba(143,175,138,.1)', border: '1px solid rgba(143,175,138,.3)', borderRadius: 7, padding: '6px 11px' }}>
                   <span style={{ fontSize: 11 }}>✓</span>
                   <span style={{ fontSize: 10, fontWeight: 700, color: 'var(--tw-sage)' }}>
-                    {esPropietario ? 'Tu producto · Vista del productor' : 'Acceso verificado · buyer_b2b'}
+                    {esPropietario ? 'Tu producto · Vista del productor' : 'Acceso verificado · Negocio aprobado'}
                   </span>
                 </div>
 
-                {/* NEGOTIABLE: mostrar precio de referencia + CTA cotización en lugar de precios fijos */}
+                {/* NEGOTIABLE: precio publicado + etiqueta + CTA cotización */}
                 {esNegociable ? (
                   <div style={{ background: 'var(--tw-card)', border: '1px solid rgba(192,128,48,.3)', borderRadius: 12, padding: '14px' }}>
                     <div style={{ fontSize: 10, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.07em', color: 'var(--tw-text-muted)', marginBottom: 10 }}>Precio</div>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 6 }}>
-                      <span style={{ fontFamily: 'Cormorant Garamond, serif', fontSize: 22, fontWeight: 800, color: 'var(--tw-text-muted)' }}>A negociar</span>
-                      <span style={{ fontSize: 9, fontWeight: 700, background: 'rgba(192,128,48,.12)', color: '#d4a800', border: '1px solid rgba(192,128,48,.3)', borderRadius: 4, padding: '2px 7px' }}>PRECIO A NEGOCIAR</span>
-                    </div>
-                    {/* Precio de referencia — permite al comprador saber por dónde empezar */}
-                    <div style={{ background: 'rgba(244,236,225,.1)', border: '1px solid rgba(244,236,225,.25)', borderRadius: 8, padding: '10px 12px', marginBottom: 12 }}>
-                      <div style={{ fontSize: 9, color: 'var(--tw-text-muted)', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: 4 }}>Precio de referencia</div>
-                      <div style={{ fontFamily: 'Cormorant Garamond, serif', fontSize: 24, fontWeight: 800, color: '#f4ece1', lineHeight: 1 }}>S/ {precioKg.toFixed(0)}/kg</div>
-                      <div style={{ fontSize: 9, color: 'var(--tw-text-muted)', marginTop: 4 }}>Puedes proponer un precio diferente</div>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8, flexWrap: 'wrap' }}>
+                      <span style={{ fontFamily: 'Cormorant Garamond, serif', fontSize: 26, fontWeight: 800, color: 'var(--tw-terra)' }}>S/ {precioKg.toFixed(2)}</span>
+                      <span style={{ fontSize: 11, color: 'var(--tw-text-muted)' }}>/kg</span>
+                      <EtiquetaNegociable />
                     </div>
                     <div style={{ fontSize: 10, color: 'var(--tw-text-muted)', marginBottom: 14, lineHeight: 1.5 }}>
-                      El caficultor definirá el precio final según el volumen, calidad y condiciones del acuerdo.
+                      Precio publicado por el caficultor. Puedes proponer otro según el volumen y las condiciones.
                     </div>
                     <button
                       onClick={() => onSolicitarCotizacion?.(producto)}
@@ -522,14 +516,9 @@ export const DetalleProductoInline: React.FC<Props> = ({
 
                 {/* Precio principal */}
                 <div style={{ marginBottom: 10 }}>
-                  {esNegociable ? (
-                    <span style={{ fontFamily: 'Cormorant Garamond, serif', fontSize: 22, fontWeight: 800, color: 'var(--tw-text-muted)' }}>Precio negociable</span>
-                  ) : (
-                    <>
-                      <span style={{ fontFamily: 'Cormorant Garamond, serif', fontSize: 28, fontWeight: 800, color: 'var(--tw-terra)' }}>S/ {precioUnitario.toFixed(2)}</span>
-                      <span style={{ fontSize: 11, color: 'var(--tw-text-muted)', marginLeft: 4 }}>/ {fmtActual.label}</span>
-                    </>
-                  )}
+                  <span style={{ fontFamily: 'Cormorant Garamond, serif', fontSize: 28, fontWeight: 800, color: 'var(--tw-terra)' }}>S/ {(esNegociable ? precioKg : precioUnitario).toFixed(2)}</span>
+                  <span style={{ fontSize: 11, color: 'var(--tw-text-muted)', margin: '0 8px 0 4px' }}>/ {esNegociable ? 'kg' : fmtActual.label}</span>
+                  {esNegociable && <EtiquetaNegociable />}
                 </div>
 
                 {/* Selector formato + cantidad: solo si hay acción comercial */}
@@ -574,7 +563,7 @@ export const DetalleProductoInline: React.FC<Props> = ({
                     </button>
                   ) : (
                     <div style={{ padding: '10px 12px', borderRadius: 10, border: '1px solid var(--tw-border)', background: 'var(--tw-card)', fontSize: 12, color: 'var(--tw-text-muted)', textAlign: 'center' }}>
-                      Precio a negociar con el productor
+                      Los negocios verificados pueden solicitar cotización
                     </div>
                   )
                 ) : (

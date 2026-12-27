@@ -110,7 +110,7 @@ const LoteCard: React.FC<LoteDestacado> = ({ lote, motivo }) => {
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
         <div>
           <div style={{ fontSize: 16, fontWeight: 800, color: 'var(--tw-terra)' }}>{soles(lote.precioBaseKgCents)}/kg</div>
-          <div style={{ fontSize: 9, color: 'var(--tw-text-muted)' }}>{minimo ? `Mínimo: ${minimo} kg` : negociable ? 'Precio de referencia' : 'Precio base'}</div>
+          <div style={{ fontSize: 9, color: 'var(--tw-text-muted)' }}>{minimo ? `Mínimo: ${minimo} kg` : negociable ? 'Negociable' : 'Precio base'}</div>
         </div>
         <button type="button" style={btnTerra} onClick={e => { e.stopPropagation(); abrir() }}>
           {negociable ? '🤝 Negociar' : 'Ver lote →'}
