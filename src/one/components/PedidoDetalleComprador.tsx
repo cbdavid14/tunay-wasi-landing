@@ -1,25 +1,25 @@
-// Detalle de un pedido del consumidor (B2C). Sigue el mockup caficultor-detalle.html?rol=b2c:
+// Detalle de un pedido para el comprador (B2C y B2B). Sigue el mockup caficultor-detalle.html?rol=b2c|b2b:
 // barra de estado con pasos, productos, caficultor, pago, envío, mensajes y, a la derecha,
 // la acción que toca según el estado (subir voucher, confirmar recepción, reportar problema).
 import React, { useMemo, useRef, useState } from 'react'
-import { auth } from '../../../shared/firebase'
-import { subirArchivoPrivado, subirArchivoPedido } from '../../archivosPrivados'
-import { EnlaceArchivo, ImagenArchivo } from '../../components/EnlaceArchivo'
+import { auth } from '../../shared/firebase'
+import { subirArchivoPrivado, subirArchivoPedido } from '../archivosPrivados'
+import { EnlaceArchivo, ImagenArchivo } from './EnlaceArchivo'
 import { navigate } from '@/router'
-import { useConsumoContext } from './_shared/ConsumoLayout'
-import { PEDIDOS_B2C_CSS } from './_shared/pedidosB2CStyles'
+import { PEDIDOS_B2C_CSS } from '../pages/consumo/_shared/pedidosB2CStyles'
 import {
   agenciaLabel, caficultoresDe, esEntregado, estadoPedido, formatCents, formatFechaCorta, formatFechaHora,
   metodoPagoLabel, PASOS, pasoActual, pedidoIdVisible, presentacionLabel, puedeSubirVoucher,
-  RUTA_MIS_PEDIDOS, TONO_COLOR,
-} from './_shared/pedidoB2C'
+  TONO_COLOR,
+} from '../pages/consumo/_shared/pedidoB2C'
 import {
-  confirmarRecepcion, createReclamo, marcarEnDisputa, subirVoucher, subirVoucherGrupo,
-} from '../../service'
-import { demoConfirmarRecepcion, demoSubirVoucher, demoSubirVoucherGrupo } from '../../demoService'
-import { ONE_CONFIG } from '../../config'
-import ChatPedido from '../../components/ChatPedido'
-import type { AgenciaONE, ItemPedidoONE, PedidoONE, TipoReclamo } from '../../types'
+  cancelarPedido, confirmarRecepcion, createReclamo, marcarEnDisputa, subirVoucher, subirVoucherGrupo,
+} from '../service'
+import { demoConfirmarRecepcion, demoSubirVoucher, demoSubirVoucherGrupo } from '../demoService'
+import { ONE_CONFIG } from '../config'
+import ChatPedido from './ChatPedido'
+import ModalCalificacion from './ModalCalificacion'
+import type { AgenciaONE, ItemPedidoONE, PedidoONE, TipoReclamo, UsuarioONE } from '../types'
 
 const TIPOS_RECLAMO: { id: TipoReclamo; label: string }[] = [
   { id: 'producto_danado', label: 'El café llegó dañado' },
@@ -55,14 +55,32 @@ const Kv: React.FC<{ k: string; v: React.ReactNode; mono?: boolean; last?: boole
   </div>
 )
 
-const ConsumoPedidoDetalle: React.FC<{ pedidoId: string }> = ({ pedidoId }) => {
-  const { pedidos, setPedidos, toast, isDemo, usuario, usuarioId } = useConsumoContext()
+interface Props {
+  pedidoId: string
+  pedidos: PedidoONE[]
+  setPedidos: React.Dispatch<React.SetStateAction<PedidoONE[]>>
+  toast: (text: string, tipo?: 'ok' | 'error' | 'info') => void
+  isDemo: boolean
+  usuario: UsuarioONE | null
+  usuarioId: string
+  /** Lista a la que se vuelve. */
+  volver: { ruta: string; label: string }
+  /** Empresa: suma calificar, cancelar un pedido pagado, comprar de nuevo y el seguimiento del reclamo. */
+  esNegocio?: boolean
+}
+
+const RUTA_RECLAMOS_NEGOCIO = '/portal?tab=mis_compras&sub=reclamos'
+
+const PedidoDetalleComprador: React.FC<Props> = ({ pedidoId, pedidos, setPedidos, toast, isDemo, usuario, usuarioId, volver, esNegocio = false }) => {
   const p = pedidos.find(x => x.id === pedidoId)
 
   const [pidiendoConfirmacion, setPidiendoConfirmacion] = useState(false)
   const [confirmando, setConfirmando] = useState(false)
   const [subiendoVoucher, setSubiendoVoucher] = useState(false)
   const voucherRef = useRef<HTMLInputElement>(null)
+  const [calificando, setCalificando] = useState(false)
+  const [pidiendoCancelar, setPidiendoCancelar] = useState(false)
+  const [cancelando, setCancelando] = useState(false)
 
   const [reclamoAbierto, setReclamoAbierto] = useState(false)
   const [reclamoTipo, setReclamoTipo] = useState<TipoReclamo>('producto_danado')
@@ -83,7 +101,7 @@ const ConsumoPedidoDetalle: React.FC<{ pedidoId: string }> = ({ pedidoId }) => {
       <div className="twp" style={{ maxWidth: 900 }}>
         <style>{PEDIDOS_B2C_CSS}</style>
         <div className="twp-crumb">
-          <button className="twp-crumb-back" onClick={() => navigate(RUTA_MIS_PEDIDOS)}>← Mis Pedidos</button>
+          <button className="twp-crumb-back" onClick={() => navigate(volver.ruta)}>← {volver.label}</button>
         </div>
         <div className="twp-empty">
           <div style={{ fontSize: 32, marginBottom: 12 }}>🔎</div>
@@ -138,7 +156,7 @@ const ConsumoPedidoDetalle: React.FC<{ pedidoId: string }> = ({ pedidoId }) => {
       }
       toast('Voucher subido. Lo verificaremos pronto.', 'ok')
     } catch (err) {
-      console.error('[ConsumoPedidoDetalle] voucher:', err)
+      console.error('[PedidoDetalleComprador] voucher:', err)
       toast('No se pudo subir el voucher. Inténtalo de nuevo.', 'error')
     } finally {
       setSubiendoVoucher(false)
@@ -162,10 +180,27 @@ const ConsumoPedidoDetalle: React.FC<{ pedidoId: string }> = ({ pedidoId }) => {
       setPidiendoConfirmacion(false)
       toast('¡Listo! Confirmaste que recibiste tu pedido.', 'ok')
     } catch (err) {
-      console.error('[ConsumoPedidoDetalle] confirmarRecepcion:', err)
+      console.error('[PedidoDetalleComprador] confirmarRecepcion:', err)
       toast('No se pudo confirmar la recepción. Inténtalo de nuevo.', 'error')
     } finally {
       setConfirmando(false)
+    }
+  }
+
+  // ── Cancelar (B2B, US-447: pagado y sin despachar) ───────────────────────────
+  async function onCancelarPedido() {
+    setCancelando(true)
+    try {
+      const motivo = 'Cancelado por el comprador'
+      if (!isDemo) await cancelarPedido(pedido.id, motivo)
+      actualizarLocal({ cancelado: true, motivoCancelacion: motivo, canceladoAt: new Date().toISOString() })
+      toast('Pedido cancelado. Reembolso en 3-5 días hábiles.', 'ok')
+    } catch (err) {
+      console.error('[PedidoDetalleComprador] cancelar:', err)
+      toast(err instanceof Error ? err.message : 'No se pudo cancelar el pedido.', 'error')
+    } finally {
+      setCancelando(false)
+      setPidiendoCancelar(false)
     }
   }
 
@@ -181,7 +216,7 @@ const ConsumoPedidoDetalle: React.FC<{ pedidoId: string }> = ({ pedidoId }) => {
       const url = isDemo ? URL.createObjectURL(file) : await subirArchivoPedido(file, pedido.negocioId, cafId)
       setReclamoFotos(prev => [...prev, url])
     } catch (err) {
-      console.error('[ConsumoPedidoDetalle] foto reclamo:', err)
+      console.error('[PedidoDetalleComprador] foto reclamo:', err)
       toast('No se pudo subir la foto', 'error')
     } finally {
       setSubiendoFoto(false)
@@ -215,7 +250,7 @@ const ConsumoPedidoDetalle: React.FC<{ pedidoId: string }> = ({ pedidoId }) => {
       setReclamoFotos([])
       toast('Reclamo enviado. TunayWasi lo revisará en 48 h como máximo.', 'ok')
     } catch (err) {
-      console.error('[ConsumoPedidoDetalle] reclamo:', err)
+      console.error('[PedidoDetalleComprador] reclamo:', err)
       toast('No se pudo enviar el reclamo. Inténtalo de nuevo.', 'error')
     } finally {
       setEnviandoReclamo(false)
@@ -239,6 +274,9 @@ const ConsumoPedidoDetalle: React.FC<{ pedidoId: string }> = ({ pedidoId }) => {
           <div className="twp-sec">⚠ Reclamo en revisión</div>
           <p className="twp-p">Recibimos tu reclamo. El pago al caficultor queda retenido hasta que se resuelva.</p>
           <div className="twp-note warn">TunayWasi te responderá en 48 h como máximo.</div>
+          {esNegocio && (
+            <button className="twp-ghost twp-full" style={{ marginTop: 12 }} onClick={() => navigate(RUTA_RECLAMOS_NEGOCIO)}>Ver estado del reclamo →</button>
+          )}
         </div>
       )
     }
@@ -264,7 +302,19 @@ const ConsumoPedidoDetalle: React.FC<{ pedidoId: string }> = ({ pedidoId }) => {
         <div className="twp-det">
           <div className="twp-sec">✅ Pedido entregado</div>
           <p className="twp-p" style={{ marginBottom: 12 }}>¡Tu café llegó! Esperamos que lo disfrutes.</p>
-          <button className="twp-btn twp-full" onClick={() => navigate('/')}>Explorar más cafés →</button>
+          {esNegocio ? (
+            <>
+              {pedido.logisticaStatus === 'entregado' && !pedido.calificado && (
+                <button className="twp-btn twp-full" onClick={() => setCalificando(true)}>⭐ Calificar</button>
+              )}
+              <button
+                className={`${pedido.logisticaStatus === 'entregado' && !pedido.calificado ? 'twp-ghost' : 'twp-btn'} twp-full`}
+                onClick={() => navigate(pedido.items?.[0] ? `/?detalle=${encodeURIComponent(pedido.items[0].productoId)}` : '/')}
+              >Comprar nuevamente →</button>
+            </>
+          ) : (
+            <button className="twp-btn twp-full" onClick={() => navigate('/')}>Explorar más cafés →</button>
+          )}
         </div>
       )
     }
@@ -303,6 +353,35 @@ const ConsumoPedidoDetalle: React.FC<{ pedidoId: string }> = ({ pedidoId }) => {
           <div className="twp-sec">💳 Pago confirmado</div>
           <p className="twp-p">Tu pago fue verificado. El caficultor está preparando el despacho.</p>
           <div className="twp-note ok">✅ Pago acreditado</div>
+          {esNegocio && pedido.logisticaStatus === 'preparando' && (
+            <div style={{ marginTop: 14 }}>
+              {!pidiendoCancelar ? (
+                <button className="twp-ghost twp-full" onClick={() => setPidiendoCancelar(true)}>Cancelar pedido</button>
+              ) : (
+                <div style={{ background: 'var(--tw-bg)', border: '1.5px solid var(--tw-error)', borderRadius: 10, padding: 12 }}>
+                  <p className="twp-p" style={{ marginBottom: 10 }}>
+                    Se cancelará el pedido y recibirás un reembolso íntegro de {formatCents(pedido.totalCents)} en 3–5 días hábiles.
+                  </p>
+                  <button className="twp-btn twp-full" style={{ background: 'var(--tw-error)' }} disabled={cancelando} onClick={onCancelarPedido}>
+                    {cancelando ? 'Cancelando…' : 'Sí, cancelar'}
+                  </button>
+                  <button className="twp-ghost twp-full" disabled={cancelando} onClick={() => setPidiendoCancelar(false)}>Mantener pedido</button>
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+      )
+    }
+    if (pedido.pagoStatus === 'pendiente' && (pedido.validacionB2b === 'PENDIENTE_VALIDACION' || pedido.validacionB2b === 'RECHAZADA')) {
+      const rechazada = pedido.validacionB2b === 'RECHAZADA'
+      return (
+        <div className="twp-det">
+          <div className="twp-sec">{rechazada ? '✕ Empresa no validada' : '🏢 Validando tu empresa'}</div>
+          <p className="twp-p">
+            {rechazada ? 'No pudimos validar tu empresa. Revisa tus datos en Mi Empresa.' : 'Te avisaremos para que pagues cuando aprobemos tu empresa.'}
+          </p>
+          <button className="twp-ghost twp-full" style={{ marginTop: 12 }} onClick={() => navigate('/negocio/mi-empresa')}>Ir a Mi Empresa →</button>
         </div>
       )
     }
@@ -407,7 +486,7 @@ const ConsumoPedidoDetalle: React.FC<{ pedidoId: string }> = ({ pedidoId }) => {
       <style>{PEDIDOS_B2C_CSS}</style>
 
       <div className="twp-crumb">
-        <button className="twp-crumb-back" onClick={() => navigate(RUTA_MIS_PEDIDOS)}>← Mis Pedidos</button>
+        <button className="twp-crumb-back" onClick={() => navigate(volver.ruta)}>← {volver.label}</button>
         <span style={{ color: 'var(--tw-border)' }}>/</span>
         <span style={{ fontSize: 13, fontWeight: 700 }}>Pedido {pedidoIdVisible(pedido)}</span>
         <span className="twp-pill" style={tonoPill(colorEst)}>{est.ico} {est.label}</span>
@@ -540,6 +619,16 @@ const ConsumoPedidoDetalle: React.FC<{ pedidoId: string }> = ({ pedidoId }) => {
           {panelReclamo()}
         </div>
       </div>
+      {calificando && (
+        <ModalCalificacion
+          pedido={pedido}
+          usuarioId={usuarioId}
+          isDemo={isDemo}
+          onToast={toast}
+          onCerrar={() => setCalificando(false)}
+          onDone={() => { actualizarLocal({ calificado: true }); setCalificando(false) }}
+        />
+      )}
     </div>
   )
 }
@@ -550,4 +639,4 @@ function subirVoucherPrivado(file: File): Promise<string> {
   return subirArchivoPrivado(file, 'vouchers', uid)
 }
 
-export default ConsumoPedidoDetalle
+export default PedidoDetalleComprador

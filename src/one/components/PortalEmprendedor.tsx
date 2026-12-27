@@ -6,7 +6,7 @@ import React, { useEffect, useState } from 'react'
 import { navigate } from '@/router'
 import {
   fetchPedidosByNegocio,
-  crearCalificacionCaficultor,
+
   fetchUsuario,
   updateUsuario,
   confirmarRecepcion,
@@ -27,7 +27,7 @@ import {
 } from '../service'
 import {
   demoFetchPedidosByNegocio,
-  demoCrearCalificacionCaficultor,
+
   demoConfirmarRecepcion,
   demoFetchUsuario,
   demoSubirVoucher,
@@ -41,6 +41,7 @@ import { ONE_CONFIG, calcularPrecioFinal } from '../config'
 import type { PedidoONE, UsuarioONE, FormatoONE, CotizacionONE, ReclamoONE, TipoReclamo, DireccionEnvioONE } from '../types'
 import CatalogoPublicoV2 from './CatalogoPublicoV2'
 import ChatPedido from './ChatPedido'
+import ModalCalificacion from './ModalCalificacion'
 import WasiChat from './WasiChat'
 import OrdenExpiradaB2C from './OrdenExpiradaB2C'
 import OrdenExpiradaB2B from './OrdenExpiradaB2B'
@@ -156,71 +157,6 @@ const StepperPedido: React.FC<{ pedido: PedidoONE }> = ({ pedido }) => {
             )}
           </React.Fragment>
         ))}
-      </div>
-    </div>
-  )
-}
-
-// ─── Modal calificación ───────────────────────────────────────────────────────
-
-const ModalCalificacion: React.FC<{
-  pedido: PedidoONE; usuarioId: string; isDemo: boolean
-  onDone: () => void; onToast: (t: string, tipo?: 'ok' | 'error' | 'info') => void
-}> = ({ pedido, usuarioId, isDemo, onDone, onToast }) => {
-  const [estrellas, setEstrellas] = useState<1|2|3|4|5>(5)
-  const [comentario, setComentario] = useState('')
-  const [enviando, setEnviando] = useState(false)
-
-  async function enviar() {
-    setEnviando(true)
-    try {
-      const input = {
-        pedidoId: pedido.id,
-        caficultorId: pedido.items[0]?.caficultorId ?? '',
-        negocioId: usuarioId,
-        negocioNombre: pedido.negocioNombre,
-        nombreLocal: pedido.nombreLocal,
-        estrellas,
-        comentario: comentario.trim() || undefined,
-      }
-      if (isDemo) await demoCrearCalificacionCaficultor(input)
-      else await crearCalificacionCaficultor(input)
-      onToast('Calificación enviada. ¡Gracias!', 'ok')
-      onDone()
-    } catch {
-      onToast('No se pudo enviar la calificación', 'error')
-    } finally {
-      setEnviando(false)
-    }
-  }
-
-  return (
-    <div style={{ position: 'fixed', inset: 0, zIndex: 300, background: 'rgba(0,0,0,0.8)', display: 'flex', alignItems: 'flex-end', justifyContent: 'center' }}>
-      <div style={{ background: 'var(--tw-card)', borderRadius: '16px 16px 0 0', padding: '28px 24px 40px', width: '100%', maxWidth: 480, fontFamily: 'Montserrat, sans-serif', border: `1px solid ${'var(--tw-border)'}`, borderBottom: 'none' }}>
-        <p style={{ margin: '0 0 4px', fontSize: 10, color: 'var(--tw-text-faint)', textTransform: 'uppercase', letterSpacing: '0.08em' }}>{pedido.id} · {pedido.items[0]?.caficultorNombre}</p>
-        <h2 style={{ margin: '0 0 6px', fontSize: 22, fontFamily: 'Cormorant Garamond, serif', color: 'var(--tw-text)', fontWeight: 700 }}>¿Cómo fue el café?</h2>
-        <p style={{ margin: '0 0 20px', fontSize: 13, color: 'var(--tw-text-muted)', lineHeight: 1.5 }}>Tu calificación ayuda a mantener la calidad y da visibilidad al caficultor.</p>
-        <div style={{ display: 'flex', gap: 6, marginBottom: 20, justifyContent: 'center' }}>
-          {([1,2,3,4,5] as const).map(n => (
-            <button key={n} onClick={() => setEstrellas(n)} style={{
-              background: 'none', border: 'none', cursor: 'pointer', fontSize: 36, padding: 0,
-              opacity: n <= estrellas ? 1 : 0.2, color: 'var(--tw-warning)', transition: 'opacity 0.15s',
-            }}>★</button>
-          ))}
-        </div>
-        <textarea
-          placeholder="Comentario opcional (calidad, consistencia, presentación...)"
-          value={comentario}
-          onChange={e => setComentario(e.target.value)}
-          maxLength={200}
-          style={{ width: '100%', minHeight: 80, padding: '10px 12px', borderRadius: 8, border: `1px solid ${'var(--tw-border)'}`, fontSize: 16, fontFamily: 'Montserrat, sans-serif', color: 'var(--tw-text)', background: '#0f0f0f', resize: 'vertical', boxSizing: 'border-box', marginBottom: 16, outline: 'none' }}
-        />
-        <div style={{ display: 'flex', gap: 10 }}>
-          <button onClick={onDone} style={{ flex: 1, padding: '13px 0', borderRadius: 10, border: `1px solid ${'var(--tw-border)'}`, background: 'none', fontSize: 14, fontWeight: 600, color: 'var(--tw-text-muted)', cursor: 'pointer' }}>Ahora no</button>
-          <button onClick={enviar} disabled={enviando} style={{ flex: 2, padding: '13px 0', borderRadius: 10, border: 'none', background: 'var(--tw-terra)', fontSize: 14, fontWeight: 700, color: 'var(--tw-text-inverse)', cursor: enviando ? 'not-allowed' : 'pointer', opacity: enviando ? 0.7 : 1 }}>
-            {enviando ? 'Enviando...' : 'Enviar calificación →'}
-          </button>
-        </div>
       </div>
     </div>
   )
@@ -361,10 +297,6 @@ interface Props {
   isDemo?: boolean
   tab?: Tab
   onTabChange?: (t: Tab) => void
-  /** Abre el detalle de este pedido al cargar (/negocio/pedidos/:id). */
-  pedidoInicialId?: string
-  /** Al cerrar el detalle abierto por ruta (p. ej. volver a la lista). */
-  onCerrarPedido?: () => void
 }
 
 // ─── ReseniaFormCaficultor — formulario de reseña por caficultor ──────────────
@@ -576,11 +508,12 @@ function CatacionForm({ muestraId, onDone, responderMuestra: respMuestra }: Cata
   )
 }
 
-const PortalEmprendedor: React.FC<Props> = ({ usuarioId, nombreUsuario, isDemo = false, tab: tabProp, onTabChange, pedidoInicialId, onCerrarPedido }) => {
+const PortalEmprendedor: React.FC<Props> = ({ usuarioId, nombreUsuario, isDemo = false, tab: tabProp, onTabChange }) => {
   const [tabInterno, setTabInterno] = useState<Tab>('mis_compras')
   const tab = tabProp ?? tabInterno
   const setTab = (t: Tab) => { setTabInterno(t); onTabChange?.(t) }
-  const [subTab, setSubTab] = useState<SubTab>('pedidos')
+  const [subTab, setSubTab] = useState<SubTab>(() =>
+    new URLSearchParams(window.location.search).get('sub') === 'reclamos' ? 'reclamos' : 'pedidos')
   const [pedidos, setPedidos] = useState<PedidoONE[]>([])
   const [usuario, setUsuario] = useState<UsuarioONE | null>(null)
   const [loading, setLoading] = useState(true)
@@ -802,11 +735,6 @@ const PortalEmprendedor: React.FC<Props> = ({ usuarioId, nombreUsuario, isDemo =
     } finally { setAccionando(null) }
   }
 
-  function cerrarDetalle() {
-    setPedidoDetalle(null)
-    onCerrarPedido?.()
-  }
-
   async function handleCancelarPedido(pedido: PedidoONE) {
     setCelandoPedido(true)
     try {
@@ -816,7 +744,7 @@ const PortalEmprendedor: React.FC<Props> = ({ usuarioId, nombreUsuario, isDemo =
         : p
       ))
       setModalCancelarPedido(null)
-      cerrarDetalle()
+      setPedidoDetalle(null)
       toast('Pedido cancelado. Reembolso en 3-5 días hábiles.', 'ok')
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : 'Error al cancelar'
@@ -836,11 +764,7 @@ const PortalEmprendedor: React.FC<Props> = ({ usuarioId, nombreUsuario, isDemo =
         if (u.negocio?.direcciones) setDirecciones(u.negocio.direcciones)
 
         const sinCalificar = data.find(p => p.logisticaStatus === 'entregado' && !p.calificado && p.recepcionConfirmada)
-        if (pedidoInicialId) {
-          const inicial = data.find(p => p.id === pedidoInicialId)
-          if (inicial) setPedidoDetalle(inicial)
-          else onCerrarPedido?.()
-        } else if (sinCalificar) setPedidoACalificar(sinCalificar)
+        if (sinCalificar) setPedidoACalificar(sinCalificar)
 
       } catch (e) {
         toast('No se pudo cargar tu portal.', 'error')
@@ -1581,7 +1505,7 @@ const PortalEmprendedor: React.FC<Props> = ({ usuarioId, nombreUsuario, isDemo =
             : isAgencia ? 'var(--tw-info)' : 'var(--tw-sage)'
 
           return (
-            <div style={{ position: 'fixed', inset: 0, zIndex: 400, display: 'flex' }} onClick={cerrarDetalle}>
+            <div style={{ position: 'fixed', inset: 0, zIndex: 400, display: 'flex' }} onClick={() => setPedidoDetalle(null)}>
               <div className="detalle-overlay" style={{ flex: 1, background: 'rgba(0,0,0,0.7)' }} />
               <div
                 className="detalle-panel"
@@ -1595,7 +1519,7 @@ const PortalEmprendedor: React.FC<Props> = ({ usuarioId, nombreUsuario, isDemo =
                     <h2 style={{ margin: '0 0 2px', fontSize: 22, fontFamily: 'Cormorant Garamond, serif', color: 'var(--tw-text)', fontWeight: 700 }}>{p.nombreLocal}</h2>
                     <p style={{ margin: 0, fontSize: 12, color: 'var(--tw-text-muted)' }}>{formatFecha(p.createdAt)}</p>
                   </div>
-                  <button onClick={cerrarDetalle} style={{ background: 'none', border: 'none', color: 'var(--tw-text-muted)', fontSize: 22, cursor: 'pointer', padding: '0 0 0 16px', lineHeight: 1 }}>×</button>
+                  <button onClick={() => setPedidoDetalle(null)} style={{ background: 'none', border: 'none', color: 'var(--tw-text-muted)', fontSize: 22, cursor: 'pointer', padding: '0 0 0 16px', lineHeight: 1 }}>×</button>
                 </div>
 
                 {/* Sub-tabs strip */}

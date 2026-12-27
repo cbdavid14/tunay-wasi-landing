@@ -1,8 +1,8 @@
 import React from 'react'
 import { ConsumoLayout, useConsumoContext } from './_shared/ConsumoLayout'
-import { rutaDetallePedido } from './_shared/pedidoB2C'
+import { RUTA_MIS_PEDIDOS, rutaDetallePedido } from './_shared/pedidoB2C'
 import ListaPedidos from '../../components/ListaPedidos'
-import ConsumoPedidoDetalle from './ConsumoPedidoDetalle'
+import PedidoDetalleComprador from '../../components/PedidoDetalleComprador'
 
 interface Props {
   usuarioId: string
@@ -23,6 +23,16 @@ const ConsumoMisPedidosContent: React.FC = () => {
       toast={toast}
       isDemo={isDemo}
       rutaDetalle={rutaDetallePedido}
+    />
+  )
+}
+
+const ConsumoPedidoDetalle: React.FC<{ pedidoId: string }> = ({ pedidoId }) => {
+  const { pedidos, setPedidos, toast, isDemo, usuario, usuarioId } = useConsumoContext()
+  return (
+    <PedidoDetalleComprador
+      {...{ pedidoId, pedidos, setPedidos, toast, isDemo, usuario, usuarioId }}
+      volver={{ ruta: RUTA_MIS_PEDIDOS, label: 'Mis Pedidos' }}
     />
   )
 }

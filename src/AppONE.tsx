@@ -1634,20 +1634,10 @@ const AppONE: React.FC = () => {
     if (ruta === '/negocio/mis-compras') { navigate('/negocio/pedidos'); return null }
     if (ruta === '/negocio/pedidos')
       return withHeader(<NegocioPedidos usuarioId={uid} isDemo={isDemo} currentPath={ruta} />)
-    // El detalle B2B (mensajes, recepción, reclamo, reseña) sigue en el portal, abierto por ruta.
     if (ruta.startsWith('/negocio/pedidos/')) {
       const pedidoId = decodeURIComponent(ruta.slice('/negocio/pedidos/'.length).replace(/\/+$/, ''))
-      if (!pedidoId) { navigate('/negocio/pedidos'); return null }
-      return withHeader(
-        <PortalEmprendedor
-          key={pedidoId}
-          usuarioId={uid}
-          nombreUsuario={usuarioONE?.nombre ?? user?.displayName ?? 'Negocio'}
-          isDemo={isDemo}
-          pedidoInicialId={pedidoId}
-          onCerrarPedido={() => navigate('/negocio/pedidos')}
-        />
-      )
+      if (pedidoId) return withHeader(<NegocioPedidos usuarioId={uid} isDemo={isDemo} currentPath={ruta} pedidoId={pedidoId} />)
+      navigate('/negocio/pedidos'); return null
     }
     if (ruta === '/negocio/muestras') {
       const aprobado = isDemo || usuarioONE?.empresa?.estadoAprobacion === 'APPROVED'
