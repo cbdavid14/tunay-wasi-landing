@@ -17,6 +17,7 @@ import {
   query,
   where,
   orderBy,
+  limit,
   serverTimestamp,
   Timestamp,
   runTransaction,
@@ -197,6 +198,32 @@ export async function fetchProductosByCaficultor(caficultorId: string): Promise<
     query(
       collection(db, ONE_COLLECTIONS.PRODUCTOS),
       where('caficultorId', '==', caficultorId)
+    )
+  )
+  return snap.docs.map((d) => {
+    const data = d.data()
+    return {
+      id: d.id,
+      ...data,
+      status: normalizarStatusLote(data.status),
+      createdAt: normalizeDate(data.createdAt),
+      updatedAt: normalizeDate(data.updatedAt),
+    } as ProductoONE
+  })
+}
+
+/**
+ * Lotes en venta de un caficultor, para su perfil público.
+ * Consulta acotada (no descarga el catálogo entero): solo sus lotes en venta y con tope.
+ * Igualdad + `in` sin orderBy → Firestore la resuelve con índices simples, sin índice compuesto.
+ */
+export async function fetchLotesPublicosDeCaficultor(caficultorId: string, max = 20): Promise<ProductoONE[]> {
+  const snap = await getDocs(
+    query(
+      collection(db, ONE_COLLECTIONS.PRODUCTOS),
+      where('caficultorId', '==', caficultorId),
+      where('status', 'in', STATUS_EN_VENTA),
+      limit(max)
     )
   )
   return snap.docs.map((d) => {
