@@ -110,8 +110,10 @@ export interface ProductoONE {
   kgReservados: number
 
   status: StatusProductoONE
+  revisadoAt?: string             // ISO — última revisión del admin (aprobarLote / rechazarLote)
   rejectionReason?: string        // Solo presente cuando status === 'rechazado' y fraud:false
   pricingMode?: 'FIXED' | 'NEGOTIABLE'  // NEGOTIABLE habilita flujo de cotización B2B
+  kgMinPedido?: number            // Volumen mínimo del lote verde, lo define el caficultor (PR-05)
   formatosDisponibles?: FormatoONE[]    // Presentaciones que ofrece (solo tostado/molido)
   fotos: string[]                 // URLs Firebase Storage (hasta 5)
   foto: string                    // Foto principal (primera de fotos o legacy)
@@ -264,6 +266,7 @@ export interface PedidoONE {
   escrowStatus?: 'HELD' | 'RELEASED' | 'REFUNDED' | 'DISPUTED'
 
   // Cancelación (US-447): solo desde PAID, antes de despacho
+  origenCotizacion?: string       // cotización aceptada de la que nació el pedido (createPedidoFromCotizacion)
   cancelado?: boolean
   motivoCancelacion?: string
   cancellationReason?: string    // "BUYER_REQUEST" | "SELLER_CANCELLED" | "PAYMENT_EXPIRED" | "ADMIN"
