@@ -1,0 +1,36 @@
+[
+  {
+    "id": "reclamo-prueba-91",
+    "pedidoId": "ONE-2026-9105",
+    "pedidoRef": "ONE-2026-9105",
+    "negocioId": "user-consumidor-001",
+    "negocioNombre": "Ana Torres",
+    "caficultorId": "caficultor-002",
+    "caficultorNombre": "Nelly Díaz Castillo",
+    "tipo": "OTRO",
+    "descripcion": "Reclamo de prueba: una bolsa llegó abierta.",
+    "fotosUrls": [],
+    "estado": "ABIERTO",
+    "plazoRespuestaCaficultorAt": "2026-12-31T23:00:00.000Z",
+    "creadoPor": "user-consumidor-001",
+    "createdAt": "2026-12-20T15:00:00.000Z",
+    "updatedAt": "2026-12-20T15:00:00.000Z"
+  },
+  {
+    "id": "reclamo-prueba-92",
+    "pedidoId": "ONE-2026-9205",
+    "pedidoRef": "ONE-2026-9205",
+    "negocioId": "user-consumidor-001",
+    "negocioNombre": "Ana Torres",
+    "caficultorId": "user-caficultor-001",
+    "caficultorNombre": "María Huamán Díaz",
+    "tipo": "OTRO",
+    "descripcion": "Reclamo de prueba: una bolsa llegó abierta.",
+    "fotosUrls": [],
+    "estado": "ABIERTO",
+    "plazoRespuestaCaficultorAt": "2026-12-31T23:00:00.000Z",
+    "creadoPor": "user-consumidor-001",
+    "createdAt": "2026-12-20T15:00:00.000Z",
+    "updatedAt": "2026-12-20T15:00:00.000Z"
+  }
+]

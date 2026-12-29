@@ -33,7 +33,11 @@
     "calificado": false,
     "esKitProveedor": false,
     "createdAt": "2026-09-18T08:00:00.000Z",
-    "updatedAt": "2026-09-18T09:00:00.000Z"
+    "updatedAt": "2026-09-18T09:00:00.000Z",
+    "caficultorIds": [
+      "caficultor-001"
+    ],
+    "caficultorId": "caficultor-001"
   },
   {
     "id": "ONE-2026-5201",
@@ -69,7 +73,11 @@
     "calificado": false,
     "esKitProveedor": false,
     "createdAt": "2026-09-18T11:00:00.000Z",
-    "updatedAt": "2026-09-18T11:00:00.000Z"
+    "updatedAt": "2026-09-18T11:00:00.000Z",
+    "caficultorIds": [
+      "caficultor-001"
+    ],
+    "caficultorId": "caficultor-001"
   },
   {
     "id": "ONE-2026-4821",
@@ -105,7 +113,11 @@
     "calificado": false,
     "esKitProveedor": true,
     "createdAt": "2026-09-16T10:30:00.000Z",
-    "updatedAt": "2026-09-16T11:00:00.000Z"
+    "updatedAt": "2026-09-16T11:00:00.000Z",
+    "caficultorIds": [
+      "caficultor-001"
+    ],
+    "caficultorId": "caficultor-001"
   },
   {
     "id": "ONE-2026-4200",
@@ -141,7 +153,11 @@
     "calificado": false,
     "esKitProveedor": false,
     "createdAt": "2026-09-15T09:00:00.000Z",
-    "updatedAt": "2026-09-15T10:00:00.000Z"
+    "updatedAt": "2026-09-15T10:00:00.000Z",
+    "caficultorIds": [
+      "caficultor-001"
+    ],
+    "caficultorId": "caficultor-001"
   },
   {
     "id": "ONE-2026-3700",
@@ -179,7 +195,11 @@
     "calificado": false,
     "esKitProveedor": false,
     "createdAt": "2026-09-12T14:00:00.000Z",
-    "updatedAt": "2026-09-14T10:00:00.000Z"
+    "updatedAt": "2026-09-14T10:00:00.000Z",
+    "caficultorIds": [
+      "caficultor-003"
+    ],
+    "caficultorId": "caficultor-003"
   },
   {
     "id": "ONE-2026-3301",
@@ -217,7 +237,11 @@
     "calificado": false,
     "esKitProveedor": false,
     "createdAt": "2026-09-10T09:00:00.000Z",
-    "updatedAt": "2026-09-12T16:00:00.000Z"
+    "updatedAt": "2026-09-12T16:00:00.000Z",
+    "caficultorIds": [
+      "caficultor-001"
+    ],
+    "caficultorId": "caficultor-001"
   },
   {
     "id": "ONE-2026-2800",
@@ -255,7 +279,11 @@
     "calificado": true,
     "esKitProveedor": false,
     "createdAt": "2026-09-06T10:00:00.000Z",
-    "updatedAt": "2026-09-10T12:00:00.000Z"
+    "updatedAt": "2026-09-10T12:00:00.000Z",
+    "caficultorIds": [
+      "caficultor-001"
+    ],
+    "caficultorId": "caficultor-001"
   },
   {
     "id": "ONE-2026-1102",
@@ -293,7 +321,11 @@
     "calificado": false,
     "esKitProveedor": false,
     "createdAt": "2026-09-05T14:00:00.000Z",
-    "updatedAt": "2026-09-09T10:00:00.000Z"
+    "updatedAt": "2026-09-09T10:00:00.000Z",
+    "caficultorIds": [
+      "caficultor-003"
+    ],
+    "caficultorId": "caficultor-003"
   },
   {
     "id": "ONE-2026-0887",
@@ -329,6 +361,10 @@
     "calificado": false,
     "esKitProveedor": true,
     "createdAt": "2026-09-13T08:00:00.000Z",
-    "updatedAt": "2026-09-13T09:00:00.000Z"
+    "updatedAt": "2026-09-13T09:00:00.000Z",
+    "caficultorIds": [
+      "caficultor-001"
+    ],
+    "caficultorId": "caficultor-001"
   }
 ]

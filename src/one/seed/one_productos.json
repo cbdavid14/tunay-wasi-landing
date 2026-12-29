@@ -482,7 +482,7 @@
   },
   {
     "id": "lote-verde-001",
-    "caficultorId": "caficultor-001",
+    "caficultorId": "user-caficultor-001",
     "caficultorNombre": "María Huamán Díaz",
     "nombre": "Grano Verde Bourbon Lavado · La Coipa",
     "variedad": "Bourbon",
@@ -710,7 +710,7 @@
   },
   {
     "id": "lote-verde-002",
-    "caficultorId": "caficultor-001",
+    "caficultorId": "user-caficultor-001",
     "caficultorNombre": "María Huamán Díaz",
     "nombre": "Grano Verde Caturra Natural · La Coipa",
     "variedad": "Caturra",
