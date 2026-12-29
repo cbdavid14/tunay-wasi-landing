@@ -5,12 +5,13 @@ import { estadoPedido, kgLibres, kgMinimo, lotesDestacados, puedePagar, resumirN
 import type { LoteDestacado } from './_shared/resumenNegocio'
 import { fetchCotizacionesNegocio, fetchProductos, responderCotizacion } from '../../service'
 import { calcularSeguroCarga } from '../../config'
+import { configMuestra } from '../../muestras'
 import type { CotizacionONE, PedidoONE } from '../../types'
+import { rutaNuevaMuestra, rutaOferta, RUTA_MUESTRAS_NEGOCIO, RUTA_OFERTAS_NEGOCIO as RUTA_OFERTAS } from './_shared/rutas'
 
 const FUENTE = 'Montserrat, sans-serif'
 const MAX_FILAS = 6
 const RUTA_COMPRAS = '/negocio/pedidos'
-const RUTA_OFERTAS = '/negocio/mis-ofertas'
 
 const btnTerra: React.CSSProperties = {
   padding: '8px 14px', borderRadius: 10, border: 'none', background: 'var(--tw-terra)', color: '#fff',
@@ -110,11 +111,16 @@ const LoteCard: React.FC<LoteDestacado> = ({ lote, motivo }) => {
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
         <div>
           <div style={{ fontSize: 16, fontWeight: 800, color: 'var(--tw-terra)' }}>{soles(lote.precioBaseKgCents)}/kg</div>
-          <div style={{ fontSize: 9, color: 'var(--tw-text-muted)' }}>{minimo ? `Mínimo: ${minimo} kg` : negociable ? 'Precio de referencia' : 'Precio base'}</div>
+          <div style={{ fontSize: 9, color: 'var(--tw-text-muted)' }}>{minimo ? `Mínimo: ${minimo} kg` : negociable ? 'Negociable' : 'Precio base'}</div>
         </div>
-        <button type="button" style={btnTerra} onClick={e => { e.stopPropagation(); abrir() }}>
-          {negociable ? '🤝 Negociar' : 'Ver lote →'}
-        </button>
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
+          {(configMuestra(lote)?.stock ?? 0) > 0 && (
+            <button type="button" style={btnOutline} onClick={e => { e.stopPropagation(); navigate(rutaNuevaMuestra(lote.id)) }}>🧪 Muestra</button>
+          )}
+          <button type="button" style={btnTerra} onClick={e => { e.stopPropagation(); abrir() }}>
+            {negociable ? '🤝 Negociar' : 'Ver lote →'}
+          </button>
+        </div>
       </div>
     </div>
   )
@@ -122,16 +128,17 @@ const LoteCard: React.FC<LoteDestacado> = ({ lote, motivo }) => {
 
 const NegociacionFila: React.FC<{ c: CotizacionONE; confirmando: boolean; enviando: boolean; bloqueado: boolean; onAceptar: () => void }> = ({ c, confirmando, enviando, bloqueado, onAceptar }) => {
   const ronda = c.rondas[c.rondas.length - 1]
-  // Lo que costará el pedido: createPedidoFromCotizacion suma el seguro de carga (SEG-02).
+  // Lo que costará el pedido: createPedidoFromCotizacion suma el seguro de carga (SEG-02) y el envío acordado.
   const subtotal = totalNegociacionCents(c)
   const seguro = calcularSeguroCarga(subtotal, true)
+  const total = subtotal + seguro + (ronda?.envio?.costoCents ?? 0)
   // RESPONDIDA = el caficultor puso el último precio: es la única que el comprador puede aceptar.
   const recibida = c.estado === 'RESPONDIDA'
   const { label, color } = recibida
     ? { label: '🔵 Contraoferta', color: '#7090c0' }
     : c.estado === 'CONTRAOFERTA' ? { label: '🟡 Esperando respuesta', color: '#c9a060' } : { label: '🟡 Nueva', color: '#c9a060' }
   return (
-    <div className="nd-card nd-fila" onClick={() => navigate(RUTA_OFERTAS)}>
+    <div className="nd-card nd-fila" onClick={() => navigate(rutaOferta(c.id))}>
       <span style={{ width: 10, height: 10, borderRadius: '50%', background: color, flexShrink: 0 }} />
       <div style={{ flex: 1, minWidth: 0 }}>
         <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--tw-text)', marginBottom: 2 }}>{c.productoNombre}</div>
@@ -143,7 +150,7 @@ const NegociacionFila: React.FC<{ c: CotizacionONE; confirmando: boolean; envian
       </div>
       {recibida && (
         <button type="button" disabled={bloqueado} style={{ ...btnTerra, opacity: bloqueado ? .6 : 1 }} onClick={e => { e.stopPropagation(); onAceptar() }}>
-          {enviando ? 'Aceptando…' : confirmando ? `Confirmar ${soles(subtotal + seguro)}${seguro ? ' (con seguro)' : ''}` : 'Aceptar precio'}
+          {enviando ? 'Aceptando…' : confirmando ? `Confirmar ${soles(total)}${total > subtotal ? ' (total)' : ''}` : 'Aceptar precio'}
         </button>
       )}
     </div>
@@ -247,8 +254,8 @@ const NegocioInicioAprobado: React.FC = () => {
         <Kpi ico="🤝" label="Negociaciones en curso" accent="#8faf8a" href={RUTA_OFERTAS}
           value={hayCotizaciones ? `${negActivas} ${negActivas === 1 ? 'activa' : 'activas'}` : '—'}
           sub={hayCotizaciones ? `Valor en trato: ${soles(k.enTratoCents)}` : errorCotizaciones ? 'No se pudo cargar' : 'Cargando…'} />
-        <Kpi ico="🧪" label="Muestras solicitadas" value={`${k.muestrasEnCamino} en camino`} accent="#c9a060" href="/negocio/muestras"
-          sub={`${k.muestrasPorEnviar} por enviar`} />
+        <Kpi ico="🧪" label="Muestras solicitadas" value={`${k.muestrasEnCamino} en camino`} accent="#c9a060" href={RUTA_MUESTRAS_NEGOCIO}
+          sub={`${k.muestrasPorPagar} por pagar`} />
       </div>
 
       {carritoCount > 0 && (

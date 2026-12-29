@@ -8,7 +8,7 @@ import { EnlaceArchivo, ImagenArchivo } from './EnlaceArchivo'
 import { navigate } from '@/router'
 import { PEDIDOS_B2C_CSS } from '../pages/consumo/_shared/pedidosB2CStyles'
 import {
-  agenciaLabel, caficultoresDe, esEntregado, estadoPedido, formatCents, formatFechaCorta, formatFechaHora,
+  agenciaLabel, caficultoresDe, esEntregado, esSinPago, estadoPedido, formatCents, formatFechaCorta, formatFechaHora,
   metodoPagoLabel, PASOS, pasoActual, pedidoIdVisible, presentacionLabel, puedeSubirVoucher,
   TONO_COLOR,
 } from '../pages/consumo/_shared/pedidoB2C'
@@ -17,6 +17,8 @@ import {
 } from '../service'
 import { demoConfirmarRecepcion, demoSubirVoucher, demoSubirVoucherGrupo } from '../demoService'
 import { ONE_CONFIG } from '../config'
+import { horasRestantes } from '../negociacion'
+import { rutaPagoOferta } from '../pages/negocio/_shared/rutas'
 import ChatPedido from './ChatPedido'
 import ModalCalificacion from './ModalCalificacion'
 import type { AgenciaONE, ItemPedidoONE, PedidoONE, TipoReclamo, UsuarioONE } from '../types'
@@ -385,6 +387,19 @@ const PedidoDetalleComprador: React.FC<Props> = ({ pedidoId, pedidos, setPedidos
         </div>
       )
     }
+    if (pedido.origenCotizacion && esSinPago(pedido)) {
+      const horas = horasRestantes(pedido.expiraAt ?? pedido.expiresAt)
+      return (
+        <div className="twp-det">
+          <div className="twp-sec">💳 {pedido.pagoStatus === 'rechazado' ? 'Comprobante rechazado' : 'Por pagar'}</div>
+          <p className="twp-p">
+            {pedido.pagoStatus === 'rechazado' ? 'No pudimos validar el pago. Revisa el monto y sube otro comprobante.' : `Paga ${formatCents(pedido.totalCents)} para que el caficultor prepare tu envío.`}
+          </p>
+          {horas !== null && <div className="twp-note warn">⏱ {horas ? `Tienes ${horas} h para pagar.` : 'Venció el plazo para pagar.'}</div>}
+          <button className="twp-btn twp-full" style={{ marginTop: 12 }} onClick={() => navigate(rutaPagoOferta(pedido.origenCotizacion!))}>Ir a pagar →</button>
+        </div>
+      )
+    }
     if (puedeSubirVoucher(pedido)) {
       const cuentas = [
         pedido.metodoPago === 'yape' && ONE_CONFIG.YAPE_NUMERO ? { k: 'Yape', v: ONE_CONFIG.YAPE_NUMERO } : null,
@@ -543,7 +558,9 @@ const PedidoDetalleComprador: React.FC<Props> = ({ pedidoId, pedidos, setPedidos
             ))}
             <div style={{ borderTop: '1px solid var(--tw-border)', marginTop: 6, paddingTop: 10 }}>
               <Kv k="Subtotal" v={formatCents(pedido.subtotalCents)} />
-              <Kv k="Envío" v={pedido.deliveryCents ? formatCents(pedido.deliveryCents) : 'Gratis'} />
+              <Kv k="Envío" v={pedido.deliveryCents ? formatCents(pedido.deliveryCents)
+                : Object.values(pedido.envioDetalle ?? {}).some(e => !e.gratis) ? 'A coordinar con el productor' : 'Gratis'} />
+              {!!pedido.seguroCargaCents && <Kv k="Seguro de carga (1 %)" v={formatCents(pedido.seguroCargaCents)} />}
               <Kv k="Total" v={<span style={{ color: 'var(--tw-terra)', fontSize: 14, fontWeight: 800 }}>{formatCents(pedido.totalCents)}</span>} last />
             </div>
           </div>
@@ -564,7 +581,7 @@ const PedidoDetalleComprador: React.FC<Props> = ({ pedidoId, pedidos, setPedidos
             <div style={{ marginTop: 8 }}>
               {pedido.pagoStatus === 'verificado' && <span className="twp-pill" style={tonoPill('var(--tw-sage)')}>✅ Verificado por TunayWasi</span>}
               {pedido.pagoStatus === 'voucher_subido' && <span className="twp-pill" style={tonoPill('var(--tw-warning)')}>🕐 En verificación</span>}
-              {pedido.pagoStatus === 'pendiente' && <span className="twp-pill" style={tonoPill(pedido.metodoPago === 'culqi' ? 'var(--tw-warning)' : 'var(--tw-terra)')}>⏳ {pedido.metodoPago === 'culqi' ? 'En verificación' : 'Pendiente de pago'}</span>}
+              {pedido.pagoStatus === 'pendiente' && <span className="twp-pill" style={tonoPill(!esSinPago(pedido) ? 'var(--tw-warning)' : 'var(--tw-terra)')}>⏳ {!esSinPago(pedido) ? 'En verificación' : 'Por pagar'}</span>}
               {pedido.pagoStatus === 'rechazado' && <span className="twp-pill" style={tonoPill('var(--tw-error)')}>⚠ Voucher rechazado</span>}
             </div>
           </div>

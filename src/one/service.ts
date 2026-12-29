@@ -6,6 +6,8 @@ import { obtenerComisionPct } from './comision'
 import { esCciValido, normalizarCci } from './documentos'
 import { calcularFechaPagoB2C, calcularFechaPagoB2B } from './pagos'
 import { calcularEnvio, kgDePresentacion, type ModoEnvio } from './envio'
+import { codigoMuestra, configMuestra, errorSolicitud, leerMuestra, pagoEnRevision, puedeCancelar } from './muestras'
+import { estaAbierta, estaVencida, HORAS_PAGO, HORAS_RESPUESTA, MAX_RONDAS, ponerEnvio } from './negociacion'
 import {
   collection,
   doc,
@@ -66,7 +68,7 @@ import type {
   CreateReposicionInput,
   Muestra,
   SolicitarMuestraInput,
-  ResponderMuestraInput,
+  EstadoMuestra,
   IncidenteONE,
   EstadoIncidente,
 } from './types'
@@ -516,6 +518,11 @@ export async function subirVoucher(pedidoId: string, url: string): Promise<void>
   })
 }
 
+/** Cambia cómo se pagará un pedido que aún no se paga (los que nacen de una oferta acordada). */
+export async function cambiarMetodoPago(pedidoId: string, metodoPago: PedidoONE['metodoPago']): Promise<void> {
+  await updateDoc(doc(db, ONE_COLLECTIONS.PEDIDOS, pedidoId), { metodoPago, updatedAt: serverTimestamp() })
+}
+
 // Obtener todos los pedidos de un grupo de checkout.
 // Con negocioId (comprador) la consulta queda dentro de lo que las reglas le dejan leer; sin él, solo el admin.
 export async function fetchPedidosByGrupo(grupoCheckoutId: string, negocioId?: string): Promise<PedidoONE[]> {
@@ -668,7 +675,15 @@ async function revisarEnvioPedido(pedido: PedidoONE, cafs: string[], soles: (c: 
   const dif: string[] = []
   const delivery = pedido.deliveryCents ?? 0
   const detalle = (pedido as PedidoONE & { envioDetalle?: Record<string, { tipo: ModoEnvio; costoCents: number }> }).envioDetalle
-  if (pedido.rolComprador === 'buyer_b2b' || (pedido as PedidoONE & { origenCotizacion?: string }).origenCotizacion) {
+  if (pedido.origenCotizacion) {
+    // El envío es el que acordaron las partes en la última ronda.
+    const cot = await getDoc(doc(db, ONE_COLLECTIONS.COTIZACIONES, pedido.origenCotizacion))
+    const rondas = (cot.data() as CotizacionONE | undefined)?.rondas ?? []
+    const acordado = rondas[rondas.length - 1]?.envio?.costoCents ?? 0
+    if (delivery !== acordado) dif.push(`Envío ${soles(delivery)} y en la negociación se acordó ${soles(acordado)}`)
+    return dif
+  }
+  if (pedido.rolComprador === 'buyer_b2b') {
     if (delivery !== 0) dif.push(`Envío ${soles(delivery)} en un pedido B2B (el flete se cotiza aparte)`)
     return dif
   }
@@ -1584,13 +1599,14 @@ export async function rechazarSolicitudB2B(uid: string, admin: { uid: string; em
 
 // ─── COTIZACIONES B2B ─────────────────────────────────────────────────────────
 
-function expiraAt7d(): string {
-  return new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString()
+/** OFR-02: plazo para responder una oferta. */
+function plazoRespuesta(): string {
+  return new Date(Date.now() + HORAS_RESPUESTA * 60 * 60 * 1000).toISOString()
 }
 
 /** ORD-03: B2B orders expire in 72 h (3 days) after payment window opens */
 function expiraAtB2BPedido(): string {
-  return new Date(Date.now() + 72 * 60 * 60 * 1000).toISOString()
+  return new Date(Date.now() + HORAS_PAGO * 60 * 60 * 1000).toISOString()
 }
 
 export async function createCotizacion(input: CreateCotizacionInput): Promise<string> {
@@ -1602,6 +1618,8 @@ export async function createCotizacion(input: CreateCotizacionInput): Promise<st
     precioOfertadoCents: input.precioOfertadoCents,
     plazoEntrega: input.plazoEntrega,
     mensaje: input.mensaje ?? '',
+    ...(input.envio ? { envio: input.envio } : {}),
+    ...(input.metodoPago ? { metodoPago: input.metodoPago } : {}),
     createdAt: now,
   }
   const payload = {
@@ -1616,7 +1634,9 @@ export async function createCotizacion(input: CreateCotizacionInput): Promise<st
     estado: 'ENVIADA',
     rondas: [ronda1],
     rondaActual: 1,
-    expiraAt: expiraAt7d(),
+    ...(input.precioListaCents ? { precioListaCents: input.precioListaCents } : {}),
+    ...(input.muestra ? { muestraId: input.muestra.id } : {}),
+    expiraAt: plazoRespuesta(),
     createdAt: now,
     updatedAt: now,
   }
@@ -1626,7 +1646,14 @@ export async function createCotizacion(input: CreateCotizacionInput): Promise<st
     collection: ONE_COLLECTIONS.COTIZACIONES,
   })
   try {
-    const ref = await addDoc(collection(db, ONE_COLLECTIONS.COTIZACIONES), payload)
+    const ref = doc(collection(db, ONE_COLLECTIONS.COTIZACIONES))
+    const lote = writeBatch(db)
+    lote.set(ref, payload)
+    // MUE-08: la muestra catada queda cerrada con su primera oferta; las siguientes se suman a la misma muestra.
+    if (input.muestra?.estado === 'catada') {
+      lote.update(refMuestra(input.muestra.id), { estado: 'ofertada', ofertaId: ref.id, fechaCierre: now, updatedAt: now })
+    }
+    await lote.commit()
     console.debug('[Cotizacion] Cotización creada con ID:', ref.id)
     return ref.id
   } catch (err) {
@@ -1659,17 +1686,17 @@ export async function fetchCotizacionesCaficultor(caficultorId: string): Promise
     .sort((a, b) => (b.updatedAt ?? '').localeCompare(a.updatedAt ?? ''))
 }
 
-export async function responderCotizacion(input: ResponderCotizacionInput): Promise<void> {
+/** Responde una oferta. Al aceptar devuelve el id del pedido creado. */
+export async function responderCotizacion(input: ResponderCotizacionInput): Promise<string | undefined> {
   const ref = doc(db, ONE_COLLECTIONS.COTIZACIONES, input.cotizacionId)
   const snap = await getDoc(ref)
   if (!snap.exists()) throw new Error('Cotización no encontrada')
   const cot = snap.data() as CotizacionONE
+  if (estaVencida(cot)) throw new Error('La oferta venció sin respuesta')
+  if (!estaAbierta(cot)) throw new Error('Esta negociación ya está cerrada')
 
-  if (input.accion === 'aceptar') {
-    await updateDoc(ref, { estado: 'ACEPTADA', updatedAt: new Date().toISOString(), expiraAt: null })
-    await createPedidoFromCotizacion(input.cotizacionId)
-    return
-  }
+  // createPedidoFromCotizacion marca la cotización y crea el pedido en la misma escritura.
+  if (input.accion === 'aceptar') return createPedidoFromCotizacion(input.cotizacionId)
   if (input.accion === 'rechazar') {
     await updateDoc(ref, { estado: 'RECHAZADA', updatedAt: new Date().toISOString(), expiraAt: null })
     return
@@ -1677,21 +1704,30 @@ export async function responderCotizacion(input: ResponderCotizacionInput): Prom
 
   // contraofertar
   const rondaSig = cot.rondaActual + 1
-  if (rondaSig > 3) throw new Error('Máximo 3 rondas de negociación')
+  if (rondaSig > MAX_RONDAS) throw new Error(`Máximo ${MAX_RONDAS} rondas de negociación`)
+  const previa = cot.rondas[cot.rondas.length - 1]
+  const kg = input.kgSolicitados ?? previa.kgSolicitados
+  const precio = input.precioOfertadoCents ?? previa.precioOfertadoCents
+  const envio = input.envio ?? (previa.envio
+    ? ponerEnvio(previa.envio, await fetchLogisticaCaficultor(cot.caficultorId), kg, precio, cot.precioListaCents ?? 0, previa)
+    : undefined)
+  const metodoPago = input.metodoPago ?? previa.metodoPago
   const nuevaRonda = {
     ronda: rondaSig,
     autorRol: input.autorRol,
-    kgSolicitados: input.kgSolicitados ?? cot.rondas[cot.rondas.length - 1].kgSolicitados,
-    precioOfertadoCents: input.precioOfertadoCents ?? cot.rondas[cot.rondas.length - 1].precioOfertadoCents,
-    plazoEntrega: input.plazoEntrega ?? cot.rondas[cot.rondas.length - 1].plazoEntrega,
+    kgSolicitados: kg,
+    precioOfertadoCents: precio,
+    plazoEntrega: input.plazoEntrega ?? previa.plazoEntrega,
     mensaje: input.mensaje ?? '',
+    ...(envio ? { envio } : {}),
+    ...(metodoPago ? { metodoPago } : {}),
     createdAt: new Date().toISOString(),
   }
   await updateDoc(ref, {
     estado: input.autorRol === 'buyer_b2b' ? 'CONTRAOFERTA' : 'RESPONDIDA',
     rondas: [...cot.rondas, nuevaRonda],
     rondaActual: rondaSig,
-    expiraAt: expiraAt7d(),
+    expiraAt: plazoRespuesta(),
     updatedAt: new Date().toISOString(),
   })
 }
@@ -1711,7 +1747,10 @@ export async function createPedidoFromCotizacion(cotizacionId: string): Promise<
   const subtotalCents = Math.round(precioKgCents * kgSolicitados)
   // Pedido B2B: lleva seguro de carga desde el umbral, igual que en el checkout (SEG-02/03).
   const seguroCargaCents = calcularSeguroCarga(subtotalCents, true)
-  const totalCents = subtotalCents + seguroCargaCents
+  // Envío acordado en la última ronda: lo paga el negocio junto con el pedido.
+  const envio = ultimaRonda.envio
+  const deliveryCents = envio?.costoCents ?? 0
+  const totalCents = subtotalCents + deliveryCents + seguroCargaCents
 
   const pedidoId = generarIdPedido()
   const now = new Date().toISOString()
@@ -1740,13 +1779,23 @@ export async function createPedidoFromCotizacion(cotizacionId: string): Promise<
     ],
     caficultorIds: [cot.caficultorId],
     subtotalCents,
-    deliveryCents: 0,
+    deliveryCents,
     totalCents,
+    ...(envio ? {
+      envioDetalle: {
+        [cot.caficultorId]: {
+          tipo: envio.modo, ...(envio.agenciaId ? { agencia: envio.agenciaId } : {}),
+          costoCents: envio.costoCents, gratis: envio.estado === 'gratis',
+        },
+      },
+      ...(envio.direccion ? { direccionEntrega: envio.direccion } : {}),
+      notasEntrega: `Despacho: ${ultimaRonda.plazoEntrega}`,
+    } : {}),
     ...(seguroCargaCents > 0 ? {
       seguroCargaCents,
       seguroCarga: { pct: ONE_CONFIG.SEGURO_CARGA_PCT, montoCents: seguroCargaCents, estado: 'PENDIENTE' as const },
     } : {}),
-    metodoPago: 'transferencia' as const,
+    metodoPago: ultimaRonda.metodoPago ?? 'transferencia',
     pagoStatus: 'pendiente' as const,
     logisticaStatus: 'preparando' as const,
     estado: 'confirmado',
@@ -1777,6 +1826,7 @@ export async function createPedidoFromCotizacion(cotizacionId: string): Promise<
   batch.update(cotRef, {
     estado: 'ACEPTADA',
     pedidoId,
+    expiraAt: null,
     updatedAt: now,
   })
 
@@ -1849,7 +1899,7 @@ export async function liberarPago(
     ...(constancia.numeroOperacion ? { numeroOperacion: constancia.numeroOperacion } : {}),
   })
   const pedidoDelPago = (pagoSnap.data()?.pedidoId ?? pagoSnap.data()?.pedidoRef) as string | undefined
-  if (pedidoDelPago) void avisarPedido('pago_liberado', pedidoDelPago, { pagoId })
+  if (pedidoDelPago && !pagoSnap.data()?.muestraId) void avisarPedido('pago_liberado', pedidoDelPago, { pagoId })
   // Notificar al caficultor (best-effort)
   if (perfil?.email) {
     const _ch = import.meta.env.VITE_AI_URL ?? 'https://channels.tunaywasi.com'
@@ -2442,107 +2492,167 @@ export async function cancelarPedidoExpirado(pedidoId: string, adminUid?: string
 
 // ─── Muestras ────────────────────────────────────────────────────────────────
 
-export async function getMuestrasByNegocio(negocioId: string): Promise<Muestra[]> {
-  const q = query(
-    collection(db, ONE_COLLECTIONS.MUESTRAS),
-    where('buyerId', '==', negocioId),
-    orderBy('updatedAt', 'desc')
-  )
-  const snap = await getDocs(q)
-  return snap.docs.map(d => ({ id: d.id, ...d.data() } as Muestra))
-}
+// Reglas y textos en ./muestras.ts. Cada cambio de estado lo revisan también las reglas de Firestore.
+const refMuestra = (id: string) => doc(db, ONE_COLLECTIONS.MUESTRAS, id)
+const ahoraISO = () => new Date().toISOString()
 
-export async function getMuestrasByCaficultor(caficultorId: string): Promise<Muestra[]> {
-  const q = query(
-    collection(db, ONE_COLLECTIONS.MUESTRAS),
-    where('caficultorId', '==', caficultorId),
-    orderBy('updatedAt', 'desc')
-  )
-  const snap = await getDocs(q)
-  return snap.docs.map(d => ({ id: d.id, ...d.data() } as Muestra))
+async function buscarMuestras(campo: 'buyerId' | 'caficultorId', uid: string): Promise<Muestra[]> {
+  const snap = await getDocs(query(collection(db, ONE_COLLECTIONS.MUESTRAS), where(campo, '==', uid)))
+  return snap.docs.map(d => leerMuestra(d.id, d.data()))
+    .sort((a, b) => (b.fechaSolicitud ?? '').localeCompare(a.fechaSolicitud ?? ''))
 }
+export const getMuestrasByNegocio = (negocioId: string) => buscarMuestras('buyerId', negocioId)
+export const getMuestrasByCaficultor = (caficultorId: string) => buscarMuestras('caficultorId', caficultorId)
 
+/** Crea la solicitud y aparta una muestra del lote en la misma transacción. No cobra nada (MUE-04). */
 export async function solicitarMuestra(data: SolicitarMuestraInput): Promise<string> {
-  // GAP-MUE-02: validar límite MUE-02 — máx. 2 muestras activas por empresa
-  const activasSnap = await getDocs(query(
-    collection(db, ONE_COLLECTIONS.MUESTRAS),
-    where('buyerId', '==', data.buyerId),
-    where('estado', 'in', ['solicitada', 'preparando', 'enviada', 'recibida'])
-  ))
-  if (activasSnap.size >= 2) {
-    throw new Error('MUE-02: máximo 2 muestras activas por empresa')
-  }
-
-  const now = new Date().toISOString()
-  // GAP-MUE-06: agregar fechaVencimiento (MUE-05: 15 días desde creación)
-  const fechaVencimiento = new Date(Date.now() + 15 * 24 * 60 * 60 * 1000).toISOString()
-
-  const ref = await addDoc(collection(db, ONE_COLLECTIONS.MUESTRAS), {
-    ...data,
-    empresaId: data.buyerId,   // la regla de creación de one_muestras exige empresaId == uid
-    estado: 'solicitada' as const,
-    fechaSolicitud: now,
-    fechaVencimiento,
-    createdAt: now,
-    updatedAt: now,
+  // MUE-02: las reglas no pueden contar documentos, así que el tope se revisa aquí justo antes de crear.
+  const mias = await getMuestrasByNegocio(data.buyerId)
+  const ref = doc(collection(db, ONE_COLLECTIONS.MUESTRAS))
+  const loteRef = doc(db, ONE_COLLECTIONS.PRODUCTOS, data.loteId)
+  await runTransaction(db, async tx => {
+    const snap = await tx.get(loteRef)
+    const crudo = snap.data()
+    const lote = crudo && { id: snap.id, ...crudo, status: normalizarStatusLote(crudo.status) } as ProductoONE | undefined
+    const error = errorSolicitud(lote, mias, data.buyerId)
+    if (error) throw new MuestraError(error)
+    const config = configMuestra(lote)!
+    const now = ahoraISO()
+    tx.update(loteRef, { 'muestras.stock': config.stock - 1, 'muestras.ultimaMuestraId': ref.id, updatedAt: serverTimestamp() })
+    const verificado = lote!.evidenciaStatus === 'APPROVED' && (lote!.evidenciaNivel === 'N2' || lote!.evidenciaNivel === 'N3')
+    tx.set(ref, {
+      buyerId: data.buyerId,
+      empresaId: data.buyerId,
+      buyerNombre: data.buyerNombre,
+      ...(data.buyerContacto ? { buyerContacto: data.buyerContacto } : {}),
+      caficultorId: lote!.caficultorId,
+      caficultorNombre: lote!.caficultorNombre ?? '',
+      ...(lote!.caficultorRegion ? { region: lote!.caficultorRegion } : {}),
+      loteId: lote!.id,
+      loteNombre: lote!.nombre,
+      ...(lote!.variedad ? { variedad: lote!.variedad } : {}),
+      ...(lote!.proceso ? { proceso: lote!.proceso } : {}),
+      ...(verificado && lote!.puntajeReferencial ? { puntajeLote: lote!.puntajeReferencial } : {}),
+      pesoGramos: config.pesoGramos,
+      costoMuestraCents: config.costoCents,
+      envio: data.envio,
+      totalCents: config.costoCents + data.envio.costoCents,
+      metodoPago: data.metodoPago,
+      pagoStatus: 'pendiente',
+      ...(data.notaComprador?.trim() ? { notaComprador: data.notaComprador.trim().slice(0, 300) } : {}),
+      estado: 'pendiente',
+      fechaSolicitud: now,
+      createdAt: now,
+      updatedAt: now,
+    })
   })
   return ref.id
 }
 
-// GAP-MUE-07: transiciones de estado válidas (state machine) — iter.26 canonical states
-// Estados terminales listados explícitamente con [] para que el guard rechace con mensaje claro
-const TRANSICIONES_VALIDAS: Partial<Record<import('./types').EstadoMuestra, import('./types').EstadoMuestra[]>> = {
-  solicitada: ['preparando', 'rechazada', 'expirada'],
-  preparando: ['enviada', 'rechazada'],
-  enviada:    ['recibida'],
-  recibida:   ['evaluada', 'descartada'],
-  evaluada:   ['descartada'],
-  // terminales — GAP-MUE-EXPIRADA
-  expirada:   [],
-  rechazada:  [],
-  descartada: [],
-}
+/** Motivo que se puede mostrar tal cual a quien usa la app. */
+export class MuestraError extends Error {}
 
-// GAP-MUE-05: mapa de timestamps por estado de transición
-const FECHA_POR_ESTADO: Partial<Record<import('./types').EstadoMuestra, string>> = {
-  preparando: 'fechaPreparando',
-  enviada:    'fechaEnviada',
-  recibida:   'fechaRecibida',
-  evaluada:   'fechaEvaluada',
-  expirada:   'fechaVencimiento',
-}
-
-export async function responderMuestra(id: string, respuesta: ResponderMuestraInput): Promise<void> {
-  // GAP-MUE-07: validar transición de estado
-  if (respuesta.estado) {
-    const snap = await getDoc(doc(db, ONE_COLLECTIONS.MUESTRAS, id))
-    if (!snap.exists()) throw new Error('Muestra no encontrada')
-    const estadoActual = snap.data()?.estado as import('./types').EstadoMuestra | undefined
-    if (estadoActual) {
-      const permitidos = TRANSICIONES_VALIDAS[estadoActual] ?? []
-      if (!permitidos.includes(respuesta.estado)) {
-        throw new Error(`Transición inválida: ${estadoActual} → ${respuesta.estado}`)
-      }
+/** Lee la muestra y la cambia en una transacción: si la otra parte la movió antes, avisa en vez de pisarla. */
+async function moverMuestra(
+  id: string, desde: EstadoMuestra[], cambios: (m: Muestra) => Record<string, unknown>, devolverStock = false,
+): Promise<void> {
+  await runTransaction(db, async tx => {
+    const snap = await tx.get(refMuestra(id))
+    if (!snap.exists()) throw new MuestraError('No encontramos esta muestra.')
+    const m = leerMuestra(id, snap.data())
+    if (!desde.includes(m.estado)) throw new MuestraError('El estado de la muestra cambió. Revisa cómo está ahora.')
+    const loteRef = doc(db, ONE_COLLECTIONS.PRODUCTOS, m.loteId || '-')
+    // Las solicitudes anteriores a este flujo (sin envío) no apartaron stock.
+    const lote = devolverStock && m.envio ? await tx.get(loteRef) : null
+    const stock = lote?.data()?.muestras?.stock
+    if (typeof stock === 'number') {
+      tx.update(loteRef, { 'muestras.stock': stock + 1, 'muestras.ultimaMuestraId': id, updatedAt: serverTimestamp() })
     }
-  }
-
-  const now = new Date().toISOString()
-  // GAP-MUE-05: escribir timestamp del estado de transición
-  const campoFecha = respuesta.estado ? FECHA_POR_ESTADO[respuesta.estado] : undefined
-  const extraFecha = campoFecha ? { [campoFecha]: now } : {}
-
-  await updateDoc(doc(db, ONE_COLLECTIONS.MUESTRAS, id), {
-    ...respuesta,
-    ...extraFecha,
-    updatedAt: now,
+    tx.update(refMuestra(id), { ...cambios(m), updatedAt: ahoraISO() })
   })
 }
 
-// GAP-MUE-06-RECHAZAR: función dedicada para rechazar una muestra con motivo obligatorio
-export async function rechazarMuestra(id: string, motivo: string): Promise<void> {
-  if (!motivo?.trim()) throw new Error('MUE-06: motivo de rechazo requerido')
-  return responderMuestra(id, { estado: 'rechazada', motivoDeclinacion: motivo.trim() })
+/** MUE-06. Si no hay nada que cobrar, se salta el pago. */
+export const aceptarMuestra = (id: string) => moverMuestra(id, ['pendiente'], m => m.totalCents > 0
+  ? { estado: 'por_pagar', fechaAceptada: ahoraISO() }
+  : { estado: 'preparando', fechaAceptada: ahoraISO(), fechaPreparando: ahoraISO() })
+
+export const declinarMuestra = (id: string, motivo: string) =>
+  moverMuestra(id, ['pendiente'], () => ({ estado: 'declinada', motivoDeclinacion: motivo, fechaCierre: ahoraISO() }), true)
+
+/** Registra el envío o corrige la agencia y el código si ya se envió. */
+export const enviarMuestra = (id: string, agencia: string, codigo: string) =>
+  moverMuestra(id, ['preparando', 'despachada'], m => ({
+    agenciaEnvio: agencia, codigoTracking: codigo.trim(),
+    ...(m.estado === 'preparando' ? { estado: 'despachada', fechaDespachada: ahoraISO() } : {}),
+  }))
+
+/** MUE-07 */
+export const cancelarMuestra = (id: string) =>
+  moverMuestra(id, ['pendiente', 'por_pagar'], m => {
+    if (!puedeCancelar(m)) throw new MuestraError('Ya enviaste el pago: esta muestra no se puede cancelar.')
+    return { estado: 'cancelada', fechaCierre: ahoraISO() }
+  }, true)
+
+export const recibirMuestra = (id: string) =>
+  moverMuestra(id, ['despachada'], () => ({ estado: 'recibida', fechaRecibida: ahoraISO() }))
+
+export const catarMuestra = (id: string, cata: { puntaje: number; sabores: string[]; notas: string }) =>
+  moverMuestra(id, ['recibida'], () => ({
+    estado: 'catada', cataPuntajeSca: cata.puntaje, cataSabores: cata.sabores, cataNotes: cata.notas.trim(), fechaCatada: ahoraISO(),
+  }))
+
+export const descartarMuestra = (id: string) =>
+  moverMuestra(id, ['recibida', 'catada'], () => ({ estado: 'descartada', fechaCierre: ahoraISO() }))
+
+export const cambiarMetodoPagoMuestra = (id: string, metodoPago: Muestra['metodoPago']) =>
+  updateDoc(refMuestra(id), { metodoPago, updatedAt: ahoraISO() })
+
+export const subirVoucherMuestra = (id: string, voucherUrl: string) =>
+  updateDoc(refMuestra(id), { voucherUrl, pagoStatus: 'voucher_subido', updatedAt: ahoraISO() })
+
+// ── Admin: el pago de una muestra se revisa como el de un pedido ──
+export async function fetchMuestrasPorVerificar(): Promise<Muestra[]> {
+  const snap = await getDocs(query(collection(db, ONE_COLLECTIONS.MUESTRAS), where('pagoStatus', '==', 'voucher_subido')))
+  return snap.docs.map(d => leerMuestra(d.id, d.data())).filter(m => m.estado === 'por_pagar')
 }
+
+/** Confirma el pago, avisa al caficultor con el estado y registra lo que se le debe por la muestra y el envío. */
+export async function verificarPagoMuestra(m: Muestra): Promise<void> {
+  const refPago = doc(db, ONE_COLLECTIONS.PAGOS_CAFICULTOR, idPagoCaficultor(m.id, m.caficultorId))
+  const caf = (await getDoc(doc(db, ONE_COLLECTIONS.USUARIOS, m.caficultorId))).data() as UsuarioONE | undefined
+  const comision = calcularComision(m.totalCents, await obtenerComisionPct())
+  const ahora = new Date()
+  await runTransaction(db, async tx => {
+    const snap = await tx.get(refMuestra(m.id))
+    const pago = await tx.get(refPago)
+    const actual = snap.exists() ? leerMuestra(m.id, snap.data()) : null
+    if (!actual || !pagoEnRevision(actual)) throw new MuestraError('Esta muestra ya no tiene un pago por revisar.')
+    tx.update(refMuestra(m.id), { estado: 'preparando', pagoStatus: 'verificado', fechaPreparando: ahora.toISOString(), updatedAt: ahora.toISOString() })
+    if (pago.exists()) return
+    tx.set(refPago, {
+      caficultorId: m.caficultorId,
+      caficultorNombre: caf?.nombre ?? m.caficultorNombre,
+      pedidoId: m.id,
+      pedidoRef: `Muestra ${codigoMuestra(m.id)}`,
+      muestraId: m.id,
+      negocioNombre: m.buyerNombre,
+      montoBrutoCents: m.totalCents,
+      montoNetoCents: comision.netoCents,
+      comisionPct: comision.porcentaje,
+      comisionCents: comision.comisionCents,
+      estado: 'RETENIDO',
+      cuentaDestino: caf?.caficultor?.cci ?? '',
+      tipoPago: 'B2B',
+      fechaPagoEstimada: calcularFechaPagoB2B(ahora, ahora, ahora).tPago.toISOString(),
+      ...(caf?.caficultor?.tipoRegistroCaficultor ? { tipoRegistroCaficultor: caf.caficultor.tipoRegistroCaficultor } : {}),
+      createdAt: ahora.toISOString(),
+    })
+  })
+}
+
+export const rechazarPagoMuestra = (id: string) =>
+  moverMuestra(id, ['por_pagar'], () => ({ pagoStatus: 'rechazado' }))
 
 // ─── Incidentes ───────────────────────────────────────────────────────────────
 

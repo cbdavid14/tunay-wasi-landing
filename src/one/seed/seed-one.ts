@@ -15,6 +15,7 @@ import { getAuth } from 'firebase-admin/auth'
 import { readFileSync } from 'fs'
 import { resolve, dirname } from 'path'
 import { fileURLToPath } from 'url'
+import { cotizaciones, direccionesNegocio, lotesNegociables, pedidosDeOfertas } from './negociaciones-emulador'
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
 
@@ -23,10 +24,10 @@ const __dirname = dirname(fileURLToPath(import.meta.url))
 const USE_EMULATOR = process.env.VITE_USE_EMULATOR === 'true' || !process.env.FIREBASE_PROJECT
 
 if (USE_EMULATOR) {
-  process.env.FIRESTORE_EMULATOR_HOST = 'localhost:8181'
+  process.env.FIRESTORE_EMULATOR_HOST ||= 'localhost:8181'
   // Algunas versiones de firebase-tools no la pasan al script de emulators:exec
   process.env.FIREBASE_AUTH_EMULATOR_HOST ||= 'localhost:9099'
-  console.log('🔵 Usando emulador Firestore en localhost:8181')
+  console.log(`🔵 Usando emulador Firestore en ${process.env.FIRESTORE_EMULATOR_HOST}`)
 } else {
   console.log(`🟡 Usando proyecto: ${process.env.FIREBASE_PROJECT}`)
   if (process.env.FIREBASE_PROJECT === 'tunay-wasi') {
@@ -170,6 +171,13 @@ async function main() {
   if (USE_EMULATOR) await seedColeccion(ONE_COLLECTIONS_LOGISTICA, logisticaPublicaDe(logisticaEmulador), 'caficultorId')
   if (USE_EMULATOR) await seedColeccion('one_usuarios', kycEmulador, 'uid')
   if (USE_EMULATOR) await seedColeccion('ubigeos', ubigeosEmulador, 'id')
+  if (USE_EMULATOR) {
+    // Ofertas y negociaciones B2B en cada estado
+    await seedColeccion('one_productos', lotesNegociables, 'id')
+    await seedColeccion('one_cotizaciones', cotizaciones as unknown as Record<string, unknown>[], 'id')
+    await seedColeccion('one_pedidos', pedidosDeOfertas as unknown as Record<string, unknown>[], 'id')
+    await db.collection('one_usuarios').doc('user-emprendedor-001').update({ 'negocio.direcciones': direccionesNegocio })
+  }
   if (USE_EMULATOR) await crearCuentasEmulador()
 
   console.log('\n✨ Seed completado.\n')

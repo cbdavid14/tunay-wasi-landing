@@ -17,12 +17,10 @@ export interface ItemCarritoMin {
 }
 
 export interface CatalogoProps {
-  onSeleccionar?: (producto: ProductoONE, formato?: FormatoONE) => void
-  onSolicitarCotizacion?: (producto: ProductoONE) => void
+  onSeleccionar?: (producto: ProductoONE, formato?: FormatoONE, qty?: number) => void
+  onSolicitarCotizacion?: (producto: ProductoONE, kg?: number) => void
   // GAP-MUE-01: callback para solicitar muestra desde el detalle del producto
-  onSolicitarMuestra?: (producto: ProductoONE) => void
   // GAP-MUE-12: contador de muestras activas para deshabilitar el botón si >= 2
-  muestrasActivasCount?: number
   modoSeleccion?: ModoSeleccion
   carritoCount?: number
   totalCarritoCents?: number

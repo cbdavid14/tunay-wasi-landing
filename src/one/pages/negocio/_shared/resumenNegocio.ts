@@ -1,3 +1,5 @@
+import { estaAbierta } from '../../../negociacion'
+import { debePagar } from '../../../muestras'
 import type { CotizacionONE, Muestra, PedidoONE, ProductoONE } from '../../../types'
 
 /**
@@ -15,7 +17,7 @@ export interface ResumenNegocio {
   negociaciones: CotizacionONE[]
   enTratoCents: number
   muestrasEnCamino: number
-  muestrasPorEnviar: number
+  muestrasPorPagar: number
 }
 
 /** Se puede pagar ya: ni pagado, ni en verificación, ni a la espera de que se valide la empresa (B2B-06). */
@@ -25,7 +27,7 @@ export function puedePagar(p: PedidoONE): boolean {
 }
 
 export function esNegociacionActiva(c: CotizacionONE): boolean {
-  return c.estado === 'ENVIADA' || c.estado === 'RESPONDIDA' || c.estado === 'CONTRAOFERTA'
+  return estaAbierta(c)
 }
 
 /** Valor de la última ronda. */
@@ -50,8 +52,8 @@ export function resumirNegocio(pedidos: PedidoONE[], cotizaciones: CotizacionONE
     entregados: pagados.filter(p => p.logisticaStatus === 'entregado' || p.logisticaStatus === 'resuelto_ok').length,
     negociaciones,
     enTratoCents: negociaciones.reduce((t, c) => t + totalNegociacionCents(c), 0),
-    muestrasEnCamino: muestras.filter(m => m.estado === 'enviada').length,
-    muestrasPorEnviar: muestras.filter(m => m.estado === 'solicitada' || m.estado === 'preparando').length,
+    muestrasEnCamino: muestras.filter(m => m.estado === 'despachada').length,
+    muestrasPorPagar: muestras.filter(debePagar).length,
   }
 }
 
@@ -72,10 +74,18 @@ export function kgLibres(p: ProductoONE): number {
   return (p.kgDisponibles ?? 0) - (p.kgReservados ?? 0)
 }
 
+/** Cómo guardan "café verde" la web (cafe_verde) y la app Android (verde, verde_grano). */
+const TIPOS_VERDE: string[] = ['verde', 'verde_grano', 'cafe_verde']
+export const esVerde = (p: ProductoONE) => TIPOS_VERDE.includes(p.tipoCafe ?? '')
+
 /** Volumen mínimo del café verde (PR-05); 5 kg si el lote no lo define, igual que en el detalle del lote. */
 export function kgMinimo(p: ProductoONE): number | null {
-  return p.tipoCafe === 'verde' ? p.kgMinPedido ?? 5 : null
+  return esVerde(p) ? p.kgMinPedido || p.pedidoMin || 5 : null
 }
+
+/** Lote por el que se puede ofertar ahora. PR-04: solo se negocia café verde. */
+export const esNegociable = (p: ProductoONE) =>
+  p.pricingMode === 'NEGOTIABLE' && esVerde(p) && p.status === 'activo' && kgLibres(p) >= (kgMinimo(p) ?? 1)
 
 /** Umbrales de los motivos de BUS-04. */
 const STOCK_LIMITADO_KG = 500

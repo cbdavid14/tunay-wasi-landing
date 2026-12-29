@@ -39,7 +39,7 @@ jobs:
         run: node --test
       - name: Ejecutar
         env:
-          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT || secrets.FIREBASE_SERVICE_ACCOUNT_ALPASO }}
           # Vacío = '(default)' (QA). En prod (tunay-wasi) la base se llama 'default'.
           FIRESTORE_DATABASE: ${{ vars.FIRESTORE_DATABASE }}
         run: |

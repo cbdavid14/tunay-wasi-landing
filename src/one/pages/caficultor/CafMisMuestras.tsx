@@ -1,189 +1,162 @@
-import React, { useState } from 'react'
-import { NavIcon } from '@/shared/NavIcon'
+/**
+ * Muestras que le piden al caficultor (business-rules §10c). Mockup: tunay-wasi-docs/static/mockups/screens/caficultor-muestras.html
+ *   /mis-muestras       lista
+ *   /mis-muestras/:id   detalle: responder, registrar el envío y ver la cata
+ */
+import React, { useCallback, useEffect, useState } from 'react'
+import { navigate } from '@/router'
 import { CafLayout, useCaficultorContext } from './_shared/CafLayout'
-import { getMuestrasByCaficultor, responderMuestra, rechazarMuestra } from '../../service'
+import { aceptarMuestra, declinarMuestra, enviarMuestra, fetchCotizacionesCaficultor, getMuestrasByCaficultor, MuestraError } from '../../service'
+import { COURIERS, diasParaCatar, diasTxt, HORAS_RESPUESTA_MUESTRA, limiteCata, MOTIVOS_DECLINAR, pagoEnRevision, pesoTxt, SIN_RESPUESTA } from '../../muestras'
+import type { CotizacionONE, Muestra } from '../../types'
+import { formatFechaCorta } from '../consumo/_shared/pedidoB2C'
+import { OFERTAS_CSS } from '../negocio/ofertas/estilos'
+import { MUESTRAS_CSS } from '../negocio/muestras/estilos'
+import { Ahora, copiarTexto, DetalleMuestra, ListaMuestras, OfertasDeMuestra } from '../negocio/muestras/piezas'
 
-// ─── Vista de muestras ────────────────────────────────────────────────────────
-const MuestrasView: React.FC = () => {
-  const { muestras, setMuestras, caficultorId } = useCaficultorContext()
+const RUTA = '/mis-muestras'
+const rutaDe = (id: string) => `${RUTA}/${encodeURIComponent(id)}`
+/** Agencia que eligió el negocio, si es una de las que se pueden registrar. */
+const agenciaPref = (m: Muestra) => {
+  const a = m.envio?.agenciaNombre?.toLowerCase()
+  return (a && COURIERS.find(c => c.toLowerCase().includes(a) || a.includes(c.toLowerCase()))) || COURIERS[0]
+}
 
-  // Estado local: modal declinar
-  const [declinarModal, setDeclinarModal] = useState<{ muestraId: string } | null>(null)
-  const [declinarMotivo, setDeclinarMotivo] = useState('')
-  const [declinarGuardando, setDeclinarGuardando] = useState(false)
+const FormEnvio: React.FC<{ m: Muestra; enviando: boolean; onCerrar: () => void; onGuardar: (agencia: string, codigo: string) => void }> = ({ m, enviando, onCerrar, onGuardar }) => {
+  const editar = m.estado === 'despachada'
+  const [agencia, setAgencia] = useState(m.agenciaEnvio || agenciaPref(m))
+  const [codigo, setCodigo] = useState(m.codigoTracking ?? '')
+  const [error, setError] = useState('')
+  return (
+    <Ahora t={editar ? 'Editar código de envío' : 'Registrar envío'} s="El negocio verá la agencia y el código." botones={<>
+      <button type="button" className="nx-btn" disabled={enviando} onClick={onCerrar}>Volver</button>
+      <button type="button" className="nx-btn pri" disabled={enviando}
+        onClick={() => { if (codigo.trim()) onGuardar(agencia, codigo.trim()); else setError('Escribe el código de seguimiento.') }}>{enviando ? 'Guardando…' : editar ? 'Guardar' : 'Despachar'}</button>
+    </>}>
+      <label className="nx-campo" style={{ marginTop: 12 }}>Agencia de envío
+        <select className="nx-sel" value={agencia} onChange={e => setAgencia(e.target.value)}>{[...new Set([...COURIERS, agencia])].map(c => <option key={c}>{c}</option>)}</select>
+      </label>
+      <label className="nx-campo">Código de seguimiento
+        <span className="nx-in mu-cod"><input maxLength={40} placeholder="Ej.: OL2026112800345" value={codigo} onChange={e => { setCodigo(e.target.value); setError('') }} /></span>
+      </label>
+      {error && <p className="nx-s nx-rojo" role="alert">{error}</p>}
+    </Ahora>
+  )
+}
 
-  // Estado local: form inline despacho (reemplaza window.prompt)
-  const [despachoMuestraId, setDespachoMuestraId] = useState<string | null>(null)
-  const [despachoTracking, setDespachoTracking] = useState('')
-  const [despachoAgencia, setDespachoAgencia] = useState('')
+const MuestrasView: React.FC<{ muestraId?: string }> = ({ muestraId }) => {
+  const { caficultorId, isDemo, setMuestras: setCtx, toast } = useCaficultorContext()
+  const [muestras, setMuestras] = useState<Muestra[] | null>(null)
+  const [ofertas, setOfertas] = useState<CotizacionONE[] | null>(null)
+  const [error, setError] = useState(false)
+  const [filtro, setFiltro] = useState('todas')
+  const [form, setForm] = useState<'declinar' | 'envio' | null>(null)
+  const [motivo, setMotivo] = useState(MOTIVOS_DECLINAR[0])
+  const [enviando, setEnviando] = useState(false)
 
-  const badgeColor: Record<string, string> = {
-    solicitada: '#f59e0b', preparando: '#eab308', enviada: '#8faf8a',
-    recibida: 'var(--tw-terra)', evaluada: '#8b5cf6',
-    expirada: '#888', rechazada: '#ef4444', descartada: '#888',
-  }
-  const estadoLabelCaf: Record<string, string> = {
-    solicitada:  '🆕 Nueva solicitud', preparando: '📦 En preparación',
-    enviada:     '🚚 Enviada',         recibida:   '☕ Recibida',
-    evaluada:    '📝 Evaluada',        expirada:   '⌛ Expirada',
-    rechazada:   '✕ Rechazada',        descartada: '🗑 Descartada',
-  }
+  const cargar = useCallback(async () => {
+    const lista = isDemo ? [] : await getMuestrasByCaficultor(caficultorId)
+    setMuestras(lista); setCtx(lista)
+  }, [caficultorId, isDemo, setCtx])
 
-  async function refrescarMuestras() {
-    const data = await getMuestrasByCaficultor(caficultorId)
-    setMuestras(data)
-  }
+  useEffect(() => {
+    if (!caficultorId) return
+    cargar().catch(e => { console.error('[CafMisMuestras] cargar', e); setError(true) })
+    if (isDemo) setOfertas([])
+    else fetchCotizacionesCaficultor(caficultorId).then(cs => setOfertas(cs.filter(c => c.rondas?.length))).catch(() => setOfertas([]))
+    // El negocio paga y cata desde su cuenta: al volver a la pestaña se releen.
+    const releer = () => { if (document.visibilityState === 'visible') cargar().catch(() => { /* queda lo que ya se veía */ }) }
+    document.addEventListener('visibilitychange', releer)
+    return () => document.removeEventListener('visibilitychange', releer)
+  }, [cargar, caficultorId, isDemo])
 
-  async function handleDeclinar() {
-    if (!declinarModal) return
-    setDeclinarGuardando(true)
+  useEffect(() => { setForm(null); setMotivo(MOTIVOS_DECLINAR[0]); window.scrollTo({ top: 0 }) }, [muestraId])
+
+  async function hacer(accion: () => Promise<unknown>, ok: string) {
+    setEnviando(true)
     try {
-      await rechazarMuestra(declinarModal.muestraId, declinarMotivo)
-      setDeclinarModal(null)
-      setDeclinarMotivo('')
-      await refrescarMuestras()
+      await accion()
+      toast(ok)
+      setForm(null)
+      window.scrollTo({ top: 0 })
+    } catch (e) {
+      console.error('[CafMisMuestras]', e)
+      toast(e instanceof MuestraError ? e.message : 'No se pudo guardar. Inténtalo de nuevo.', 'error')
     } finally {
-      setDeclinarGuardando(false)
+      await cargar().catch(() => { /* queda lo que ya se veía */ })
+      setEnviando(false)
     }
   }
 
-  return (
-    <div>
-      <h2 style={{ fontSize: 18, fontWeight: 700, color: 'var(--tw-text)', marginBottom: 16, fontFamily: 'Montserrat, sans-serif' }}>
-        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}><NavIcon name="lab" size={18} /> Solicitudes de Muestras</span>
-      </h2>
+  function accion(m: Muestra): React.ReactNode {
+    const emp = m.buyerNombre || 'El negocio'
+    if (form === 'declinar' && m.estado === 'pendiente') {
+      return (
+        <Ahora t="¿Declinar la solicitud?" s="No se le cobra nada al negocio." botones={<>
+          <button type="button" className="nx-btn" disabled={enviando} onClick={() => setForm(null)}>No, volver</button>
+          <button type="button" className="nx-btn no" disabled={enviando} onClick={() => void hacer(() => declinarMuestra(m.id, motivo), 'Solicitud declinada')}>Sí, declinar</button>
+        </>}>
+          <label className="nx-campo" style={{ marginTop: 12 }}>Motivo, lo verá el negocio
+            <select className="nx-sel" value={motivo} onChange={e => setMotivo(e.target.value)}>{MOTIVOS_DECLINAR.map(x => <option key={x}>{x}</option>)}</select>
+          </label>
+        </Ahora>
+      )
+    }
+    if (form === 'envio' && (m.estado === 'preparando' || m.estado === 'despachada')) {
+      return <FormEnvio m={m} enviando={enviando} onCerrar={() => setForm(null)}
+        onGuardar={(a, c) => void hacer(() => enviarMuestra(m.id, a, c), m.estado === 'despachada' ? 'Código actualizado' : `Muestra enviada a ${emp}`)} />
+    }
+    switch (m.estado) {
+      case 'pendiente': return (
+        <Ahora t={`${emp} espera tu respuesta`} s={`Responde en un máximo de ${HORAS_RESPUESTA_MUESTRA} h. Si aceptas, el negocio paga y recién entonces la preparas.`} botones={<>
+          <button type="button" className="nx-btn no" disabled={enviando} onClick={() => setForm('declinar')}>Declinar solicitud</button>
+          <button type="button" className="nx-btn pri" disabled={enviando} onClick={() => void hacer(() => aceptarMuestra(m.id), 'Solicitud aceptada')}>Aceptar solicitud</button>
+        </>} />
+      )
+      case 'por_pagar': return <Ahora t="Aceptaste la solicitud"
+        s={pagoEnRevision(m) ? 'No la envíes todavía. El negocio ya envió su pago y lo estamos verificando.' : `No la envíes todavía. Verás aquí cuando ${emp} pague.`} />
+      case 'preparando': return <Ahora t="Prepara la muestra" s={`El negocio ya pagó. Alista ${pesoTxt(m.pesoGramos)} de ${m.loteNombre} y registra el envío.`}
+        botones={<button type="button" className="nx-btn pri" onClick={() => setForm('envio')}>Registrar envío</button>} />
+      case 'despachada': return <Ahora t="La muestra está en camino" s={`${m.agenciaEnvio ?? 'Agencia'} · Código ${m.codigoTracking ?? '—'}`} botones={<>
+        {m.codigoTracking && <button type="button" className="nx-btn" onClick={() => copiarTexto(m.codigoTracking!, toast)}>Copiar código</button>}
+        <button type="button" className="nx-btn" onClick={() => setForm('envio')}>Editar código</button>
+      </>} />
+      case 'recibida': return <Ahora t={`${emp} ya tiene tu muestra`}
+        s={`Tiene hasta el ${formatFechaCorta(limiteCata(m).toISOString())} (${diasTxt(diasParaCatar(m))}) para catarla. Después de la cata puede hacerte una oferta.`} />
+      case 'catada': return <Ahora t={`${emp} ya cató tu muestra`} s="Abajo ves el resultado. Ahora puede hacerte una oferta o descartarla." />
+      case 'ofertada': return <OfertasDeMuestra m={m} rol="caf" ofertas={ofertas}
+        onAbrir={c => navigate(`/mis-ofertas?muestra=${encodeURIComponent(m.id)}&oferta=${encodeURIComponent(c.id)}`)} onTodas={() => navigate('/mis-ofertas')} />
+      case 'declinada': return m.motivoDeclinacion === SIN_RESPUESTA
+        ? <Ahora t="La solicitud venció" s={`Pasaron ${HORAS_RESPUESTA_MUESTRA} h sin tu respuesta. La muestra volvió a estar disponible.`} />
+        : <Ahora t="Declinaste esta solicitud" s={`${m.motivoDeclinacion ? `Motivo: ${m.motivoDeclinacion}. ` : ''}El negocio ya lo ve en su cuenta.`} />
+      case 'cancelada': return <Ahora t={`${emp} canceló la solicitud`} s="No tienes que enviar nada." />
+      default: return <Ahora t="Cerrada sin oferta" s={`${emp} no siguió con este lote.`} />
+    }
+  }
 
-      {muestras.length === 0 ? (
-        <div style={{ textAlign: 'center', padding: '48px 24px', color: 'var(--tw-text-muted)', fontSize: 14 }}>
-          Sin solicitudes de muestras
-        </div>
-      ) : muestras.map(m => (
-        <div key={m.id} style={{ background: 'var(--tw-card2)', borderRadius: 12, padding: '14px 16px', marginBottom: 10, border: '1px solid var(--tw-border)' }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 8 }}>
-            <div>
-              <div style={{ fontSize: 14, fontWeight: 700, color: 'var(--tw-text)' }}>{m.buyerNombre}</div>
-              <div style={{ fontSize: 12, color: 'var(--tw-text-muted)', marginTop: 2 }}>{m.loteNombre} · {m.pesoGramos}g</div>
-              {m.notaComprador && <div style={{ fontSize: 12, color: 'var(--tw-text-muted)', marginTop: 2, fontStyle: 'italic' }}>"{m.notaComprador}"</div>}
-            </div>
-            <span style={{ fontSize: 11, fontWeight: 700, padding: '3px 10px', borderRadius: 20, background: (badgeColor[m.estado] ?? '#888') + '22', color: badgeColor[m.estado] ?? '#888', border: `1px solid ${badgeColor[m.estado] ?? '#888'}44` }}>
-              {estadoLabelCaf[m.estado] ?? m.estado}
-            </span>
-          </div>
+  function vista(): React.ReactNode {
+    if (error) return <div className="nx-vacio">No se pudieron cargar tus muestras. Recarga la página en un momento.</div>
+    if (!muestras) return <div className="nx-vacio" role="status">Cargando…</div>
+    if (muestraId) {
+      const m = muestras.find(x => x.id === muestraId)
+      if (!m) return <div className="nx-vacio">No encontramos esta muestra en tu cuenta.<br /><button type="button" className="nx-btn" onClick={() => navigate(RUTA)}>Ver mis muestras</button></div>
+      return <DetalleMuestra m={m} rol="caf" onVolver={() => navigate(RUTA)}>{accion(m)}</DetalleMuestra>
+    }
+    const n = muestras.filter(m => m.estado === 'pendiente').length
+    return (
+      <ListaMuestras rol="caf" muestras={muestras} ofertas={ofertas ?? []} filtro={filtro} onFiltro={setFiltro} onAbrir={m => navigate(rutaDe(m.id))}
+        sub={n ? `${n} por responder` : 'Nada por responder'} vacio="Aún no te han pedido muestras."
+        boton={<button type="button" className="nx-btn pri" onClick={() => navigate('/mis-lotes')}>Ver mis lotes</button>} />
+    )
+  }
 
-          {m.estado === 'solicitada' && (
-            <div style={{ display: 'flex', gap: 8, marginTop: 8 }}>
-              <button
-                onClick={() => responderMuestra(m.id, { estado: 'preparando' }).then(refrescarMuestras)}
-                style={{ flex: 1, padding: '7px 0', borderRadius: 8, background: 'var(--tw-sage)', color: '#fff', border: 'none', fontSize: 12, fontWeight: 700, cursor: 'pointer' }}
-              >
-                ✓ Aceptar
-              </button>
-              <button
-                onClick={() => { setDeclinarModal({ muestraId: m.id }); setDeclinarMotivo('') }}
-                style={{ flex: 1, padding: '7px 0', borderRadius: 8, background: 'var(--tw-error, #c95a4b)', color: '#fff', border: 'none', fontSize: 12, fontWeight: 700, cursor: 'pointer' }}
-              >
-                ✕ Declinar
-              </button>
-            </div>
-          )}
-
-          {m.estado === 'preparando' && (
-            <div style={{ marginTop: 8 }}>
-              {despachoMuestraId === m.id ? (
-                <div style={{ background: 'var(--tw-card)', border: '1.5px solid var(--tw-terra)', borderRadius: 10, padding: '12px 14px' }}>
-                  <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--tw-text-muted)', textTransform: 'uppercase', letterSpacing: '.07em', marginBottom: 6 }}>Registrar despacho</div>
-                  <input
-                    type="text"
-                    placeholder="Código de tracking"
-                    value={despachoTracking}
-                    onChange={e => setDespachoTracking(e.target.value)}
-                    style={{ width: '100%', padding: '8px 10px', borderRadius: 8, border: '1px solid var(--tw-border)', background: 'var(--tw-card2)', color: 'var(--tw-text)', fontSize: 12, boxSizing: 'border-box', marginBottom: 8 }}
-                  />
-                  <input
-                    type="text"
-                    placeholder="Agencia (OLVA, Shalom, Serpost…)"
-                    value={despachoAgencia}
-                    onChange={e => setDespachoAgencia(e.target.value)}
-                    style={{ width: '100%', padding: '8px 10px', borderRadius: 8, border: '1px solid var(--tw-border)', background: 'var(--tw-card2)', color: 'var(--tw-text)', fontSize: 12, boxSizing: 'border-box', marginBottom: 8 }}
-                  />
-                  <div style={{ display: 'flex', gap: 8 }}>
-                    <button
-                      onClick={async () => {
-                        if (!despachoTracking.trim() || !despachoAgencia.trim()) return
-                        await responderMuestra(m.id, { estado: 'enviada', codigoTracking: despachoTracking.trim(), agenciaEnvio: despachoAgencia.trim() })
-                        setDespachoMuestraId(null); setDespachoTracking(''); setDespachoAgencia('')
-                        await refrescarMuestras()
-                      }}
-                      disabled={!despachoTracking.trim() || !despachoAgencia.trim()}
-                      style={{ flex: 2, padding: '7px 0', borderRadius: 8, background: despachoTracking.trim() && despachoAgencia.trim() ? 'var(--tw-terra)' : '#444', color: '#fff', border: 'none', fontSize: 12, fontWeight: 700, cursor: despachoTracking.trim() && despachoAgencia.trim() ? 'pointer' : 'not-allowed' }}
-                    >
-                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}><NavIcon name="package" size={12} />Confirmar despacho</span>
-                    </button>
-                    <button
-                      onClick={() => { setDespachoMuestraId(null); setDespachoTracking(''); setDespachoAgencia('') }}
-                      style={{ flex: 1, padding: '7px 0', borderRadius: 8, border: '1px solid var(--tw-border)', background: 'transparent', color: 'var(--tw-text-muted)', fontSize: 12, fontWeight: 600, cursor: 'pointer' }}
-                    >
-                      Cancelar
-                    </button>
-                  </div>
-                </div>
-              ) : (
-                <button
-                  onClick={() => { setDespachoMuestraId(m.id); setDespachoTracking(''); setDespachoAgencia('') }}
-                  style={{ width: '100%', padding: '7px 0', borderRadius: 8, background: 'var(--tw-terra)', color: '#fff', border: 'none', fontSize: 12, fontWeight: 700, cursor: 'pointer' }}
-                >
-                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}><NavIcon name="package" size={12} />Registrar despacho</span>
-                </button>
-              )}
-            </div>
-          )}
-
-          {m.estado === 'enviada' && (
-            <div style={{ fontSize: 12, color: 'var(--tw-text-muted)', marginTop: 6 }}>
-              Enviado por {m.agenciaEnvio} · Tracking: <strong style={{ color: 'var(--tw-text)' }}>{m.codigoTracking}</strong>
-            </div>
-          )}
-        </div>
-      ))}
-
-      {/* Modal declinar */}
-      {declinarModal && (
-        <div style={{ position: 'fixed', inset: 0, zIndex: 500, background: 'rgba(0,0,0,.5)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
-          <div style={{ background: 'var(--tw-card)', borderRadius: 14, padding: 24, maxWidth: 400, width: '100%', boxShadow: '0 8px 32px rgba(0,0,0,.3)' }}>
-            <h3 style={{ margin: '0 0 12px', fontSize: 16, fontWeight: 700, color: 'var(--tw-text)', fontFamily: 'Montserrat, sans-serif' }}>Declinar muestra</h3>
-            <textarea
-              value={declinarMotivo}
-              onChange={e => setDeclinarMotivo(e.target.value)}
-              placeholder="Motivo (opcional)…"
-              style={{ width: '100%', minHeight: 80, padding: '8px 10px', borderRadius: 8, border: '1px solid var(--tw-border)', background: 'var(--tw-card2)', color: 'var(--tw-text)', fontSize: 12, fontFamily: 'Montserrat, sans-serif', resize: 'vertical', boxSizing: 'border-box', marginBottom: 16 }}
-            />
-            <div style={{ display: 'flex', gap: 8 }}>
-              <button onClick={() => setDeclinarModal(null)} style={{ flex: 1, padding: '10px 0', borderRadius: 8, border: '1px solid var(--tw-border)', background: 'none', fontSize: 13, fontWeight: 600, color: 'var(--tw-text-muted)', cursor: 'pointer' }}>
-                Cancelar
-              </button>
-              <button onClick={handleDeclinar} disabled={declinarGuardando} style={{ flex: 2, padding: '10px 0', borderRadius: 8, border: 'none', background: '#c95a4b', fontSize: 13, fontWeight: 700, color: '#fff', cursor: declinarGuardando ? 'not-allowed' : 'pointer', opacity: declinarGuardando ? 0.7 : 1 }}>
-                {declinarGuardando ? 'Guardando...' : '✕ Confirmar declinar'}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-    </div>
-  )
+  return <div className="nx mu" style={{ margin: 0 }}><style>{OFERTAS_CSS + MUESTRAS_CSS}</style>{vista()}</div>
 }
 
-// ─── Página pública exportable ────────────────────────────────────────────────
-interface Props {
-  caficultorId: string
-  isDemo?: boolean
-}
-
-const CafMisMuestras: React.FC<Props> = ({ caficultorId, isDemo = false }) => {
-  return (
-    <CafLayout caficultorId={caficultorId} isDemo={isDemo} activeTab="muestras">
-      <MuestrasView />
-    </CafLayout>
-  )
-}
+const CafMisMuestras: React.FC<{ caficultorId: string; isDemo?: boolean; muestraId?: string }> = ({ caficultorId, isDemo = false, muestraId }) => (
+  <CafLayout caficultorId={caficultorId} isDemo={isDemo} activeTab="muestras">
+    <MuestrasView muestraId={muestraId} />
+  </CafLayout>
+)
 
 export default CafMisMuestras
