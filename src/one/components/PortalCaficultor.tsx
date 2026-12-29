@@ -40,32 +40,18 @@ import { type DireccionONE } from './ModalDireccion'
 import NotificacionesCaficultor from './NotificacionesCaficultor'
 import { EnlaceArchivo } from './EnlaceArchivo'
 import { subirArchivoPrivado } from '../archivosPrivados'
+import { subirFotoPublica } from '../imagenes'
 import PrecioPergaminoWidget from './PrecioPergaminoWidget'
 
-
-// ─── Helper: subir foto a Cloudinary ─────────────────────────────────────────
-async function subirFotoStorage(file: File, _ruta: string): Promise<string> {
-  const cloudName = import.meta.env.VITE_CLOUDINARY_CLOUD_NAME
-  const uploadPreset = import.meta.env.VITE_CLOUDINARY_UPLOAD_PRESET
-  const fd = new FormData()
-  fd.append('file', file)
-  fd.append('upload_preset', uploadPreset)
-  fd.append('folder', 'one_caficultor')
-  const res = await fetch(`https://api.cloudinary.com/v1_1/${cloudName}/image/upload`, { method: 'POST', body: fd })
-  const data = await res.json()
-  if (!data.secure_url) throw new Error(data.error?.message ?? 'Cloudinary upload failed')
-  return data.secure_url
-}
 
 // ─── Componente reutilizable: botón upload foto ───────────────────────────────
 const UploadFoto: React.FC<{
   url: string
   onUrl: (url: string) => void
   label: string
-  ruta: string
   placeholder?: string
   aspectRatio?: string
-}> = ({ url, onUrl, label, ruta, placeholder = 'Subir foto', aspectRatio = '4/3' }) => {
+}> = ({ url, onUrl, label, placeholder = 'Subir foto', aspectRatio = '4/3' }) => {
   const inputRef = useRef<HTMLInputElement>(null)
   const [subiendo, setSubiendo] = useState(false)
   const [hover, setHover] = useState(false)
@@ -74,8 +60,7 @@ const UploadFoto: React.FC<{
     if (!file.type.startsWith('image/')) return
     setSubiendo(true)
     try {
-      const nombre = `${Date.now()}_${file.name.replace(/[^a-zA-Z0-9._-]/g, '_')}`
-      const downloadUrl = await subirFotoStorage(file, `${ruta}/${nombre}`)
+      const downloadUrl = await subirFotoPublica(file)
       onUrl(downloadUrl)
     } catch (e) {
       console.error('Error subiendo foto', e)
@@ -280,7 +265,6 @@ const FormEditarPerfil: React.FC<{
         url={foto}
         onUrl={setFoto}
         label="Foto de perfil"
-        ruta={`caficultores/${caficultor.id}/perfil`}
         placeholder="Subir foto de perfil"
         aspectRatio="1/1"
       />
@@ -3340,7 +3324,6 @@ const PortalCaficultor: React.FC<Props> = ({ usuarioId: _usuarioId, caficultorId
               url={despachoForm.fotoDespacho}
               onUrl={url => setDespachoForm(prev => ({ ...prev, fotoDespacho: url }))}
               label="Foto del despacho (opcional)"
-              ruta={`despachos/${caficultorId}`}
               placeholder="Foto del tracking / paquete"
               aspectRatio="4/3"
             />
@@ -3398,7 +3381,7 @@ const PortalCaficultor: React.FC<Props> = ({ usuarioId: _usuarioId, caficultorId
           try {
             const esPdf = file.type === 'application/pdf'
             // Storage privado (solo el caficultor y el admin): una evidencia en revisión
-            // no puede tener URL pública (EV-PUB-02). Se guarda la ruta gs://.
+            // no puede tener URL pública (EV-PUB-02). Se guarda la ruta priv://.
             const archivoUrl = await subirArchivoPrivado(file, 'evidencias', caficultorId)
             const archivoTipo: 'imagen' | 'pdf' = esPdf ? 'pdf' : 'imagen'
             const caficultorNombre = caficultor?.nombre ?? caficultorId

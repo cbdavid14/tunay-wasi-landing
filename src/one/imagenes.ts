@@ -18,3 +18,15 @@ export function miniatura(url: string | undefined | null, ancho: number): string
   }
   return url
 }
+
+/** Sube una foto que cualquiera puede ver (perfil, lotes) a Cloudinary. Las privadas van por archivosPrivados.ts. */
+export async function subirFotoPublica(file: File): Promise<string> {
+  const fd = new FormData()
+  fd.append('file', file)
+  fd.append('upload_preset', import.meta.env.VITE_CLOUDINARY_UPLOAD_PRESET)
+  fd.append('folder', 'one_caficultor')
+  const res = await fetch(`https://api.cloudinary.com/v1_1/${import.meta.env.VITE_CLOUDINARY_CLOUD_NAME}/image/upload`, { method: 'POST', body: fd })
+  const data = await res.json()
+  if (!data.secure_url) throw new Error(data.error?.message ?? 'No se pudo subir la foto')
+  return data.secure_url
+}

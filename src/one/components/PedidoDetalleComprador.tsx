@@ -4,7 +4,7 @@
 import { claveRecojo, modalidadPedido, quienRecogeTxt, textoEnvioPedido } from '../envio'
 import React, { useMemo, useRef, useState } from 'react'
 import { auth } from '../../shared/firebase'
-import { subirArchivoPrivado, subirArchivoPedido } from '../archivosPrivados'
+import { esArchivoPrivado, subirArchivoPrivado, subirArchivoPedido } from '../archivosPrivados'
 import { EnlaceArchivo, ImagenArchivo } from './EnlaceArchivo'
 import { navigate } from '@/router'
 import { PEDIDOS_B2C_CSS } from '../pages/consumo/_shared/pedidosB2CStyles'
@@ -130,7 +130,7 @@ const PedidoDetalleComprador: React.FC<Props> = ({ pedidoId, pedidos, setPedidos
   const montoVoucher = grupoMultiple ? grupo.reduce((s, x) => s + (x.totalCents ?? 0), 0) : pedido.totalCents
   const nombreCafs = cafis.join(', ') || '—'
   const enviosLegacy = Object.entries(pedido.enviosCaficultor ?? {})
-  const voucherVisible = pedido.voucherUrl && (pedido.voucherUrl.startsWith('http') || pedido.voucherUrl.startsWith('gs://')) ? pedido.voucherUrl : ''
+  const voucherVisible = pedido.voucherUrl && (pedido.voucherUrl.startsWith('http') || esArchivoPrivado(pedido.voucherUrl)) ? pedido.voucherUrl : ''
 
   const msDesdeActualizacion = Date.now() - new Date(pedido.updatedAt).getTime()
   const puedeReclamar = !pedido.cancelado && !enDisputa && pedido.escrowStatus !== 'RELEASED' &&

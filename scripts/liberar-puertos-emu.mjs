@@ -3,7 +3,7 @@
 import { execSync, spawnSync } from 'node:child_process'
 import { createServer } from 'node:net'
 
-const PUERTOS = [8181, 9099, 4400, 4500, 8998, 8999] // 8998-8999: Lambda y Culqi falsos
+const PUERTOS = [8181, 9099, 4400, 4500, 8996, 8998, 8999] // 8996: archivos privados; 8998-8999: Lambda y Culqi falsos
 
 const LSOF = ['/usr/sbin/lsof', '/usr/bin/lsof'].find(f => { try { execSync(`test -x ${f}`); return true } catch { return false } }) ?? 'lsof'
 

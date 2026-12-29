@@ -1,0 +1,15 @@
+{
+  "name": "tunaywasi-archivos-privados",
+  "version": "1.0.0",
+  "description": "Lambda AWS — permisos para subir y ver archivos privados en Cloudinary",
+  "main": "handler.js",
+  "scripts": {
+    "test": "node --test test/*.test.js"
+  },
+  "dependencies": {
+    "firebase-admin": "^12.7.0"
+  },
+  "devDependencies": {
+    "serverless": "^3.40.0"
+  }
+}

@@ -64,6 +64,8 @@ jobs:
           # Precio real del envío: URL de lambda/cotizar-flete del stage prod. Sin ella el checkout no cobra envío.
           VITE_LAMBDA_FLETE_URL: ${{ vars.LAMBDA_FLETE_URL_PROD }}
           VITE_LAMBDA_AVISOS_URL: ${{ vars.LAMBDA_AVISOS_URL_PROD }}
+          # DNI, comprobantes y documentos (lambda/archivos-privados). Sin ella no se pueden subir.
+          VITE_LAMBDA_ARCHIVOS_URL: ${{ vars.LAMBDA_ARCHIVOS_URL_PROD }}
           VITE_LAMBDA_SUNAT_URL: ${{ vars.LAMBDA_SUNAT_URL_PROD }}
           # Cuenta para transferencias (se muestra en el checkout). Sin ellas el checkout
           # avisa que la cuenta aún no está publicada; nunca muestra datos de ejemplo.

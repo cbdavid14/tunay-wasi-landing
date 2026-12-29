@@ -5,7 +5,7 @@ import {
   motivosDeDatos, motivosDePadron, motivosDeFotos, decidir, armarPasos, permiteOmitirRostro, estadoDeCobro,
   motivosDeHabilitacion, decidirHabilitacion, rucAConsultar,
 } from '../reglas.mjs'
-import { urlPermitida, evaluarCaras } from '../fotos.mjs'
+import { enlacePrivado, urlPermitida, evaluarCaras } from '../fotos.mjs'
 
 // RUC 10 ficticio con dígito verificador correcto para el DNI 12345678
 const RUC10 = [...'0123456789'].map(d => `1012345678${d}`).find(esRucValido)
@@ -109,6 +109,15 @@ test('solo se descargan fotos del Cloudinary propio', () => {
     'https://res.cloudinary.com/mia/image/fetch/https://x', 'https://res.cloudinary.com.evil.test/mia/image/upload/x',
     'https://res.cloudinary.com/mia/image/upload/../../../otra/image/upload/x', 'https://169.254.169.254/', 'no-url'])
     assert.equal(urlPermitida(u, 'mia'), false, u)
+})
+
+test('foto privada de Cloudinary: enlace firmado solo para rutas kyc/ bien formadas', () => {
+  const c = { cloudName: 'mia', clave: 'k', secreto: 's3creto', raiz: 'qa' }
+  const u = new URL(enlacePrivado('priv://kyc/ana/1_ab.jpg', c, 1000))
+  assert.deepEqual([u.pathname, u.searchParams.get('public_id'), u.searchParams.get('expires_at')], ['/v1_1/mia/image/download', 'qa/kyc/ana/1_ab', '1060'])
+  assert.ok(!u.href.includes('s3creto'))
+  for (const r of ['priv://privado/vouchers/ana/1.jpg', 'priv://kyc/ana/../beto/1.jpg', 'https://x/kyc/a/1.jpg', undefined]) assert.equal(enlacePrivado(r, c), null)
+  assert.equal(enlacePrivado('priv://kyc/ana/1.jpg', { cloudName: 'mia' }), null)
 })
 
 test('decisión: rechaza incumplimientos; fallos técnicos y cooperativa quedan pendientes', () => {

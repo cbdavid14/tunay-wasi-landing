@@ -22,6 +22,9 @@ provider:
     # QA (alpaso-app) usa '(default)'; prod (tunay-wasi) solo tiene la base 'default'
     FIRESTORE_DATABASE:       ${env:FIRESTORE_DATABASE, '(default)'}
     CLOUDINARY_CLOUD_NAME:    ${env:CLOUDINARY_CLOUD_NAME, ''}
+    CLOUDINARY_API_KEY:       ${env:CLOUDINARY_API_KEY, ''}
+    CLOUDINARY_API_SECRET:    ${env:CLOUDINARY_API_SECRET, ''}
+    CLOUDINARY_CARPETA_RAIZ:  ${sls:stage}
     KYC_APLICAR:              ${env:KYC_APLICAR, 'false'}
     KYC_OMITIR_ROSTRO:        ${env:KYC_OMITIR_ROSTRO, 'false'}
     KYC_FOTOS_EN_SIMULACION:  ${env:KYC_FOTOS_EN_SIMULACION, 'false'}

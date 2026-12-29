@@ -32,7 +32,17 @@ function validarImagen(b) {
   return b
 }
 
-async function descargar(url, cloudName, leerDeStorage) {
+/** Foto KYC privada en Cloudinary: priv://kyc/<uid>/<archivo>.<formato> (la sube la web con lambda/archivos-privados). */
+export function enlacePrivado(url, { cloudName, clave, secreto, raiz }, ahoraSeg = Math.floor(Date.now() / 1000)) {
+  const m = /^priv:\/\/(kyc\/[A-Za-z0-9_-]+\/[A-Za-z0-9_-]+)\.([a-z]+)$/.exec(url ?? '')
+  if (!m || !cloudName || !clave || !secreto) return null
+  const campos = { expires_at: ahoraSeg + 60, format: m[2], public_id: (raiz ? `${raiz}/` : '') + m[1], timestamp: ahoraSeg, type: 'authenticated' }
+  const texto = Object.entries(campos).map(([k, v]) => `${k}=${v}`).join('&')
+  const signature = createHash('sha1').update(texto + secreto).digest('hex')
+  return `https://api.cloudinary.com/v1_1/${cloudName}/image/download?${new URLSearchParams({ ...campos, api_key: clave, signature })}`
+}
+
+async function descargar(url, cuenta, leerDeStorage) {
   if (typeof url === 'string' && url.startsWith('gs://')) {
     const destino = rutaStoragePermitida(url)
     if (!destino || !leerDeStorage) throw new FotoInvalida('FOTO_ORIGEN_NO_PERMITIDO')
@@ -40,8 +50,9 @@ async function descargar(url, cloudName, leerDeStorage) {
     try { b = await leerDeStorage(destino.bucket, destino.ruta) } catch { throw new FotoInvalida('FOTO_NO_DISPONIBLE') }
     return validarImagen(Buffer.from(b))
   }
-  if (!urlPermitida(url, cloudName)) throw new FotoInvalida('FOTO_ORIGEN_NO_PERMITIDO')
-  const res = await fetch(url, { redirect: 'error', signal: AbortSignal.timeout(20_000) })
+  const enlace = enlacePrivado(url, cuenta) ?? (urlPermitida(url, cuenta.cloudName) ? url : null)
+  if (!enlace) throw new FotoInvalida('FOTO_ORIGEN_NO_PERMITIDO')
+  const res = await fetch(enlace, { redirect: 'error', signal: AbortSignal.timeout(20_000) })
   if (!res.ok) throw new FotoInvalida('FOTO_NO_DISPONIBLE')
   const trozos = []
   let total = 0
@@ -67,11 +78,11 @@ export function evaluarCaras(respuesta) {
   return { similitud: caras[0]?.similitud ?? 0, rostrosEnSelfie: caras.length }
 }
 
-export function crearAnalizadorDeFotos({ region, cloudName, leerDeStorage }) {
+export function crearAnalizadorDeFotos({ region, cuenta, leerDeStorage }) {
   const cliente = new RekognitionClient({ region })
   return async function analizar(perfil) {
-    const dni = await descargar(perfil.fotoDniUrl, cloudName, leerDeStorage)
-    const selfie = await descargar(perfil.fotoSelfieUrl, cloudName, leerDeStorage)
+    const dni = await descargar(perfil.fotoDniUrl, cuenta, leerDeStorage)
+    const selfie = await descargar(perfil.fotoSelfieUrl, cuenta, leerDeStorage)
     const hash = b => createHash('sha256').update(b).digest('hex')
     const comparacion = await cliente.send(new CompareFacesCommand({
       SourceImage: { Bytes: dni }, TargetImage: { Bytes: selfie }, SimilarityThreshold: 0,

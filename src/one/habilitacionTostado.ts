@@ -3,7 +3,7 @@
 // Sanitario DIGESA con su certificado. Queda en PENDING_REVIEW hasta que un admin lo aprueba.
 // Para café verde (TYPE_A) basta con el DNI.
 import { doc, serverTimestamp, updateDoc, type Firestore } from 'firebase/firestore'
-import { ref as storageRef, uploadBytes, getDownloadURL, type FirebaseStorage } from 'firebase/storage'
+import { enlaceArchivo, subirArchivoPrivado } from './archivosPrivados'
 import { errorFormatoRuc } from './documentos'
 import type { HabilitacionTostado, TostadoValidationStatus } from './types'
 
@@ -110,18 +110,17 @@ export interface DatosHabilitacion {
 }
 
 /**
- * Sube el certificado a la ruta privada de Storage y deja la habilitación en PENDING_REVIEW.
+ * Sube el certificado como archivo privado y deja la habilitación en PENDING_REVIEW.
  * Las reglas solo permiten al dueño escribir PENDING_REVIEW; aprobar es tarea del admin.
  */
 export async function enviarHabilitacionTostado(
-  db: Firestore, storage: FirebaseStorage, uid: string, datos: DatosHabilitacion, certificado: File,
+  db: Firestore, uid: string, datos: DatosHabilitacion, certificado: File,
 ): Promise<HabilitacionTostado> {
   const blob = await comprimirCertificado(certificado)
   if (blob.size > TAMANO_MAX_CERTIFICADO) throw new Error('El certificado pesa más de 5 MB.')
   const tipo = blob.type || certificado.type
-  const ext = tipo === 'application/pdf' ? 'pdf' : 'jpg'
-  const certificadoPath = `privado/digesa/${uid}/${Date.now()}.${ext}`
-  await uploadBytes(storageRef(storage, certificadoPath), blob, { contentType: tipo })
+  // Las reglas de Firestore esperan la ruta sin el prefijo: privado/digesa/{uid}/…
+  const certificadoPath = (await subirArchivoPrivado(blob, 'digesa', uid)).replace('priv://', '')
 
   const habilitacion: HabilitacionTostado = {
     ruc: datos.ruc,
@@ -141,8 +140,8 @@ export async function enviarHabilitacionTostado(
 }
 
 /** Admin: enlace temporal para ver el certificado (la ruta no es pública). */
-export function urlCertificado(storage: FirebaseStorage, path: string): Promise<string> {
-  return getDownloadURL(storageRef(storage, path))
+export function urlCertificado(path: string): Promise<string> {
+  return enlaceArchivo(`priv://${path}`)
 }
 
 /** Admin: aprueba o rechaza la habilitación. Rechazar exige un motivo que el caficultor verá. */

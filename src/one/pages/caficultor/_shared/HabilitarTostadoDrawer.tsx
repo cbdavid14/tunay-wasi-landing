@@ -4,7 +4,7 @@
 // lo que el caficultor estaba llenando (por ejemplo, el formulario de Nuevo lote) queda intacto.
 import React, { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { db, storage } from '@/shared/firebase'
+import { db } from '@/shared/firebase'
 import { useCaficultorContext } from './CafLayout'
 import {
   consultarRucSunat, enviarHabilitacionTostado, errorArchivoCertificado, errorRegistroDigesa,
@@ -127,7 +127,7 @@ export const HabilitarTostadoDrawer: React.FC<Props> = ({ open, onClose }) => {
       const datos = { ruc, razonSocial, registroSanitarioDigesa: digesa, sunat }
       const habilitacion = isDemo
         ? { ruc, razonSocial: razonSocial.trim(), registroSanitarioDigesa: digesa.trim().toUpperCase(), certificadoPath: 'demo' }
-        : await enviarHabilitacionTostado(db, storage, caficultorId, datos, archivo)
+        : await enviarHabilitacionTostado(db, caficultorId, datos, archivo)
       setPerfilFiscal(prev => ({ ...(prev ?? {}), tostadoValidationStatus: 'PENDING_REVIEW', habilitacionTostado: habilitacion }))
       toast('Datos enviados a revisión. Te avisaremos cuando estén aprobados.', 'ok')
       onClose()

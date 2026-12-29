@@ -1,7 +1,7 @@
 import React from 'react'
 import { useEnlaceArchivo } from '../archivosPrivados'
 
-/** Enlace a un archivo que puede estar en Storage privado (gs://) o en una URL pública antigua. */
+/** Enlace a un archivo que puede ser privado (priv://) o una URL pública antigua. */
 export const EnlaceArchivo: React.FC<{
   url: string | undefined | null
   children: React.ReactNode

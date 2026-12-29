@@ -50,6 +50,8 @@ jobs:
           VITE_LAMBDA_CULQI_URL: https://j9ay5sdh2g.execute-api.us-east-1.amazonaws.com
           VITE_LAMBDA_FLETE_URL: https://kgop18zra9.execute-api.us-east-1.amazonaws.com
           VITE_LAMBDA_AVISOS_URL: ${{ vars.LAMBDA_AVISOS_URL }}
+          # DNI, comprobantes y documentos (lambda/archivos-privados). Sin ella no se pueden subir.
+          VITE_LAMBDA_ARCHIVOS_URL: ${{ vars.LAMBDA_ARCHIVOS_URL }}
           VITE_LAMBDA_SUNAT_URL: ${{ vars.LAMBDA_SUNAT_URL }}
           VITE_CULQI_PUBLIC_KEY: ${{ secrets.VITE_CULQI_PUBLIC_KEY }}
           VITE_CLOUDINARY_CLOUD_NAME: ${{ vars.CLOUDINARY_CLOUD_NAME }}

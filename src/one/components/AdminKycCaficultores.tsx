@@ -1,9 +1,10 @@
 // Admin → KYC Sellers: historial por fecha de lo que aprobó o rechazó el job (y los admins),
 // con los criterios de cada revisión y la decisión manual con mensaje de auditoría.
 import React, { useCallback, useEffect, useState } from 'react'
-import { auth, db, storage } from '@/shared/firebase'
+import { auth, db } from '@/shared/firebase'
 import { cargarKyc, resolverKyc, requiereMensaje, MENSAJE_MINIMO, NOMBRE_PASO, TEXTO_MOTIVO, type EstadoPaso, type ResultadoKyc, type RevisionKyc } from '../kyc'
 import type { UsuarioONE } from '../types'
+import { useEnlaceArchivo } from '../archivosPrivados'
 import { decidirHabilitacionTostado, urlCertificado } from '../habilitacionTostado'
 
 type Filtro = 'TODOS' | ResultadoKyc
@@ -23,20 +24,9 @@ const tenue: React.CSSProperties = { margin: '2px 0 0', fontSize: 11, color: 'va
 const dia = (r: RevisionKyc) => r.fecha ? r.fecha.toDate().toLocaleDateString('sv-SE') : ''
 const diaLargo = (d: string) => d ? new Date(`${d}T12:00:00`).toLocaleDateString('es-PE', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }) : 'Sin fecha'
 
-// Las fotos KYC de la web se guardan como ruta privada gs:// de Storage: el enlace se pide al abrir la
-// ficha (las reglas solo se lo dan al dueño y al admin). Las de la app Android son de Cloudinary (https).
+// Las fotos KYC son privadas: el enlace se pide al abrir la ficha y vence.
 const Foto: React.FC<{ url?: string; titulo: string }> = ({ url, titulo }) => {
-  const [src, setSrc] = useState<string | null>(url && !url.startsWith('gs://') ? url : null)
-  const [fallo, setFallo] = useState(false)
-  useEffect(() => {
-    if (!url?.startsWith('gs://')) { setSrc(url ?? null); return }
-    let vivo = true
-    import('firebase/storage')
-      .then(({ ref, getDownloadURL }) => getDownloadURL(ref(storage, url)))
-      .then(u => { if (vivo) setSrc(u) })
-      .catch(() => { if (vivo) setFallo(true) })
-    return () => { vivo = false }
-  }, [url])
+  const { enlace: src, error: fallo } = useEnlaceArchivo(url)
   if (!url) return null
   if (fallo) return <span style={{ fontSize: 10, color: '#ef4444' }}>{titulo}: no se pudo abrir</span>
   if (!src) return <span style={{ fontSize: 10, color: 'var(--tw-text-faint)' }}>{titulo}: cargando…</span>
@@ -94,7 +84,7 @@ const HabilitacionTostado: React.FC<{
   if (!h) return null
 
   async function verCertificado() {
-    try { window.open(await urlCertificado(storage, h!.certificadoPath), '_blank', 'noopener,noreferrer') }
+    try { window.open(await urlCertificado(h!.certificadoPath), '_blank', 'noopener,noreferrer') }
     catch (e) { console.error(e); onToast('No se pudo abrir el certificado', 'error') }
   }
   async function decidir(resultado: 'APPROVED' | 'REJECTED') {

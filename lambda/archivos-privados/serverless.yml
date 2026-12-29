@@ -1,0 +1,31 @@
+service: tunaywasi-archivos-privados
+frameworkVersion: '3'
+
+provider:
+  name: aws
+  runtime: nodejs20.x
+  region: us-east-1
+  timeout: 10
+  memorySize: 256
+  environment:
+    FIREBASE_PROJECT_ID: ${env:FIREBASE_PROJECT_ID}
+    # Cloudinary → Settings → API Keys. El secreto va solo aquí, nunca en la web ni en la app.
+    CLOUDINARY_CLOUD_NAME: ${env:CLOUDINARY_CLOUD_NAME}
+    CLOUDINARY_API_KEY: ${env:CLOUDINARY_API_KEY}
+    CLOUDINARY_API_SECRET: ${env:CLOUDINARY_API_SECRET}
+    # Separa QA de producción dentro de la misma cuenta: qa/… y prod/…
+    CARPETA_RAIZ: ${sls:stage}
+    # Orígenes de la web separados por coma (sin '*')
+    ALLOWED_ORIGIN: ${env:ALLOWED_ORIGIN}
+
+functions:
+  firma:
+    handler: handler.firma
+    events:
+      - httpApi: { path: /archivos/firma, method: POST }
+      - httpApi: { path: /archivos/firma, method: OPTIONS }
+  enlace:
+    handler: handler.enlace
+    events:
+      - httpApi: { path: /archivos/enlace, method: POST }
+      - httpApi: { path: /archivos/enlace, method: OPTIONS }

@@ -1,9 +1,9 @@
 import React, { useState, useEffect, useRef } from 'react'
 import { NavIcon } from '@/shared/NavIcon'
 import { CafLayout, useCaficultorContext } from './_shared/CafLayout'
-import { db, storage } from '../../../shared/firebase'
+import { db } from '../../../shared/firebase'
 import { doc, getDoc, updateDoc } from 'firebase/firestore'
-import { ref as storageRef, uploadBytes, getDownloadURL } from 'firebase/storage'
+import { subirFotoPublica } from '../../imagenes'
 import type { UsuarioONE } from '../../types'
 import { HabilitarTostadoDrawer } from './_shared/HabilitarTostadoDrawer'
 
@@ -204,9 +204,7 @@ const CuentaView: React.FC = () => {
   async function subirFotoPerfil(file: File) {
     setSubiendoFoto(true)
     try {
-      const path = `caficultores/${caficultorId}/foto_perfil_${Date.now()}`
-      const snap = await uploadBytes(storageRef(storage, path), file)
-      const url = await getDownloadURL(snap.ref)
+      const url = await subirFotoPublica(file)
       await updateDoc(doc(db, 'one_usuarios', caficultorId), { 'caficultor.foto': url })
       if (caficultor) setCaficultor({ ...caficultor, foto: url })
       toast('Foto de perfil actualizada ✓', 'ok')

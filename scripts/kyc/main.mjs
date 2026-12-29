@@ -49,8 +49,8 @@ const resumen = await ejecutar({
   analizarFotos: analizar
     ? crearAnalizadorDeFotos({
         region: env.AWS_REGION || 'us-east-1',
-        cloudName: env.CLOUDINARY_CLOUD_NAME,
-        // Fotos KYC de la web: privadas en Firebase Storage (kyc/<uid>/), se leen con la cuenta de servicio
+        cuenta: { cloudName: env.CLOUDINARY_CLOUD_NAME, clave: env.CLOUDINARY_API_KEY, secreto: env.CLOUDINARY_API_SECRET, raiz: env.CLOUDINARY_CARPETA_RAIZ },
+        // Fotos de antes, en Firebase Storage (kyc/<uid>/): se leen con la cuenta de servicio
         leerDeStorage: async (bucket, ruta) => (await getStorage(app).bucket(bucket).file(ruta).download())[0],
       })
     : null,

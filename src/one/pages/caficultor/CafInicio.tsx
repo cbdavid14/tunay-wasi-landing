@@ -2,8 +2,8 @@ import React, { useState, useRef, useEffect } from 'react'
 import { CafLayout, useCaficultorContext, useDrawer } from './_shared/CafLayout'
 import PrecioPergaminoWidget from '../../components/PrecioPergaminoWidget'
 import { navigate } from '@/router'
-import { storage, db } from '@/shared/firebase'
-import { ref as storageRef, uploadBytes } from 'firebase/storage'
+import { db } from '@/shared/firebase'
+import { subirArchivoPrivado } from '../../archivosPrivados'
 import { doc, updateDoc, serverTimestamp, onSnapshot } from 'firebase/firestore'
 import { NavIcon } from '@/shared/NavIcon'
 import { KYC_CONSENTIMIENTO_TEXTO, registroConsentimientoKyc } from '../../kycConsentimiento'
@@ -120,20 +120,12 @@ const DrawerIdentidad: React.FC<{ onDone: () => void; caficultorId: string }> = 
     if (!listo) return
     setEnviando(true)
     try {
-      const base = `kyc/${caficultorId}/${Date.now()}`
-      const uploads: [string, { file: File; preview: string }][] = [
-        [`${base}_anverso`, anverso!],
-        [`${base}_reverso`, reverso!],
-        [`${base}_selfie`,  selfie!],
-      ]
-      // Se guarda la ruta gs:// (privada), no un enlace de descarga: así las fotos solo las abre quien
-      // tiene permiso en las reglas de Storage (el dueño y el admin), aunque alguien vea el documento.
+      // Se guarda la ruta privada, no un enlace: las fotos solo las abren el dueño y el admin.
       const rutas: Record<string, string> = {}
       setError('')
-      for (const [path, slot] of uploads) {
-        setSubiendo(path.includes('anverso') ? 'DNI anverso...' : path.includes('reverso') ? 'DNI reverso...' : 'Selfie...')
-        const snap = await uploadBytes(storageRef(storage, path), slot.file, { contentType: slot.file.type || 'image/jpeg' })
-        const parts = path.split('_'); rutas[parts[parts.length - 1]] = snap.ref.toString()
+      for (const [clave, texto, slot] of [['anverso', 'DNI anverso...', anverso!], ['reverso', 'DNI reverso...', reverso!], ['selfie', 'Selfie...', selfie!]] as const) {
+        setSubiendo(texto)
+        rutas[clave] = await subirArchivoPrivado(slot.file, 'kyc', caficultorId)
       }
       // Escribir kycDocs + estadoKyc = PENDING_REVIEW en Firestore. fotoDniUrl/fotoSelfieUrl son los campos
       // que leen el admin y el job de KYC (igual que la app Android).

@@ -8,7 +8,7 @@
  * Variables de entorno (serverless.yml):
  *   FIREBASE_SERVICE_ACCOUNT  — cuenta de servicio JSON en una línea
  *   FIRESTORE_DATABASE        — '(default)' en QA, 'default' en prod (tunay-wasi)
- *   CLOUDINARY_CLOUD_NAME     — opcional: acepta fotos antiguas de ese Cloudinary
+ *   CLOUDINARY_CLOUD_NAME     , CLOUDINARY_API_KEY, CLOUDINARY_API_SECRET, CLOUDINARY_CARPETA_RAIZ — fotos privadas de la web
  *   KYC_APLICAR               — 'true' para escribir decisiones (si no, simulación)
  *   KYC_OMITIR_ROSTRO         — 'true' solo en QA o emuladores
  *   KYC_FOTOS_EN_SIMULACION   — 'true' para analizar fotos también en simulación
@@ -75,8 +75,11 @@ export const validarCaficultores = async (event = {}) => {
     analizarFotos: analizar
       ? crearAnalizadorDeFotos({
           region,
-          cloudName: process.env.CLOUDINARY_CLOUD_NAME,
-          // Fotos KYC privadas en Firebase Storage (kyc/<uid>/), se leen con la cuenta de servicio
+          cuenta: {
+            cloudName: process.env.CLOUDINARY_CLOUD_NAME, clave: process.env.CLOUDINARY_API_KEY,
+            secreto: process.env.CLOUDINARY_API_SECRET, raiz: process.env.CLOUDINARY_CARPETA_RAIZ,
+          },
+          // Fotos de antes, en Firebase Storage (kyc/<uid>/), se leen con la cuenta de servicio
           leerDeStorage: async (bucket, ruta) => (await getStorage(app).bucket(bucket).file(ruta).download())[0],
         })
       : null,
