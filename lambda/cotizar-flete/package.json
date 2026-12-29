@@ -1,0 +1,15 @@
+{
+  "name": "tunaywasi-cotizar-flete",
+  "version": "1.0.0",
+  "description": "Lambda AWS — cotiza el envío del checkout con tunay-wasi-logistics-api y guarda la cotización",
+  "main": "handler.js",
+  "scripts": {
+    "test": "node --test test/*.test.js"
+  },
+  "dependencies": {
+    "firebase-admin": "^12.7.0"
+  },
+  "devDependencies": {
+    "serverless": "^3.40.0"
+  }
+}

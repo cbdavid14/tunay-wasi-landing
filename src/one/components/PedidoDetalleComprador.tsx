@@ -1,6 +1,7 @@
 // Detalle de un pedido para el comprador (B2C y B2B). Sigue el mockup caficultor-detalle.html?rol=b2c|b2b:
 // barra de estado con pasos, productos, caficultor, pago, envío, mensajes y, a la derecha,
 // la acción que toca según el estado (subir voucher, confirmar recepción, reportar problema).
+import { claveRecojo, modalidadPedido, quienRecogeTxt, textoEnvioPedido } from '../envio'
 import React, { useMemo, useRef, useState } from 'react'
 import { auth } from '../../shared/firebase'
 import { subirArchivoPrivado, subirArchivoPedido } from '../archivosPrivados'
@@ -327,10 +328,12 @@ const PedidoDetalleComprador: React.FC<Props> = ({ pedidoId, pedidos, setPedidos
           <div className="twp-sec">🚚 Tu pedido está en camino</div>
           {agencia && <Kv k="Agencia" v={agencia} />}
           {pedido.codigoAgencia && <Kv k="Código de seguimiento" v={pedido.codigoAgencia} mono />}
+          {claveRecojo(pedido) && <Kv k="Clave de recojo" v={claveRecojo(pedido)} mono />}
           {pedido.fotoDespacho && <Kv k="Foto del despacho" v={<EnlaceArchivo url={pedido.fotoDespacho} style={{ color: 'var(--tw-terra)' }}>Ver foto</EnlaceArchivo>} />}
           {pedido.codigoAgencia && (
             <div className="twp-note info">📦 Puedes seguir tu envío en la web de {agencia || 'la agencia'} con este código.</div>
           )}
+          {claveRecojo(pedido) && <div className="twp-note info">🔑 Para recoger, lleva tu DNI y esta clave. No la compartas.</div>}
           <div style={{ marginTop: 14 }}>
             {!pidiendoConfirmacion ? (
               <button className="twp-btn twp-full" onClick={() => setPidiendoConfirmacion(true)}>Ya lo recibí ✓</button>
@@ -559,7 +562,7 @@ const PedidoDetalleComprador: React.FC<Props> = ({ pedidoId, pedidos, setPedidos
             <div style={{ borderTop: '1px solid var(--tw-border)', marginTop: 6, paddingTop: 10 }}>
               <Kv k="Subtotal" v={formatCents(pedido.subtotalCents)} />
               <Kv k="Envío" v={pedido.deliveryCents ? formatCents(pedido.deliveryCents)
-                : Object.values(pedido.envioDetalle ?? {}).some(e => !e.gratis) ? 'A coordinar con el productor' : 'Gratis'} />
+                : textoEnvioPedido(Object.values(pedido.envioDetalle ?? {}))} />
               {!!pedido.seguroCargaCents && <Kv k="Seguro de carga (1 %)" v={formatCents(pedido.seguroCargaCents)} />}
               <Kv k="Total" v={<span style={{ color: 'var(--tw-terra)', fontSize: 14, fontWeight: 800 }}>{formatCents(pedido.totalCents)}</span>} last />
             </div>
@@ -592,20 +595,23 @@ const PedidoDetalleComprador: React.FC<Props> = ({ pedidoId, pedidos, setPedidos
             {(() => {
               const elegido = Object.values(pedido.envioDetalle ?? {})[0]
               if (pedido.agencia) return <Kv k="Agencia" v={agenciaLabel(pedido.agencia)} />
-              if (elegido?.tipo === 'domicilio') return <Kv k="Modalidad" v="Envío a domicilio" />
-              if (elegido?.agencia) return <Kv k="Agencia" v={`${agenciaLabel(elegido.agencia as AgenciaONE)} (la que elegiste)`} />
+              if (elegido?.tipo === 'domicilio') return <Kv k="Modalidad" v={modalidadPedido(elegido)} />
+              if (elegido?.agencia) return <><Kv k="Agencia" v={`${elegido.agenciaNombre ?? agenciaLabel(elegido.agencia as AgenciaONE)} (la que elegiste)`} />
+                <Kv k="Recoges en" v={elegido.agenciaDestino ? `${elegido.agenciaDestino.nombre}: ${elegido.agenciaDestino.direccion}` : 'Confirma la sede con el productor'} /></>
               return <Kv k="Agencia" v="Por coordinar con el caficultor" />
             })()}
             {pedido.codigoAgencia && <Kv k="Código de seguimiento" v={pedido.codigoAgencia} mono />}
+            {claveRecojo(pedido) && <Kv k="Clave de recojo" v={claveRecojo(pedido)} mono />}
+            {quienRecogeTxt(pedido) && <Kv k={Object.values(pedido.envioDetalle ?? {})[0]?.tipo === 'domicilio' ? 'Recibe' : 'Recoge'} v={quienRecogeTxt(pedido)} />}
             {enviosLegacy.map(([cafId, env]) => (
               <Kv key={cafId}
                 k={`Envío de ${porCaf.find(g => g.caficultorId === cafId)?.caficultorNombre ?? 'caficultor'}`}
-                v={[agenciaLabel(env.agencia), env.codigoAgencia].filter(Boolean).join(' · ') || 'Por despachar'} mono />
+                v={[agenciaLabel(env.agencia), env.codigoAgencia, enviosLegacy.length > 1 && env.claveRecojo && `clave ${env.claveRecojo}`].filter(Boolean).join(' · ') || 'Por despachar'} mono />
             ))}
             <Kv k="Dirección destino" v={pedido.direccionEntrega || pedido.distritoLocal || '—'} />
             {pedido.notasEntrega && <Kv k="Notas" v={pedido.notasEntrega} />}
             <Kv k="Costo de envío" v={pedido.deliveryCents ? formatCents(pedido.deliveryCents)
-              : Object.values(pedido.envioDetalle ?? {}).some(e => !e.gratis) ? 'A coordinar con el productor' : 'Gratis'} last />
+              : textoEnvioPedido(Object.values(pedido.envioDetalle ?? {}))} last />
           </div>
 
           {/* Mensajes */}

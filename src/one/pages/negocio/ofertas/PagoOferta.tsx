@@ -4,7 +4,9 @@ import { navigate } from '@/router'
 import type { CotizacionONE, MetodoPagoTrato, PedidoONE, ProductoONE, UsuarioONE } from '../../../types'
 import { ONE_CONFIG } from '../../../config'
 import { subirArchivoPrivado } from '../../../archivosPrivados'
-import { cambiarMetodoPago, subirVoucher } from '../../../service'
+import { cambiarMetodoPago, guardarQuienRecoge, subirVoucher } from '../../../service'
+import { errorQuienRecoge } from '../../../envio'
+import { QuienRecoge, quienRecogeInicial } from '../../../components/QuienRecoge'
 import { codigoOferta, metodoTxt, soles, ultimaRonda } from '../../../negociacion'
 import { esSinPago, estadoPedido } from '../../consumo/_shared/pedidoB2C'
 import { RUTA_PEDIDOS_NEGOCIO, rutaPedidoNegocio } from '../_shared/rutas'
@@ -100,6 +102,7 @@ const PagoOferta: React.FC<{
   const [elegido, setMetodo] = useState<MetodoPagoTrato>(METODOS_PAGO.some(m => m.id === pedido.metodoPago) ? pedido.metodoPago : 'transferencia')
   // Tras un pago rechazado solo queda enviar otro comprobante: el cobro con tarjeta exige un pedido pendiente.
   const metodo: MetodoPagoTrato = rechazado ? 'transferencia' : elegido
+  const [quien, setQuien] = useState(() => pedido.quienRecoge ?? quienRecogeInicial(usuario?.empresa?.encargado, usuario?.telefono))
   const [archivo, setArchivo] = useState<File | null>(null)
   const [enviando, setEnviando] = useState(false)
   const r = ultimaRonda(c)
@@ -108,20 +111,26 @@ const PagoOferta: React.FC<{
   const pagado = pedido.pagoStatus === 'verificado'
   const paso = debe ? 1 : pagado ? 3 : 2
   const monto = soles(pedido.totalCents)
+  const faltaQuien = errorQuienRecoge(quien)
 
   const [titulo, texto] = pagado ? [est.label, 'El dinero queda retenido hasta que confirmes la entrega. Sigue el envío en el detalle del pedido.']
     : !debe ? ['Verificando tu pago', 'Estamos revisando tu pago. Puede tardar hasta 24 h.']
     : rechazado ? ['Comprobante rechazado', 'No pudimos validar el pago. Revisa el monto y sube otro comprobante.']
     : ['Por pagar', 'Paga antes de que venza el plazo para que el caficultor prepare tu envío.']
 
+  /** Antes de pagar: método elegido y quién recoge. */
   async function fijarMetodo() {
+    if (JSON.stringify(quien) !== JSON.stringify(pedido.quienRecoge)) {
+      await guardarQuienRecoge(pedido.id, quien)
+      onPedido({ quienRecoge: quien })
+    }
     if (metodo === pedido.metodoPago) return
     await cambiarMetodoPago(pedido.id, metodo)
     onPedido({ metodoPago: metodo })
   }
 
   async function enviarComprobante() {
-    if (!archivo) return
+    if (!archivo || faltaQuien) return
     setEnviando(true)
     try {
       const url = await subirArchivoPrivado(archivo, 'vouchers', usuarioId)
@@ -138,6 +147,7 @@ const PagoOferta: React.FC<{
 
   /** Devuelve el error para mostrarlo junto al formulario, o null si se cobró. */
   async function pagarConTarjeta(t: { token: string; email: string }): Promise<string | null> {
+    if (faltaQuien) return `Completa quién recoge. ${faltaQuien}`
     try {
       await fijarMetodo()
       const pago = await pagarPedidoConCulqi({ ...t, pedidoRef: pedido.id })
@@ -167,6 +177,7 @@ const PagoOferta: React.FC<{
           <div className={`nx-aviso ${pagado ? 'ok' : rechazado ? 'mal' : ''}`}><b>{titulo}</b><div className="nx-s">{texto}</div><Plazo c={c} pedido={pedido} /></div>
           {debe ? (
             <>
+              <QuienRecoge valor={quien} onCambio={setQuien} domicilio={r.envio?.modo === 'domicilio'} />
               {!rechazado && <div className="nx-card">
                 <h3>Método de pago</h3>
                 <SelectorMetodo valor={metodo} onCambio={m => { setMetodo(m); setArchivo(null) }} />
@@ -205,7 +216,7 @@ const PagoOferta: React.FC<{
             <button type="button" className="nx-btn pri full" onClick={() => navigate(rutaPedidoNegocio(pedido.id))}>Ver detalle del pedido</button>
             <button type="button" className="nx-btn full" onClick={() => navigate(RUTA_PEDIDOS_NEGOCIO)}>Ver mis pedidos</button>
           </> : metodo === 'culqi' ? <p className="nx-s" style={{ marginTop: 12 }}>Completa los datos de tu tarjeta para pagar {monto}.</p> : (
-            <button type="button" className="nx-btn pri full" disabled={!archivo || enviando} onClick={() => void enviarComprobante()}>
+            <button type="button" className="nx-btn pri full" disabled={!archivo || enviando || !!faltaQuien} onClick={() => void enviarComprobante()}>
               {enviando ? 'Enviando…' : archivo ? 'Enviar comprobante' : 'Sube tu comprobante para continuar'}
             </button>
           )}

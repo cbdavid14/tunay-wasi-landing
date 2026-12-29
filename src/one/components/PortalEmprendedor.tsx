@@ -2,6 +2,7 @@
  * PortalEmprendedor.tsx — Dashboard del emprendedor (cafetería)
  * Dark mode Netflix-style con sidebar navigation y CRUD completo
  */
+import { claveRecojo, modalidadPedido, textoEnvioPedido } from '../envio'
 import React, { useEffect, useState } from 'react'
 import { navigate } from '@/router'
 import {
@@ -1523,11 +1524,11 @@ const PortalEmprendedor: React.FC<Props> = ({ usuarioId, nombreUsuario, isDemo =
                               {/* Envío info */}
                               <div style={{ padding: '8px 14px', borderTop: '1px solid var(--tw-border)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                                 <span style={{ fontSize: 10, color: 'var(--tw-text-muted)' }}>
-                                  {envioD ? (esDomicilio ? '🚚 Envío a domicilio' : `📦 ${envioD.agencia ?? 'Agencia'}`) : '📦 Envío'}
+                                  {envioD ? `🚚 ${modalidadPedido(envioD)}` : '📦 Envío'}
                                 </span>
                                 {envioD ? (
                                   <span style={{ fontSize: 10, fontWeight: 700, color: envioD.gratis ? 'var(--tw-sage)' : 'var(--tw-text)' }}>
-                                    {envioD.gratis ? 'Gratis' : formatCents(envioD.costoCents)}
+                                    {envioD.gratis ? 'Gratis' : envioD.pagoAlRecoger ? textoEnvioPedido([envioD]) : formatCents(envioD.costoCents)}
                                   </span>
                                 ) : (
                                   <span style={{ fontSize: 10, color: 'var(--tw-text-muted)', fontStyle: 'italic' }}>a coordinar</span>
@@ -1567,6 +1568,7 @@ const PortalEmprendedor: React.FC<Props> = ({ usuarioId, nombreUsuario, isDemo =
                                     <div style={{ flex: 1 }}>
                                       <div style={{ fontSize: 9, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.06em', color: 'var(--tw-text-muted)', marginBottom: 2 }}>{p.agencia?.toUpperCase() ?? 'AGENCIA'} · Código de tracking</div>
                                       <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--tw-text)', fontFamily: 'JetBrains Mono, monospace', letterSpacing: '0.08em' }}>{p.codigoAgencia}</div>
+                                      {claveRecojo(p) && <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--tw-text)', marginTop: 4 }}>🔑 Clave de recojo: {claveRecojo(p)}</div>}
                                     </div>
                                     <button onClick={() => navigator.clipboard?.writeText(p.codigoAgencia ?? '')} style={{ background: 'none', border: 'none', fontSize: 9, fontWeight: 700, color: 'var(--tw-terra)', cursor: 'pointer', padding: 0 }}>Copiar →</button>
                                   </div>
@@ -1640,6 +1642,7 @@ const PortalEmprendedor: React.FC<Props> = ({ usuarioId, nombreUsuario, isDemo =
                                         <div style={{ flex: 1 }}>
                                           <div style={{ fontSize: 9, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.06em', color: 'var(--tw-text-muted)', marginBottom: 2 }}>{agenciaCaf?.toUpperCase() ?? 'OLVA'} · Código de tracking</div>
                                           <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--tw-text)', fontFamily: 'JetBrains Mono, monospace', letterSpacing: '0.08em' }}>{codigoCaf}</div>
+                                          {claveRecojo(p, item.caficultorId) && <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--tw-text)', marginTop: 4 }}>🔑 Clave de recojo: {claveRecojo(p, item.caficultorId)}</div>}
                                         </div>
                                         <button onClick={() => navigator.clipboard?.writeText(codigoCaf)} style={{ background: 'none', border: 'none', fontSize: 9, fontWeight: 700, color: 'var(--tw-terra)', cursor: 'pointer', padding: 0, flexShrink: 0 }}>Copiar →</button>
                                       </div>
@@ -1652,11 +1655,11 @@ const PortalEmprendedor: React.FC<Props> = ({ usuarioId, nombreUsuario, isDemo =
                                       return (
                                         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
                                           <span style={{ fontSize: 10, color: 'var(--tw-text-muted)' }}>
-                                            {envioD ? (envioD.tipo === 'domicilio' ? '🚚 Envío a domicilio' : `📦 ${envioD.agencia ?? 'Agencia'}`) : '📦 Envío'}
+                                            {envioD ? `🚚 ${modalidadPedido(envioD)}` : '📦 Envío'}
                                           </span>
                                           {envioD ? (
                                             <span style={{ fontSize: 10, fontWeight: 700, color: envioD.gratis ? 'var(--tw-sage)' : 'var(--tw-text-muted)' }}>
-                                              {envioD.gratis ? 'Gratis' : formatCents(envioD.costoCents)}
+                                              {envioD.gratis ? 'Gratis' : envioD.pagoAlRecoger ? textoEnvioPedido([envioD]) : formatCents(envioD.costoCents)}
                                             </span>
                                           ) : (
                                             <span style={{ fontSize: 10, color: 'var(--tw-text-muted)', fontStyle: 'italic' }}>a coordinar</span>

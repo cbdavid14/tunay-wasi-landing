@@ -1,3 +1,4 @@
+import { textoEnvioPedido } from '../envio'
 import React, { useMemo, useRef, useState } from 'react'
 import { auth } from '../../shared/firebase'
 import { subirArchivoPrivado } from '../archivosPrivados'
@@ -38,7 +39,7 @@ function datosDeOferta(p: PedidoONE) {
   return {
     cantidad: it && kg ? `${kg} kg a ${soles(Math.round(it.subtotalCents / kg))}` : '',
     entrega: entregaTxt(envio && { modo: envio.tipo, agenciaNombre: agenciaLabel(envio.agencia as PedidoONE['agencia']), direccion: p.direccionEntrega }),
-    costoEnvio: p.deliveryCents ? soles(p.deliveryCents) : envio?.gratis ? 'Gratis' : 'A coordinar',
+    costoEnvio: p.deliveryCents ? soles(p.deliveryCents) : envio ? textoEnvioPedido([envio]) : 'A coordinar',
     horas: debe ? horasRestantes(p.expiraAt ?? p.expiresAt) : null,
     accion: debe ? { t: 'Pagar', ruta: rutaPagoOferta(p.origenCotizacion) }
       : p.cancelado && it ? { t: 'Volver a ofertar', ruta: rutaOfertarLote(it.productoId, kg) } : null,

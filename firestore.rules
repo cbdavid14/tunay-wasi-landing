@@ -71,6 +71,12 @@
 
       // ── ONE (portal caficultor/negocio) ──
 
+      // Precio de envío consultado en el checkout. Solo la escribe lambda/cotizar-flete (servidor).
+      match /one_cotizaciones_flete/{id} {
+        allow read: if esAdminVerificado() || (request.auth != null && resource.data.compradorId == request.auth.uid);
+        allow write: if false;
+      }
+
       // ── SEC-01/02: one_usuarios ──────────────────────────────────────────────
       // Copia pública de caficultor.logistica (SHP-03): solo envío (origen, agencias, envío gratis y
       // tarifas). La leen el carrito, el detalle del producto y el checkout, porque el comprador no
@@ -81,6 +87,7 @@
           return request.resource.data.keys().hasOnly([
             'caficultorId', 'updatedAt', 'ubigeo', 'departamento', 'provincia', 'distrito', 'origenTexto',
             'agencias', 'agenciasMap', 'agenciasActivas', 'agenciasPermiteDomicilio', 'agenciasDetalle',
+            'gratisTostadoActivo', 'gratisTostadoKg', 'gratisVerdeActivo', 'gratisVerdeKg',
             'gratisAgenciaActivo', 'gratisAgenciaKg', 'gratisDomicilioActivo', 'gratisDomicilioKg',
             'tarifaFijaAgenciaSoles', 'tarifaFijaDomicilioSoles'
           ]) && request.resource.data.caficultorId == cafId;
@@ -382,7 +389,7 @@
         // ── SEC-P02: montos calculados en el navegador ─────────────────────────
         // Deben ser iguales a ONE_CONFIG en src/one/config.ts (MAX_DELIVERY_CENTS, UMBRAL_SEGURO_CARGA_CENTS,
         // SEGURO_CARGA_PCT). La prueba de reglas revisa que calcen.
-        // Envío (SHP-03): lo pone cada caficultor (gratis desde X kg o tarifa fija). Aquí solo se acota;
+        // Envío (SHP-03): gratis, tarifa del caficultor o precio de la agencia (one_cotizaciones_flete). Aquí solo se acota;
         // el costo de cada caficultor contra su configuración lo revisa el admin (revisarMontosPedido).
         function maxDeliveryCents() { return 200000; }
         function umbralSeguroCargaCents() { return 50000; }
@@ -426,7 +433,7 @@
                  sub(n, 8) +
                  sub(n, 9);
         }
-        // Montos: subtotal = suma de líneas, envío acotado (B2B en el checkout = 0; en una cotización, el
+        // Montos: subtotal = suma de líneas, envío acotado (en una cotización, el
         // acordado), seguro de config, total = subtotal + envío + seguro.
         function totalesCoherentes(esB2b, maxEnvio) {
           let d = request.resource.data;
@@ -447,6 +454,8 @@
                  d.get('recepcionConfirmada', false) == false &&
                  !d.keys().hasAny(['escrowStatus', 'resolucionDisputa', 'disputaId', 'cancelado',
                                    'voucherUrl', 'calificacionId', 'kitId', 'enviosCaficultor',
+                                   // Seguimiento y revisión de entrega: solo el servidor (jobs/pedidos) y el admin.
+                                   'rastreo', 'revisionEntrega',
                                    // Los campos del cobro con tarjeta solo los escribe la Lambda culqi-pagar.
                                    'culqiChargeId', 'culqiMontoCents', 'culqiPagadoAt', 'culqiIntentos',
                                    'culqiCobroEnCursoAt']);
@@ -483,7 +492,7 @@
           return d.negocioId == request.auth.uid &&
                  !('origenCotizacion' in d) &&
                  (rolDe(request.auth.uid) == 'buyer_b2b'
-                   ? d.get('rolComprador', '') == 'buyer_b2b' && totalesCoherentes(true, 0) &&
+                   ? d.get('rolComprador', '') == 'buyer_b2b' && totalesCoherentes(true, maxDeliveryCents()) &&
                      validacionB2bCoherente(request.auth.uid)
                    : d.get('rolComprador', '') != 'buyer_b2b' && !('validacionB2b' in d) &&
                      totalesCoherentes(false, maxDeliveryCents()));
@@ -508,6 +517,13 @@
                  totalesCoherentes(true, maxDeliveryCents());
         }
 
+        // Quién recoge en la agencia: mismo formato que errorQuienRecoge en src/one/envio.ts.
+        function quienRecogeValido(q) {
+          return q is map && q.keys().hasOnly(['nombre', 'dni', 'telefono']) &&
+                 q.nombre is string && q.nombre.size() >= 5 && q.nombre.size() <= 80 &&
+                 q.dni is string && q.dni.matches('^[0-9]{8}$') &&
+                 q.telefono is string && q.telefono.matches('^9[0-9]{8}$');
+        }
         // Comprador: comprobante, recepción, reclamo, calificación, kit y cancelación (US-447).
         function cambioDelComprador() {
           let n = request.resource.data;
@@ -515,7 +531,8 @@
                  cambios().hasOnly(['voucherUrl', 'pagoStatus', 'logisticaStatus', 'recepcionConfirmada',
                                     'escrowStatus', 'enviosCaficultor', 'disputaId', 'calificado', 'calificacionId',
                                     'kitGenerado', 'kitId', 'reposicionIds',
-                                    'cancelado', 'motivoCancelacion', 'canceladoAt', 'updatedAt', 'metodoPago']) &&
+                                    'cancelado', 'motivoCancelacion', 'canceladoAt', 'updatedAt', 'metodoPago', 'quienRecoge']) &&
+                 (sinCambio('quienRecoge') || (resource.data.logisticaStatus == 'preparando' && quienRecogeValido(n.quienRecoge))) &&
                  // Un pedido nacido de una oferta puede pagarse con otro método que el acordado, mientras no se pague.
                  (sinCambio('metodoPago') ||
                   ('origenCotizacion' in resource.data && n.metodoPago in ['transferencia', 'culqi', 'yape'] &&
@@ -535,6 +552,20 @@
                   (n.cancelado == true && resource.data.get('cancelado', false) != true &&
                    resource.data.pagoStatus == 'verificado' && resource.data.logisticaStatus == 'preparando'));
         }
+        // Guía de envío: mismo formato que src/one/guia.ts y tunay-wasi-logistics-api. Es opcional: otras
+        // agencias y las versiones anteriores de la app solo guardan codigoAgencia.
+        function guiaValida(envio) {
+          let g = envio.get('guia', null);
+          return (!('claveRecojo' in envio) || (envio.claveRecojo is string && envio.claveRecojo.matches('^[0-9A-Za-z]{3,8}$'))) &&
+                 (!('guia' in envio) ||
+                  (g is map &&
+                   ((g.get('courier', '') == 'shalom' && g.keys().hasOnly(['courier', 'orderNumber', 'orderCode']) &&
+                     g.get('orderNumber', null) is string && g.orderNumber.matches('^[0-9]{8,12}$') &&
+                     g.get('orderCode', null) is string && g.orderCode.matches('^[A-Z0-9]{4}$')) ||
+                    (g.get('courier', '') == 'olva' && g.keys().hasOnly(['courier', 'trackingNumber', 'emision']) &&
+                     g.get('trackingNumber', null) is string && g.trackingNumber.matches('^[0-9]{4,12}$') &&
+                     g.get('emision', null) is string && g.emision.matches('^[0-9]{2}$')))));
+        }
         // Caficultor: revisar el comprobante, despachar y resolver el seguro de carga (solo su envío).
         function cambioDelCaficultor() {
           let n = request.resource.data;
@@ -552,7 +583,8 @@
                                      'valorDeclaradoAt']) ||
                   resource.data.pagoStatus == 'verificado') &&
                  n.get('enviosCaficultor', {}).diff(resource.data.get('enviosCaficultor', {})).affectedKeys()
-                   .hasOnly([request.auth.uid]);
+                   .hasOnly([request.auth.uid]) &&
+                 (sinCambio('enviosCaficultor') || guiaValida(n.get('enviosCaficultor', {}).get(request.auth.uid, {})));
         }
         // Seguro de carga (SEG-05): fuera del admin, solo se resuelve una vez desde PENDIENTE,
         // sin tocar monto ni porcentaje, y nunca lo cambia el comprador del pedido.
@@ -882,14 +914,13 @@
         }
         function textoEntre(v, minimo, maximo) { return v is string && v.size() >= minimo && v.size() <= maximo; }
 
-        // La solicitud lleva el peso y el precio que el caficultor puso en el lote (MUE-03), la tarifa normal
-        // de envío (MUE-04) y aparta una muestra del stock en la misma escritura.
+        // La solicitud lleva el peso y el precio que el caficultor puso en el lote (MUE-03), el precio
+        // de envío que consultó el servidor (MUE-04, one_cotizaciones_flete) y aparta una muestra del stock en la misma escritura.
         function solicitudValida() {
           let m = request.resource.data;
           let ruta = /databases/$(database)/documents/one_productos/$(m.loteId);
           let lote = get(ruta).data;
           let despues = getAfter(ruta).data.muestras;
-          let log = /databases/$(database)/documents/one_logistica/$(m.caficultorId);
           return m.keys().hasOnly(['buyerId', 'empresaId', 'buyerNombre', 'buyerContacto', 'caficultorId', 'caficultorNombre',
                    'region', 'loteId', 'loteNombre', 'variedad', 'proceso', 'puntajeLote', 'pesoGramos', 'costoMuestraCents',
                    'envio', 'totalCents', 'metodoPago', 'pagoStatus', 'notaComprador', 'estado', 'fechaSolicitud', 'createdAt', 'updatedAt']) &&
@@ -900,12 +931,20 @@
                  m.pesoGramos == int(string(lote.muestras.peso).replace('[^0-9]', '')) &&
                  m.costoMuestraCents == (lote.muestras.get('costo', '') == 'pagada' ? int(math.round(lote.muestras.get('precio', 0) * 100)) : 0) &&
                  m.envio.modo in ['agencia', 'domicilio'] &&
-                 m.envio.costoCents is int && m.envio.costoCents > 0 &&
-                 (!exists(log) ||
-                  m.envio.costoCents == int(math.round(get(log).data.get(
-                    m.envio.modo == 'agencia' ? 'tarifaFijaAgenciaSoles' : 'tarifaFijaDomicilioSoles', 0) * 100))) &&
+                 envioCotizado(m) &&
                  m.totalCents == m.costoMuestraCents + m.envio.costoCents &&
                  despues.ultimaMuestraId == id && despues.stock == lote.muestras.stock - 1;
+        }
+
+        // El costo sale de la cotización de esa muestra. Con una agencia sin precio en línea el envío se paga al recoger.
+        function envioCotizado(m) {
+          let c = get(/databases/$(database)/documents/one_cotizaciones_flete/$(m.envio.cotizacionId)).data;
+          let op = m.envio.modo == 'agencia' ? c.agencias[m.envio.agenciaId] : c.domicilio;
+          return c.compradorId == request.auth.uid && c.muestraLoteId == m.loteId && request.time.toMillis() < c.venceMs &&
+                 m.envio.costoCents is int &&
+                 ('cobrarCents' in op
+                   ? m.envio.costoCents == op.cobrarCents && m.envio.estado == 'tarifa'
+                   : m.envio.modo == 'agencia' && op.estado == 'similar' && m.envio.costoCents == 0 && m.envio.estado == 'recoger');
         }
 
         function pasoDelCaficultor() {

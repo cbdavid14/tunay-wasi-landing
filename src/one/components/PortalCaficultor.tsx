@@ -27,8 +27,12 @@ import {
   demoDespacharAgencia,
   demoFetchUbigeos, demoFetchLogisticaCaficultor, demoSaveLogisticaCaficultor,
 } from '../demoService'
-import type { PedidoONE, ProductoONE, CaficultorONE, CalificacionCaficultor, UbigeoONE, LogisticaCaficultorONE, AgenciaLogisticaONE, CotizacionONE, PagoCaficultorONE, LogisticaStatusONE, ReclamoONE, EvidenciaONE, NivelEvidencia, UsuarioONE } from '../types'
+import type { AgenciaONE, PedidoONE, ProductoONE, CaficultorONE, CalificacionCaficultor, UbigeoONE, LogisticaCaficultorONE, AgenciaLogisticaONE, CotizacionONE, PagoCaficultorONE, LogisticaStatusONE, ReclamoONE, EvidenciaONE, NivelEvidencia, UsuarioONE } from '../types'
 import ChatPedido from './ChatPedido'
+import { CamposGuia } from './CamposGuia'
+import { ComoEnviar } from './ComoEnviar'
+import { modalidadPedido } from '../envio'
+import { GUIA_VACIA, leerGuia, agenciaDeGuia, type GuiaForm } from '../guia'
 import WasiChat from './WasiChat'
 import { type DireccionONE } from './ModalDireccion'
 import NotificacionesCaficultor from './NotificacionesCaficultor'
@@ -374,7 +378,7 @@ const PortalCaficultor: React.FC<Props> = ({ usuarioId: _usuarioId, caficultorId
 
   // Modal despacho por agencia
   const [modalDespacho, setModalDespacho] = useState<{ pedidoId: string; agencia: string } | null>(null)
-  const [despachoForm, setDespachoForm] = useState({ codigoAgencia: '', fotoDespacho: '' })
+  const [despachoForm, setDespachoForm] = useState<{ guia: GuiaForm; fotoDespacho: string }>({ guia: GUIA_VACIA, fotoDespacho: '' })
 
   // Filtros historial
   const [busquedaHistorial, setBusquedaHistorial] = useState('')
@@ -613,45 +617,31 @@ const PortalCaficultor: React.FC<Props> = ({ usuarioId: _usuarioId, caficultorId
     : caficultor?.scoreConfianza ?? 0
 
   function abrirDespacho(pedido: PedidoONE) {
-    setDespachoForm({ codigoAgencia: '', fotoDespacho: '' })
-    setModalDespacho({ pedidoId: pedido.id, agencia: pedido.agencia ?? 'olva' })
+    setDespachoForm({ guia: GUIA_VACIA, fotoDespacho: '' })
+    setModalDespacho({ pedidoId: pedido.id, agencia: agenciaDeGuia(pedido.agencia ?? pedido.envioDetalle?.[caficultorId]?.agencia ?? 'olva') })
   }
 
   async function confirmarDespacho() {
     if (!modalDespacho) return
-    const { codigoAgencia, fotoDespacho } = despachoForm
-    if (!codigoAgencia.trim()) {
-      toast('Ingresa el código de tracking de la agencia', 'error')
-      return
-    }
+    const guia = leerGuia(modalDespacho.agencia, despachoForm.guia, pedidos.find(p => p.id === modalDespacho.pedidoId)?.envioDetalle?.[caficultorId]?.tipo !== 'domicilio')
+    if (!guia.ok) { toast(guia.error, 'error'); return }
+    const fotoDespacho = despachoForm.fotoDespacho.trim() || undefined
+    const { agencia } = modalDespacho
     setAccionando(modalDespacho.pedidoId)
     try {
-      const pedidoActual = pedidos.find(p => p.id === modalDespacho.pedidoId)
-      // Nuevo modelo: pedido pertenece solo a este caficultor — no pasar caficultorId en data
-      const esNuevoModelo = pedidoActual?.caficultorId === caficultorId
-      const data = esNuevoModelo
-        ? { codigoAgencia: codigoAgencia.trim(), fotoDespacho: fotoDespacho.trim() || undefined }
-        : { codigoAgencia: codigoAgencia.trim(), fotoDespacho: fotoDespacho.trim() || undefined, caficultorId }
+      const data = { ...guia.datos, fotoDespacho, caficultorId, agencia }
       if (isDemo) await demoDespacharAgencia(modalDespacho.pedidoId, data)
       else await despacharAgencia(modalDespacho.pedidoId, data)
       setPedidos(prev => prev.map(p => p.id === modalDespacho.pedidoId
         ? {
             ...p,
             logisticaStatus: 'en_agencia',
-            codigoAgencia: codigoAgencia.trim(),
-            fotoDespacho: fotoDespacho.trim() || undefined,
-            // Legacy: también actualizar enviosCaficultor si era modelo antiguo
-            ...(esNuevoModelo ? {} : {
-              enviosCaficultor: {
-                ...(p.enviosCaficultor ?? {}),
-                [caficultorId]: {
-                  codigoAgencia: codigoAgencia.trim(),
-                  agencia: modalDespacho.agencia as any,
-                  fotoDespacho: fotoDespacho.trim() || undefined,
-                  logisticaStatus: 'en_agencia',
-                }
-              }
-            })
+            codigoAgencia: guia.datos.codigoAgencia,
+            fotoDespacho,
+            enviosCaficultor: {
+              ...(p.enviosCaficultor ?? {}),
+              [caficultorId]: { ...guia.datos, agencia: agencia as AgenciaONE, fotoDespacho, logisticaStatus: 'en_agencia' },
+            },
           }
         : p
       ))
@@ -3225,8 +3215,7 @@ const PortalCaficultor: React.FC<Props> = ({ usuarioId: _usuarioId, caficultorId
                     <span style={{ fontSize: 13, color: 'var(--tw-text-muted)' }}>
                       {(() => {
                         const envioD = p.envioDetalle?.[caficultorId]
-                        if (envioD?.tipo === 'domicilio') return '🚚 Envío a domicilio'
-                        if (envioD?.tipo === 'agencia') return `📦 ${envioD.agencia ?? p.agencia ?? 'Agencia'}`
+                        if (envioD) return `🚚 ${modalidadPedido(envioD)}`
                         return p.agencia ? `📦 ${p.agencia}` : '📦 Envío'
                       })()}
                     </span>
@@ -3322,15 +3311,15 @@ const PortalCaficultor: React.FC<Props> = ({ usuarioId: _usuarioId, caficultorId
               <button onClick={() => setModalDespacho(null)} style={{ background: 'none', border: 'none', color: 'var(--tw-text-muted)', fontSize: 20, cursor: 'pointer', padding: 0, lineHeight: 1 }}>×</button>
             </div>
 
-            <p style={{ margin: '0 0 6px', fontSize: 11, color: 'var(--tw-text-muted)' }}>Agencia: <span style={{ color: 'var(--tw-text)', fontWeight: 700, textTransform: 'uppercase' }}>{modalDespacho.agencia}</span></p>
-
-            <label style={{ fontSize: 11, color: 'var(--tw-text-muted)', display: 'block', margin: '16px 0 4px' }}>Código de tracking *</label>
-            <input
-              value={despachoForm.codigoAgencia}
-              onChange={e => setDespachoForm(prev => ({ ...prev, codigoAgencia: e.target.value }))}
-              placeholder="Ej: OLV-20260917-1234"
-              style={{ width: '100%', padding: '10px 12px', borderRadius: 8, border: `1px solid var(--tw-border)`, background: '#0f0f0f', color: 'var(--tw-text)', fontSize: 13, fontFamily: 'Montserrat, sans-serif', outline: 'none', boxSizing: 'border-box', marginBottom: 12 }}
-              autoFocus
+            {pedidos.filter(p => p.id === modalDespacho.pedidoId).map(p => <ComoEnviar key={p.id} pedido={p} caficultorId={caficultorId} />)}
+            <CamposGuia
+              fija={!!pedidos.find(p => p.id === modalDespacho.pedidoId)?.envioDetalle?.[caficultorId]?.agencia} caficultorId={caficultorId}
+              recojo={pedidos.find(p => p.id === modalDespacho.pedidoId)?.envioDetalle?.[caficultorId]?.tipo !== 'domicilio'}
+              agencia={modalDespacho.agencia}
+              onAgencia={a => { setModalDespacho(m => m && { ...m, agencia: a }); setDespachoForm(prev => ({ ...prev, guia: GUIA_VACIA })) }}
+              valor={despachoForm.guia} onCambio={g => setDespachoForm(prev => ({ ...prev, guia: g }))}
+              labelStyle={{ fontSize: 11, color: 'var(--tw-text-muted)', display: 'block', margin: '0 0 4px' }}
+              inputStyle={{ width: '100%', padding: '10px 12px', borderRadius: 8, border: '1px solid var(--tw-border)', background: 'var(--tw-bg)', color: 'var(--tw-text)', fontSize: 16, fontFamily: 'Montserrat, sans-serif', outline: 'none', boxSizing: 'border-box', marginBottom: 12 }}
             />
 
             <UploadFoto
@@ -3343,7 +3332,7 @@ const PortalCaficultor: React.FC<Props> = ({ usuarioId: _usuarioId, caficultorId
             />
 
             <p style={{ margin: '0 0 20px', fontSize: 11, color: 'var(--tw-text-muted)', lineHeight: 1.5 }}>
-              La cafetería recibirá el código de tracking para rastrear su pedido. La calificación se habilita una vez que confirmen la recepción.
+              El comprador verá los datos de la guía para seguir y recoger su pedido. La calificación se habilita una vez que confirmen la recepción.
             </p>
 
             <div style={{ display: 'flex', gap: 10 }}>

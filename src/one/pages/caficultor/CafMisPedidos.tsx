@@ -11,6 +11,10 @@ import { agenciaLabel } from '../consumo/_shared/pedidoB2C'
 import { subirArchivoPedido } from '../../archivosPrivados'
 import { avisarPedido } from '../../avisosPedido'
 import { EnlaceArchivo, ImagenArchivo } from '../../components/EnlaceArchivo'
+import { CamposGuia } from '../../components/CamposGuia'
+import { ComoEnviar } from '../../components/ComoEnviar'
+import { modalidadPedido } from '../../envio'
+import { GUIA_VACIA, leerGuia, agenciaDeGuia, type GuiaForm } from '../../guia'
 
 // ─── Tipos ────────────────────────────────────────────────────────────────────
 type FiltroEstado = 'todos' | 'despachar' | 'transito' | 'entregado' | 'reclamo'
@@ -280,8 +284,8 @@ interface DetalleProps {
 const DetallePedido: React.FC<DetalleProps> = ({ pedido, caficultorId, onVolver }) => {
   // Lo que eligió el comprador en el checkout (SHP-03): modalidad, agencia y si el envío es gratis.
   const envioElegido = pedido.envioDetalle?.[caficultorId]
-  const [agencia, setAgencia] = useState<string>(pedido.agencia ?? envioElegido?.agencia ?? 'olva')
-  const [tracking, setTracking] = useState(pedido.codigoAgencia ?? '')
+  const [agencia, setAgencia] = useState<string>(agenciaDeGuia(pedido.agencia ?? envioElegido?.agencia ?? 'olva'))
+  const [guiaForm, setGuiaForm] = useState<GuiaForm>(GUIA_VACIA)
   const [guardando, setGuardando] = useState(false)
   // Seguro de carga y embalaje al despachar (SEG-05/06/07)
   // Solo se pide elegir mientras el seguro esté PENDIENTE; si ya se resolvió, las reglas no dejan cambiarlo.
@@ -388,7 +392,6 @@ const DetallePedido: React.FC<DetalleProps> = ({ pedido, caficultorId, onVolver 
   }
 
   async function despacharPedido() {
-    if (!tracking.trim()) return
     // Sin pago verificado no se despacha (las reglas de Firestore también lo exigen).
     if (pedido.pagoStatus !== 'verificado') return
     // Con un reclamo abierto, el tracking no se toca: cambiar a en_agencia borraría la marca de reclamo.
@@ -398,10 +401,11 @@ const DetallePedido: React.FC<DetalleProps> = ({ pedido, caficultorId, onVolver 
       if (!opcionSeguro) { setDespachoError('Indica si declaraste el valor del seguro de carga.'); return }
       if (opcionSeguro === 'DECLARADO' && !fotoGuiaUrl) { setDespachoError('Sube la foto de la guía donde se vea el valor declarado.'); return }
     }
+    const guia = leerGuia(agencia, guiaForm, envioElegido?.tipo !== 'domicilio')
+    if (!guia.ok) { setDespachoError(guia.error); return }
     setGuardando(true); setDespachoError('')
     try {
       const ahora = new Date().toISOString()
-      // enAgenciaAt marca el inicio de los 7 días de la confirmación automática (ESC-02, jobs/pedidos).
       // En un pedido de varios caficultores cada uno guarda su envío; el pedido pasa a "en agencia"
       // recién cuando todos despacharon.
       const multi = esMultiCaficultor(pedido)
@@ -410,9 +414,9 @@ const DetallePedido: React.FC<DetalleProps> = ({ pedido, caficultorId, onVolver 
       const todosDespacharon = !multi || otrosListos
       await updateDoc(doc(db, 'one_pedidos', pedido.id), {
         ...(todosDespacharon ? { logisticaStatus: 'en_agencia' as LogisticaStatusONE, enAgenciaAt: ahora } : {}),
-        ...(!multi ? { agencia, codigoAgencia: tracking.trim() } : {}),
+        ...(!multi ? { agencia, codigoAgencia: guia.datos.codigoAgencia } : {}),
         [`enviosCaficultor.${caficultorId}`]: {
-          agencia, codigoAgencia: tracking.trim(), logisticaStatus: 'en_agencia', enAgenciaAt: ahora,
+          agencia, ...guia.datos, logisticaStatus: 'en_agencia', enAgenciaAt: ahora,
           ...(fotoEmbalajeUrl ? { fotoEmbalajeUrl } : {}),
         },
         updatedAt: serverTimestamp(),
@@ -621,20 +625,12 @@ const DetallePedido: React.FC<DetalleProps> = ({ pedido, caficultorId, onVolver 
 
     if (filtro === 'despachar') {
       return <>{detCard(<>
-        {secTitle('🚚 Ingresar tracking')}
-        <label style={inpLabel}>Agencia de envío</label>
-        <select value={agencia} onChange={e => setAgencia(e.target.value)} style={{ ...inpStyle, cursor: 'pointer' }}>
-          <option value="olva">Olva Courier</option>
-          <option value="shalom">Shalom</option>
-          <option value="servientrega">Cruz del Sur Cargo</option>
-          <option value="otra">Entrega directa</option>
-        </select>
-        <label style={inpLabel}>Código de seguimiento</label>
-        <input
-          style={inpStyle}
-          placeholder="Ej: 2026112800345"
-          value={tracking}
-          onChange={e => setTracking(e.target.value)}
+        <ComoEnviar pedido={pedido} caficultorId={caficultorId} />
+        {secTitle('🚚 Registrar guía de envío')}
+        <CamposGuia
+          fija={!!envioElegido?.agencia} recojo={envioElegido?.tipo !== 'domicilio'} caficultorId={caficultorId}
+          agencia={agencia} onAgencia={a => { setAgencia(a); setGuiaForm(GUIA_VACIA); setDespachoError('') }}
+          valor={guiaForm} onCambio={setGuiaForm} inputStyle={inpStyle} labelStyle={inpLabel}
         />
         {seguro && (<>
           <div style={avisoBox}>
@@ -691,7 +687,7 @@ const DetallePedido: React.FC<DetalleProps> = ({ pedido, caficultorId, onVolver 
           background: 'rgba(112,144,192,.06)', border: '1px solid rgba(112,144,192,.2)',
           borderRadius: 9, fontSize: 10, color: 'var(--tw-text-muted)',
         }}>
-          📦 El comprador puede seguir su envío en tiempo real desde su portal.
+          📦 El comprador ve estos datos en su pedido para seguir el envío y recogerlo.
         </div>
       </>)}{ganadoCard}</>
     }
@@ -808,9 +804,10 @@ const DetallePedido: React.FC<DetalleProps> = ({ pedido, caficultorId, onVolver 
             {pedido.agencia
               ? detRow('Agencia', agenciaLabel(pedido.agencia))
               : envioElegido?.tipo === 'domicilio'
-                ? detRow('Modalidad', 'Envío a domicilio (lo eligió el comprador)')
-                : detRow('Agencia', envioElegido?.agencia ? `${agenciaLabel(envioElegido.agencia as AgenciaONE)} (la eligió el comprador)` : 'Por confirmar')}
+                ? detRow('Modalidad', `${modalidadPedido(envioElegido)} (lo eligió el comprador)`)
+                : detRow('Agencia', envioElegido?.agencia ? `${envioElegido.agenciaNombre ?? agenciaLabel(envioElegido.agencia as AgenciaONE)} (la eligió el comprador)` : 'Por confirmar')}
             {envioElegido && detRow('Costo de envío', envioElegido.gratis ? 'Gratis (lo asumes tú)'
+              : envioElegido.pagoAlRecoger ? 'Lo paga el comprador al recoger'
               : envioElegido.costoCents > 0 ? `S/ ${(envioElegido.costoCents / 100).toFixed(2)} (lo pagó el comprador)` : 'A coordinar con el comprador')}
             {pedido.codigoAgencia && detRow('Tracking', <span style={{ fontFamily: 'monospace' }}>{pedido.codigoAgencia}</span>)}
             {detRow('Dirección destino', pedido.direccionEntrega ?? '—')}

@@ -1,20 +1,24 @@
 import React, { useEffect, useMemo, useState } from 'react'
 import { useCaficultorContext } from './_shared/CafLayout'
-import { fetchLogisticaCaficultor, fetchUbigeos, saveLogisticaCaficultor } from '../../service'
+import { fetchAgenciasDistrito, fetchDistritosConAgencias, fetchLogisticaCaficultor, saveLogisticaCaficultor } from '../../service'
 import { demoFetchLogisticaCaficultor, demoFetchUbigeos, demoSaveLogisticaCaficultor } from '../../demoService'
-import type { AgenciaLogisticaONE, SaveLogisticaInput, UbigeoONE } from '../../types'
+import type { AgenciaLogisticaONE, LogisticaCaficultorONE, SaveLogisticaInput } from '../../types'
+import { agenciaAutomatica, cafeDe, DIAS_ENTREGA, gratisDe, MAX_KG_COBRO, MAX_KG_DOMICILIO, type Cafe } from '../../envio'
+import { sugerirDistritos, type DistritoSugerido } from '../../sugerirDistritos'
 import ubigeoInei from '@/data/peru-ubigeo-inei.json'
 
 // Configuración de envío del caficultor (SHP-03, business-rules §10), igual al mockup caficultor-settings
-// (pestaña Envíos): «0 · Courier» (origen + agencias) y «1 · Reglas» (tiempos, envío gratis y vista previa).
+// (pestaña Envíos): «1 · Agencias» (origen + agencias) y «2 · Envío gratis» (opcional, por tipo de café).
+// El precio lo pone la app: hasta MAX_KG_COBRO kg, el de la agencia; con más, se paga al recoger.
 // Se guarda en one_usuarios/{id}.caficultor.logistica y la usan calcularEnvio (src/one/envio.ts) y el checkout.
 // La misma pieza se muestra en /mi-configuracion?tab=envio y en el drawer «Configurar envíos» de Inicio.
 //
 // Campos que se guardan (los de siempre, para no romper a quien los lee):
-//   agencias                 → ids de las agencias que usa (recojo o domicilio)
-//   agenciasActivas[id]      → el comprador puede RECOGER en esa agencia (lo lee el checkout)
-//   agenciasPermiteDomicilio → también lleva a domicilio (legacy)
-//   agenciasDetalle[id]      → nombre, dirección, horario, permiteRecojo, permiteDomicilio, días mín./máx.
+//   agencias, agenciasActivas[id] → las que usa; el comprador recoge ahí
+//   agenciasPermiteDomicilio      → solo Olva
+//   gratisTostado* / gratisVerde* → envío gratis a agencia de cada café
+//   gratisAgencia*                → lo mismo para apps anteriores, que solo conocen un número: vale si los dos cafés lo tienen
+//   tarifaFija*Soles, gratisDomicilio* y precioDomicilioSoles ya no se configuran: se apagan al guardar el paso 2
 
 const inp: React.CSSProperties = {
   width: '100%', padding: '8px 10px', borderRadius: 7, border: '1px solid var(--tw-border)',
@@ -40,11 +44,6 @@ const btnSage: React.CSSProperties = {
   width: '100%', padding: 11, borderRadius: 8, border: 'none', background: 'var(--tw-sage)', color: '#fff',
   fontSize: 12, fontWeight: 700, fontFamily: 'Montserrat, sans-serif', cursor: 'pointer',
 }
-const kgInp: React.CSSProperties = {
-  width: 52, padding: '4px 6px', borderRadius: 5, border: '1px solid var(--tw-border)', background: 'var(--tw-bg)',
-  color: 'var(--tw-text)', fontSize: 14, fontFamily: 'Montserrat, sans-serif', textAlign: 'center', boxSizing: 'border-box',
-}
-
 const Paso: React.FC<{ txt: string; hecho?: boolean }> = ({ txt, hecho }) => (
   <div style={{
     width: 20, height: 20, borderRadius: '50%', background: hecho ? 'var(--tw-sage)' : 'var(--tw-terra)', color: '#fff',
@@ -52,15 +51,6 @@ const Paso: React.FC<{ txt: string; hecho?: boolean }> = ({ txt, hecho }) => (
   }}>{txt}</div>
 )
 
-// Empresas de courier que se ofrecen cuando aún no hay agencias registradas para el distrito elegido
-// (colección `ubigeos`). Sin dirección ni horario: solo el nombre de la empresa.
-const COURIERS_GENERICOS: Array<{ id: string; nombre: string }> = [
-  { id: 'olva', nombre: 'Olva Courier' },
-  { id: 'shalom', nombre: 'Shalom' },
-  { id: 'servientrega', nombre: 'Servientrega' },
-]
-
-interface AgenciaForm { activa: boolean; recojo: boolean; domicilio: boolean; diasMin: string; diasMax: string }
 interface AgenciaInfo { id: string; nombre: string; direccion?: string; horario?: string }
 
 const OTRO = '__otro'
@@ -83,18 +73,12 @@ function codigoInei(d: string, p: string, x: string): string | undefined {
   return dists?.find(([, n]) => norm(n) === norm(x))?.[0]
 }
 
-/** Lista de lugares: catálogo del INEI + los distritos que tienen agencias en `ubigeos`. */
-function armarGeo(ubigeos: UbigeoONE[]): Geo {
-  const geo: Geo = {}
-  const add = (d: string, p: string, x?: string) => {
-    geo[d] ??= {}; geo[d][p] ??= []
-    if (x && !geo[d][p].includes(x)) geo[d][p].push(x)
+/** Provincia y distrito del catálogo del INEI para un código. */
+function lugarInei(codigo: string): { prov: string; dist: string } | undefined {
+  for (const provs of Object.values(INEI)) for (const [prov, dists] of Object.entries(provs)) {
+    const d = dists.find(([c]) => c === codigo)
+    if (d) return { prov, dist: d[1] }
   }
-  for (const [d, provs] of Object.entries(GEO_BASE)) for (const [p, dists] of Object.entries(provs)) {
-    add(d, p); for (const x of dists) add(d, p, x)
-  }
-  for (const u of ubigeos) if (u.departamento && u.provincia && u.distrito) add(u.departamento, u.provincia, u.distrito)
-  return geo
 }
 
 // Selector con opción «Otro (escribir)» para lugares que no están en la lista
@@ -131,160 +115,212 @@ interface Props {
   onGuardado?: () => void
 }
 
-/** Tarifa escrita por el caficultor. Vacío = a coordinar (0). */
-const tarifaSoles = (t: string) => (t.trim() === '' ? 0 : parseFloat(t))
-const tarifaValida = (t: string) => t.trim() === '' || parseFloat(t) >= 0
+const MARGEN_SOLES = 2       // = MARGEN_CENTS de lambda/cotizar-flete
+const MAX_KG_PEDIDO = 1500   // = leerPedido en lambda/cotizar-flete
+const CAFES: Record<Cafe, { nombre: string; sugeridoKg: number; precioKg: number; flete: [number, number][] }> = {
+  // flete: la agencia más barata de Jaén a Lima, consultada el 29 dic 2026: [hasta kg, S/]
+  tostado: { nombre: '☕ Tostado o molido', sugeridoKg: 3, precioKg: 75, flete: [[2, 12], [4, 17], [5, 18]] },
+  verde: { nombre: '🌱 Verde', sugeridoKg: 10, precioKg: 28, flete: [[2, 12], [5, 17]] },
+}
+const costoAgencia = (cafe: Cafe, kg: number) => CAFES[cafe].flete.find(([hasta]) => kg <= hasta)?.[1] ?? Math.max(22, Math.ceil(1.2 * kg - 0.001))
+/** Qué parte de la venta se va en el envío. Hasta 10 % conviene; hasta 20 % se revisa. */
+const parteEnvio = (cafe: Cafe, kg: number) => costoAgencia(cafe, kg) / (CAFES[cafe].precioKg * kg)
+function kgConviene(cafe: Cafe): number { let kg = 1; while (parteEnvio(cafe, kg) > 0.1) kg++; return kg }
+const montoSoles = (n: number) => `S/ ${n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+const cercaDe = (n: number) => `~S/ ${n.toLocaleString('en-US')}`
+
+/** Kilos enteros, mínimo 1. Si no escribió un número, se queda el anterior. */
+const kgEntero = (texto: string, antes: number) => Math.min(MAX_KG_PEDIDO, Math.max(1, Math.round(Number(texto)) || antes))
 
 export const ConfigEnvioForm: React.FC<Props> = ({ compacto = false, onGuardado }) => {
-  const { caficultorId, isDemo, toast } = useCaficultorContext()
+  const { caficultorId, isDemo, toast, productos } = useCaficultorContext()
+  // Solo el café que vende; si aún no publica nada, los dos
+  const cafes = useMemo<Cafe[]>(() => {
+    const suyos = (['tostado', 'verde'] as const).filter(c => (productos ?? []).some(p => cafeDe(p) === c))
+    return suyos.length ? suyos : ['tostado', 'verde']
+  }, [productos])
   const [paso, setPaso] = useState<0 | 1>(0)
   const [cargando, setCargando] = useState(true)
   const [guardando, setGuardando] = useState(false)
-  const [ubigeos, setUbigeos] = useState<UbigeoONE[]>([])
+  // Agencias del distrito elegido (colección `ubigeos`); `intento` vuelve a pedirlas si falló
+  const [delDistrito, setDelDistrito] = useState<{ estado: 'cargando' | 'listo' | 'error'; agencias: AgenciaInfo[] }>({ estado: 'listo', agencias: [] })
+  const [intento, setIntento] = useState(0)
+  // Distritos con agencias de su departamento, para sugerir dónde dejar el envío si en el suyo no hay
+  const [sugeridos, setSugeridos] = useState<DistritoSugerido[]>([])
+  // Empresas que escribió el caficultor porque no salen en su distrito
+  const [escritas, setEscritas] = useState<AgenciaInfo[]>([])
+  const [otraAgencia, setOtraAgencia] = useState('')
   const [depto, setDepto] = useState('')
   const [prov, setProv] = useState('')
   const [dist, setDist] = useState('')
   const [provLibre, setProvLibre] = useState(false)
   const [distLibre, setDistLibre] = useState(false)
-  const [agencias, setAgencias] = useState<Record<string, AgenciaForm>>({})
+  const [agencias, setAgencias] = useState<Record<string, boolean>>({})
   const [guardadas, setGuardadas] = useState<Record<string, AgenciaInfo>>({})
   const [origenGuardado, setOrigenGuardado] = useState('')
   const [origenTextoGuardado, setOrigenTextoGuardado] = useState('')
-  const [gratisAgencia, setGratisAgencia] = useState(false)
-  const [gratisAgenciaKg, setGratisAgenciaKg] = useState('5')
-  const [gratisDomicilio, setGratisDomicilio] = useState(false)
-  const [gratisDomicilioKg, setGratisDomicilioKg] = useState('15')
-  const [tarifaAgencia, setTarifaAgencia] = useState('')
-  const [tarifaDomicilio, setTarifaDomicilio] = useState('')
+  const [gratis, setGratis] = useState<Record<Cafe, { activo: boolean; kg: number }>>({
+    tostado: { activo: false, kg: CAFES.tostado.sugeridoKg }, verde: { activo: false, kg: CAFES.verde.sugeridoKg },
+  })
+  const [kgTexto, setKgTexto] = useState<{ cafe: Cafe; texto: string } | null>(null)   // mientras escribe
+  const [vista, setVista] = useState<'bolsa' | Cafe>('bolsa')
+  // Lo que tenía guardado: el paso 1 no cambia sus precios, solo el paso 2
+  const [previa, setPrevia] = useState<LogisticaCaficultorONE | null>(null)
 
   useEffect(() => {
     let vivo = true
-    Promise.all([
-      (isDemo ? demoFetchUbigeos() : fetchUbigeos()).catch(() => [] as UbigeoONE[]),
-      isDemo ? demoFetchLogisticaCaficultor(caficultorId) : fetchLogisticaCaficultor(caficultorId),
-    ]).then(([ubs, log]) => {
+    ;(isDemo ? demoFetchLogisticaCaficultor(caficultorId) : fetchLogisticaCaficultor(caficultorId)).then(log => {
       if (!vivo) return
-      setUbigeos(ubs)
       if (!log) return
+      setPrevia(log)
       setDepto(log.departamento ?? ''); setProv(log.provincia ?? ''); setDist(log.distrito ?? '')
       setOrigenGuardado(claveOrigen(log.departamento ?? '', log.provincia ?? '', log.distrito ?? ''))
       setOrigenTextoGuardado(log.origenTexto ?? '')
-      const form: Record<string, AgenciaForm> = {}
+      const form: Record<string, boolean> = {}
       const info: Record<string, AgenciaInfo> = {}
-      const ids = new Set([...Object.keys(log.agenciasActivas ?? {}), ...(log.agencias ?? []), ...Object.keys(log.agenciasDetalle ?? {})])
-      for (const id of ids) {
+      for (const id of new Set([...Object.keys(log.agenciasActivas ?? {}), ...(log.agencias ?? []), ...Object.keys(log.agenciasDetalle ?? {})])) {
         const det = log.agenciasDetalle?.[id]
-        const activa = (log.agencias ?? []).includes(id) || !!log.agenciasActivas?.[id]
-        form[id] = {
-          activa,
-          recojo: det?.permiteRecojo ?? log.agenciasActivas?.[id] ?? true,
-          domicilio: det?.permiteDomicilio ?? log.agenciasPermiteDomicilio?.[id] ?? false,
-          diasMin: String(det?.diasMin ?? 2), diasMax: String(det?.diasMax ?? 4),
-        }
+        form[id] = (log.agencias ?? []).includes(id) || !!log.agenciasActivas?.[id]
         info[id] = { id, nombre: det?.nombre ?? log.agenciasMap?.[id] ?? id, direccion: det?.direccion, horario: det?.horario }
       }
       setAgencias(form)
       setGuardadas(info)
-      if (log.gratisAgenciaActivo !== undefined) setGratisAgencia(log.gratisAgenciaActivo)
-      if (log.gratisAgenciaKg !== undefined) setGratisAgenciaKg(String(log.gratisAgenciaKg))
-      if (log.gratisDomicilioActivo !== undefined) setGratisDomicilio(log.gratisDomicilioActivo)
-      if (log.gratisDomicilioKg !== undefined) setGratisDomicilioKg(String(log.gratisDomicilioKg))
-      if (log.tarifaFijaAgenciaSoles) setTarifaAgencia(String(log.tarifaFijaAgenciaSoles))
-      if (log.tarifaFijaDomicilioSoles) setTarifaDomicilio(String(log.tarifaFijaDomicilioSoles))
+      const de = (cafe: Cafe) => {
+        const g = gratisDe(log, cafe)
+        return { activo: g.activo, kg: g.kg && (g.activo || log.gratisTostadoActivo !== undefined) ? kgEntero(String(Math.ceil(g.kg)), CAFES[cafe].sugeridoKg) : CAFES[cafe].sugeridoKg }
+      }
+      setGratis({ tostado: de('tostado'), verde: de('verde') })
     }).catch(() => toast('No pudimos cargar tu configuración de envío', 'error'))
       .finally(() => { if (vivo) setCargando(false) })
     return () => { vivo = false }
   }, [caficultorId, isDemo])
 
-  const geo = useMemo(() => armarGeo(ubigeos), [ubigeos])
-  const departamentos = useMemo(() => ordenar(Object.keys(geo)), [geo])
-  const provincias = useMemo(() => ordenar(Object.keys(geo[depto] ?? {})), [geo, depto])
-  const distritos = useMemo(() => ordenar(geo[depto]?.[prov] ?? []), [geo, depto, prov])
+  const departamentos = useMemo(() => ordenar(Object.keys(GEO_BASE)), [])
+  const provincias = useMemo(() => ordenar(Object.keys(GEO_BASE[depto] ?? {})), [depto])
+  const distritos = useMemo(() => ordenar(GEO_BASE[depto]?.[prov] ?? []), [depto, prov])
 
-  // Registro de `ubigeos` del distrito elegido (agencias con dirección y horario)
-  const ubigeoSel = useMemo(() => ubigeos.find(u =>
-    norm(u.departamento) === norm(depto) && norm(u.provincia) === norm(prov) && norm(u.distrito) === norm(dist)), [ubigeos, depto, prov, dist])
   const hayOrigen = !!(depto.trim() && prov.trim() && dist.trim())
+  const inei = hayOrigen ? codigoInei(depto, prov, dist) : undefined
 
-  // Agencias que se muestran: las del distrito elegido (o las empresas genéricas si el distrito no tiene
-  // registro). Si el origen es el mismo que tenía guardado, también las que ya tenía activas (p. ej. una
-  // agencia que ya no figura en la lista), para que pueda verlas y quitarlas. Al cambiar de distrito,
-  // las agencias de otro distrito dejan de mostrarse y no se guardan.
+  useEffect(() => {
+    if (!hayOrigen) { setDelDistrito({ estado: 'listo', agencias: [] }); return }
+    let vivo = true
+    setDelDistrito({ estado: 'cargando', agencias: [] })
+    const pedido: Promise<AgenciaInfo[]> = isDemo
+      ? demoFetchUbigeos().then(us => us.find(u => claveOrigen(u.departamento, u.provincia, u.distrito) === claveOrigen(depto, prov, dist))?.agencias ?? [])
+      : inei ? fetchAgenciasDistrito(inei) : Promise.resolve([])
+    pedido.then(xs => { if (vivo) setDelDistrito({ estado: 'listo', agencias: xs.map(({ id, nombre, direccion, horario }) => ({ id, nombre, direccion, horario })) }) })
+      .catch(e => { console.error('[CafConfigEnvio] agencias del distrito', e); if (vivo) setDelDistrito({ estado: 'error', agencias: [] }) })
+    return () => { vivo = false }
+    // `inei` cambia con el lugar; los lugares escritos a mano no tienen código ni agencias registradas
+  }, [inei, hayOrigen, isDemo, intento])
+
+  const sinAgencias = hayOrigen && delDistrito.estado === 'listo' && !delDistrito.agencias.length
+  const codigoDepto = Object.values(INEI[depto] ?? {})[0]?.[0]?.[0].slice(0, 2)
+  useEffect(() => {
+    setSugeridos([])
+    if (!sinAgencias || !codigoDepto) return
+    let vivo = true
+    ;(isDemo ? demoFetchUbigeos().then(us => us.filter(u => norm(u.departamento) === norm(depto))) : fetchDistritosConAgencias(codigoDepto))
+      .then(us => {
+        const xs = us.map(u => {
+          const l = lugarInei(u.id)
+          return { codigo: u.id, provincia: l?.prov ?? u.provincia, distrito: l?.dist ?? u.distrito, agencias: u.agencias?.length ?? 0 }
+        })
+        if (vivo) setSugeridos(sugerirDistritos(xs, prov))
+      })
+      .catch(e => console.error('[CafConfigEnvio] distritos con agencias', e))   // sin sugerencias igual puede elegir otro o escribir una
+    return () => { vivo = false }
+  }, [sinAgencias, codigoDepto, prov, isDemo])
+
+  // Agencias que se muestran: las del distrito elegido y las que escribió el caficultor. Si el origen es el
+  // mismo que tenía guardado, también las que ya tenía activas (p. ej. una agencia que ya no figura en la
+  // lista), para que pueda verlas y quitarlas. Al cambiar de distrito, las de otro distrito no se guardan.
   const mismoOrigen = hayOrigen && claveOrigen(depto, prov, dist) === origenGuardado
   const listaAgencias: AgenciaInfo[] = useMemo(() => {
     const m = new Map<string, AgenciaInfo>()
-    if (ubigeoSel?.agencias?.length) for (const a of ubigeoSel.agencias) m.set(a.id, { id: a.id, nombre: a.nombre, direccion: a.direccion, horario: a.horario })
-    else if (hayOrigen) for (const a of COURIERS_GENERICOS) m.set(a.id, mismoOrigen && guardadas[a.id] ? { ...guardadas[a.id], nombre: a.nombre } : a)
-    if (mismoOrigen) for (const [id, f] of Object.entries(agencias)) if (f.activa && !m.has(id)) m.set(id, guardadas[id] ?? { id, nombre: id })
+    for (const a of delDistrito.agencias) m.set(a.id, a)
+    for (const a of escritas) if (!m.has(a.id)) m.set(a.id, a)
+    if (mismoOrigen) for (const [id, activa] of Object.entries(agencias)) if (activa && !m.has(id)) m.set(id, guardadas[id] ?? { id, nombre: id })
     return [...m.values()]
-  }, [ubigeoSel, hayOrigen, mismoOrigen, agencias, guardadas])
+  }, [delDistrito, escritas, mismoOrigen, agencias, guardadas])
 
-  const ag = (id: string): AgenciaForm => agencias[id] ?? { activa: false, recojo: true, domicilio: false, diasMin: '2', diasMax: '4' }
-  const setAg = (id: string, cambio: Partial<AgenciaForm>) => setAgencias(prev => ({ ...prev, [id]: { ...ag(id), ...cambio } }))
-  const activas = listaAgencias.filter(a => ag(a.id).activa)
-  const conDomicilio = activas.some(a => ag(a.id).domicilio)
+  const setActiva = (id: string, activa: boolean) => setAgencias(prev => ({ ...prev, [id]: activa }))
+  const activas = listaAgencias.filter(a => agencias[a.id])
+  const hayOlva = activas.some(a => agenciaAutomatica(a)?.aDomicilio)
+  // Lo que cambia al guardar para quien configuró sus envíos antes
+  const avisos = [
+    previa?.tarifaFijaAgenciaSoles || previa?.tarifaFijaDomicilioSoles
+      ? `Hoy cobras una tarifa fija de S/ ${previa.tarifaFijaAgenciaSoles || previa.tarifaFijaDomicilioSoles}. Al guardar, quien compra pagará el precio real de la agencia y tú no pondrás la diferencia.` : '',
+    previa?.gratisDomicilioActivo || Object.values(previa?.agenciasDetalle ?? {}).some(a => a.precioDomicilioSoles)
+      ? 'Al guardar, la entrega a domicilio irá solo por Olva Courier y la pagará quien compra.' : '',
+  ].filter(Boolean)
 
-  function elegirDepto(v: string) { setDepto(v); setProv(''); setDist(''); setProvLibre(false); setDistLibre(false) }
-  function elegirProv(v: string) { setProv(v); setDist(''); setProvLibre(false); setDistLibre(false) }
+  function elegirDepto(v: string) { setEscritas([]); setDepto(v); setProv(''); setDist(''); setProvLibre(false); setDistLibre(false) }
+  function elegirProv(v: string) { setEscritas([]); setProv(v); setDist(''); setProvLibre(false); setDistLibre(false) }
 
-  /** Devuelve el primer problema para guardar, o null. `todo`: también revisa el paso 1. */
-  function problema(todo: boolean): string | null {
-    if (!hayOrigen) return 'Indica desde dónde envías: departamento, provincia y distrito'
-    if (!activas.length) return 'Activa al menos una agencia para que te puedan comprar con envío'
-    for (const a of activas) if (!ag(a.id).recojo && !ag(a.id).domicilio) return `En ${a.nombre} marca recojo en agencia, domicilio o ambos`
-    if (!todo) return null
-    for (const a of activas) {
-      const min = parseInt(ag(a.id).diasMin), max = parseInt(ag(a.id).diasMax)
-      if (!(min > 0) || !(max >= min)) return `Revisa los días de entrega de ${a.nombre}`
-    }
-    if (gratisAgencia && !(parseFloat(gratisAgenciaKg) > 0)) return 'Indica desde cuántos kg el envío a agencia es gratis'
-    if (gratisDomicilio && !(parseFloat(gratisDomicilioKg) > 0)) return 'Indica desde cuántos kg el envío a domicilio es gratis'
-    if (!tarifaValida(tarifaAgencia) || !tarifaValida(tarifaDomicilio)) return 'Revisa las tarifas de envío'
-    return null
+  function agregarOtra() {
+    const nombre = otraAgencia.trim().replace(/\s+/g, ' ')
+    if (nombre.length < 3) { toast('Escribe el nombre de la agencia', 'error'); return }
+    const ya = listaAgencias.find(a => norm(a.nombre) === norm(nombre))
+    const a = ya ?? { id: `otra-${slug(nombre)}`, nombre }
+    if (!ya) setEscritas(prev => [...prev, a])
+    setActiva(a.id, true)
+    setOtraAgencia('')
   }
 
+  /** `todo`: también guarda el envío gratis (paso 2). El paso 1 deja los precios como estaban. */
   async function guardar(todo: boolean): Promise<boolean> {
-    const p = problema(todo)
-    if (p) { toast(p, 'error'); return false }
+    const problema = !hayOrigen ? 'Indica en qué distrito dejas tus envíos'
+      : !activas.length ? 'Activa al menos una agencia para que te puedan comprar con envío' : ''
+    if (problema) { toast(problema, 'error'); return false }
     const agenciasMap: Record<string, string> = {}
     const agenciasActivas: Record<string, boolean> = {}
     const agenciasPermiteDomicilio: Record<string, boolean> = {}
     const agenciasDetalle: Record<string, AgenciaLogisticaONE> = {}
     for (const a of listaAgencias) {
-      const f = ag(a.id)
+      const activa = !!agencias[a.id]
+      const antes = todo ? undefined : previa?.agenciasDetalle?.[a.id]
+      const domicilio = agenciaAutomatica(a)?.aDomicilio ?? (!todo && !!(antes?.permiteDomicilio ?? previa?.agenciasPermiteDomicilio?.[a.id]))
       agenciasMap[a.id] = a.nombre
-      agenciasActivas[a.id] = f.activa && f.recojo
-      agenciasPermiteDomicilio[a.id] = f.activa && f.domicilio
-      if (f.activa) {
-        const min = parseInt(f.diasMin) > 0 ? parseInt(f.diasMin) : 2
-        const max = parseInt(f.diasMax) >= min ? parseInt(f.diasMax) : Math.max(min, 4)
+      agenciasActivas[a.id] = activa
+      agenciasPermiteDomicilio[a.id] = activa && domicilio
+      if (activa) {
         agenciasDetalle[a.id] = {
           id: a.id, nombre: a.nombre,
           // Firestore no acepta undefined: solo se guardan si existen
           ...(a.direccion ? { direccion: a.direccion } : {}),
           ...(a.horario ? { horario: a.horario } : {}),
-          permiteRecojo: f.recojo, permiteDomicilio: f.domicilio, diasMin: min, diasMax: max,
+          permiteRecojo: true, permiteDomicilio: domicilio, diasMin: DIAS_ENTREGA.min, diasMax: DIAS_ENTREGA.max,
+          ...(antes?.precioDomicilioSoles ? { precioDomicilioSoles: antes.precioDomicilioSoles } : {}),
         }
       }
     }
-    const kgA = parseFloat(gratisAgenciaKg), kgD = parseFloat(gratisDomicilioKg)
-    const tA = tarifaSoles(tarifaAgencia), tD = tarifaSoles(tarifaDomicilio)
+    const { tostado, verde } = gratis
+    const precios: Partial<SaveLogisticaInput> = !todo && previa ? {
+      gratisTostadoActivo: previa.gratisTostadoActivo, gratisTostadoKg: previa.gratisTostadoKg,
+      gratisVerdeActivo: previa.gratisVerdeActivo, gratisVerdeKg: previa.gratisVerdeKg,
+      gratisAgenciaActivo: previa.gratisAgenciaActivo, gratisAgenciaKg: previa.gratisAgenciaKg,
+      gratisDomicilioActivo: previa.gratisDomicilioActivo, gratisDomicilioKg: previa.gratisDomicilioKg,
+      tarifaFijaAgenciaSoles: previa.tarifaFijaAgenciaSoles, tarifaFijaDomicilioSoles: previa.tarifaFijaDomicilioSoles,
+    } : {
+      gratisTostadoActivo: tostado.activo, gratisTostadoKg: tostado.kg, gratisVerdeActivo: verde.activo, gratisVerdeKg: verde.kg,
+      gratisAgenciaActivo: tostado.activo && verde.activo, gratisAgenciaKg: Math.max(tostado.kg, verde.kg),
+      gratisDomicilioActivo: false, tarifaFijaAgenciaSoles: 0, tarifaFijaDomicilioSoles: 0,
+    }
     const input: SaveLogisticaInput = {
       caficultorId,
-      ubigeo: ubigeoSel?.id ?? codigoInei(depto, prov, dist) ?? `${slug(depto)}/${slug(prov)}/${slug(dist)}`,
+      ubigeo: inei ?? `${slug(depto)}/${slug(prov)}/${slug(dist)}`,
       departamento: depto.trim(), provincia: prov.trim(), distrito: dist.trim(),
       agencias: activas.map(a => a.id),
-      agenciasMap, agenciasActivas, agenciasPermiteDomicilio, agenciasDetalle,
-      gratisAgenciaActivo: gratisAgencia, gratisAgenciaKg: kgA > 0 ? kgA : 5,
-      gratisDomicilioActivo: gratisDomicilio, gratisDomicilioKg: kgD > 0 ? kgD : 15,
-      // Vacío = a coordinar (0): el caficultor pone su propia tarifa, no hay monto por defecto
-      tarifaFijaAgenciaSoles: tA, tarifaFijaDomicilioSoles: tD,
+      agenciasMap, agenciasActivas, agenciasPermiteDomicilio, agenciasDetalle, ...precios,
     }
     setGuardando(true)
     try {
       if (isDemo) await demoSaveLogisticaCaficultor(input)
       else await saveLogisticaCaficultor(input)
       // Lo guardado pasa a ser la referencia (origen y agencias) para lo que se muestre después
+      setPrevia({ ...input, origenTexto: `${input.distrito}, ${input.provincia}, ${input.departamento}` })
       setOrigenGuardado(claveOrigen(depto, prov, dist))
       setGuardadas(prev => ({ ...prev, ...Object.fromEntries(listaAgencias.map(x => [x.id, x])) }))
       return true
@@ -296,17 +332,35 @@ export const ConfigEnvioForm: React.FC<Props> = ({ compacto = false, onGuardado 
 
   if (cargando) return <p style={ayuda}>Cargando tu configuración de envío…</p>
 
-  const chk = (checked: boolean, onChange: (v: boolean) => void, texto: React.ReactNode, disabled = false) => (
-    <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 11, color: checked && !disabled ? 'var(--tw-terra)' : 'var(--tw-text-muted)', cursor: disabled ? 'default' : 'pointer', lineHeight: 1.4 }}>
-      <input type="checkbox" checked={checked} disabled={disabled} onChange={e => onChange(e.target.checked)} style={{ accentColor: 'var(--tw-terra)', margin: 0 }} />
-      {texto}
-    </label>
+  const sub: React.CSSProperties = { display: 'block', fontSize: 11, color: 'var(--tw-text-muted)', lineHeight: 1.4, marginTop: 2 }
+  /** Fila que se toca para marcar una agencia o elegir cómo se cobra. */
+  const opcion = (activa: boolean, onClick: () => void, titulo: string, detalle: React.ReactNode, id: string) => (
+    <button
+      key={id} type="button" data-opcion={id} aria-pressed={activa} onClick={onClick}
+      style={{
+        display: 'flex', alignItems: 'flex-start', gap: 10, width: '100%', padding: '11px 12px', marginBottom: 6, borderRadius: 8, textAlign: 'left', cursor: 'pointer',
+        border: `1px solid ${activa ? 'var(--tw-terra)' : 'var(--tw-border)'}`, background: 'var(--tw-bg)', color: 'var(--tw-text)', fontFamily: 'Montserrat, sans-serif',
+      }}
+    >
+      <span aria-hidden style={{
+        width: 18, height: 18, borderRadius: 5, flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 11, fontWeight: 700, color: '#fff',
+        background: activa ? 'var(--tw-terra)' : 'transparent', border: `1px solid ${activa ? 'var(--tw-terra)' : 'var(--tw-border)'}`,
+      }}>{activa ? '✓' : ''}</span>
+      <span style={{ minWidth: 0 }}><b style={{ fontSize: 13 }}>{titulo}</b>{detalle}</span>
+    </button>
+  )
+
+  const filaDistrito = (id: string, titulo: string, detalle: string, onClick: () => void) => (
+    <button key={id} type="button" data-distrito={id} onClick={onClick} style={{
+      display: 'block', width: '100%', padding: '11px 12px', marginBottom: 6, borderRadius: 8, textAlign: 'left', cursor: 'pointer',
+      border: '1px solid var(--tw-border)', background: 'var(--tw-bg)', color: 'var(--tw-text)', fontFamily: 'Montserrat, sans-serif',
+    }}><b style={{ fontSize: 13 }}>{titulo}</b>{detalle && <small style={sub}>{detalle}</small>}</button>
   )
 
   // ── Tabs de paso ─────────────────────────────────────────────────────────────
   const tabs = (
     <div role="tablist" style={{ display: 'flex', marginBottom: 16, border: '1px solid var(--tw-border)', borderRadius: 9, overflow: 'hidden' }}>
-      {([[0, '0 · Courier'], [1, '1 · Reglas']] as const).map(([id, txt]) => {
+      {([[0, '1 · Agencias'], [1, '2 · Envío gratis']] as const).map(([id, txt]) => {
         const activo = paso === id, hecho = id < paso
         return (
           <button
@@ -323,11 +377,11 @@ export const ConfigEnvioForm: React.FC<Props> = ({ compacto = false, onGuardado 
     </div>
   )
 
-  // ── Paso 0 · Courier ─────────────────────────────────────────────────────────
+  // ── Agencias ─────────────────────────────────────────────────────────
   const origen = (
     <div style={{ ...card, marginBottom: compacto ? 12 : 0 }}>
-      <div style={cardTitle}><Paso txt="a" />Origen</div>
-      <div style={{ display: 'grid', gridTemplateColumns: compacto ? '1fr' : 'repeat(3, minmax(0, 1fr))', gap: 10, marginBottom: 10 }}>
+      <div style={cardTitle}><Paso txt="a" />¿En qué distrito dejas tus envíos?</div>
+      <div style={{ display: 'grid', gridTemplateColumns: compacto ? '1fr' : 'repeat(auto-fit, minmax(150px, 1fr))', gap: 10, marginBottom: 10 }}>
         <SelectLugar
           id="envio-depto" etiqueta="Departamento" opciones={departamentos} valor={depto} libre={false} permiteOtro={false}
           onElegir={elegirDepto} onLibre={() => {}} onEscribir={() => {}}
@@ -338,63 +392,73 @@ export const ConfigEnvioForm: React.FC<Props> = ({ compacto = false, onGuardado 
         />
         <SelectLugar
           id="envio-dist" etiqueta="Distrito" opciones={provLibre ? [] : distritos} valor={dist} libre={distLibre} deshabilitado={!prov && !provLibre}
-          onElegir={v => { setDist(v); setDistLibre(false) }} onLibre={() => { setDist(''); setDistLibre(true) }} onEscribir={setDist}
+          onElegir={v => { setEscritas([]); setDist(v); setDistLibre(false) }} onLibre={() => { setDist(''); setDistLibre(true) }} onEscribir={setDist}
         />
       </div>
       {hayOrigen
-        ? <div style={notaSage}>📍 Origen: <strong>{dist.trim()}, {prov.trim()}, {depto.trim()}</strong></div>
+        ? <div style={notaSage}>📍 Dejas tus envíos en <strong>{dist.trim()}, {prov.trim()}, {depto.trim()}</strong></div>
         : <div style={ayuda}>
-            Elige el distrito desde donde despachas tus pedidos.
+            Elige dónde entregas el paquete, aunque tu finca esté en otro distrito.
             {origenTextoGuardado && <> Tenías guardado «{origenTextoGuardado}»: completa los datos que falten.</>}
           </div>}
     </div>
   )
 
-  const agenciasCard = (
+  const vacio = sinAgencias && !listaAgencias.length
+  const agenciasCard = hayOrigen && (
     <div style={{ ...card, marginBottom: compacto ? 12 : 0 }}>
-      <div style={cardTitle}><Paso txt="b" />Agencias y courier</div>
-      {!hayOrigen && <div style={ayuda}>Primero elige tu origen: te mostramos las agencias de ese distrito.</div>}
-      {hayOrigen && !ubigeoSel?.agencias?.length && (
-        <div style={{ ...ayuda, marginTop: 0, marginBottom: 8 }}>
-          Aún no tenemos registradas las agencias de {dist.trim()}. Marca las empresas con las que envías.
+      <div style={cardTitle}><Paso txt="b" />{vacio ? 'Elige dónde dejas tus envíos' : 'Marca las agencias que usas'}</div>
+      {!vacio && <div style={{ ...ayuda, marginTop: 0, marginBottom: 8 }}>Quien compra elegirá una de estas y por ahí harás el envío.</div>}
+      {delDistrito.estado === 'cargando' && <div style={{ ...ayuda, marginTop: 0, marginBottom: 8 }}>Buscando agencias en {dist.trim()}…</div>}
+      {delDistrito.estado === 'error' && (
+        <div role="alert" style={{ ...ayuda, marginTop: 0, marginBottom: 8 }}>
+          No pudimos cargar las agencias de {dist.trim()}.{' '}
+          <button type="button" onClick={() => setIntento(n => n + 1)} style={{ background: 'none', border: 'none', padding: 0, font: 'inherit', fontWeight: 700, color: 'var(--tw-terra)', textDecoration: 'underline', cursor: 'pointer' }}>Reintentar</button>
         </div>
       )}
+      {hayOrigen && delDistrito.estado === 'listo' && (
+        <div style={{ ...ayuda, marginTop: 0, marginBottom: 8 }}>
+          {delDistrito.agencias.length
+            ? 'Confirma la dirección con la agencia antes de ir: puede haber cambiado.'
+            : <>No tenemos agencias registradas en <strong>{dist.trim()}</strong>.{vacio && (sugeridos.length ? ' Puedes dejar tus envíos en uno de estos distritos:' : ' Elige otro distrito o escribe abajo la que usas.')}</>}
+        </div>
+      )}
+      {vacio && sugeridos.length > 0 && <>
+        {sugeridos.map(x => filaDistrito(x.codigo, x.distrito,
+          `${norm(x.provincia) === norm(prov) ? 'En tu provincia' : `Provincia de ${x.provincia}`} · ${x.agencias} ${x.agencias === 1 ? 'agencia' : 'agencias'}`,
+          () => { setEscritas([]); setProv(x.provincia); setProvLibre(false); setDist(x.distrito); setDistLibre(false) }))}
+        {filaDistrito('otro', 'Otro distrito', '', () => document.getElementById('envio-dist')?.focus())}
+      </>}
       {listaAgencias.map(a => {
-        const f = ag(a.id)
         const detalle = [a.direccion, a.horario].filter(Boolean).join(' · ')
-        return (
-          <div key={a.id} data-agencia={a.id} style={{ background: 'var(--tw-bg)', border: `1px solid ${f.activa ? 'var(--tw-terra)' : 'var(--tw-border)'}`, borderRadius: 8, overflow: 'hidden', marginBottom: 6 }}>
-            <label style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '9px 12px', cursor: 'pointer', borderBottom: '1px solid var(--tw-border)' }}>
-              <input
-                type="checkbox" checked={f.activa} aria-label={a.nombre}
-                onChange={e => setAg(a.id, { activa: e.target.checked, ...(e.target.checked && !f.recojo && !f.domicilio ? { recojo: true } : {}) })}
-                style={{ accentColor: 'var(--tw-terra)', width: 16, height: 16, margin: 0 }}
-              />
-              <div style={{ flex: 1, minWidth: 0 }}>
-                <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--tw-text)' }}>{a.nombre}</div>
-                {detalle && <div style={{ fontSize: 9, color: 'var(--tw-text-muted)', marginTop: 1 }}>{detalle}</div>}
-              </div>
-            </label>
-            <div style={{ padding: '7px 12px', borderBottom: '1px solid var(--tw-border)' }}>
-              {chk(f.activa && f.recojo, v => setAg(a.id, { recojo: v }), 'El comprador recoge en agencia', !f.activa)}
-            </div>
-            <div style={{ padding: '7px 12px' }}>
-              {chk(f.activa && f.domicilio, v => setAg(a.id, { domicilio: v }), 'También llevo a domicilio', !f.activa)}
-            </div>
-          </div>
-        )
+        return opcion(!!agencias[a.id], () => setActiva(a.id, !agencias[a.id]), a.nombre, <>
+          {detalle && <small style={sub}>{detalle}</small>}
+          <small style={{ ...sub, color: 'var(--tw-sage)', fontWeight: 600 }}>{agenciaAutomatica(a) ? 'Precio automático' : 'Precio referencial, se paga al recoger'}</small>
+        </>, a.id)
       })}
+      {activas.length > 0 && <div data-domicilio style={ayuda}>🏠 {hayOlva
+        ? `Domicilio: sí, por Olva Courier, en pedidos de hasta ${MAX_KG_DOMICILIO} kg.`
+        : 'Domicilio: no. Quien compra recoge en agencia. Para ofrecerlo, marca Olva Courier.'}</div>}
+      {hayOrigen && delDistrito.estado !== 'cargando' && (
+        <form onSubmit={e => { e.preventDefault(); agregarOtra() }} style={{ marginTop: 10 }}>
+          <label style={lbl} htmlFor="envio-otra">{vacio ? `¿Sí hay una agencia en ${dist.trim()}?` : '¿Usas otra agencia?'}</label>
+          <div style={{ display: 'flex', gap: 8 }}>
+            <input id="envio-otra" style={{ ...inp, flex: 1, minWidth: 0 }} value={otraAgencia} maxLength={60} placeholder="Nombre de la empresa" onChange={e => setOtraAgencia(e.target.value)} />
+            <button type="submit" style={{ padding: '8px 14px', borderRadius: 7, border: '1px solid var(--tw-terra)', background: 'none', color: 'var(--tw-terra)', fontSize: 12, fontWeight: 700, fontFamily: 'Montserrat, sans-serif', cursor: 'pointer' }}>Agregar</button>
+          </div>
+        </form>
+      )}
     </div>
   )
 
   const paso0 = (
     <div>
-      <div style={{ display: 'grid', gridTemplateColumns: compacto ? '1fr' : '1fr 1fr', gap: compacto ? 0 : 16, marginBottom: 12, alignItems: 'start' }}>
+      <div style={{ display: 'grid', gridTemplateColumns: compacto ? '1fr' : 'repeat(auto-fit, minmax(min(100%, 300px), 1fr))', gap: compacto ? 0 : 16, marginBottom: 12, alignItems: 'start' }}>
         {origen}
         {agenciasCard}
       </div>
       <button
-        style={{ ...btnSage, opacity: guardando ? .6 : 1, cursor: guardando ? 'wait' : 'pointer' }} disabled={guardando}
+        style={{ ...btnSage, opacity: guardando || delDistrito.estado === 'cargando' ? .6 : 1, cursor: guardando ? 'wait' : 'pointer' }} disabled={guardando || delDistrito.estado === 'cargando'}
         onClick={async () => { if (await guardar(false)) { toast('Origen y agencias guardados', 'ok'); setPaso(1) } }}
       >
         {guardando ? 'Guardando…' : 'Guardar y continuar →'}
@@ -402,102 +466,95 @@ export const ConfigEnvioForm: React.FC<Props> = ({ compacto = false, onGuardado 
     </div>
   )
 
-  // ── Paso 1 · Reglas ──────────────────────────────────────────────────────────
-  const reglaFila = (
-    titulo: string, sub: string, kg: string, setKg: (v: string) => void, activo: boolean, setActivo: (v: boolean) => void,
-    tarifa: string, setTarifa: (v: string) => void, idBase: string,
-  ) => (
-    <div style={{ padding: '10px 0', borderBottom: '1px solid var(--tw-border)' }}>
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' }}>
-        <div>
-          <div style={{ fontSize: 11, fontWeight: 600, color: 'var(--tw-text)' }}>{titulo}</div>
-          <div style={{ fontSize: 9, color: 'var(--tw-text-muted)', marginTop: 1 }}>{sub}</div>
+  // ── Envío gratis ─────────────────────────────────────────────────────────────
+  function vistaPrevia() {
+    const ejemplos: Array<{ id: 'bolsa' | Cafe; nombre: string; cafe: Cafe; kg: number }> = [
+      // Un pedido que no llega al envío gratis
+      ...(cafes.includes('tostado') && gratis.tostado.kg > 1 ? [{ id: 'bolsa' as const, nombre: 'Bolsa 1 kg', cafe: 'tostado' as const, kg: 1 }] : []),
+      ...cafes.map(cafe => ({ id: cafe, nombre: `${cafe === 'verde' ? 'Verde' : 'Tostado'} ${gratis[cafe].kg} kg`, cafe, kg: gratis[cafe].kg })),
+    ]
+    const e = ejemplos.find(x => x.id === vista) ?? ejemplos[0]
+    const agencia = costoAgencia(e.cafe, e.kg), venta = CAFES[e.cafe].precioKg * e.kg
+    const esGratis = gratis[e.cafe].activo && e.kg >= gratis[e.cafe].kg, cobra = e.kg <= MAX_KG_COBRO
+    const envio = esGratis || !cobra ? 0 : agencia + MARGEN_SOLES
+    const fila = (k: string, v: string, total = false) => (
+      <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10, padding: '6px 0', fontSize: 12, color: total ? 'var(--tw-text)' : 'var(--tw-text-muted)', ...(total ? { borderTop: '1px solid var(--tw-border)', marginTop: 4, paddingTop: 9 } : {}) }}>
+        <span>{k}</span><b style={{ color: total ? 'var(--tw-terra)' : 'var(--tw-text)', textAlign: 'right' }}>{v}</b>
+      </div>
+    )
+    return (
+      <div style={card} data-vista-previa>
+        <div style={{ ...cardTitle, justifyContent: 'space-between' }}>
+          Así lo verá quien compra
+          <span style={{ fontSize: 10, fontWeight: 700, color: 'var(--tw-terra)' }}>Ejemplo</span>
         </div>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0 }}>
-          <span style={{ fontSize: 9, color: 'var(--tw-text-muted)' }}>Desde</span>
-          <input id={`${idBase}-kg`} aria-label={`${titulo}: desde cuántos kg`} style={kgInp} inputMode="decimal" value={kg} onChange={e => setKg(e.target.value)} />
-          <span style={{ fontSize: 9, color: 'var(--tw-text-muted)' }}>kg</span>
+        {ejemplos.length > 1 && (
+          <div style={{ display: 'flex', gap: 6, marginBottom: 10 }}>
+            {ejemplos.map(x => (
+              <button key={x.id} type="button" aria-pressed={e.id === x.id} onClick={() => setVista(x.id)} style={{
+                flex: 1, padding: '8px 4px', borderRadius: 7, fontSize: 11, fontWeight: 700, cursor: 'pointer', fontFamily: 'Montserrat, sans-serif',
+                border: `1px solid ${e.id === x.id ? 'var(--tw-terra)' : 'var(--tw-border)'}`, background: 'none', color: e.id === x.id ? 'var(--tw-terra)' : 'var(--tw-text-muted)',
+              }}>{x.nombre}</button>
+            ))}
+          </div>
+        )}
+        {fila('Café', montoSoles(venta))}
+        {fila('Envío (Jaén → Lima)', esGratis ? 'Gratis' : cobra ? montoSoles(envio) : `S/ ${agencia} aprox., al recoger`)}
+        {fila('Total a pagar', montoSoles(venta + envio), true)}
+        <p style={{ ...ayuda, fontSize: 11, marginTop: 8 }}><b>Para ti:</b> {esGratis ? `Tú pagas la agencia al enviar, ${cercaDe(agencia)}.`
+          : cobra ? `Pagas en la agencia al enviar y recibes los ${montoSoles(envio)} junto con tu venta.`
+            : <>No pagas el envío. En la agencia marca <b>Pago en destino</b>.</>}</p>
+      </div>
+    )
+  }
+
+  const reglaGratis = (cafe: Cafe, i: number) => {
+    const { activo, kg } = gratis[cafe], { nombre, precioKg } = CAFES[cafe]
+    const parte = parteEnvio(cafe, kg), conviene = parte <= 0.1
+    const cambiar = (c: Partial<{ activo: boolean; kg: number }>) => { setGratis(g => ({ ...g, [cafe]: { ...g[cafe], ...c } })); setVista(cafe) }
+    const terminar = () => { if (kgTexto?.cafe === cafe) { cambiar({ kg: kgEntero(kgTexto.texto, kg) }); setKgTexto(null) } }
+    return (
+      <div key={cafe} data-gratis={cafe} style={{ padding: '12px 0', borderTop: i ? '1px solid var(--tw-border)' : 'none' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap', fontSize: 11, color: 'var(--tw-text-muted)' }}>
+          <b style={{ flex: 1, minWidth: 130, fontSize: 12, fontWeight: 700, color: 'var(--tw-text)' }}>{nombre}</b>
+          Gratis desde
+          <input id={`gratis-${cafe}-kg`} type="number" min={1} max={MAX_KG_PEDIDO} step={1} inputMode="numeric" aria-label={`${nombre}: envío gratis desde cuántos kg`}
+            value={kgTexto?.cafe === cafe ? kgTexto.texto : kg} onChange={e => setKgTexto({ cafe, texto: e.target.value })} onBlur={terminar} onKeyDown={e => { if (e.key === 'Enter') terminar() }}
+            style={{ width: 56, padding: '4px 6px', borderRadius: 5, border: '1px solid var(--tw-border)', background: 'var(--tw-bg)', color: 'var(--tw-text)', fontSize: 16, fontFamily: 'Montserrat, sans-serif', textAlign: 'center', boxSizing: 'border-box' }} />
+          kg
           <label style={{ position: 'relative', display: 'inline-block', width: 34, height: 18, cursor: 'pointer' }}>
-            <input type="checkbox" role="switch" aria-label={titulo} checked={activo} onChange={e => setActivo(e.target.checked)} style={{ opacity: 0, width: 0, height: 0, position: 'absolute' }} />
+            <input type="checkbox" role="switch" aria-label={`Dar envío gratis, ${nombre}`} checked={activo} onChange={e => cambiar({ activo: e.target.checked })} style={{ opacity: 0, width: '100%', height: '100%', margin: 0, position: 'absolute', zIndex: 1, cursor: 'pointer' }} />
             <span style={{ position: 'absolute', inset: 0, borderRadius: 9, background: activo ? 'var(--tw-sage)' : 'var(--tw-border)', transition: 'background .2s' }} />
             <span style={{ position: 'absolute', top: 2, left: 2, width: 14, height: 14, borderRadius: '50%', background: '#fff', transition: 'transform .2s', transform: activo ? 'translateX(16px)' : 'none' }} />
           </label>
         </div>
-      </div>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 6 }}>
-        <span style={{ fontSize: 9, color: 'var(--tw-text-muted)' }}>{activo ? 'Si no llega al mínimo, cobras S/' : 'Cobras S/'}</span>
-        <input id={`${idBase}-tarifa`} aria-label={`${titulo}: tarifa en soles`} style={{ ...kgInp, width: 60 }} inputMode="decimal" placeholder={idBase.includes('domicilio') ? 'Ej. 25' : 'Ej. 15'} value={tarifa} onChange={e => setTarifa(e.target.value)} />
-        <span style={{ fontSize: 9, color: 'var(--tw-text-muted)' }}>Vacío = a coordinar</span>
-      </div>
-    </div>
-  )
-
-  const tA = tarifaSoles(tarifaAgencia), tD = tarifaSoles(tarifaDomicilio)
-  const vistaPrevia = (
-    <div>
-      <div style={{ ...card, background: 'var(--tw-bg)' }}>
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10, gap: 6 }}>
-          <div style={{ fontSize: 9, fontWeight: 700, color: 'var(--tw-text-muted)', textTransform: 'uppercase', letterSpacing: '.07em' }}>Así verá el negocio:</div>
-          <div style={{ fontSize: 8, fontWeight: 700, color: 'var(--tw-terra)', background: 'rgba(201,110,75,.1)', border: '1px solid rgba(201,110,75,.25)', borderRadius: 4, padding: '2px 7px', letterSpacing: '.04em', textTransform: 'uppercase', whiteSpace: 'nowrap' }}>Ejemplo ilustrativo</div>
+        <div data-consejo={cafe} style={{ fontSize: 11, lineHeight: 1.5, color: 'var(--tw-text-muted)', padding: '7px 9px', marginTop: 8, borderRadius: 7, background: 'var(--tw-bg)', borderLeft: `3px solid ${conviene ? 'var(--tw-sage)' : 'var(--tw-terra)'}` }}>
+          <b style={{ color: 'var(--tw-text)' }}>{conviene ? '✓ Te conviene' : parte <= 0.2 ? '⚠ Revisa tu ganancia' : '⚠ No te conviene'}:</b> vendes {cercaDe(precioKg * kg)} y el envío cuesta {cercaDe(costoAgencia(cafe, kg))}.{!conviene && ` Mejor desde ${kgConviene(cafe)} kg.`}
         </div>
-        <div style={{ background: 'var(--tw-card)', border: '1px dashed var(--tw-border)', borderRadius: 9, padding: 12, marginBottom: 10 }}>
-          <div style={{ fontSize: 8, color: 'var(--tw-terra)', fontWeight: 700, marginBottom: 2 }}>Tu finca · Tu región</div>
-          <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--tw-text)', marginBottom: 2 }}>Nombre de tu lote — Bolsa 1 kg</div>
-          <div style={{ fontSize: 16, fontWeight: 700, color: 'var(--tw-terra)', marginBottom: 8 }}>S/ XX.XX / kg</div>
-          <div style={{ padding: '5px 8px', borderRadius: 6, fontSize: 9, fontWeight: 600, marginBottom: 3, background: 'rgba(143,175,138,.12)', color: 'var(--tw-sage)', border: '1px solid rgba(143,175,138,.2)' }}>
-            🚚 Agencia: {gratisAgencia ? `GRATIS desde ${gratisAgenciaKg} kg${tA > 0 ? ` · si no, S/ ${tA}` : ''}` : tA > 0 ? `S/ ${tA}` : 'a coordinar'}
-          </div>
-          {conDomicilio && (
-            <div style={{ padding: '5px 8px', borderRadius: 6, fontSize: 9, fontWeight: 600, background: 'rgba(201,110,75,.08)', color: 'var(--tw-terra)', border: '1px solid rgba(201,110,75,.2)' }}>
-              📦 Domicilio: {tD > 0 ? `S/ ${tD}` : 'a coordinar'}{gratisDomicilio ? ` · Gratis desde ${gratisDomicilioKg} kg` : ''}
-            </div>
-          )}
-        </div>
-        <div style={{ fontSize: 9, color: 'var(--tw-text-muted)', textAlign: 'center', fontStyle: 'italic' }}>Así aparecerá cualquiera de tus lotes con esta configuración</div>
       </div>
-      <div style={{ ...notaSage, color: 'var(--tw-text-muted)', fontSize: 9 }}>💡 Mantén el mínimo de agencia entre <strong>4 y 6 kg</strong> para maximizar conversión.</div>
-    </div>
-  )
+    )
+  }
 
   const paso1 = (
-    <div style={{ display: 'grid', gridTemplateColumns: compacto ? '1fr' : 'minmax(0, 1fr) 280px', gap: 16 }}>
+    <div className={compacto ? undefined : 'envio-precio'} style={{ display: 'grid', gap: compacto ? 0 : 16, alignItems: 'start' }}>
+      {/* En el celular la vista previa va debajo */}
+      <style>{`.envio-precio { grid-template-columns: minmax(0, 1fr) 300px } @media (max-width: 860px) { .envio-precio { grid-template-columns: minmax(0, 1fr) } }`}</style>
       <div>
+        {avisos.map(a => <div key={a} role="status" style={{ ...notaSage, fontSize: 11, marginBottom: 12 }}>{a}</div>)}
         <div style={card}>
-          <div style={cardTitle}><Paso txt="a" />Tiempos de entrega</div>
-          {!activas.length && <div style={ayuda}>Activa al menos una agencia en «0 · Courier».</div>}
-          {activas.map((a, i) => {
-            const f = ag(a.id)
-            return (
-              <div key={a.id} style={{ paddingTop: i ? 10 : 0, marginTop: i ? 10 : 0, borderTop: i ? '1px solid var(--tw-border)' : 'none' }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 10 }}>
-                  <div style={{ width: 36, height: 36, borderRadius: 8, background: 'rgba(201,110,75,.12)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 18, flexShrink: 0 }}>🚚</div>
-                  <div>
-                    <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--tw-text)' }}>{a.nombre}</div>
-                    <div style={{ fontSize: 9, color: 'var(--tw-sage)', marginTop: 1 }}>← activo desde Paso 0</div>
-                  </div>
-                </div>
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
-                  <div>
-                    <label style={lbl} htmlFor={`dias-min-${a.id}`}>Días mínimos</label>
-                    <input id={`dias-min-${a.id}`} style={inp} inputMode="numeric" value={f.diasMin} onChange={e => setAg(a.id, { diasMin: e.target.value })} />
-                  </div>
-                  <div>
-                    <label style={lbl} htmlFor={`dias-max-${a.id}`}>Días máximos</label>
-                    <input id={`dias-max-${a.id}`} style={inp} inputMode="numeric" value={f.diasMax} onChange={e => setAg(a.id, { diasMax: e.target.value })} />
-                  </div>
-                </div>
-              </div>
-            )
-          })}
+          <div style={cardTitle}>🚚 Precio del envío</div>
+          <div style={{ ...notaSage, fontSize: 11 }}>
+            <b>Hasta {MAX_KG_COBRO} kg:</b> quien compra paga el envío en la app (Shalom u Olva).
+            <br /><b>Más de {MAX_KG_COBRO} kg (u otras agencias):</b> lo paga en la agencia al recoger.
+            <br /><b>A domicilio (Olva, hasta {MAX_KG_DOMICILIO} kg):</b> lo paga en la app.
+          </div>
         </div>
         <div style={card}>
-          <div style={{ ...cardTitle, marginBottom: 4 }}><Paso txt="2" />Reglas de envío gratis</div>
-          {reglaFila('Envío gratis a agencia', 'Si el pedido alcanza el mínimo', gratisAgenciaKg, setGratisAgenciaKg, gratisAgencia, setGratisAgencia, tarifaAgencia, setTarifaAgencia, 'gratis-agencia')}
-          {reglaFila('Envío gratis a domicilio', 'Para pedidos grandes', gratisDomicilioKg, setGratisDomicilioKg, gratisDomicilio, setGratisDomicilio, tarifaDomicilio, setTarifaDomicilio, 'gratis-domicilio')}
-          <p style={{ ...ayuda, marginTop: 8 }}>
-            Lo que cobras de envío se suma al total del comprador y te llega con el pago del pedido. Si lo das gratis, el envío corre por tu cuenta.
-          </p>
+          <div style={cardTitle}>🎁 Envío gratis a agencia (opcional)</div>
+          <div style={{ ...ayuda, marginTop: 0 }}>Tú asumes el costo del envío para atraer pedidos más grandes.</div>
+          {cafes.map(reglaGratis)}
         </div>
+        {compacto && vistaPrevia()}
         <button
           style={{ ...btnSage, opacity: guardando ? .6 : 1, cursor: guardando ? 'wait' : 'pointer' }} disabled={guardando}
           onClick={async () => { if (await guardar(true)) { toast('Configuración guardada', 'ok'); onGuardado?.() } }}
@@ -505,7 +562,7 @@ export const ConfigEnvioForm: React.FC<Props> = ({ compacto = false, onGuardado 
           {guardando ? 'Guardando…' : 'Guardar configuración'}
         </button>
       </div>
-      {vistaPrevia}
+      {!compacto && vistaPrevia()}
     </div>
   )
 

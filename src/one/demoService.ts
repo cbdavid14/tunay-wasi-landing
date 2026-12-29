@@ -24,6 +24,7 @@ import type {
   ReposicionONE,
   CreateReposicionInput,
 } from './types'
+import type { GuiaLista } from './guia'
 import seedPedidos from './seed/one_pedidos.json'
 import seedKits from './seed/one_kits.json'
 import seedProductos from './seed/one_productos.json'
@@ -170,7 +171,7 @@ export function demoUpdateLogistica(pedidoId: string, status: PedidoONE['logisti
 
 export function demoDespacharAgencia(
   pedidoId: string,
-  data: { codigoAgencia: string; fotoDespacho?: string }
+  data: GuiaLista & { fotoDespacho?: string }
 ): Promise<void> {
   pedidosDemo = pedidosDemo.map(p =>
     p.id === pedidoId
@@ -495,7 +496,6 @@ const DEMO_UBIGEOS: UbigeoONE[] = [
     agencias: [
       { id: 'olva', nombre: 'Olva Courier', direccion: 'Jr. Del Comercio 123', horario: 'Lun-Sáb 8-18h' },
       { id: 'shalom', nombre: 'Shalom', direccion: 'Av. Atahualpa 456', horario: 'Lun-Sáb 8-19h' },
-      { id: 'servientrega', nombre: 'Servientrega', direccion: 'Jr. Lima 78', horario: 'Lun-Vie 9-18h' },
     ],
   },
   {
@@ -552,6 +552,10 @@ export function demoSaveLogisticaCaficultor(input: SaveLogisticaInput): Promise<
     agenciasActivas: input.agenciasActivas,
     agenciasPermiteDomicilio: input.agenciasPermiteDomicilio,
     agenciasDetalle: input.agenciasDetalle,
+    gratisTostadoActivo: input.gratisTostadoActivo,
+    gratisTostadoKg: input.gratisTostadoKg,
+    gratisVerdeActivo: input.gratisVerdeActivo,
+    gratisVerdeKg: input.gratisVerdeKg,
     gratisAgenciaActivo: input.gratisAgenciaActivo,
     gratisAgenciaKg: input.gratisAgenciaKg,
     gratisDomicilioActivo: input.gratisDomicilioActivo,

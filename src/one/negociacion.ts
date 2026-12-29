@@ -4,7 +4,7 @@
  * Mockup: tunay-wasi-docs/static/mockups/screens/negocio-ofertas.html (_negociaciones.js)
  */
 import { calcularSeguroCarga } from './config'
-import { calcularEnvio, type EnvioCalculado, type ModoEnvio } from './envio'
+import { agenciaDomicilio, envioPorTarifa, kgVerde, MAX_KG_COBRO, precioDomicilioCents, sinGratis, superaMaxKg, type EnvioTarifa, type ModoEnvio } from './envio'
 import type { CotizacionONE, EnvioRonda, LogisticaCaficultorONE, MetodoPagoTrato, RondaCotizacion } from './types'
 
 export const MAX_RONDAS = 3          // OFR-01
@@ -48,12 +48,30 @@ export const envioCents = (r: Montos) => r.envio?.costoCents ?? 0
 export const totalCents = (r: Montos) => cafeCents(r) + seguroCents(r) + envioCents(r)
 
 // ─── Envío ───────────────────────────────────────────────────────────────────
-/** El envío gratis por kg aplica solo a precio de lista: con descuento se cobra la tarifa del caficultor. */
-export function envioTrato(log: LogisticaCaficultorONE | null | undefined, modo: ModoEnvio, kg: number, conDescuento: boolean): EnvioCalculado {
-  return calcularEnvio(log && conDescuento ? { ...log, gratisAgenciaActivo: false, gratisDomicilioActivo: false } : log, modo, kg)
+export interface EnvioTrato { estado: EnvioRonda['estado']; costoCents: number; gratisDesdeKg?: number }
+
+/**
+ * Manda el peso, igual que en el checkout: con más de 5 kg se recoge en agencia y el negocio paga ahí, salvo que
+ * llegue a los kg del envío gratis o el caficultor lo incluya en su contraoferta. Hasta 5 kg, su tarifa; sin tarifa, también se paga al recoger.
+ * El envío gratis por kg aplica solo a precio de lista.
+ */
+export function envioTrato(log: LogisticaCaficultorONE | null | undefined, modo: ModoEnvio, kg: number, conDescuento: boolean): EnvioTrato {
+  const porDomicilio = modo === 'domicilio' ? agenciaDomicilio(log) : undefined
+  if (modo === 'domicilio' && !porDomicilio) return { estado: 'no_disponible', costoCents: 0 }
+  // Solo se negocia café verde (PR-04)
+  const { estado, costoCents, gratisDesdeKg } = envioPorTarifa(conDescuento ? sinGratis(log) : log, modo, kgVerde(kg))
+  const e: EnvioTrato = { estado, costoCents, ...(gratisDesdeKg !== undefined && { gratisDesdeKg }) }
+  if (superaMaxKg(kg) && e.estado !== 'gratis') return { estado: modo === 'agencia' ? 'recoger' : 'no_disponible', costoCents: 0, ...(e.gratisDesdeKg !== undefined && { gratisDesdeKg: e.gratisDesdeKg }) }
+  if (e.estado !== 'coordinar') return e
+  if (!porDomicilio) return { ...e, estado: 'recoger' }
+  const precio = precioDomicilioCents(log, porDomicilio.id)
+  return precio ? { ...e, estado: 'tarifa', costoCents: precio } : { ...e, estado: 'no_disponible' }
 }
 
-export type Entrega = Pick<EnvioRonda, 'modo' | 'agenciaId' | 'agenciaNombre' | 'direccion'>
+/** El negocio paga el envío en la agencia. Las ofertas de antes lo guardaban como «coordinar». */
+export const seRecogeYPaga = (e: EnvioRonda) => e.estado === 'recoger' || (e.modo === 'agencia' && e.estado === 'coordinar')
+
+export type Entrega = Pick<EnvioRonda, 'modo' | 'agenciaId' | 'agenciaNombre' | 'direccion' | 'destinoTexto'>
 
 export function mismaEntrega(a: Entrega, b: Entrega): boolean {
   return a.modo === b.modo && (a.modo === 'agencia' ? a.agenciaId === b.agenciaId : a.direccion === b.direccion)
@@ -66,6 +84,8 @@ export function ponerEnvio(
 ): EnvioRonda {
   if (previa?.envio?.ajustado && previa.kgSolicitados === kg && mismaEntrega(previa.envio, entrega)) return previa.envio
   const e = envioTrato(log, entrega.modo, kg, precioCents < listaCents)
+  // Una oferta de antes con domicilio y más de 5 kg conserva lo que ya habían acordado
+  if (e.estado === 'no_disponible' && previa?.envio && previa.envio.estado !== 'no_disponible' && superaMaxKg(previa.kgSolicitados) && mismaEntrega(previa.envio, entrega)) return previa.envio
   return {
     modo: entrega.modo,
     ...(entrega.modo === 'agencia'
@@ -88,17 +108,23 @@ const METODO: Record<MetodoPagoTrato, string> = {
 }
 export const metodoTxt = (m: MetodoPagoTrato | undefined) => METODO[m ?? 'transferencia']
 
-export function costoTxt(e: { estado: EnvioCalculado['estado']; costoCents: number }): string {
-  return e.estado === 'gratis' ? 'Gratis' : e.estado === 'tarifa' ? soles(e.costoCents) : 'A coordinar'
+export function costoTxt(e: { estado: EnvioRonda['estado'] | EnvioTarifa['estado']; costoCents: number }): string {
+  return e.estado === 'gratis' ? 'Gratis' : e.estado === 'tarifa' ? soles(e.costoCents)
+    : e.estado === 'recoger' ? 'Se paga al recoger' : e.estado === 'no_disponible' ? 'No disponible' : 'A coordinar'
 }
+/** Costo de una opción de entrega antes de elegirla. */
+export const costoOpcionTxt = (e: EnvioTrato, kg: number) =>
+  e.estado === 'no_disponible' && superaMaxKg(kg) ? 'No disponible en ofertas' : costoTxt(e)
+export const NOTA_ENVIO = 'El envío lo pagas en la agencia al recoger, no entra en el total. El caficultor puede incluirlo gratis al responder.'
 export function envioTxt(e: EnvioRonda | undefined): string {
   if (!e) return 'A coordinar'
   if (e.ajustado) return e.costoCents === 0 ? 'Gratis, lo incluye el caficultor' : `${soles(e.costoCents)}, ajustado por el caficultor`
+  if (seRecogeYPaga(e)) return 'Se paga en la agencia al recoger'
   return costoTxt(e)
 }
 export function entregaTxt(e: Entrega | undefined): string {
   if (!e) return 'Por coordinar con el caficultor'
-  return e.modo === 'agencia' ? `Retiro en agencia ${e.agenciaNombre || e.agenciaId || ''}`.trim() : `Entrega en ${e.direccion || 'domicilio'}`
+  return e.modo === 'agencia' ? [`Retiro en agencia ${e.agenciaNombre || e.agenciaId || ''}`.trim(), e.destinoTexto].filter(Boolean).join(', ') : `Entrega en ${e.direccion || 'domicilio'}`
 }
 
 const FILAS: [string, (r: Condiciones) => string][] = [
@@ -140,6 +166,10 @@ export function errorOferta(
   if (listaCents && o.precioOfertadoCents > listaCents) return `El precio supera el de lista (${soles(listaCents)}).`
   if (o.envio?.modo === 'agencia' && !o.envio.agenciaId) return 'Elige la agencia de retiro.'
   if (o.envio?.modo === 'domicilio' && !o.envio.direccion?.trim()) return 'Elige la dirección de entrega.'
+  if (o.envio?.estado === 'no_disponible') {
+    return superaMaxKg(o.kgSolicitados) ? `En ofertas de más de ${MAX_KG_COBRO} kg el café se recoge en agencia. Elige retiro en agencia.`
+      : 'El caficultor no ofrece entrega a domicilio para esta oferta. Elige retiro en agencia.'
+  }
   if (previa && !cambiosTrato(o, previa).length) return 'Cambia al menos una condición para contraofertar.'
   return ''
 }

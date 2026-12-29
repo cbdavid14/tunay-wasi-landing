@@ -1,5 +1,6 @@
 // TunayWasi ONE — tipos de datos
 // Noviembre 2026 — alineado al esquema Android
+import type { GuiaEnvioONE } from './guia'
 
 // ─── CAFICULTOR ─────────────────────────────────────────────────────────────
 // El perfil del caficultor ahora vive dentro de one_usuarios (rol='seller')
@@ -146,7 +147,8 @@ export type FormatoONE = '250g' | '500g' | '1kg' | '5kg' | '10kg' | '20kg' | '1q
 
 export type PagoStatusONE = 'pendiente' | 'voucher_subido' | 'verificado' | 'rechazado'
 export type LogisticaStatusONE = 'preparando' | 'en_agencia' | 'entregado' | 'en_disputa' | 'resuelto_ok'
-export type AgenciaONE = 'olva' | 'shalom' | 'servientrega' | 'otra'
+// 'servientrega' ya no se ofrece (no está en la lista de agencias): solo queda para leer pedidos antiguos.
+export type AgenciaONE = 'olva' | 'shalom' | 'cruz_del_sur_cargo' | 'otra' | 'servientrega'
 
 export interface ItemPedidoONE {
   productoId: string
@@ -178,7 +180,9 @@ export interface PedidoONE {
   negocioTelefono: string
   negocioRazonSocial?: string     // Razón social empresa B2B
   negocioRuc?: string             // RUC empresa B2B
+  tipoComprobante?: 'boleta' | 'factura'   // una empresa siempre pide factura
   comprador?: CompradorPedidoONE  // B2C: nombre y documento para la boleta
+  quienRecoge?: QuienRecogeONE    // B2B: quién recoge o recibe; el comprador lo cambia hasta el despacho
   validacionB2b?: 'PENDIENTE_VALIDACION' | 'APROBADA' | 'RECHAZADA'  // B2B-06: primer pedido de una empresa
 
   // Datos del local
@@ -242,6 +246,16 @@ export interface PedidoONE {
     agencia?: string
     costoCents: number
     gratis: boolean
+    /** Más de 5 kg o agencia sin precio en línea: el comprador paga el envío en la agencia. */
+    pagoAlRecoger?: boolean
+    estimadoCents?: number          // precio referencial, no se cobró
+    cotizacionId?: string           // one_cotizaciones_flete
+    destinoUbigeo?: string          // distrito donde se recoge o se entrega
+    destinoTexto?: string           // «Miraflores, Lima, Lima»
+    agenciaNombre?: string          // nombre visible; en domicilio, la que hace la entrega
+    costoAgenciaCents?: number      // lo que cobra la agencia, sin el margen
+    agenciaOrigen?: { nombre: string; direccion: string }    // dónde lo deja el caficultor
+    agenciaDestino?: { nombre: string; direccion: string }   // dónde lo recoge el comprador
   }>
 
   // DEPRECATED — modelo anterior (pedido multi-caficultor). Mantener por compatibilidad con pedidos legacy.
@@ -252,8 +266,24 @@ export interface PedidoONE {
     fotoDespacho?: string
     fotoEmbalajeUrl?: string
     logisticaStatus: LogisticaStatusONE
-    enAgenciaAt?: string          // inicio de los 7 días de la confirmación automática (ESC-02)
+    enAgenciaAt?: string          // cuándo lo dejó en la agencia
+    guia?: GuiaEnvioONE           // Shalom y Olva: datos de la guía (src/one/guia.ts)
+    claveRecojo?: string          // opcional: la que puso el caficultor en la agencia; el comprador la necesita para recoger
   }>
+
+  // Seguimiento por caficultor. Solo lo escribe el servidor (jobs/pedidos) con lo que responde el courier.
+  rastreo?: Record<string, {
+    estado: 'PREPARING' | 'IN_TRANSIT' | 'AT_AGENCY' | 'DELIVERED' | 'REJECTED' | 'UNKNOWN'
+    textoCourier?: string
+    entregadoAt?: string          // inicio de los 7 días de la confirmación automática (ESC-02)
+    consultadoAt: string
+  }>
+  // Pasaron 7 días del despacho sin saber si llegó, o el courier lo devolvió: lo revisa el admin.
+  revisionEntrega?: {
+    estado: 'PENDIENTE' | 'RESUELTA'
+    motivo: 'SIN_CONFIRMAR' | 'DEVUELTO' | 'FECHA_INCOHERENTE'
+    desde: string
+  }
 
   // Kit de identidad
   kitGenerado: boolean
@@ -367,6 +397,9 @@ export interface EmpresaB2B {
   dirFiscal: string
   dirEnvio: string
   encargado?: EncargadoCompraB2B       // quien compra a nombre de la empresa (B2B-06)
+  contactoNombre?: string            // representante y correo que guarda la app Android en Datos de empresa
+  contactoEmail?: string
+  fichaRucUrl?: string               // Ficha RUC enviada al pedir la validación
   estadoAprobacion: EstadoAprobacionB2B
   aprobadoPor?: string               // uid del admin que aprobó/rechazó
   aprobadoAt?: string
@@ -484,6 +517,13 @@ export interface CompradorPedidoONE {
   consentimientoPerfiles: boolean
 }
 
+/** Quién recoge en la agencia o recibe el paquete. El caficultor da estos datos al despachar. */
+export interface QuienRecogeONE {
+  nombre: string
+  dni: string
+  telefono: string
+}
+
 export interface CreatePedidoInput {
   negocioId: string
   negocioNombre: string
@@ -491,6 +531,7 @@ export interface CreatePedidoInput {
   negocioTelefono: string
   negocioRazonSocial?: string
   negocioRuc?: string
+  tipoComprobante?: 'boleta' | 'factura'   // una empresa siempre pide factura
   nombreLocal: string
   distritoLocal: string
   items: Omit<ItemPedidoONE, 'subtotalCents'>[]
@@ -500,7 +541,7 @@ export interface CreatePedidoInput {
   esKitProveedor: boolean
   isReposicion?: boolean
   reposicionIds?: string[]
-  envioDetalle?: Record<string, { tipo: 'agencia' | 'domicilio'; agencia?: string; costoCents: number; gratis: boolean }>
+  envioDetalle?: PedidoONE['envioDetalle']
   deliveryCentsOverride?: number
   // Nuevo modelo: campos para pedido por caficultor
   caficultorId?: string           // El único caficultor de este pedido (nuevo modelo)
@@ -511,6 +552,7 @@ export interface CreatePedidoInput {
   // B2B-06: primer pedido de una empresa aún no aprobada. No se cobra hasta que el job nocturno la valide.
   validacionB2b?: 'PENDIENTE_VALIDACION'
   comprador?: CompradorPedidoONE  // B2C: datos para la boleta
+  quienRecoge?: QuienRecogeONE    // B2B: sin él, recoge el comprador
 }
 
 export interface CreateUsuarioInput {
@@ -611,6 +653,7 @@ export interface AgenciaLogisticaONE {
   horario?: string
   permiteRecojo?: boolean      // si el comprador puede recoger en esta agencia (sin el campo: sí)
   permiteDomicilio?: boolean   // si esta agencia también hace entrega a domicilio
+  precioDomicilioSoles?: number  // lo que cobra el caficultor por esa entrega (hasta 5 kg); sin precio no se ofrece
   diasMin?: number             // tiempo estimado mínimo de tránsito (días hábiles)
   diasMax?: number             // tiempo estimado máximo de tránsito (días hábiles)
 }
@@ -634,7 +677,11 @@ export interface LogisticaCaficultorONE {
   agenciasActivas: Record<string, boolean>
   agenciasPermiteDomicilio: Record<string, boolean>  // legacy — usar AgenciaLogisticaONE.permiteDomicilio
   agenciasDetalle?: Record<string, AgenciaLogisticaONE>  // id → detalle completo (días, domicilio)
-  // Reglas de envío gratis (SHP-03)
+  // Envío gratis a agencia, por tipo de café (SHP-03). gratisAgencia*: un solo número para los dos, de antes de separarlos
+  gratisTostadoActivo?: boolean
+  gratisTostadoKg?: number
+  gratisVerdeActivo?: boolean
+  gratisVerdeKg?: number
   gratisAgenciaActivo?: boolean
   gratisAgenciaKg?: number
   gratisDomicilioActivo?: boolean
@@ -654,7 +701,11 @@ export interface SaveLogisticaInput {
   agenciasActivas: Record<string, boolean>
   agenciasPermiteDomicilio: Record<string, boolean>
   agenciasDetalle?: Record<string, AgenciaLogisticaONE>
-  // Reglas de envío gratis (SHP-03)
+  // Envío gratis a agencia, por tipo de café (SHP-03). gratisAgencia*: un solo número para los dos, de antes de separarlos
+  gratisTostadoActivo?: boolean
+  gratisTostadoKg?: number
+  gratisVerdeActivo?: boolean
+  gratisVerdeKg?: number
   gratisAgenciaActivo?: boolean
   gratisAgenciaKg?: number
   gratisDomicilioActivo?: boolean
@@ -716,8 +767,11 @@ export interface EnvioRonda {
   agenciaNombre?: string
   direccion?: string
   costoCents: number
-  estado: 'gratis' | 'tarifa' | 'coordinar'
-  ajustado?: boolean                 // el caficultor cambió el costo en su contraoferta
+  /** recoger: el negocio lo paga en la agencia. no_disponible: no se puede enviar así la oferta (errorOferta), nunca se guarda. */
+  estado: 'gratis' | 'tarifa' | 'coordinar' | 'recoger' | 'no_disponible'
+  destinoTexto?: string              // muestras a agencia: distrito y sede donde se recoge
+  cotizacionId?: string              // muestras: one_cotizaciones_flete con la que se calculó
+  ajustado?: boolean                 // el caficultor cambió el costo en su contraoferta (hoy, solo para incluirlo gratis)
 }
 
 export interface RondaCotizacion {

@@ -1446,6 +1446,8 @@ const AppONE: React.FC = () => {
       estadoAprobacionB2B={usuarioONE?.empresa?.estadoAprobacion ?? null}
       rucEmpresa={usuarioONE?.empresa?.ruc ?? null}
       razonSocialEmpresa={usuarioONE?.empresa?.razonSocial ?? null}
+          encargadoEmpresa={usuarioONE?.empresa?.encargado ?? null}
+          empresa={usuarioONE?.empresa ?? null}
       pasoInicial={1}
       esVisita={!user && !isDemo}
       onPasoChange={(paso) => {
@@ -1504,6 +1506,8 @@ const AppONE: React.FC = () => {
           estadoAprobacionB2B={usuarioONE?.empresa?.estadoAprobacion ?? null}
           rucEmpresa={usuarioONE?.empresa?.ruc ?? null}
           razonSocialEmpresa={usuarioONE?.empresa?.razonSocial ?? null}
+          encargadoEmpresa={usuarioONE?.empresa?.encargado ?? null}
+          empresa={usuarioONE?.empresa ?? null}
           pasoInicial={2}
           esVisita={!user && !isDemo}
           onPasoChange={(paso) => {

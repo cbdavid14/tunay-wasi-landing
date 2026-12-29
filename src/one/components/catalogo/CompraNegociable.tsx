@@ -5,7 +5,7 @@ import { navigate } from '@/router'
 import type { CotizacionONE, FormatoONE, LogisticaCaficultorONE, ProductoONE } from '../../types'
 import { calcularPrecioFinal } from '../../config'
 import { fetchCotizacionesNegocio, fetchLogisticaCaficultor } from '../../service'
-import { costoTxt, envioTrato, estaAbierta, HORAS_RESPUESTA, soles } from '../../negociacion'
+import { costoOpcionTxt, envioTrato, estaAbierta, HORAS_RESPUESTA, soles } from '../../negociacion'
 import { FALTA_CATA } from '../../muestras'
 import { kgLibres, kgMinimo } from '../../pages/negocio/_shared/resumenNegocio'
 import { rutaOferta } from '../../pages/negocio/_shared/rutas'
@@ -68,7 +68,7 @@ const CompraNegociable: React.FC<{
   const envio = (modo: 'agencia' | 'domicilio') => {
     const e = envioTrato(log, modo, kg, true)
     const desde = envioTrato(log, modo, kg, false).gratisDesdeKg
-    return `${costoTxt(e)}${desde !== undefined ? ` (gratis desde ${desde} kg)` : ''}`
+    return `${costoOpcionTxt(e, kg)}${desde !== undefined ? ` (gratis desde ${desde} kg)` : ''}`
   }
   const paso: React.CSSProperties = { width: 32, height: 32, border: 'none', background: 'var(--tw-card)', color: 'var(--tw-text)', fontSize: 16, cursor: 'pointer' }
 
@@ -130,7 +130,7 @@ const CompraNegociable: React.FC<{
       <CajaNegociable>
         {!negocioId ? 'Los negocios verificados pueden hacerte ofertas por este lote.' : !enVenta && !abierta ? 'No recibe ofertas por ahora.' : porCatar && !abierta ? FALTA_CATA : <>
           Propón precio, cantidad y envío. El caficultor responde en un máximo de {HORAS_RESPUESTA} h.
-          {log && <><br />🚚 Agencia: {envio('agencia')} · Domicilio: {envio('domicilio')}. El envío gratis aplica solo a precio de lista.</>}
+          {log && <><br />🚚 Agencia: {envio('agencia')} · Domicilio: {envio('domicilio')}.</>}
           <button type="button" onClick={() => abierta ? navigate(rutaOferta(abierta.id)) : onOfertar?.(producto, Math.max(minimo, Math.min(kg, disponible)))}
             style={{
               display: 'block', width: '100%', minHeight: 40, marginTop: 9, borderRadius: 9, border: '1.5px solid var(--tw-terra)',
