@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react'
 import { ConsumoLayout, useConsumoContext } from './_shared/ConsumoLayout'
 import { updateDireccionesNegocio } from '../../service'
-import { cerrarSesion, resetPassword } from '../../authService'
+import { cerrarSesion } from '../../authService'
 import type { DireccionEnvioONE } from '../../types'
 
 interface Props {
@@ -27,12 +27,6 @@ const ConsumoMiCuentaContent: React.FC<{ currentPath: string }> = ({ currentPath
   const ctx = useConsumoContext()
   const { usuario, pedidos: _pedidos, toast, usuarioId, isDemo } = ctx
 
-  const [perfilB2CTab, setPerfilB2CTab] = useState<'direcciones' | 'notificaciones' | 'seguridad'>('notificaciones')
-  const [notifNeg, setNotifNeg] = useState({
-    pagoConfirmado: true, pedidoEnCamino: true, pedidoEntregado: true,
-    recordatorioVoucher: true, nuevosCafes: false, ofertasPromos: false,
-    whatsapp: true, email: true, push: false,
-  })
   const [direcciones, setDirecciones] = useState<DireccionEnvioONE[]>([])
   const [dirFormAbierto, setDirFormAbierto] = useState(false)
   const [dirFormEditar, setDirFormEditar] = useState<DireccionEnvioONE | undefined>(undefined)
@@ -49,46 +43,15 @@ const ConsumoMiCuentaContent: React.FC<{ currentPath: string }> = ({ currentPath
     if (usuario?.negocio?.direcciones) setDirecciones(usuario.negocio.direcciones)
   }, [usuario])
 
-  const tabsSt = (id: typeof perfilB2CTab): React.CSSProperties => ({
-    padding: '8px 16px', border: 'none',
-    borderBottom: perfilB2CTab === id ? '2px solid var(--tw-terra)' : '2px solid transparent',
-    background: 'none', color: perfilB2CTab === id ? 'var(--tw-text)' : 'var(--tw-text-muted)',
-    fontSize: 13, fontWeight: perfilB2CTab === id ? 700 : 500,
-    cursor: 'pointer', fontFamily: 'Montserrat, sans-serif', whiteSpace: 'nowrap',
-  })
-
-  const notifToggle = (key: keyof typeof notifNeg, label: string, sub?: string) => (
-    <div key={key} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '10px 0', borderBottom: '1px solid var(--tw-border)' }}>
-      <div>
-        <div style={{ fontSize: 11, fontWeight: 600, color: 'var(--tw-text)' }}>{label}</div>
-        {sub && <div style={{ fontSize: 9, color: 'var(--tw-text-muted)', marginTop: 1 }}>{sub}</div>}
-      </div>
-      <div
-        onClick={() => setNotifNeg(p => ({ ...p, [key]: !p[key] }))}
-        style={{ width: 36, height: 20, borderRadius: 10, flexShrink: 0, cursor: 'pointer', position: 'relative', background: notifNeg[key] ? 'var(--tw-terra)' : 'var(--tw-border)' }}
-      >
-        <div style={{ position: 'absolute', top: 2, borderRadius: '50%', width: 16, height: 16, background: '#fff', left: notifNeg[key] ? 'calc(100% - 18px)' : 2, transition: 'left 0.15s' }} />
-      </div>
-    </div>
-  )
-
   const puedeAgregar = direcciones.length < 3
 
   return (
     <div style={{ maxWidth: 600 }}>
-      {/* Título */}
+      {/* Título — MVP B2C: solo direcciones (sin preferencias de notificaciones ni cambio de contraseña) */}
       <div style={{ fontFamily: 'Cormorant Garamond, serif', fontSize: 20, fontWeight: 700, color: 'var(--tw-text)', marginBottom: 20 }}>⚙️ Configuración</div>
 
-      {/* Tabs */}
-      <div className="settings-tabs" style={{ marginBottom: 20 }}>
-        {(['direcciones', 'notificaciones', 'seguridad'] as const).map(id => {
-          const labels: Record<string, string> = { direcciones: '📍 Direcciones', notificaciones: '🔔 Notificaciones', seguridad: '🔒 Seguridad' }
-          return <button key={id} style={{ ...tabsSt(id), flexShrink: 0 }} onClick={() => setPerfilB2CTab(id)}>{labels[id]}</button>
-        })}
-      </div>
-
       {/* ── Direcciones ── */}
-      {perfilB2CTab === 'direcciones' && (
+      {(
         <div style={{ maxWidth: 480 }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 }}>
             <div style={sTitle}>Mis direcciones <span style={{ fontSize: 10, fontWeight: 400, color: 'var(--tw-text-muted)' }}>(máx. 3)</span></div>
@@ -177,59 +140,8 @@ const ConsumoMiCuentaContent: React.FC<{ currentPath: string }> = ({ currentPath
         </div>
       )}
 
-      {/* ── Notificaciones ── */}
-      {perfilB2CTab === 'notificaciones' && (
-        <div>
-          <div style={{ maxWidth: 540 }}>
-            <div style={sTitle}>Preferencias de canal</div>
-            <div style={{ marginBottom: 20 }}>
-              {notifToggle('pagoConfirmado', 'Pago confirmado', 'Cuando el caficultor verifica tu voucher')}
-              {notifToggle('pedidoEnCamino', 'Pedido en camino', 'Cuando el caficultor despacha')}
-              {notifToggle('pedidoEntregado', 'Pedido entregado', 'Confirmación de recepción')}
-              {notifToggle('recordatorioVoucher', 'Recordatorio voucher', 'Pago pendiente por más de 24h')}
-            </div>
-            <div style={{ marginBottom: 20 }}>
-              <div style={sTitle}>Canal</div>
-              {notifToggle('whatsapp', 'WhatsApp', 'Avisos de pedidos y confirmaciones por WhatsApp')}
-              {notifToggle('email', 'Email')}
-              {notifToggle('push', 'Push (app Android)')}
-            </div>
-            <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
-              <button onClick={() => toast('Preferencias guardadas', 'ok')} style={{ padding: '7px 14px', borderRadius: 8, border: 'none', background: 'var(--tw-terra)', color: '#fff', fontSize: 11, fontWeight: 700, cursor: 'pointer', fontFamily: 'Montserrat, sans-serif' }}>Guardar</button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* ── Seguridad ── */}
-      {perfilB2CTab === 'seguridad' && (
-        <div style={{ maxWidth: 480 }}>
-          <div style={{ marginBottom: 20 }}>
-            <div style={sTitle}>Contraseña</div>
-            <div style={{ marginBottom: 10 }}><div style={fLabel}>Contraseña actual</div><input style={inputSt} type="password" placeholder="••••••••" /></div>
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, marginBottom: 10 }}>
-              <div><div style={fLabel}>Nueva contraseña</div><input style={inputSt} type="password" placeholder="Mínimo 8 caracteres" /></div>
-              <div><div style={fLabel}>Confirmar</div><input style={inputSt} type="password" placeholder="Repetir" /></div>
-            </div>
-            <button
-              onClick={() => {
-                const email = usuario?.email
-                if (!email) { toast('No hay email registrado', 'error'); return }
-                void resetPassword(email).then(() => toast('Correo de restablecimiento enviado a ' + email, 'ok')).catch(() => toast('Error al enviar correo', 'error'))
-              }}
-              style={{ padding: '6px 14px', borderRadius: 8, border: 'none', background: 'var(--tw-terra)', color: '#fff', fontSize: 10, fontWeight: 700, cursor: 'pointer', fontFamily: 'Montserrat, sans-serif' }}
-            >Cambiar contraseña</button>
-          </div>
-          <div style={{ marginTop: 24 }}>
-            <button onClick={() => { void cerrarSesion() }} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '10px 14px', borderRadius: 10, border: '1px solid rgba(239,68,68,.2)', background: 'rgba(239,68,68,.04)', color: '#e74c3c', cursor: 'pointer', fontFamily: 'Montserrat, sans-serif', fontSize: 12, fontWeight: 600 }}>
-              <span style={{ fontSize: 16 }}>🚪</span><span>Cerrar sesión</span>
-            </button>
-          </div>
-        </div>
-      )}
-
-      {/* Botón cerrar sesión global (visible en todos menos seguridad) */}
-      {perfilB2CTab !== 'seguridad' && (
+      {/* Botón cerrar sesión */}
+      {(
         <div style={{ marginTop: 20, paddingTop: 14, borderTop: '1px solid var(--tw-border)', display: 'flex', justifyContent: 'flex-end' }}>
           <button
             data-testid="perfil-cerrar-sesion"

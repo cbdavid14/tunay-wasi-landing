@@ -5,6 +5,7 @@ import { db } from '@/shared/firebase'
 import { collection, addDoc, serverTimestamp } from 'firebase/firestore'
 import { esCafeProcesado, type ProcesoONE, type StatusProductoONE, type TipoCafeONE } from '../../types'
 import { HabilitarTostadoDrawer } from './_shared/HabilitarTostadoDrawer'
+import { useFeatures } from '../../features'
 
 // ─── Constantes ───────────────────────────────────────────────────────────────
 
@@ -115,7 +116,10 @@ const AgregarLoteForm: React.FC = () => {
   // Precio y stock
   const [precioKg, setPrecioKg] = useState('')
   const [stock, setStock] = useState('')
-  const [precioModo, setPrecioModo] = useState<'fijo' | 'negociable'>('fijo')
+  const [precioModoElegido, setPrecioModo] = useState<'fijo' | 'negociable'>('fijo')
+  // Interruptores: sin cotizaciones no hay precio negociable; sin muestras no se ofrecen muestras.
+  const features = useFeatures()
+  const precioModo = features.cotizaciones ? precioModoElegido : 'fijo'
 
   // Estado del lote — lo determina el flujo (KYC + fotos), no el caficultor
   // DRAFT (borrador) → KYC pendiente o < 2 fotos
@@ -295,7 +299,7 @@ const AgregarLoteForm: React.FC = () => {
         docData.pedidoMin = parseFloat(pedidoMin) || null
       }
 
-      if (muestrasOn) {
+      if (muestrasOn && features.muestras) {
         docData.muestras = {
           on: true,
           costo: costoMuestra,
@@ -684,7 +688,7 @@ const AgregarLoteForm: React.FC = () => {
           <div style={rCard}>
             <div style={rCardTitle}>Precio y disponibilidad</div>
 
-            {esVerde && (
+            {esVerde && features.cotizaciones && (
               <>
                 <div style={fl}>Modalidad de precio</div>
                 <div style={{ display: 'flex', border: '1px solid var(--tw-border)', borderRadius: 9, overflow: 'hidden', marginBottom: 10 }}>
@@ -853,7 +857,8 @@ const AgregarLoteForm: React.FC = () => {
             </div>
           </div>
 
-          {/* Muestras B2B */}
+          {/* Muestras B2B (interruptor muestras) */}
+          {features.muestras && (
           <div style={rCard}>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: muestrasOn ? 14 : 0 }}>
               <div>
@@ -923,6 +928,7 @@ const AgregarLoteForm: React.FC = () => {
               </div>
             )}
           </div>
+          )}
 
           {/* Botón publicar / guardar */}
           {soloBorrador ? (

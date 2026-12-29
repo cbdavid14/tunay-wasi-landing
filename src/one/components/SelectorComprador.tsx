@@ -1,5 +1,6 @@
 import React, { useEffect } from 'react'
 import { navigate } from '@/router'
+import { useFeatures } from '../features'
 
 const CSS = `
   @import url('https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,600;0,700;1,400&family=Montserrat:wght@400;500;600;700&display=swap');
@@ -16,6 +17,8 @@ const CSS = `
 `
 
 const SelectorComprador: React.FC = () => {
+  // Interruptor b2b apagado: sin la opción de negocio
+  const { b2b } = useFeatures()
   useEffect(() => {
     const id = 'selector-comprador-style'
     document.documentElement.classList.add('selector-comprador-mode')
@@ -127,6 +130,7 @@ const SelectorComprador: React.FC = () => {
         </button>
 
         {/* B2B */}
+        {b2b && (
         <button
           onClick={() => navigate('/para-compras-b2b')}
           style={{
@@ -167,6 +171,7 @@ const SelectorComprador: React.FC = () => {
             padding: '4px 12px',
           }}>B2B · Validación al pagar</span>
         </button>
+        )}
       </div>
 
       {/* Footer mínimo */}

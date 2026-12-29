@@ -11,6 +11,7 @@
 // - Body: { evento, pedidoId, caficultorId?, pagoId?, mensajeId? }. El texto del aviso lo arma la Lambda con
 //   el pedido que lee de Firestore; si el pedido no está en el estado del evento, no avisa (409).
 // - Solo puede pedir el aviso quien pudo hacer el cambio (comprador, caficultor del pedido o admin).
+// - 'acceso_aprobado' lleva { evento, uid } en vez de pedidoId y solo lo pide el admin.
 // - Repetir la llamada no duplica avisos (id fijo por evento y destinatario).
 // - Push al celular (FCM) con PUSH_ACTIVO=true, a los tokens de one_usuarios.fcmTokens (ver push.js).
 //   La app guarda su token con la Lambda tokenPush (POST /avisos/token).
@@ -120,6 +121,24 @@ module.exports.tokenPush = async (event) => {
   }
 }
 
+/** El admin aprobó el acceso de `uid` (one_accesos): aviso y push. Lo pide el admin, no hay pedido de por medio. */
+async function avisarAcceso(token, uid, headers) {
+  if (!A.esAdminToken(token)) return respuesta(403, headers, { ok: false, error: 'No autorizado' })
+  if (typeof uid !== 'string' || !uid || uid.includes('/')) return respuesta(400, headers, { ok: false, error: 'uid es requerido' })
+  try {
+    const db = base()
+    const acceso = await db.collection('one_accesos').doc(uid).get()
+    if (!acceso.exists || acceso.get('estado') !== 'APROBADO') return respuesta(409, headers, { ok: false, error: 'El acceso no está aprobado' })
+    const avisos = [A.avisoAcceso(uid, acceso.get('cambioId'))]
+    const nuevos = await A.guardarAvisos(db, avisos)
+    if (nuevos) await enviarPush(db, avisos)
+    return respuesta(200, headers, { ok: true, nuevos })
+  } catch (err) {
+    console.error('Error avisando el acceso:', err)
+    return respuesta(500, headers, { ok: false, error: 'No se pudo guardar el aviso' })
+  }
+}
+
 module.exports.avisarPedido = async (event) => {
   const origin  = event.headers?.origin || event.headers?.Origin || ''
   const headers = corsHeaders(origin)
@@ -134,6 +153,7 @@ module.exports.avisarPedido = async (event) => {
   let body
   try { body = JSON.parse(event.body || '{}') } catch { return respuesta(400, headers, { ok: false, error: 'Body inválido' }) }
   const { evento, pedidoId, caficultorId, pagoId, mensajeId } = body
+  if (evento === 'acceso_aprobado') return avisarAcceso(token, body.uid, headers)
   if (typeof evento !== 'string' || typeof pedidoId !== 'string' || !pedidoId || pedidoId.includes('/')) {
     return respuesta(400, headers, { ok: false, error: 'evento y pedidoId son requeridos' })
   }

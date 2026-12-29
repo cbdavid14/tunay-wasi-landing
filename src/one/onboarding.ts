@@ -38,6 +38,12 @@ export function esRutaOnboarding(pathname: string): boolean {
   return pathname === '/login' || pathname.startsWith('/login/')
 }
 
+/** Páginas públicas que se ven aunque la persona siga en la lista de espera. */
+export function esRutaInformativa(pathname: string): boolean {
+  return ['/soporte', '/docs', '/para-caficultores', '/para-compradores', '/para-compras-b2c', '/para-compras-b2b', '/cafe-verde-peru', '/registro'].includes(pathname)
+    || pathname.startsWith('/docs/')
+}
+
 export function puertaDeRuta(pathname: string, search: string): PuertaOnboarding {
   if (pathname === '/registro') return 'P3'
   return new URLSearchParams(search).get('registro') ? 'P2' : 'P1'

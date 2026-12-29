@@ -201,6 +201,17 @@ function avisosDe({ evento, pedidoId, pedido: p, caficultorId, pago, mensaje }) 
   return avisos
 }
 
+/** Aviso para quien acaba de recibir acceso. `cambioId` cambia con cada decisión del admin, así no se repite. */
+function avisoAcceso(uid, cambioId) {
+  return {
+    id: `acceso_aprobado__${cambioId || 'inicial'}__${uid}`,
+    data: {
+      destinatarioId: uid, uid, tipo: 'sistema', titulo: 'Ya puedes entrar a TunayWasi',
+      descripcion: 'Aprobamos tu acceso. ¡Te damos la bienvenida!', referenceId: '', pedidoId: '', evento: 'acceso_aprobado', leida: false,
+    },
+  }
+}
+
 /**
  * Guarda los avisos con create(): si ya existe (mismo evento y destinatario) no se repite.
  * @returns {Promise<number>} avisos nuevos
@@ -219,4 +230,4 @@ async function guardarAvisos(db, avisos, ahora = new Date()) {
   return nuevos
 }
 
-module.exports = { EVENTOS, Rechazo, caficultoresDe, esAdminToken, puedePedir, avisosDe, guardarAvisos }
+module.exports = { EVENTOS, Rechazo, caficultoresDe, esAdminToken, puedePedir, avisosDe, avisoAcceso, guardarAvisos }

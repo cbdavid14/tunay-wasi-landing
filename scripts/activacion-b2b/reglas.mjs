@@ -74,3 +74,6 @@ export const decidir = motivos =>
 
 /** Cambia cuando la empresa envía datos o una Ficha RUC distintos. */
 export const datosValidados = empresa => JSON.stringify([empresa.ruc, empresa.razonSocial, empresa.fichaRucUrl])
+
+/** Interruptor `configurations/features.b2b`: el job solo se detiene si está explícitamente en false. */
+export const b2bActivo = features => features?.b2b !== false

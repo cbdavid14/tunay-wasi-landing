@@ -5,7 +5,7 @@ import { createHash } from 'node:crypto'
 import { FieldValue } from 'firebase-admin/firestore'
 import {
   VERSION, rucEmpresaValido, motivosDeDatos, motivosDePadron, motivosDeFicha,
-  esTransitorio, provocaRechazo, decidir, datosValidados,
+  esTransitorio, provocaRechazo, decidir, datosValidados, b2bActivo,
 } from './reglas.mjs'
 
 const USUARIOS = 'one_usuarios'
@@ -31,6 +31,13 @@ function porRevisar(empresa, previa) {
 }
 
 export async function ejecutar({ db, leerFicha, consultarPadron, aplicar = false, maximo = 50, uid: soloUid }) {
+  // Interruptor configurations/features.b2b: apagado (false explícito) → no se revisa ni cambia nada.
+  const features = (await db.collection('configurations').doc('features').get()).data()
+  if (!b2bActivo(features)) {
+    console.log('Interruptor b2b apagado en configurations/features: no se revisa ninguna empresa.')
+    return { modo: 'APAGADO', empresas: 0, errores: 0, motivos: {} }
+  }
+
   const compradores = (await db.collection(USUARIOS).where('rol', '==', 'buyer_b2b').get()).docs
     .filter(d => !soloUid || d.id === soloUid)
   const revisiones = await ultimasRevisiones(db)

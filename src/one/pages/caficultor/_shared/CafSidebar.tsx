@@ -2,6 +2,7 @@ import React from 'react'
 import type { CaficultorONE } from '../../../types'
 import { navigate } from '@/router'
 import { NavIcon } from '@/shared/NavIcon'
+import { useFeatures } from '../../../features'
 
 export type CafTab = 'inicio' | 'productos' | 'pedidos' | 'ofertas' | 'muestras' | 'cobros' | 'perfil' | 'mi_cuenta' | 'configuracion'
 
@@ -59,6 +60,8 @@ export const CAF_SIDEBAR_CSS = `
 `
 
 const CafSidebar: React.FC<Props> = ({ tab, caficultor, badgeLotes = 0, badgeVentas = 0, badgeCobros = 0, preciosPergamino }) => {
+  // Interruptores: ofertas (cotizaciones) y muestras solo si están encendidos
+  const features = useFeatures()
   return (
     <aside className="caf-sidebar">
       {/* Cabecera usuario */}
@@ -85,14 +88,18 @@ const CafSidebar: React.FC<Props> = ({ tab, caficultor, badgeLotes = 0, badgeVen
         <span className="caf-ico"><NavIcon name="package" size={13} /></span>Pedidos
         {badgeVentas > 0 && <span className="caf-badge-red">{badgeVentas}</span>}
       </a>
+      {features.verCotizaciones && (
       <a className={`caf-nav-item${tab === 'ofertas' ? ' active' : ''}`}
         style={{ paddingLeft: 38, fontSize: 11 }} href="/mis-ofertas" onClick={(e) => { e.preventDefault(); navigate('/mis-ofertas') }}>
         <span className="caf-ico"><NavIcon name="handshake" size={13} /></span>Ofertas B2B
       </a>
+      )}
+      {features.verMuestras && (
       <a className={`caf-nav-item${tab === 'muestras' ? ' active' : ''}`}
         style={{ paddingLeft: 38, fontSize: 11 }} href="/mis-muestras" onClick={(e) => { e.preventDefault(); navigate('/mis-muestras') }}>
         <span className="caf-ico"><NavIcon name="lab" size={13} /></span>Muestras
       </a>
+      )}
 
       {/* COBROS */}
       <div className="caf-nav-section">Cobros</div>

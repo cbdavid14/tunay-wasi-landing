@@ -23,6 +23,7 @@ import type { ItemCarrito } from '../../AppONE'
 import { initCulqiEmbebido, destroyCulqiEmbebido, setCulqiTokenHandler, pagarPedidoConCulqi, CULQI_CONFIGURADO } from '@/features/checkout/adapters/culqiAdapter'
 import type { CulqiTokenHandler } from '@/features/checkout/adapters/culqiAdapter'
 import { CHECKOUT_STATE_KEY, limpiarCheckoutState } from '../checkoutEstado'
+import { useFeatures, featuresCargadas } from '../features'
 
 // ─── Pasos ────────────────────────────────────────────────────────────────────
 const PASO_CARRITO = 1
@@ -959,6 +960,9 @@ const PasoPago: React.FC<{
   // El documento no se guarda en el perfil: el formulario empieza abierto (nombre ya llenado)
   // para que el comprador escriba su DNI; antes se colapsaba con el documento vacío y no podía pagar.
   const [identGuardado, setIdentGuardado] = useState(false)
+  // Pago con tarjeta (Culqi): solo con Culqi configurado y el interruptor pagoTarjeta encendido.
+  const { pagoTarjeta } = useFeatures()
+  const tarjetaDisponible = CULQI_CONFIGURADO && pagoTarjeta
 
   const [rucLocal, setRucLocal] = useState(rucEmpresa ?? '')
   const [razonLocal, setRazonLocal] = useState(razonSocialEmpresa ?? '')
@@ -1252,7 +1256,7 @@ const PasoPago: React.FC<{
         <div style={{ background: 'var(--tw-card)', border: '1px solid var(--tw-border)', borderRadius: 12, padding: '14px 16px', marginBottom: 12, overflow: 'visible' }}>
           <div style={{ fontSize: 9, fontWeight: 700, color: 'var(--tw-text-muted)', textTransform: 'uppercase', letterSpacing: '.08em', marginBottom: 10, fontFamily: 'Montserrat, sans-serif' }}>💳 Método de pago</div>
           {methodRow('transferencia', '🏦', 'Transferencia bancaria', 'BCP / Interbank · hasta 24h para confirmar', '')}
-          {CULQI_CONFIGURADO && methodRow('culqi', '💳', 'Tarjeta / Yape / Billeteras', 'Visa · Mastercard · AmEx · Yape · procesado por Culqi', 'Instantáneo')}
+          {tarjetaDisponible && methodRow('culqi', '💳', 'Tarjeta / Yape / Billeteras', 'Visa · Mastercard · AmEx · Yape · procesado por Culqi', 'Instantáneo')}
           {pagoMetodo === 'culqi' && <div id="culqi-container" style={{ marginTop: 8, marginLeft: -16, marginRight: -16, minHeight: 800, height: 'auto', width: 'calc(100% + 32px)', overflow: 'visible' }} />}
           {pagoMetodo === 'transferencia' && (
             <div style={{ background: 'rgba(100,140,220,.06)', border: '1px solid rgba(100,140,220,.2)', borderRadius: 10, padding: '11px 13px', marginTop: 5 }}>
@@ -1422,7 +1426,7 @@ const PasoPago: React.FC<{
         {([
           { id: 'transferencia' as const, ico: '🏦', nombre: 'Transferencia bancaria', sub: 'BCP / Interbank' },
           { id: 'culqi' as const, ico: '💳', nombre: 'Tarjeta / Yape / Billeteras', sub: 'Visa · Mastercard · AmEx · Yape' },
-        ]).filter(m => m.id !== 'culqi' || CULQI_CONFIGURADO).map(m => (
+        ]).filter(m => m.id !== 'culqi' || tarjetaDisponible).map(m => (
           <div key={m.id} onClick={() => onMetodoChange(m.id)} style={{
             display: 'flex', alignItems: 'center', gap: 10, padding: '10px 12px', borderRadius: 10,
             border: `1px solid ${pagoMetodo === m.id ? 'var(--tw-terra)' : 'var(--tw-border)'}`,
@@ -1665,7 +1669,7 @@ const PasoPago: React.FC<{
         {([
           { id: 'transferencia' as const, ico: '🏦', nombre: 'Transferencia bancaria', sub: 'BCP / Interbank · hasta 24h para confirmar', tag: '' },
           { id: 'culqi' as const, ico: '💳', nombre: 'Tarjeta / Yape / Billeteras', sub: 'Visa · Mastercard · AmEx · Yape · procesado por Culqi', tag: 'Instantáneo' },
-        ]).filter(m => m.id !== 'culqi' || CULQI_CONFIGURADO).map(m => (
+        ]).filter(m => m.id !== 'culqi' || tarjetaDisponible).map(m => (
           <div key={m.id} onClick={() => onMetodoChange(m.id)} style={{
             display: 'flex', alignItems: 'center', gap: 10, padding: '10px 12px', borderRadius: 10,
             border: `1px solid ${pagoMetodo === m.id ? 'var(--tw-terra)' : 'var(--tw-border)'}`,
@@ -1830,6 +1834,15 @@ const CheckoutONEv2: React.FC<Props> = ({
       setLogisticasPorCaficultor(map)
     }).catch(() => { /* fallback sin logística del vendedor */ })
   }, [items, isDemo])
+
+  const features = useFeatures()
+  // Interruptor pagoTarjeta apagado: un checkout guardado con tarjeta vuelve a transferencia
+  // (solo después de leer el interruptor, para no cambiarlo con el valor por defecto).
+  useEffect(() => {
+    if (!features.pagoTarjeta && featuresCargadas() && estado.pagoMetodo === 'culqi') {
+      setEstado(s => ({ ...s, pagoMetodo: 'transferencia' }))
+    }
+  }, [features, estado.pagoMetodo, setEstado])
 
   const productosCents = lineas.reduce((s, l) => s + calcularPrecioFinal(l.producto.precioBaseKgCents, l.formato) * l.qty, 0)
   // Seguro de carga solo B2B desde el umbral (SEG-03); createPedido lo vuelve a calcular con la misma función.
@@ -2056,6 +2069,20 @@ const CheckoutONEv2: React.FC<Props> = ({
   }
 
   const paso = estado.paso
+
+  // Interruptores compras y b2b: apagados no hay pedidos nuevos; el carrito se conserva.
+  if (paso !== PASO_LISTO && !cargando && (!features.compras || (esB2b && !features.b2b))) {
+    return (
+      <div style={{ minHeight: '60vh', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 10, padding: 24, textAlign: 'center', fontFamily: 'Montserrat, sans-serif', color: 'var(--tw-text)' }}>
+        <h1 style={{ margin: 0, fontFamily: 'Cormorant Garamond, serif', fontSize: 26 }}>{features.compras ? 'Las compras para empresas están en pausa' : 'Las compras están en pausa'}</h1>
+        <p style={{ margin: 0, fontSize: 13, lineHeight: 1.6, color: 'var(--tw-text-muted)' }}>Guardamos tu carrito. Tus pedidos en curso siguen igual.</p>
+        <button type="button" onClick={() => navigate(usuarioId && !esVisita ? (esB2b ? '/negocio/pedidos' : '/consumo/mis-pedidos') : '/')}
+          style={{ marginTop: 8, padding: '12px 20px', borderRadius: 10, border: 'none', background: 'var(--tw-terra)', color: '#fff', fontSize: 13, fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit' }}>
+          {usuarioId && !esVisita ? 'Ver mis pedidos' : 'Volver al catálogo'}
+        </button>
+      </div>
+    )
+  }
 
   return (
     <div style={{ minHeight: '100dvh', background: 'var(--tw-bg)', fontFamily: 'Montserrat, sans-serif' }}>

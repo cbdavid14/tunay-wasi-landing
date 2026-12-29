@@ -5,6 +5,7 @@ import { estadoPedido, kgLibres, kgMinimo, lotesDestacados, puedePagar, resumirN
 import type { LoteDestacado } from './_shared/resumenNegocio'
 import { fetchCotizacionesNegocio, fetchProductos, responderCotizacion } from '../../service'
 import { calcularSeguroCarga } from '../../config'
+import { useFeatures } from '../../features'
 import { configMuestra } from '../../muestras'
 import type { CotizacionONE, PedidoONE } from '../../types'
 import { rutaNuevaMuestra, rutaOferta, RUTA_MUESTRAS_NEGOCIO, RUTA_OFERTAS_NEGOCIO as RUTA_OFERTAS } from './_shared/rutas'
@@ -74,6 +75,7 @@ const Kpi: React.FC<{ ico: string; label: string; value: string; sub: string; ac
 )
 
 const LoteCard: React.FC<LoteDestacado> = ({ lote, motivo }) => {
+  const features = useFeatures()
   const libre = kgLibres(lote)
   const minimo = kgMinimo(lote)
   const etiqueta = motivo === 'stock_limitado' ? { texto: `⏳ Quedan ${libre.toLocaleString('en-US')} kg`, color: '#c9a060' }
@@ -114,11 +116,11 @@ const LoteCard: React.FC<LoteDestacado> = ({ lote, motivo }) => {
           <div style={{ fontSize: 9, color: 'var(--tw-text-muted)' }}>{minimo ? `Mínimo: ${minimo} kg` : negociable ? 'Negociable' : 'Precio base'}</div>
         </div>
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
-          {(configMuestra(lote)?.stock ?? 0) > 0 && (
+          {features.muestras && (configMuestra(lote)?.stock ?? 0) > 0 && (
             <button type="button" style={btnOutline} onClick={e => { e.stopPropagation(); navigate(rutaNuevaMuestra(lote.id)) }}>🧪 Muestra</button>
           )}
           <button type="button" style={btnTerra} onClick={e => { e.stopPropagation(); abrir() }}>
-            {negociable ? '🤝 Negociar' : 'Ver lote →'}
+            {negociable && features.cotizaciones ? '🤝 Negociar' : 'Ver lote →'}
           </button>
         </div>
       </div>
@@ -185,11 +187,13 @@ const Vacio: React.FC<{ children: React.ReactNode }> = ({ children }) => (
 
 /** Dashboard B2B con la empresa ya evaluada. Mockup: tunay-wasi-docs/static/mockups/screens/portal-b2b.html */
 const NegocioInicioAprobado: React.FC = () => {
+  const features = useFeatures()
   const { usuario, usuarioId, isDemo, pedidos, muestras, carritoCount, toast, recargar } = useNegocioContext()
   const [cotizaciones, setCotizaciones] = useState<CotizacionONE[] | null>(isDemo ? [] : null)
   const [errorCotizaciones, setErrorCotizaciones] = useState(false)
   const [lotes, setLotes] = useState<LoteDestacado[]>([])
-  const [tabElegida, setTabElegida] = useState<'negociaciones' | 'ordenes'>('negociaciones')
+  const [tabPedida, setTabElegida] = useState<'negociaciones' | 'ordenes'>('negociaciones')
+  const tabElegida = features.verCotizaciones ? tabPedida : 'ordenes'
   const [confirmando, setConfirmando] = useState<string | null>(null)
   const [enviando, setEnviando] = useState<string | null>(null)
 
@@ -251,11 +255,11 @@ const NegocioInicioAprobado: React.FC = () => {
           sub={`${k.pagados} ${k.pagados === 1 ? 'pedido pagado' : 'pedidos pagados'}${k.porPagar ? ` · ${soles(k.porPagarCents)} por pagar` : ''}`} />
         <Kpi ico="🚚" label="Pedidos en curso" value={`${enCurso} en curso`} accent="#7090c0" href={RUTA_COMPRAS}
           sub={`${k.enCamino} en camino · ${k.porDespachar} por despachar · ${k.entregados} ${k.entregados === 1 ? 'entregado' : 'entregados'}`} />
-        <Kpi ico="🤝" label="Negociaciones en curso" accent="#8faf8a" href={RUTA_OFERTAS}
+        {features.verCotizaciones && <Kpi ico="🤝" label="Negociaciones en curso" accent="#8faf8a" href={RUTA_OFERTAS}
           value={hayCotizaciones ? `${negActivas} ${negActivas === 1 ? 'activa' : 'activas'}` : '—'}
-          sub={hayCotizaciones ? `Valor en trato: ${soles(k.enTratoCents)}` : errorCotizaciones ? 'No se pudo cargar' : 'Cargando…'} />
-        <Kpi ico="🧪" label="Muestras solicitadas" value={`${k.muestrasEnCamino} en camino`} accent="#c9a060" href={RUTA_MUESTRAS_NEGOCIO}
-          sub={`${k.muestrasPorPagar} por pagar`} />
+          sub={hayCotizaciones ? `Valor en trato: ${soles(k.enTratoCents)}` : errorCotizaciones ? 'No se pudo cargar' : 'Cargando…'} />}
+        {features.verMuestras && <Kpi ico="🧪" label="Muestras solicitadas" value={`${k.muestrasEnCamino} en camino`} accent="#c9a060" href={RUTA_MUESTRAS_NEGOCIO}
+          sub={`${k.muestrasPorPagar} por pagar`} />}
       </div>
 
       {carritoCount > 0 && (
@@ -278,9 +282,9 @@ const NegocioInicioAprobado: React.FC = () => {
 
       <div className="nd-cab">
         <div role="tablist" style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-          <button type="button" role="tab" className="nd-tab" aria-selected={tabElegida === 'negociaciones'} onClick={() => setTabElegida('negociaciones')}>
+          {features.verCotizaciones && <button type="button" role="tab" className="nd-tab" aria-selected={tabElegida === 'negociaciones'} onClick={() => setTabElegida('negociaciones')}>
             🤝 Negociaciones activas{hayCotizaciones ? ` (${negActivas})` : ''}
-          </button>
+          </button>}
           <button type="button" role="tab" className="nd-tab" aria-selected={tabElegida === 'ordenes'} onClick={() => setTabElegida('ordenes')}>
             📦 Órdenes ({ordenes.length})
           </button>

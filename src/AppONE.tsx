@@ -33,7 +33,7 @@ import { cerrarSesion } from '@/one/authService'
 import type { UsuarioONE, ProductoONE, FormatoONE } from '@/one/types'
 import { calcularPrecioFinal } from '@/one/config'
 import { track, setAnalyticsUser, initAnalytics, setupErrorTracking } from '@/one/analytics'
-import { esRutaOnboarding, EVENTO_PERFIL_ACTUALIZADO, iniciarOnboarding, puertaDeRuta, sellerIncompleto } from '@/one/onboarding'
+import { esRutaOnboarding, EVENTO_PERFIL_ACTUALIZADO, iniciarOnboarding, puertaDeRuta, sellerIncompleto, esRutaInformativa } from '@/one/onboarding'
 import { confirmacionPendiente, destinoTrasAcceso, guardarCheckoutMayorista, guardarRetorno, irALogin, limpiarCheckoutMayorista, limpiarConfirmacion, limpiarRetorno } from '@/one/retorno'
 
 import CatalogoPublicoV2 from '@/one/components/CatalogoPublicoV2'
@@ -86,6 +86,8 @@ import { DEMO_USER } from '@/one/demoService'
 import { useTheme, setTheme as applyTheme, getStoredTheme } from '@/shared/useTheme'
 import type { Theme } from '@/shared/useTheme'
 import { navigate } from './router'
+import { useFeatures, usePuerta, featuresCargadas } from '@/one/features'
+import ListaEspera from '@/one/components/ListaEspera'
 
 // ─── PaginaCaficultores ───────────────────────────────────────────────────────
 
@@ -268,6 +270,9 @@ function GlobalHeader({
   const esCaficultor = usuarioONE?.rol === 'seller'
   const esAdmin = usuarioONE?.rol === 'admin'
   const esNegocio = usuarioONE?.rol === 'buyer_b2b'
+  // Interruptores: las funciones apagadas no aparecen en el menú (el admin ve todo).
+  const features = useFeatures()
+  const ver = (on: boolean) => on || esAdmin
 
   const navExplorar = [
     { href: '/',             label: 'Catálogo',    icon: <NavIcon name="coffee" /> },
@@ -559,8 +564,8 @@ function GlobalHeader({
                     <span style={{ width: 18, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}><NavIcon name="package" /></span>Mis Ventas
                   </div>,
                   navBtn('/mis-pedidos',  <NavIcon name="package" size={14} />,   'Pedidos',    38, 11),
-                  navBtn('/mis-ofertas',  <NavIcon name="handshake" size={14} />, 'Ofertas B2B', 38, 11),
-                  navBtn('/mis-muestras', <NavIcon name="lab" size={14} />,       'Muestras',   38, 11),
+                  ...(ver(features.verCotizaciones) ? [navBtn('/mis-ofertas',  <NavIcon name="handshake" size={14} />, 'Ofertas B2B', 38, 11)] : []),
+                  ...(ver(features.verMuestras) ? [navBtn('/mis-muestras', <NavIcon name="lab" size={14} />,       'Muestras',   38, 11)] : []),
                   sectionLabel('COBROS'),
                   navBtn('/mis-cobros', <NavIcon name="card" />, 'Mis Cobros'),
                   sectionLabel('MI PERFIL'),
@@ -592,14 +597,23 @@ function GlobalHeader({
                 menuExternalLink('asesor-b2c', <NavIcon name="chat" />, 'Asesor',       '/soporte'),
                 menuExternalLink('docs-b2c',   <NavIcon name="book" />, 'Guías y Docs', '/docs'),
               ]
+              // Interruptor b2b apagado: solo sus pedidos en curso, catálogo y soporte.
+              if (usuarioONE?.rol === 'buyer_b2b' && !ver(features.b2b)) return [
+                sectionLabel('COMPRAS'),
+                menuExternalLink('n-catalogo',  <NavIcon name="coffee" />,  'Catálogo de Lotes', '/'),
+                menuExternalLink('n-pedidos',   <NavIcon name="package" />, 'Pedidos',           '/negocio/pedidos'),
+                sectionLabel('SOPORTE'),
+                menuExternalLink('asesor-b2b', <NavIcon name="chat" />, 'Asesor',       '/soporte'),
+                menuExternalLink('docs-b2b',   <NavIcon name="book" />, 'Guías y Docs', '/docs'),
+              ]
               if (usuarioONE?.rol === 'buyer_b2b' || esAdmin) return [
                 sectionLabel('COMPRAS'),
                 menuExternalLink('n-inicio',    <NavIcon name="home" />,    'Dashboard',         '/negocio/inicio'),
                 menuExternalLink('n-catalogo',  <NavIcon name="coffee" />,  'Catálogo de Lotes', '/'),
                 menuExternalLink('n-carrito',   <NavIcon name="cart" />,    'Mi Carrito',        '/carrito'),
                 menuExternalLink('n-pedidos',   <NavIcon name="package" />, 'Pedidos',           '/negocio/pedidos'),
-                menuExternalLink('n-muestras',  <NavIcon name="lab" />,     'Muestras',          '/negocio/muestras'),
-                menuExternalLink('n-ofertas',   <NavIcon name="handshake" />,'Negociaciones',    '/negocio/mis-ofertas'),
+                ...(ver(features.verMuestras) ? [menuExternalLink('n-muestras',  <NavIcon name="lab" />,     'Muestras',          '/negocio/muestras')] : []),
+                ...(ver(features.verCotizaciones) ? [menuExternalLink('n-ofertas',   <NavIcon name="handshake" />,'Negociaciones',    '/negocio/mis-ofertas')] : []),
                 sectionLabel('EMPRESA'),
                 menuExternalLink('n-empresa',   <NavIcon name="building" />, 'Mi Empresa',       '/negocio/mi-empresa'),
                 menuExternalLink('n-cuenta',    <NavIcon name="person" />,   'Mi Cuenta',        '/negocio/mi-cuenta'),
@@ -921,6 +935,23 @@ const AppONE: React.FC = () => {
   const isDemo = !import.meta.env.PROD && new URLSearchParams(window.location.search).get('demo') === '1'
   const { user, usuarioONE, loading, loadingUsuario, isAdmin } = useAuthONE(isDemo)
   const esCaficultor = usuarioONE?.rol === 'seller'
+  // Interruptores de funciones (configurations/features). El admin entra a todo.
+  const features = useFeatures()
+  // Lista de espera: quien aún no fue aprobado no entra. Las páginas públicas se ven sin sesión.
+  const puerta = usePuerta(isDemo || isAdmin ? null : usuarioONE)
+  /** La ruta es de una función apagada: hay que llevar al usuario al inicio de su rol. */
+  const apagada = (on: boolean) => !on && !isAdmin
+  /**
+   * Entrada directa a la pantalla de una función apagada: lleva al inicio del rol. Mientras no se
+   * leen los interruptores (valen los por defecto) se espera, para no sacar a nadie por error.
+   * Devuelve false si la ruta se puede mostrar.
+   */
+  function rutaApagada(on: boolean, destino: string): React.ReactElement | null | false {
+    if (!apagada(on)) return false
+    if (!featuresCargadas()) return <div style={{ minHeight: '60vh', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><div style={{ width: 32, height: 32, border: '3px solid var(--tw-terra)', borderTopColor: 'transparent', borderRadius: '50%', animation: 'spin 0.8s linear infinite' }} /><style>{`@keyframes spin{to{transform:rotate(360deg)}}`}</style></div>
+    navigate(destino)
+    return null
+  }
 
   // Splash visible al menos SPLASH_MIN_MS. Si Firebase ya resolvió auth antes del mínimo, se sale igual.
   const [splashMinDone, setSplashMinDone] = useState(() => performance.now() >= SPLASH_MIN_MS)
@@ -1152,6 +1183,11 @@ const AppONE: React.FC = () => {
     }
   }
 
+  if (user && !isDemo && !isAdmin && !esRutaLogin && !esRutaInformativa(ruta)) {
+    if (puerta === 'cargando') return <CargandoPantalla />
+    if (puerta !== 'entra') return <ListaEspera rechazado={puerta === 'rechazado'} nombre={usuarioONE?.nombre} />
+  }
+
   // ─── Helper: envuelve contenido con el header global ─────────────────────
 
   // Rutas que no muestran el header (fullscreen)
@@ -1277,6 +1313,8 @@ const AppONE: React.FC = () => {
   }
 
   if (ruta === '/para-compras-b2b') {
+    const bloqueo = rutaApagada(features.b2b, '/para-compras-b2c')
+    if (bloqueo !== false) return bloqueo
     return withHeader(
       <>
         <PageMeta title="Abastecimiento B2B de café de especialidad — Tunay Wasi" description="Marketplace de café de especialidad peruano para cafeterías, tostadores y negocios. Lotes con evidencia verificada, pago protegido y 0% comisión en beta." canonical={`${BASE_URL}/para-compras-b2b`} breadcrumb={[{ name: 'Inicio', url: BASE_URL }, { name: 'Para compradores', url: `${BASE_URL}/para-compradores` }, { name: 'Negocio', url: `${BASE_URL}/para-compras-b2b` }]} />
@@ -1286,6 +1324,9 @@ const AppONE: React.FC = () => {
   }
 
   if (ruta === '/cafe-verde-peru') {
+    // Landing para negocios: sin b2b no hay registro de empresa al que llevar.
+    const bloqueo = rutaApagada(features.b2b, '/para-compras-b2c')
+    if (bloqueo !== false) return bloqueo
     return withHeader(
       <>
         <PageMeta
@@ -1532,7 +1573,7 @@ const AppONE: React.FC = () => {
         />)
       : withHeader(<CatalogoPublicoV2
           onSeleccionar={(p, fmt, qty) => { agregarAlCarrito(p, fmt, qty) }}
-          onSolicitarCotizacion={usuarioONE?.empresa?.estadoAprobacion === 'APPROVED' ? (p, kg) => navigate(rutaOfertarLote(p.id, kg)) : undefined}
+          onSolicitarCotizacion={features.cotizaciones && usuarioONE?.empresa?.estadoAprobacion === 'APPROVED' ? (p, kg) => navigate(rutaOfertarLote(p.id, kg)) : undefined}
           carritoCount={carritoItems.length}
           totalCarritoCents={totalCarritoCents}
           carritoProductoIds={carritoProductoIds}
@@ -1585,6 +1626,10 @@ const AppONE: React.FC = () => {
       irALogin(); return null
     }
     if (usuarioONE?.rol === 'seller') { navigate('/inicio'); return null }
+    // Interruptor b2b apagado: del portal de negocio solo quedan los pedidos, para terminar los que están en curso.
+    const esPedidoNegocio = ruta === '/negocio/mis-compras' || ruta === '/negocio/pedidos' || ruta.startsWith('/negocio/pedidos/')
+    const sinB2b = !esPedidoNegocio && rutaApagada(features.b2b, '/negocio/pedidos')
+    if (sinB2b !== false) return sinB2b
     const uid = user?.uid ?? DEMO_USER.uid
 
     if (ruta === '/negocio/inicio')
@@ -1602,12 +1647,25 @@ const AppONE: React.FC = () => {
       navigate('/negocio/pedidos'); return null
     }
     if (ruta === RUTA_MUESTRAS_NEGOCIO || ruta.startsWith(`${RUTA_MUESTRAS_NEGOCIO}/`)) {
+      if (ruta.startsWith(`${RUTA_MUESTRAS_NEGOCIO}/nueva/`)) {
+        const sinNuevas = rutaApagada(features.muestras, RUTA_MUESTRAS_NEGOCIO)
+        if (sinNuevas !== false) return sinNuevas
+      }
+      const bloqueo = rutaApagada(features.verMuestras, '/negocio/inicio')
+      if (bloqueo !== false) return bloqueo
       const aprobado = isDemo || usuarioONE?.empresa?.estadoAprobacion === 'APPROVED'
       if (!aprobado) { navigate('/negocio/inicio'); return null }
       return withHeader(<NegocioMuestras usuarioId={uid} isDemo={isDemo} currentPath={ruta} />)
     }
-    if (ruta === RUTA_OFERTAS_NEGOCIO || ruta.startsWith(`${RUTA_OFERTAS_NEGOCIO}/`))
+    if (ruta === RUTA_OFERTAS_NEGOCIO || ruta.startsWith(`${RUTA_OFERTAS_NEGOCIO}/`)) {
+      if (ruta.startsWith(`${RUTA_OFERTAS_NEGOCIO}/lote/`)) {
+        const sinNuevas = rutaApagada(features.cotizaciones, RUTA_OFERTAS_NEGOCIO)
+        if (sinNuevas !== false) return sinNuevas
+      }
+      const bloqueo = rutaApagada(features.verCotizaciones, '/negocio/inicio')
+      if (bloqueo !== false) return bloqueo
       return withHeader(<NegocioMisOfertas usuarioId={uid} isDemo={isDemo} currentPath={ruta} />)
+    }
     if (ruta === '/negocio/mis-direcciones')
       return withHeader(<NegocioMisDirecciones usuarioId={uid} isDemo={isDemo} currentPath={ruta} />)
 
@@ -1628,6 +1686,11 @@ const AppONE: React.FC = () => {
     if (usuarioONE?.rol === 'seller') {
       navigate('/inicio')
       return null
+    }
+    // Interruptor b2b apagado: el comprador B2B no tiene portal de negocio.
+    if (usuarioONE?.rol === 'buyer_b2b') {
+      const sinB2b = rutaApagada(features.b2b, '/')
+      if (sinB2b !== false) return sinB2b
     }
     // tab=carrito ya no existe — redirigir a la ruta dedicada
     if (portalTabNeg === 'carrito') {
@@ -1664,10 +1727,16 @@ const AppONE: React.FC = () => {
       return withHeader(<CafInicio caficultorId={caficultorId} isDemo={isDemo} />)
     if (ruta === '/mis-pedidos')
       return withHeader(<CafMisPedidos caficultorId={caficultorId} isDemo={isDemo} />)
-    if (ruta === '/mis-ofertas')
+    if (ruta === '/mis-ofertas') {
+      const bloqueo = rutaApagada(features.verCotizaciones, '/inicio')
+      if (bloqueo !== false) return bloqueo
       return withHeader(<CafMisOfertas caficultorId={caficultorId} isDemo={isDemo} />)
-    if (ruta === '/mis-muestras' || ruta.startsWith('/mis-muestras/'))
+    }
+    if (ruta === '/mis-muestras' || ruta.startsWith('/mis-muestras/')) {
+      const bloqueo = rutaApagada(features.verMuestras, '/inicio')
+      if (bloqueo !== false) return bloqueo
       return withHeader(<CafMisMuestras caficultorId={caficultorId} isDemo={isDemo} muestraId={decodeURIComponent(ruta.slice('/mis-muestras/'.length)) || undefined} />)
+    }
     if (ruta === '/mis-cobros')
       return withHeader(<CafMisCobros caficultorId={caficultorId} isDemo={isDemo} />)
     if (ruta === '/mi-finca')
@@ -1804,13 +1873,13 @@ const AppONE: React.FC = () => {
         estadoAprobacionB2B={usuarioONE?.empresa?.estadoAprobacion ?? null}
         searchValue={catalogoSearch}
         onSearchChange={setCatalogoSearch}
-        onSolicitarCotizacion={(producto, kg) => {
+        onSolicitarCotizacion={features.cotizaciones ? (producto, kg) => {
           if (!user && !isDemo) {
             irALogin()
             return
           }
           navigate(rutaOfertarLote(producto.id, kg))
-        }}
+        } : undefined}
         onIrAlCheckout={() => {
           track('checkout_intentado', { itemCount: carritoItems.length, totalCents: totalCarritoCents })
           navigate('/carrito')

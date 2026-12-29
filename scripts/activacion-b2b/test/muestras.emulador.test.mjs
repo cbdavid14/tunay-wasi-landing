@@ -25,6 +25,7 @@ beforeEach(async () => {
   if (!emulador) return
   await env.clearFirestore()
   await sinReglas(async db => {
+    await setDoc(doc(db, 'configurations', 'features'), { muestras: true, cotizaciones: true })
     await setDoc(doc(db, 'one_usuarios', 'b2b'), { rol: 'buyer_b2b', empresa: { estadoAprobacion: 'APPROVED' } })
     await setDoc(doc(db, 'one_usuarios', 'b2bpend'), { rol: 'buyer_b2b', empresa: { estadoAprobacion: 'PENDING_APPROVAL' } })
     await setDoc(doc(db, 'one_usuarios', 'caf'), { rol: 'seller', estadoKyc: 'ACTIVO' })
@@ -68,6 +69,19 @@ test('solicitar: empresa aprobada, con los datos del lote y apartando stock', op
   await assertSucceeds(pedir('b2b', 'm1'))
   await assertSucceeds(pedir('b2b', 'm2', { envio: { modo: 'domicilio', direccion: 'Av. 1', costoCents: 2000, estado: 'tarifa', cotizacionId: 'c1' }, totalCents: 3550 }, 0))
   await assertFails(pedir('b2b', 'm3', {}, -1))
+})
+
+test('interruptor muestras: apagado no se piden nuevas; en piloto solo las piden los pilotos', opciones, async () => {
+  const poner = valores => sinReglas(db => setDoc(doc(db, 'configurations', 'features'), valores))
+  await poner({})
+  await assertFails(pedir('b2b', 'm1'))
+  await poner({ muestras: false, piloto: ['muestras'] })
+  await assertFails(pedir('b2b', 'm1'))
+  await sinReglas(db => setDoc(doc(db, 'one_accesos', 'b2b'), { estado: 'APROBADO', piloto: true }))
+  await assertSucceeds(pedir('b2b', 'm1'))
+  // Apagada otra vez, la que está en curso sigue
+  await poner({ muestras: false })
+  await assertSucceeds(mover('caf', 'm1', { estado: 'por_pagar', fechaAceptada: 'y' }))
 })
 
 test('el stock de muestras no se toca sin una muestra propia de por medio', opciones, async () => {

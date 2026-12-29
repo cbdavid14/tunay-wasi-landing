@@ -3,6 +3,7 @@ import type { Muestra, ProductoONE } from '../../../types'
 import { soles } from '../../../negociacion'
 import { activaDelLote, configMuestra, etiquetaMuestra, pesoTxt } from '../../../muestras'
 import { kgLibres } from '../_shared/resumenNegocio'
+import { useFeatures } from '../../../features'
 import { rutaMuestra, rutaNuevaMuestra } from '../_shared/rutas'
 import { Capa, caficultorTxt, Dato, evidenciaDe, procesoTxt, Sellos } from './piezas'
 
@@ -21,6 +22,7 @@ const FichaLote: React.FC<{
   pie: React.ReactNode
   onCerrar: () => void
 }> = ({ p, aprobada, precio, muestras, pie, onCerrar }) => {
+  const features = useFeatures()
   const config = configMuestra(p)
   const activa = activaDelLote(muestras, p.id)
   const t = p as ProductoONE & DatosTecnicos
@@ -65,7 +67,7 @@ const FichaLote: React.FC<{
           {activa ? <>Ya tienes una muestra de este lote: {etiquetaMuestra(activa, 'neg').label.toLowerCase()}. <a className="nx-link" href={rutaMuestra(activa.id)}>Ver mi muestra</a></>
             : config && config.stock > 0 ? <>
               Muestra de {pesoTxt(config.pesoGramos)} · {config.costoCents ? soles(config.costoCents) : 'Gratis'}. El envío se paga aparte.
-              {aprobada && <> <a className="nx-link" href={rutaNuevaMuestra(p.id)}>Solicitar muestra</a></>}
+              {aprobada && features.muestras && <> <a className="nx-link" href={rutaNuevaMuestra(p.id)}>Solicitar muestra</a></>}
             </>
             : config ? 'No quedan muestras de este lote.' : 'El caficultor no ofrece muestras de este lote.'}
         </p>

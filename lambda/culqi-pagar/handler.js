@@ -133,6 +133,15 @@ async function reservarCobro(db, ref, uid, esMuestra) {
   })
 }
 
+/** Pago con tarjeta: encendido para todos, o en piloto y quien paga es piloto (configurations/features, one_accesos). */
+async function pagoTarjetaActivo(db, uid) {
+  const f = (await db.collection('configurations').doc('features').get()).data() || {}
+  if (f.pagoTarjeta === true) return true
+  if (!Array.isArray(f.piloto) || !f.piloto.includes('pagoTarjeta')) return false
+  const a = (await db.collection('one_accesos').doc(uid).get()).data() || {}
+  return a.estado === 'APROBADO' && a.piloto === true
+}
+
 // ─── Handler principal ────────────────────────────────────────────────────────
 
 module.exports.procesarPago = async (event) => {
@@ -173,6 +182,16 @@ module.exports.procesarPago = async (event) => {
   const dbNombre = process.env.FIRESTORE_DATABASE || '(default)'
   const db  = dbNombre === '(default)' ? getFirestore(app()) : getFirestore(app(), dbNombre)
   const ref = db.collection(esMuestra ? 'one_muestras' : 'one_pedidos').doc(pedidoRef)
+
+  // Interruptor configurations/features.pagoTarjeta: solo se cobra si está en true (por defecto apagado)
+  try {
+    if (!(await pagoTarjetaActivo(db, uid))) {
+      return respuesta(403, headers, { ok: false, error: 'El pago con tarjeta no está disponible por ahora. Elige pago por transferencia.' })
+    }
+  } catch (err) {
+    console.error('Error leyendo configurations/features:', err.message)
+    return respuesta(500, headers, { ok: false, error: 'No pudimos procesar el pago. Intenta de nuevo.' })
+  }
 
   // 3. Validar y reservar el pedido
   let reserva

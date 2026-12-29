@@ -19,6 +19,9 @@ on:
 
 jobs:
   disputas:
+    # Interruptor: la corrida programada solo corre con la variable de repo JOB_DISPUTAS_ACTIVO=true;
+    # el disparo manual (workflow_dispatch) corre siempre.
+    if: github.event_name != 'schedule' || vars.JOB_DISPUTAS_ACTIVO == 'true'
     name: Evaluar reclamos pendientes
     runs-on: ubuntu-latest
     timeout-minutes: 10

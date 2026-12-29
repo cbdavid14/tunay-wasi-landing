@@ -5,7 +5,7 @@ import { useEffect, useState } from 'react'
 import { ref as storageRef, uploadBytes, getDownloadURL } from 'firebase/storage'
 import { storage } from '../shared/firebase'
 
-export type CarpetaPrivada = 'vouchers' | 'empresa' | 'constancias'
+export type CarpetaPrivada = 'vouchers' | 'empresa' | 'constancias' | 'evidencias'
 
 const MAX_BYTES = 10 * 1024 * 1024
 

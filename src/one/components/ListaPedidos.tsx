@@ -7,6 +7,7 @@ import { subirVoucher, subirVoucherGrupo } from '../service'
 import { demoSubirVoucher, demoSubirVoucherGrupo } from '../demoService'
 import type { PedidoONE } from '../types'
 import { entregaTxt, HORAS_URGENTE, horasRestantes, soles } from '../negociacion'
+import { useFeatures } from '../features'
 import { rutaOfertarLote, rutaPagoOferta } from '../pages/negocio/_shared/rutas'
 import { PEDIDOS_B2C_CSS } from '../pages/consumo/_shared/pedidosB2CStyles'
 import {
@@ -30,7 +31,7 @@ function pasaFiltro(p: PedidoONE, f: Filtro): boolean {
 const MAX_ITEMS_CARD = 3
 
 /** Pedido que nació de una oferta aceptada: lo acordado, el plazo para pagar y la acción que toca. */
-function datosDeOferta(p: PedidoONE) {
+function datosDeOferta(p: PedidoONE, puedeOfertar: boolean) {
   if (!p.origenCotizacion) return null
   const it = p.items?.[0]
   const kg = parseFloat(it?.presentacion ?? '') || 0
@@ -42,7 +43,7 @@ function datosDeOferta(p: PedidoONE) {
     costoEnvio: p.deliveryCents ? soles(p.deliveryCents) : envio ? textoEnvioPedido([envio]) : 'A coordinar',
     horas: debe ? horasRestantes(p.expiraAt ?? p.expiresAt) : null,
     accion: debe ? { t: 'Pagar', ruta: rutaPagoOferta(p.origenCotizacion) }
-      : p.cancelado && it ? { t: 'Volver a ofertar', ruta: rutaOfertarLote(it.productoId, kg) } : null,
+      : p.cancelado && it && puedeOfertar ? { t: 'Volver a ofertar', ruta: rutaOfertarLote(it.productoId, kg) } : null,
   }
 }
 
@@ -52,7 +53,7 @@ const PedidoCard: React.FC<{ p: PedidoONE; enGrupo: boolean; onSubirVoucher?: ()
   const items = p.items ?? []
   const nProductos = items.length
   const tracking = esEnCamino(p) && p.codigoAgencia ? `${agenciaLabel(p.agencia) || 'Agencia'}: ${p.codigoAgencia}` : ''
-  const oferta = datosDeOferta(p)
+  const oferta = datosDeOferta(p, useFeatures().cotizaciones)
   const abrir = () => navigate(rutaDetalle(p.id))
 
   return (

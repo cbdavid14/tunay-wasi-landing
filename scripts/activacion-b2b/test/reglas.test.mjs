@@ -2,7 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import {
   esRucValido, rucEmpresaValido, razonCoincide, rucEnTexto,
-  motivosDeDatos, motivosDePadron, motivosDeFicha, decidir,
+  motivosDeDatos, motivosDePadron, motivosDeFicha, decidir, b2bActivo,
 } from '../reglas.mjs'
 import { urlPermitida, urlComoImagen } from '../fichas.mjs'
 
@@ -55,4 +55,12 @@ test('Ficha RUC: solo del Cloudinary propio; un PDF se lee como imagen de su pri
     'https://res.cloudinary.com/mia/image/upload/pg_1,f_jpg/v1/f.jpg')
   assert.equal(urlComoImagen('https://res.cloudinary.com/mia/image/upload/v1/f.png'),
     'https://res.cloudinary.com/mia/image/upload/v1/f.png')
+})
+
+test('interruptor b2b: el job solo se apaga con b2b en false explícito', () => {
+  assert.equal(b2bActivo(undefined), true)       // sin documento configurations/features
+  assert.equal(b2bActivo({}), true)              // documento sin el campo
+  assert.equal(b2bActivo({ b2b: true }), true)
+  assert.equal(b2bActivo({ b2b: 'false' }), true) // solo cuenta el booleano
+  assert.equal(b2bActivo({ b2b: false }), false)
 })

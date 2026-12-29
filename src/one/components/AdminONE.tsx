@@ -51,10 +51,13 @@ import { subirArchivoPrivado } from '../archivosPrivados'
 import { EnlaceArchivo, ImagenArchivo } from './EnlaceArchivo'
 import { AdminKycCaficultores } from './AdminKycCaficultores'
 import AdminLotesRevision from './AdminLotesRevision'
+import { AdminAccesos, AdminFunciones } from './AdminAccesos'
+import { escucharAccesos } from '../accesosService'
+import type { AccesoONE } from '../accesosService'
 import ChatPedido from './ChatPedido'
 import TabEmbudoOnboarding from './TabEmbudoOnboarding'
 
-type Tab = 'dashboard' | 'pagos' | 'soporte' | 'cuentas_b2b' | 'reviewer' | 'disputas' | 'kyc_caficultores' | 'lotes_revision' | 'embudo' | 'incidentes' | 'perfil'
+type Tab = 'dashboard' | 'pagos' | 'soporte' | 'cuentas_b2b' | 'reviewer' | 'disputas' | 'kyc_caficultores' | 'lotes_revision' | 'embudo' | 'incidentes' | 'funciones' | 'accesos' | 'perfil'
 
 const NAV_ITEMS: { id: Tab; label: string; emoji: string }[] = [
   { id: 'dashboard',        label: 'Dashboard',   emoji: '📊' },
@@ -67,6 +70,8 @@ const NAV_ITEMS: { id: Tab; label: string; emoji: string }[] = [
   { id: 'disputas',         label: 'Disputas',    emoji: '⚠' },
   { id: 'incidentes',       label: 'Incidentes',  emoji: '🚨' },
   { id: 'embudo',           label: 'Embudo registro', emoji: '📉' },
+  { id: 'funciones',        label: 'Funciones',   emoji: '🎛️' },
+  { id: 'accesos',          label: 'Accesos',     emoji: '🚪' },
   { id: 'perfil',           label: 'Perfil',      emoji: '👤' },
 ]
 
@@ -1293,13 +1298,13 @@ const TabReviewer: React.FC<{ onToast: (t: string, tipo?: 'ok'|'error'|'info') =
 
               {/* Archivo preview */}
               {ev.archivoTipo === 'imagen' ? (
-                <a href={ev.archivoUrl} target="_blank" rel="noopener noreferrer" style={{ display: 'block', marginBottom: 10 }}>
-                  <img src={ev.archivoUrl} alt={ev.titulo} style={{ width: '100%', maxHeight: 160, objectFit: 'cover', borderRadius: 8, border: '1px solid var(--tw-border)' }} />
-                </a>
+                <EnlaceArchivo url={ev.archivoUrl} style={{ display: 'block', marginBottom: 10 }}>
+                  <ImagenArchivo url={ev.archivoUrl} alt={ev.titulo} style={{ width: '100%', maxHeight: 160, objectFit: 'cover', borderRadius: 8, border: '1px solid var(--tw-border)' }} />
+                </EnlaceArchivo>
               ) : (
-                <a href={ev.archivoUrl} target="_blank" rel="noopener noreferrer" style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '6px 12px', borderRadius: 8, background: 'rgba(255,255,255,.04)', border: '1px solid var(--tw-border)', fontSize: 11, color: 'var(--tw-terra)', textDecoration: 'none', marginBottom: 10 }}>
+                <EnlaceArchivo url={ev.archivoUrl} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '6px 12px', borderRadius: 8, background: 'rgba(255,255,255,.04)', border: '1px solid var(--tw-border)', fontSize: 11, color: 'var(--tw-terra)', textDecoration: 'none', marginBottom: 10 }}>
                   📄 Ver PDF
-                </a>
+                </EnlaceArchivo>
               )}
 
               {/* AI suggest */}
@@ -2025,9 +2030,10 @@ const Sidebar: React.FC<{
   pendingReviewer: number
   pendingDisputas: number
   pendingKyc: number
+  pendingAccesos: number
   onLogout: () => void
   collapsed: boolean; onToggle: () => void
-}> = ({ tab, onChange, vouchersCount, pendingB2B, pendingReviewer, pendingDisputas, pendingKyc, onLogout, collapsed, onToggle }) => (
+}> = ({ tab, onChange, vouchersCount, pendingB2B, pendingReviewer, pendingDisputas, pendingKyc, pendingAccesos, onLogout, collapsed, onToggle }) => (
   <nav style={{
     position: 'fixed', left: 0, top: 0, bottom: 0, width: collapsed ? 56 : 220,
     background: '#0d0d0d', borderRight: `1px solid ${"var(--tw-border)"}`,
@@ -2085,6 +2091,15 @@ const Sidebar: React.FC<{
               top: collapsed ? 6 : undefined, right: collapsed ? 6 : undefined,
             }}>{pendingB2B}</span>
           )}
+          {item.id === 'accesos' && pendingAccesos > 0 && (
+            <span style={{
+              display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
+              minWidth: 18, height: 18, borderRadius: 9,
+              background: '#e8b84b', color: '#000', fontSize: 10, fontWeight: 700, padding: '0 4px',
+              position: collapsed ? 'absolute' : 'relative',
+              top: collapsed ? 6 : undefined, right: collapsed ? 6 : undefined,
+            }}>{pendingAccesos}</span>
+          )}
           {item.id === 'reviewer' && pendingReviewer > 0 && (
             <span style={{
               display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
@@ -2137,6 +2152,8 @@ const AdminONE: React.FC<{ isDemo?: boolean }> = ({ isDemo = false }) => {
   const [pendingDisputas, setPendingDisputas] = useState(0)
   const [pendingKyc, setPendingKyc] = useState(0)
   const [pagosRetenidosCount, setPagosRetenidosCount] = useState(0)
+  const [accesos, setAccesos] = useState<AccesoONE[] | null>(null)
+  const [errorAccesos, setErrorAccesos] = useState(false)
   const [loading, setLoading] = useState(true)
   const [toasts, setToasts] = useState<ToastMsg[]>([])
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false)
@@ -2177,6 +2194,10 @@ const AdminONE: React.FC<{ isDemo?: boolean }> = ({ isDemo = false }) => {
   }, [isDemo])
 
   useEffect(() => { cargar() }, [cargar])
+  useEffect(() => {
+    if (isDemo) { setAccesos([]); return }
+    return escucharAccesos(setAccesos, e => { console.error('[AdminONE] accesos', e); setErrorAccesos(true) })
+  }, [isDemo])
 
   const vouchersCount = pedidos.filter((p) => p.pagoStatus === 'voucher_subido').length
 
@@ -2211,6 +2232,7 @@ const AdminONE: React.FC<{ isDemo?: boolean }> = ({ isDemo = false }) => {
           pendingReviewer={pendingReviewer}
           pendingDisputas={pendingDisputas}
           pendingKyc={pendingKyc}
+          pendingAccesos={accesos?.filter(a => a.estado === 'PENDIENTE').length ?? 0}
           onLogout={() => logout().then(() => { navigate('/') })}
           collapsed={sidebarCollapsed} onToggle={() => setSidebarCollapsed(prev => !prev)}
         />
@@ -2275,6 +2297,8 @@ const AdminONE: React.FC<{ isDemo?: boolean }> = ({ isDemo = false }) => {
               {tab === 'disputas'         && <TabDisputas         onToast={toast} />}
               {tab === 'incidentes'       && <TabIncidentes       onToast={toast} />}
               {tab === 'embudo'           && <TabEmbudoOnboarding isDemo={isDemo} onToast={toast} />}
+              {tab === 'funciones'        && <AdminFunciones      accesos={accesos} onToast={toast} />}
+              {tab === 'accesos'          && <AdminAccesos        accesos={accesos} error={errorAccesos} onToast={toast} />}
               {tab === 'perfil'           && <TabPerfil           onLogout={() => logout().then(() => { navigate('/') })} />}
             </>
           )}

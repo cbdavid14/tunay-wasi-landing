@@ -21,18 +21,27 @@ export async function avisarPedido(
   pedidoId: string,
   extra: { caficultorId?: string; pagoId?: string; mensajeId?: string } = {},
 ): Promise<void> {
+  if (pedidoId) await pedirAviso({ evento, pedidoId, ...extra })
+}
+
+/** El admin aprobó el acceso de esta persona: le avisa en la campana y en su celular. */
+export async function avisarAcceso(uid: string): Promise<void> {
+  await pedirAviso({ evento: 'acceso_aprobado', uid })
+}
+
+async function pedirAviso(body: { evento: string } & Record<string, unknown>): Promise<void> {
   const urlBase = (import.meta.env.VITE_LAMBDA_AVISOS_URL as string | undefined)?.replace(/\/$/, '')
   const usuario = auth.currentUser
-  if (!urlBase || !usuario || !pedidoId) return
+  if (!urlBase || !usuario) return
   try {
     const idToken = await usuario.getIdToken()
     const res = await fetch(`${urlBase}/avisos/pedido`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${idToken}` },
-      body: JSON.stringify({ evento, pedidoId, ...extra }),
+      body: JSON.stringify(body),
     })
-    if (!res.ok) console.warn('Aviso no guardado', evento, pedidoId, res.status)
+    if (!res.ok) console.warn('Aviso no guardado', body.evento, res.status)
   } catch (err) {
-    console.warn('Aviso no guardado', evento, pedidoId, err)
+    console.warn('Aviso no guardado', body.evento, err)
   }
 }

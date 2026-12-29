@@ -9,6 +9,35 @@
                 request.auth.token.email == 'tunaywasi@gmail.com');
       }
 
+      // ── Interruptores y acceso (configurations/features y one_accesos) ──
+      // Sin documento, sin el campo o con un valor que no es booleano vale el valor por defecto, igual
+      // que en la web (src/one/featuresBase.ts) y en Android: compras, b2b y chatPedido encendidos;
+      // cotizaciones, muestras y pagoTarjeta apagados. Repetir la lectura del mismo documento no suma.
+      // Encendido por defecto se compara con `!= false` y apagado por defecto con `== true`. La configuración
+      // y el acceso se pasan como argumento para leerlos una sola vez (límite de 1000 expresiones).
+      function configDeLaApp() { return datosDe(/databases/$(database)/documents/configurations/features); }
+      function miAcceso() { return datosDe(/databases/$(database)/documents/one_accesos/$(request.auth.uid)); }
+      function datosDe(ruta) { return exists(ruta) ? get(ruta).data : {}; }
+      // Lista de espera: con acceso 'lista' solo compra o publica quien el admin aprobó.
+      // Un rechazado no puede ni con la app abierta.
+      function puedeEntrar(config, estado) {
+        return estado == 'APROBADO' || (estado != 'RECHAZADO' && config.get('acceso', 'abierto') != 'lista');
+      }
+      function tieneAcceso(config) { return puedeEntrar(config, miAcceso().get('estado', '')) || esAdminVerificado(); }
+      // Función encendida para todos, o en piloto y quien escribe es piloto. Exige además poder entrar.
+      function puedeUsar(f, config, acceso) {
+        return puedeEntrar(config, acceso.get('estado', '')) &&
+               (config.get(f, false) == true ||
+                (f in config.get('piloto', []) && acceso.get('estado', '') == 'APROBADO' && acceso.get('piloto', false) == true));
+      }
+      function chatEncendido() { return configDeLaApp().get('chatPedido', true) != false; }
+      // Todo cambio del admin deja su registro en one_cambios_config en la misma operación.
+      function dejaRegistro() {
+        let ruta = /databases/$(database)/documents/one_cambios_config/$(request.resource.data.cambioId);
+        return !exists(ruta) && getAfter(ruta).data.porUid == request.auth.uid &&
+               request.resource.data.updatedAt == request.time;
+      }
+
       match /productos/{id} {
         allow read: if true;
         allow update: if request.auth != null
@@ -24,7 +53,53 @@
 
       match /configurations/{id} {
         allow read: if true;
-        allow write: if false;
+        // Admin, pestañas Funciones y Accesos: solo configurations/features y solo valores válidos.
+        // versionMinimaAndroid deja fuera a versiones viejas de la app: se cambia desde la consola.
+        function configValida() {
+          let d = request.resource.data;
+          let antes = resource == null ? {} : resource.data;
+          return d.diff(antes).affectedKeys().hasOnly(['compras', 'b2b', 'chatPedido', 'cotizaciones', 'muestras',
+                                                       'pagoTarjeta', 'piloto', 'acceso', 'cambioId', 'updatedAt']) &&
+                 d.get('compras', true) is bool && d.get('b2b', true) is bool && d.get('chatPedido', true) is bool &&
+                 d.get('cotizaciones', false) is bool && d.get('muestras', false) is bool && d.get('pagoTarjeta', false) is bool &&
+                 d.get('piloto', []) is list && d.get('piloto', []).hasOnly(['cotizaciones', 'muestras', 'pagoTarjeta']) &&
+                 d.get('acceso', 'abierto') in ['lista', 'abierto'];
+        }
+        allow create, update: if id == 'features' && esAdminVerificado() && configValida() && dejaRegistro();
+        allow delete: if false;
+      }
+
+      // Quién puede entrar. Cada persona se anota sola como PENDIENTE; solo el admin decide.
+      match /one_accesos/{uid} {
+        allow get: if (request.auth != null && request.auth.uid == uid) || esAdminVerificado();
+        allow list: if esAdminVerificado();
+        allow create: if request.auth != null && request.auth.uid == uid &&
+                         request.resource.data.keys().hasOnly(['uid', 'nombre', 'rol', 'via', 'estado', 'piloto', 'creadoAt']) &&
+                         request.resource.data.uid == uid &&
+                         request.resource.data.nombre is string && request.resource.data.nombre.size() <= 120 &&
+                         request.resource.data.rol in ['buyer_b2c', 'buyer_b2b', 'seller'] &&
+                         request.resource.data.via in ['google', 'whatsapp'] &&
+                         request.resource.data.estado == 'PENDIENTE' && request.resource.data.piloto == false &&
+                         request.resource.data.creadoAt == request.time;
+        allow update: if esAdminVerificado() &&
+                         request.resource.data.diff(resource.data).affectedKeys().hasOnly(['estado', 'piloto', 'cambioId', 'updatedAt']) &&
+                         request.resource.data.estado in ['APROBADO', 'RECHAZADO'] &&
+                         request.resource.data.piloto is bool &&
+                         (request.resource.data.piloto == false || request.resource.data.estado == 'APROBADO') &&
+                         dejaRegistro();
+        allow delete: if false;
+      }
+
+      // Historial de cambios del admin: no se edita ni se borra.
+      match /one_cambios_config/{id} {
+        allow read: if esAdminVerificado();
+        allow create: if esAdminVerificado() &&
+                         request.resource.data.keys().hasOnly(['texto', 'porUid', 'porEmail', 'at']) &&
+                         request.resource.data.texto is string && request.resource.data.texto.size() <= 200 &&
+                         request.resource.data.porUid == request.auth.uid &&
+                         request.resource.data.porEmail == request.auth.token.email &&
+                         request.resource.data.at == request.time;
+        allow update, delete: if false;
       }
 
       match /microlotesLanding/{id} {
@@ -328,8 +403,8 @@
                        nuevo.lower() in ['borrador', 'draft', 'pausado', 'paused', 'rechazado', 'rejected'];
           let cambia = resource == null || resource.data.get('status', '') != nuevo;
           return oculto || !cambia ||
-                 get(/databases/$(database)/documents/one_usuarios/$(request.auth.uid))
-                   .data.get('estadoKyc', null) == 'ACTIVO';
+                 (get(/databases/$(database)/documents/one_usuarios/$(request.auth.uid))
+                   .data.get('estadoKyc', null) == 'ACTIVO' && tieneAcceso(configDeLaApp()));
         }
         // Revisión de lotes (business-rules INV): un lote nuevo o editado para publicar queda "en revisión" y
         // solo el admin lo pasa a la venta o lo rechaza. El dueño puede guardar borrador, mandar a revisión,
@@ -403,42 +478,37 @@
         // los vuelve a evaluar. Por eso aquí cada línea se revisa con lo mínimo (subtotal positivo y igual a
         // precio × cantidad) y el máximo de líneas es maxItemsPedido(). El precio de cada línea contra el
         // catálogo lo revisa el admin al verificar el pago (revisarMontosPedido en service.ts).
-        function lineaOk(n, i) {
-          return n <= i ||
-                 (request.resource.data.items[i].subtotalCents > 0 &&
-                  request.resource.data.items[i].subtotalCents == request.resource.data.items[i].unitCents * request.resource.data.items[i].qty);
+        function lineaOk(l) { return l.subtotalCents > 0 && l.subtotalCents == l.unitCents * l.qty; }
+        function lineasOk(ls, n) {
+          return lineaOk(ls[0]) &&
+                 (n <= 1 || lineaOk(ls[1])) &&
+                 (n <= 2 || lineaOk(ls[2])) &&
+                 (n <= 3 || lineaOk(ls[3])) &&
+                 (n <= 4 || lineaOk(ls[4])) &&
+                 (n <= 5 || lineaOk(ls[5])) &&
+                 (n <= 6 || lineaOk(ls[6])) &&
+                 (n <= 7 || lineaOk(ls[7])) &&
+                 (n <= 8 || lineaOk(ls[8])) &&
+                 (n <= 9 || lineaOk(ls[9]));
         }
-        function lineasOk(n) {
-          return lineaOk(n, 0) &&
-                 lineaOk(n, 1) &&
-                 lineaOk(n, 2) &&
-                 lineaOk(n, 3) &&
-                 lineaOk(n, 4) &&
-                 lineaOk(n, 5) &&
-                 lineaOk(n, 6) &&
-                 lineaOk(n, 7) &&
-                 lineaOk(n, 8) &&
-                 lineaOk(n, 9);
-        }
-        function sub(n, i) { return n > i ? request.resource.data.items[i].subtotalCents : 0; }
-        function sumaLineas(n) {
-          return sub(n, 0) +
-                 sub(n, 1) +
-                 sub(n, 2) +
-                 sub(n, 3) +
-                 sub(n, 4) +
-                 sub(n, 5) +
-                 sub(n, 6) +
-                 sub(n, 7) +
-                 sub(n, 8) +
-                 sub(n, 9);
+        function sumaLineas(ls, n) {
+          return ls[0].subtotalCents +
+                 (n > 1 ? ls[1].subtotalCents : 0) +
+                 (n > 2 ? ls[2].subtotalCents : 0) +
+                 (n > 3 ? ls[3].subtotalCents : 0) +
+                 (n > 4 ? ls[4].subtotalCents : 0) +
+                 (n > 5 ? ls[5].subtotalCents : 0) +
+                 (n > 6 ? ls[6].subtotalCents : 0) +
+                 (n > 7 ? ls[7].subtotalCents : 0) +
+                 (n > 8 ? ls[8].subtotalCents : 0) +
+                 (n > 9 ? ls[9].subtotalCents : 0);
         }
         // Montos: subtotal = suma de líneas, envío acotado (en una cotización, el
         // acordado), seguro de config, total = subtotal + envío + seguro.
         function totalesCoherentes(esB2b, maxEnvio) {
           let d = request.resource.data;
           let seguro = seguroEsperado(d.subtotalCents, esB2b);
-          return d.subtotalCents is int && d.subtotalCents == sumaLineas(d.items.size()) &&
+          return d.subtotalCents is int && d.subtotalCents == sumaLineas(d.items, d.items.size()) &&
                  d.deliveryCents is int && d.deliveryCents >= 0 &&
                  d.deliveryCents <= maxEnvio &&
                  d.get('seguroCargaCents', 0) == seguro &&
@@ -470,7 +540,7 @@
                  d.caficultorIds.toSet().size() == d.caficultorIds.size() &&
                  (!('caficultorId' in d) || d.caficultorIds == [d.caficultorId]) &&
                  !(d.negocioId in d.caficultorIds) &&   // B2B-09: nadie se compra a sí mismo
-                 lineasOk(d.items.size());
+                 lineasOk(d.items, d.items.size());
         }
         function rolDe(uid) {
           let ruta = /databases/$(database)/documents/one_usuarios/$(uid);
@@ -485,12 +555,16 @@
             .data.get('empresa', {}).get('estadoAprobacion', '') == 'APPROVED';
           return aprobada ? !('validacionB2b' in d) : d.get('validacionB2b', '') == 'PENDIENTE_VALIDACION';
         }
+        // Interruptores compras y b2b, y lista de espera. creaDesdeCheckout exige que el rolComprador sea el real.
+        function compraPermitida(config) {
+          return config.get('compras', true) != false && tieneAcceso(config) &&
+                 (request.resource.data.get('rolComprador', '') != 'buyer_b2b' || config.get('b2b', true) != false);
+        }
         // Checkout: el comprador crea su propio pedido; si su cuenta es B2B, el pedido es B2B (con seguro).
         // El rol se consulta una sola vez (ver nota de las 1000 expresiones).
         function creaDesdeCheckout() {
           let d = request.resource.data;
           return d.negocioId == request.auth.uid &&
-                 !('origenCotizacion' in d) &&
                  (rolDe(request.auth.uid) == 'buyer_b2b'
                    ? d.get('rolComprador', '') == 'buyer_b2b' && totalesCoherentes(true, maxDeliveryCents()) &&
                      validacionB2bCoherente(request.auth.uid)
@@ -615,19 +689,25 @@
         allow create: if request.auth != null &&
                          estadoInicial() &&
                          partesCoherentes() &&
-                         (creaDesdeCheckout() ||
-                          ('origenCotizacion' in request.resource.data && creaDesdeCotizacion()));
+                         ('origenCotizacion' in request.resource.data
+                           ? tieneAcceso(configDeLaApp()) && creaDesdeCotizacion()
+                           : compraPermitida(configDeLaApp()) && creaDesdeCheckout());
         allow update: if esAdminVerificado() ||
                          ((cambioDelComprador() || cambioDelCaficultor()) &&
                           seguroCargaValido() && respetaReclamo());
         allow delete: if esAdminVerificado();
         // ── SEC-11: mensajes — solo las partes del pedido ─────────────────────
+        // Interruptor chatPedido (por defecto encendido): apagado, nadie escribe mensajes nuevos, salvo el admin.
         match /mensajes/{mensajeId} {
-          allow read, write: if request.auth != null &&
-                                (get(/databases/$(database)/documents/one_pedidos/$(id)).data.get('negocioId', '') == request.auth.uid ||
-                                 get(/databases/$(database)/documents/one_pedidos/$(id)).data.get('caficultorId', '') == request.auth.uid ||
-                                 request.auth.uid in get(/databases/$(database)/documents/one_pedidos/$(id)).data.get('caficultorIds', []) ||
-                                 esAdminVerificado());
+          function esParteDelPedido() {
+            return request.auth != null &&
+                   (get(/databases/$(database)/documents/one_pedidos/$(id)).data.get('negocioId', '') == request.auth.uid ||
+                    get(/databases/$(database)/documents/one_pedidos/$(id)).data.get('caficultorId', '') == request.auth.uid ||
+                    request.auth.uid in get(/databases/$(database)/documents/one_pedidos/$(id)).data.get('caficultorIds', []) ||
+                    esAdminVerificado());
+          }
+          allow read, update, delete: if esParteDelPedido();
+          allow create: if esParteDelPedido() && (esAdminVerificado() || chatEncendido());
         }
       }
 
@@ -667,8 +747,10 @@
         }
         allow read: if esAdminVerificado() ||
                        (request.auth != null && esParte(pedidoDe(resource.data.pedidoId)));
+        // Interruptor chatPedido (por defecto encendido): apagado, solo el admin escribe.
         allow create: if esAdminVerificado() ||
                          (request.auth != null &&
+                          chatEncendido() &&
                           request.resource.data.autorId == request.auth.uid &&
                           request.resource.data.texto is string && request.resource.data.texto.size() <= 2000 &&
                           esParte(pedidoDe(request.resource.data.pedidoId)));
@@ -812,7 +894,9 @@
       match /one_cotizaciones/{cotizacionId} {
         // SEC-26: OFR-01 — el negocioId del documento debe ser el UID del comprador
         // y el comprador debe estar APPROVED. Requiere un get() adicional.
+        // Interruptor cotizaciones (por defecto apagado): sin él no se crean cotizaciones nuevas.
         allow create: if request.auth != null
+                         && puedeUsar('cotizaciones', configDeLaApp(), miAcceso())
                          && request.resource.data.negocioId == request.auth.uid
                          && request.resource.data.get('caficultorId', '') != request.auth.uid   // B2B-09
                          && get(/databases/$(database)/documents/one_usuarios/$(request.auth.uid))
@@ -986,7 +1070,9 @@
                         resource.data.get('buyerId', '') == request.auth.uid ||
                         resource.data.caficultorId == request.auth.uid ||
                         esAdminVerificado());
+        // Interruptor muestras (por defecto apagado): sin él no se piden muestras nuevas.
         allow create: if request.auth != null &&
+                         puedeUsar('muestras', configDeLaApp(), miAcceso()) &&
                          request.resource.data.empresaId == request.auth.uid &&
                          request.resource.data.buyerId == request.auth.uid &&
                          request.resource.data.caficultorId != request.auth.uid &&   // B2B-09

@@ -13,6 +13,7 @@ import { completarOnboarding, EVENTO_PERFIL_ACTUALIZADO, useOnboardingTracking, 
 import { irTrasAcceso, limpiarConfirmacion, marcarConfirmacionPendiente } from '../retorno'
 import { claveRuc, errorFormatoRuc, esDocumentoDuplicado, reservarDocumentos } from '../documentos'
 import { consultarRuc } from '../habilitacionTostado'
+import { useFeatures, featuresCargadas } from '../features'
 
 // iter.26: Solo Google y WhatsApp — sin email/contraseña en la UI.
 // 'email_login', 'email_registro', 'reset', 'seleccion_rol', 'seleccion_tipo_cliente' eliminados del tipo (AUTH-01, AUTH-06).
@@ -98,7 +99,10 @@ function limpiarWaOtpPending() {
   try { sessionStorage.removeItem(WA_OTP_KEY) } catch { /* ok */ }
 }
 
-const AuthScreen: React.FC<Props> = ({ mensajePrevia, pasoInicial = 'inicio', completarSeller = false, soloRolB2B = false }) => {
+const AuthScreen: React.FC<Props> = ({ mensajePrevia, pasoInicial = 'inicio', completarSeller = false, soloRolB2B: soloRolB2BPedido = false }) => {
+  // Interruptor b2b: con el registro de empresas apagado no se ofrece la opción Negocio.
+  const { b2b } = useFeatures()
+  const soloRolB2B = soloRolB2BPedido && b2b
   // Si hay datos de Google pending en sessionStorage (sobreviven el remount de onAuthStateChanged),
   // restauramos automáticamente el paso de selección de rol
   const googlePendingGuardado = leerGooglePending()
@@ -139,6 +143,10 @@ const AuthScreen: React.FC<Props> = ({ mensajePrevia, pasoInicial = 'inicio', co
   // AUTH-11 fix: pre-seleccionar buyer_b2b si llega con ?rol=negocio, o seller si llega con ?rol=seller
   const [rolRegistro, setRolRegistro] = useState<RolONE>(waOtpPendingGuardado?.rol ?? (rolParamB2B ? 'buyer_b2b' : rolParamSeller ? 'seller' : 'buyer_b2c'))
   const [uidRegistrado, setUidRegistrado] = useState<string | null>(waOtpPendingGuardado?.uid ?? null)
+  // ?rol=negocio no preselecciona Negocio cuando el interruptor b2b está apagado.
+  useEffect(() => {
+    if (!b2b && featuresCargadas() && rolRegistro === 'buyer_b2b') setRolRegistro('buyer_b2c')
+  }, [b2b, rolRegistro])
   // AUTH-01: distinguir login (usuario existente) de registro (usuario nuevo)
   const [esLoginExistente, setEsLoginExistente] = useState(false)
   // Para Google: si el usuario escoge "Cliente" primero, guardamos el uid y pasamos a cuenta_email
@@ -1103,8 +1111,8 @@ const AuthScreen: React.FC<Props> = ({ mensajePrevia, pasoInicial = 'inicio', co
                 </div>
                 <span style={{ fontSize: 18, color: 'var(--tw-terra)', flexShrink: 0 }}>›</span>
               </button>}
-              {/* Compro para mi negocio — B2B */}
-              <button
+              {/* Compro para mi negocio — B2B (oculto con el interruptor b2b apagado) */}
+              {b2b && <button
                 disabled={cargando}
                 onClick={() => {
                   setError(null)
@@ -1127,7 +1135,7 @@ const AuthScreen: React.FC<Props> = ({ mensajePrevia, pasoInicial = 'inicio', co
                   </div>
                 </div>
                 <span style={{ fontSize: 18, color: 'var(--tw-text-muted)', flexShrink: 0 }}>›</span>
-              </button>
+              </button>}
             </div>
           </div>
         )}

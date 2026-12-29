@@ -94,6 +94,18 @@ test('Lambda avisos-pedido en emulador', { skip: !EMU && 'sin emuladores' }, asy
   assert.strictEqual((await llamar(comp, msj)).nuevos, 0, 'repetir no duplica')
   assert.ok((await avisosDe('caf1')).some(a => a.tipo === 'mensaje_pedido' && a.descripcion === '¿Cómo va?'))
 
+  // Acceso aprobado: solo lo pide el admin y solo si la persona está aprobada
+  const jefe = await sesion('jefe-acceso', 'tunaywasi@gmail.com')
+  const acceso = db.collection('one_accesos').doc('otro')
+  await acceso.set({ uid: 'otro', estado: 'PENDIENTE' })
+  assert.strictEqual((await llamar(otro, { evento: 'acceso_aprobado', uid: 'otro' })).status, 403)
+  assert.strictEqual((await llamar(jefe, { evento: 'acceso_aprobado', uid: 'otro' })).status, 409)
+  assert.strictEqual((await llamar(jefe, { evento: 'acceso_aprobado' })).status, 400)
+  await acceso.set({ uid: 'otro', estado: 'APROBADO', cambioId: 'c1' })
+  assert.strictEqual((await llamar(jefe, { evento: 'acceso_aprobado', uid: 'otro' })).nuevos, 1)
+  assert.strictEqual((await llamar(jefe, { evento: 'acceso_aprobado', uid: 'otro' })).nuevos, 0, 'no se repite')
+  assert.ok((await avisosDe('otro')).some(x => x.titulo === 'Ya puedes entrar a TunayWasi'))
+
   // Calificación: el comprador avisa y la Lambda recalcula el puntaje del caficultor
   await db.collection('one_usuarios').doc('caf1').set({ rol: 'seller', nombre: 'Caf 1', caficultor: { region: 'Cusco' } })
   assert.strictEqual((await llamar(comp, { evento: 'calificacion_creada', pedidoId: 'TW-2026-0001' })).status, 409, 'aún sin calificar')

@@ -21,6 +21,7 @@ import { ONE_CONFIG } from '../config'
 import { horasRestantes } from '../negociacion'
 import { rutaPagoOferta } from '../pages/negocio/_shared/rutas'
 import ChatPedido from './ChatPedido'
+import { useFeatures } from '../features'
 import ModalCalificacion from './ModalCalificacion'
 import type { AgenciaONE, ItemPedidoONE, PedidoONE, TipoReclamo, UsuarioONE } from '../types'
 
@@ -78,6 +79,8 @@ const PedidoDetalleComprador: React.FC<Props> = ({ pedidoId, pedidos, setPedidos
   const p = pedidos.find(x => x.id === pedidoId)
 
   const [pidiendoConfirmacion, setPidiendoConfirmacion] = useState(false)
+  // Interruptor chatPedido: sin chat del pedido
+  const { chatPedido } = useFeatures()
   const [confirmando, setConfirmando] = useState(false)
   const [subiendoVoucher, setSubiendoVoucher] = useState(false)
   const voucherRef = useRef<HTMLInputElement>(null)
@@ -614,8 +617,8 @@ const PedidoDetalleComprador: React.FC<Props> = ({ pedidoId, pedidos, setPedidos
               : textoEnvioPedido(Object.values(pedido.envioDetalle ?? {}))} last />
           </div>
 
-          {/* Mensajes */}
-          {!pedido.cancelado && (
+          {/* Mensajes (interruptor chatPedido) */}
+          {chatPedido && !pedido.cancelado && (
             <div className="twp-det">
               <div className="twp-sec">💬 Mensajes</div>
               {porCaf.map(g => (

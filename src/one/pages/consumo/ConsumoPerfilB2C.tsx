@@ -9,9 +9,15 @@ interface Props {
   currentPath: string
 }
 
-const DEPTOS = ['Lima', 'Arequipa', 'Cusco', 'La Libertad', 'Lambayeque', 'Piura', 'Junín', 'Callao', 'Áncash', 'Cajamarca', 'Ica', 'San Martín']
-const ORIGENES = ['Puno', 'Cusco', 'Junín', 'San Martín', 'Amazonas', 'Cajamarca', 'Huánuco', 'Ayacucho']
-const PROCESOS = ['Natural', 'Lavado', 'Natural / Lavado', 'Honey', 'Anaeróbico']
+// Contacto de soporte (mismo que /soporte).
+const SOPORTE_WHATSAPP = 'https://wa.me/51905933391'
+const SOPORTE_EMAIL = 'tunaywasi@gmail.com'
+const ENLACES_AYUDA: { etiqueta: string; ruta: string }[] = [
+  { etiqueta: 'Centro de ayuda', ruta: '/soporte' },
+  { etiqueta: 'Términos y condiciones', ruta: '/terminos' },
+  { etiqueta: 'Política de privacidad', ruta: '/privacidad' },
+  { etiqueta: 'Libro de Reclamaciones', ruta: '/reclamaciones' },
+]
 
 const inputSt: React.CSSProperties = {
   width: '100%', background: 'var(--tw-card)', border: '1px solid var(--tw-border)',
@@ -31,14 +37,16 @@ const ConsumoPerfilB2CContent: React.FC = () => {
   const nombreInicial = cons?.nombre ?? usuario?.nombre ?? ''
   const [nombre, setNombre]     = useState(nombreInicial)
   const [telefono, setTelefono] = useState(cons?.telefono ?? '')
-  const [ciudad, setCiudad]     = useState(DEPTOS[0])
-  const [origen, setOrigen]     = useState(ORIGENES[0])
-  const [proceso, setProceso]   = useState(PROCESOS[2])
   const [guardando, setGuardando] = useState(false)
 
   const inicial = nombre.charAt(0).toUpperCase() || '?'
-  const pedidosRecientes = pedidos.length
-  const ultimoPedido = pedidosRecientes > 0 ? 'hace 3 días' : '—'
+  const pedidosRealizados = pedidos.length
+  const email = (usuario as any)?.email ?? ''
+  const solicitarEliminacion = () => {
+    const asunto = encodeURIComponent('Eliminar mi cuenta de TunayWasi')
+    const cuerpo = encodeURIComponent(`Hola, quiero eliminar mi cuenta de TunayWasi.\nCorreo de la cuenta: ${email || '—'}`)
+    window.location.href = `mailto:${SOPORTE_EMAIL}?subject=${asunto}&body=${cuerpo}`
+  }
 
   const guardar = async () => {
     setGuardando(true)
@@ -66,7 +74,7 @@ const ConsumoPerfilB2CContent: React.FC = () => {
           <div style={{ fontFamily: 'Cormorant Garamond, serif', fontSize: 20, fontWeight: 700, color: 'var(--tw-text)', marginBottom: 2 }}>👤 Mi Perfil</div>
           <div style={{ fontSize: 15, fontWeight: 700, color: 'var(--tw-text)', marginBottom: 2 }}>{nombre || '—'}</div>
           <div style={{ fontSize: 11, color: 'var(--tw-text-muted)' }}>
-            {telefono || '+51 —'}{ciudad ? ` · ${ciudad}` : ''}
+            {telefono || '+51 —'}
           </div>
         </div>
         <span style={{ fontSize: 10, fontWeight: 700, padding: '3px 10px', borderRadius: 10, background: 'rgba(37,168,85,.1)', color: '#25a855', border: '1px solid rgba(37,168,85,.2)', flexShrink: 0 }}>✅ Cuenta activa</span>
@@ -85,35 +93,16 @@ const ConsumoPerfilB2CContent: React.FC = () => {
               <input style={inputSt} value={nombre} onChange={e => setNombre(e.target.value)} placeholder="Tu nombre" />
             </div>
             <div style={{ marginBottom: 10 }}>
-              <label style={lbl}>Teléfono / WhatsApp</label>
+              <label style={lbl}>Teléfono</label>
               <input style={inputSt} type="tel" value={telefono} onChange={e => setTelefono(e.target.value)} placeholder="+51 912 345 678" />
-            </div>
-            <div style={{ marginBottom: 10 }}>
-              <label style={lbl}>Ciudad</label>
-              <select style={{ ...inputSt, cursor: 'pointer' }} value={ciudad} onChange={e => setCiudad(e.target.value)}>
-                {DEPTOS.map(d => <option key={d}>{d}</option>)}
-              </select>
             </div>
             <div style={{ marginBottom: 0 }}>
               <label style={lbl}>Correo electrónico</label>
-              <input style={{ ...inputSt, opacity: 0.6 }} value={(usuario as any)?.email ?? ''} readOnly />
+              <input style={{ ...inputSt, opacity: 0.6 }} value={email} readOnly />
             </div>
-          </div>
-
-          {/* Preferencias de café */}
-          <div style={{ background: 'var(--tw-card)', border: '1px solid var(--tw-border)', borderRadius: 12, padding: '18px 16px', marginBottom: 16 }}>
-            <div style={sTitle}>Preferencias de café</div>
-            <div style={{ marginBottom: 10 }}>
-              <label style={lbl}>Origen favorito</label>
-              <select style={{ ...inputSt, cursor: 'pointer' }} value={origen} onChange={e => setOrigen(e.target.value)}>
-                {ORIGENES.map(o => <option key={o}>{o}</option>)}
-              </select>
-            </div>
-            <div>
-              <label style={lbl}>Proceso</label>
-              <select style={{ ...inputSt, cursor: 'pointer' }} value={proceso} onChange={e => setProceso(e.target.value)}>
-                {PROCESOS.map(p => <option key={p}>{p}</option>)}
-              </select>
+            <div style={{ marginTop: 10 }}>
+              <label style={lbl}>DNI o RUC</label>
+              <input style={{ ...inputSt, opacity: 0.6 }} value={cons?.dni ?? ''} readOnly placeholder="Se registra en tu primera compra" />
             </div>
           </div>
 
@@ -138,39 +127,39 @@ const ConsumoPerfilB2CContent: React.FC = () => {
           </button>
         </div>
 
-        {/* Derecha: actividad */}
-        <div style={{ width: 220, flexShrink: 0 }}>
-          <div style={{ background: 'var(--tw-card)', border: '1px solid var(--tw-border)', borderRadius: 12, padding: '18px 16px' }}>
-            <div style={sTitle}>📊 Mi actividad</div>
-
-            <div style={{ display: 'flex', alignItems: 'flex-start', gap: 12, marginBottom: 14 }}>
-              <span style={{ fontSize: 22 }}>📦</span>
-              <div>
-                <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--tw-text)' }}>{pedidosRecientes} pedidos realizados</div>
-                <div style={{ fontSize: 10, color: 'var(--tw-text-muted)', marginTop: 2 }}>Último: {ultimoPedido}</div>
-              </div>
-            </div>
-
-            <div style={{ display: 'flex', alignItems: 'flex-start', gap: 12, marginBottom: 14 }}>
-              <span style={{ fontSize: 22 }}>❤️</span>
-              <div>
-                <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--tw-text)' }}>8 lotes en favoritos</div>
-                <div style={{ fontSize: 10, color: 'var(--tw-text-muted)', marginTop: 2 }}>Desde 4 caficultores</div>
-              </div>
-            </div>
-
-            <div style={{ display: 'flex', alignItems: 'flex-start', gap: 12, marginBottom: 16 }}>
-              <span style={{ fontSize: 22 }}>⭐</span>
-              <div>
-                <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--tw-text)' }}>3 reseñas publicadas</div>
-                <div style={{ fontSize: 10, color: 'var(--tw-text-muted)', marginTop: 2 }}>Calificación promedio: 4.8</div>
-              </div>
-            </div>
-
+        {/* Derecha: pedidos, ayuda y cuenta */}
+        <div style={{ width: 240, flexShrink: 0 }}>
+          <div style={{ background: 'var(--tw-card)', border: '1px solid var(--tw-border)', borderRadius: 12, padding: '18px 16px', marginBottom: 16 }}>
+            <div style={sTitle}>📦 Mis pedidos</div>
+            <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--tw-text)', marginBottom: 12 }}>{pedidosRealizados} {pedidosRealizados === 1 ? 'pedido realizado' : 'pedidos realizados'}</div>
             <button
               onClick={() => navigate('/consumo/mis-pedidos')}
               style={{ width: '100%', padding: '8px', borderRadius: 8, border: '1px solid var(--tw-border)', background: 'transparent', color: 'var(--tw-text)', fontSize: 11, fontWeight: 600, cursor: 'pointer', fontFamily: 'Montserrat, sans-serif' }}
-            >📦 Ver mis pedidos →</button>
+            >Ver mis pedidos →</button>
+          </div>
+
+          <div style={{ background: 'var(--tw-card)', border: '1px solid var(--tw-border)', borderRadius: 12, padding: '18px 16px', marginBottom: 16 }}>
+            <div style={sTitle}>Ayuda y legal</div>
+            {ENLACES_AYUDA.map(e => (
+              <button
+                key={e.ruta}
+                onClick={() => navigate(e.ruta)}
+                style={{ display: 'block', width: '100%', textAlign: 'left', padding: '6px 0', border: 'none', background: 'none', color: 'var(--tw-text)', fontSize: 11, fontWeight: 600, cursor: 'pointer', fontFamily: 'Montserrat, sans-serif' }}
+              >{e.etiqueta} →</button>
+            ))}
+            <div style={{ fontSize: 10, color: 'var(--tw-text-muted)', marginTop: 10, lineHeight: 1.6 }}>
+              Soporte: <a href={SOPORTE_WHATSAPP} target="_blank" rel="noopener noreferrer" style={{ color: 'var(--tw-terra)' }}>WhatsApp +51 905 933 391</a><br />
+              <a href={`mailto:${SOPORTE_EMAIL}`} style={{ color: 'var(--tw-terra)' }}>{SOPORTE_EMAIL}</a>
+            </div>
+          </div>
+
+          <div style={{ background: 'var(--tw-card)', border: '1px solid rgba(239,68,68,.25)', borderRadius: 12, padding: '18px 16px' }}>
+            <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--tw-text)' }}>Eliminar cuenta</div>
+            <div style={{ fontSize: 10, color: 'var(--tw-text-muted)', margin: '2px 0 10px', lineHeight: 1.5 }}>Esta acción es permanente. Te escribiremos para confirmar la solicitud.</div>
+            <button
+              onClick={solicitarEliminacion}
+              style={{ width: '100%', padding: '7px 14px', borderRadius: 8, border: '1px solid rgba(239,68,68,.3)', background: 'rgba(239,68,68,.05)', color: '#ef4444', fontSize: 11, fontWeight: 600, cursor: 'pointer', fontFamily: 'Montserrat, sans-serif' }}
+            >Solicitar eliminación</button>
           </div>
         </div>
       </div>

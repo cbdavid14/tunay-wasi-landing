@@ -23,6 +23,7 @@ import { MUESTRAS_CSS } from './muestras/estilos'
 import PagoMuestra from './muestras/PagoMuestra'
 import SolicitarMuestra, { type Solicitud } from './muestras/SolicitarMuestra'
 import { Ahora, alternarSabor, copiarTexto, DetalleMuestra, ListaMuestras, OfertasDeMuestra, RuedaSabores, SaboresMarcados } from './muestras/piezas'
+import { useFeatures } from '../../features'
 
 interface Props {
   usuarioId: string
@@ -67,6 +68,7 @@ const FormCata: React.FC<{ guardando: boolean; onCerrar: () => void; onGuardar: 
 }
 
 const Contenido: React.FC<{ partes: string[] }> = ({ partes }) => {
+  const features = useFeatures()
   const { usuario, usuarioId, isDemo, toast } = useNegocioContext()
   const [muestras, setMuestras] = useState<Muestra[] | null>(null)
   const [ofertas, setOfertas] = useState<CotizacionONE[] | null>(null)
@@ -186,8 +188,8 @@ const Contenido: React.FC<{ partes: string[] }> = ({ partes }) => {
         // Solo hay una negociación abierta por lote: si ya existe, el botón lo dice y lleva a ella.
         const enCurso = ofertas?.find(c => c.productoId === m.loteId && estaAbierta(c))
         return <Ahora t={enCurso ? 'Ya tienes una oferta en curso por este lote' : '¿Te convenció el lote?'}
-          s={enCurso ? 'Sigue esa negociación o descarta la muestra para liberar un cupo.' : 'Haz una oferta al caficultor o descarta la muestra para liberar un cupo.'}
-          botones={<>{descartar}<button type="button" className="nx-btn pri" disabled={ofertas === null}
+          s={enCurso ? 'Sigue esa negociación o descarta la muestra para liberar un cupo.' : !features.cotizaciones ? 'Puedes comprar el lote desde el catálogo o descartar la muestra para liberar un cupo.' : 'Haz una oferta al caficultor o descarta la muestra para liberar un cupo.'}
+          botones={!enCurso && !features.cotizaciones ? descartar : <>{descartar}<button type="button" className="nx-btn pri" disabled={ofertas === null}
             onClick={() => navigate(enCurso ? rutaOferta(enCurso.id) : rutaOfertarLote(m.loteId))}>{enCurso ? 'Ver mi oferta en curso' : 'Hacer oferta'}</button></>} />
       }
       case 'ofertada': return <OfertasDeMuestra m={m} rol="neg" ofertas={ofertas}

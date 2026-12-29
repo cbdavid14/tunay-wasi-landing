@@ -11,6 +11,7 @@ import { estadoPedido, TONO_COLOR } from '../../consumo/_shared/pedidoB2C'
 import { RUTA_NUEVA_OFERTA, RUTA_OFERTAS_NEGOCIO, RUTA_PEDIDOS_NEGOCIO, rutaMuestra, rutaOferta, rutaOfertarLote, rutaPagoOferta, rutaPedidoNegocio } from '../_shared/rutas'
 import type { Accion } from './DialogoOferta'
 import { caficultorTxt, CondicionesTrato, horasParaPagar, loteTxt, pasaFiltro, PillOferta, Plazo, Sellos, TabsOfertas, vacioFiltro, type Filtro } from './piezas'
+import { useFeatures } from '../../../features'
 
 interface Props {
   cotizaciones: CotizacionONE[]
@@ -43,6 +44,7 @@ const Item: React.FC<{ c: CotizacionONE; sel: boolean; lote?: ProductoONE; pedid
 }
 
 const Detalle: React.FC<{ c: CotizacionONE; lote?: ProductoONE; pedido?: PedidoONE; onAccion: Props['onAccion']; onFicha: Props['onFicha'] }> = ({ c, lote, pedido, onAccion, onFicha }) => {
+  const features = useFeatures()
   const r = ultimaRonda(c)
   const n = c.rondas.length
   const aceptada = c.estado === 'ACEPTADA'
@@ -96,7 +98,7 @@ const Detalle: React.FC<{ c: CotizacionONE; lote?: ProductoONE; pedido?: PedidoO
               <div className="nx-acc" style={{ marginTop: 0 }}>
                 <button type="button" className="nx-btn" onClick={() => navigate(rutaPedidoNegocio(pedido.id))}>Ver pedido</button>
                 {horasParaPagar(pedido) !== null && <button type="button" className="nx-btn pri" onClick={() => navigate(rutaPagoOferta(c.id))}>Pagar</button>}
-                {pedido.cancelado && <button type="button" className="nx-btn pri" onClick={() => navigate(rutaOfertarLote(c.productoId, r.kgSolicitados))}>Volver a ofertar</button>}
+                {pedido.cancelado && features.cotizaciones && <button type="button" className="nx-btn pri" onClick={() => navigate(rutaOfertarLote(c.productoId, r.kgSolicitados))}>Volver a ofertar</button>}
               </div>
             )}
           </div>
@@ -133,6 +135,7 @@ const Detalle: React.FC<{ c: CotizacionONE; lote?: ProductoONE; pedido?: PedidoO
 }
 
 const Bandeja: React.FC<Props> = ({ cotizaciones, lotes, pedidoDe, filtro, onFiltro, elegida, muestra, onAccion, onFicha }) => {
+  const features = useFeatures()
   const visibles = muestra ? cotizaciones : cotizaciones.filter(c => pasaFiltro(c, filtro))
   const grupos = !muestra && filtro === 'activas'
     ? [{ t: 'Requiere tu respuesta', l: visibles.filter(meToca) }, { t: 'Esperando al caficultor', l: visibles.filter(c => !meToca(c)) }]
@@ -147,7 +150,7 @@ const Bandeja: React.FC<Props> = ({ cotizaciones, lotes, pedidoDe, filtro, onFil
       {muestra && <button type="button" className="nx-back" onClick={() => navigate(rutaMuestra(muestra.id))}>← Volver a la muestra</button>}
       <div className="nx-head">
         <div><h2>Ofertas y negociaciones</h2><p>Acuerda precio, cantidad, envío y pago con el caficultor, en un máximo de {MAX_RONDAS} rondas.</p></div>
-        <button type="button" className="nx-btn pri" onClick={() => navigate(RUTA_NUEVA_OFERTA)}>+ Nueva negociación</button>
+        {features.cotizaciones && <button type="button" className="nx-btn pri" onClick={() => navigate(RUTA_NUEVA_OFERTA)}>+ Nueva negociación</button>}
       </div>
       {!muestra && porPagar.length > 0 && (
         <div className="nx-aviso nx-fila">

@@ -7,6 +7,7 @@ import { PROCESO_BADGE, FORMATOS_DETALLE } from './catalogoData'
 import { navigate } from '@/router'
 import { esVerde } from '../../pages/negocio/_shared/resumenNegocio'
 import CompraNegociable, { CajaNegociable, EtiquetaNegociable } from './CompraNegociable'
+import { useFeatures } from '../../features'
 
 interface Props {
   producto: ProductoONE
@@ -95,6 +96,8 @@ export const DetalleProductoInline: React.FC<Props> = ({
     getMuestrasByNegocio(compradorId).then(ms => { if (vigente) setMuestras(ms) }).catch(e => console.error('[Detalle] muestras', e))
     return () => { vigente = false }
   }, [compradorId, producto.id])
+  // Interruptores: cotizaciones (botón cotizar), favoritos (corazón) y b2b (precios mayoristas y registro de negocio).
+  const features = useFeatures()
 
   const proc = PROCESO_BADGE[(producto.proceso || '').toLowerCase()] ?? {
     bg: 'var(--tw-card)', color: 'var(--tw-text-muted)', border: 'var(--tw-border)', label: producto.proceso,
@@ -418,6 +421,7 @@ export const DetalleProductoInline: React.FC<Props> = ({
                       🔒 Precio mayorista disponible solo para <strong style={{ color: 'var(--tw-terra)' }}>negocios verificados</strong>
                     </div>
                   )}
+                  {features.b2b && (<>
                   <div style={{ background: 'rgba(143,175,138,.06)', border: '1px solid rgba(143,175,138,.2)', borderRadius: 10, padding: '14px', textAlign: 'center' }}>
                     <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--tw-sage)', marginBottom: 4 }}>¿Eres tostador o cafetería?</div>
                     <div style={{ fontSize: 10, color: 'var(--tw-text-muted)', marginBottom: 12, lineHeight: 1.5 }}>Regístrate como negocio para ver precios mayoristas, ficha técnica completa y comprar por fracción de lote.</div>
@@ -429,6 +433,7 @@ export const DetalleProductoInline: React.FC<Props> = ({
                       ¿Ya tienes cuenta? <span style={{ color: 'var(--tw-terra)', fontWeight: 600, cursor: 'pointer' }}>Iniciar sesión</span>
                     </div>
                   </div>
+                  </>)}
                 </div>
               </>
             )}
@@ -504,7 +509,7 @@ export const DetalleProductoInline: React.FC<Props> = ({
               </>
             )}
 
-            {compradorId && muestras && <CajaMuestra producto={producto} negocioId={compradorId} muestras={muestras} />}
+            {compradorId && muestras && features.verMuestras && <CajaMuestra producto={producto} negocioId={compradorId} muestras={muestras} />}
 
             {/* ══ PANEL ESTÁNDAR (TYPE_B / TYPE_C) ══ */}
             {!esTipoA && (

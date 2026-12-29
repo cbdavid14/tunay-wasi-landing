@@ -7,8 +7,10 @@ import { fetchLogisticaCaficultor } from '../../service'
 import { activaDelLote, codigoMuestra, configMuestra, errorSolicitud, etiquetaMuestra, pesoTxt } from '../../muestras'
 import { agenciasDe, soles } from '../../negociacion'
 import { rutaMuestra, rutaNuevaMuestra } from '../../pages/negocio/_shared/rutas'
+import { useFeatures } from '../../features'
 
 const CajaMuestra: React.FC<{ producto: ProductoONE; negocioId: string; muestras: Muestra[] }> = ({ producto, negocioId, muestras }) => {
+  const features = useFeatures()
   const config = configMuestra(producto)
   const ya = activaDelLote(muestras, producto.id)
   const [log, setLog] = useState<LogisticaCaficultorONE | null | undefined>(undefined)
@@ -34,6 +36,7 @@ const CajaMuestra: React.FC<{ producto: ProductoONE; negocioId: string; muestras
     <div style={{ border: '1px solid var(--tw-border)', borderRadius: 10, padding: '10px 12px', fontSize: 11, lineHeight: 1.5, color: 'var(--tw-text-muted)', fontFamily: 'Montserrat, sans-serif' }}>
       <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--tw-text)' }}>🧪 Muestra para catar</div>
       {ya ? <>{codigoMuestra(ya.id)} · {etiquetaMuestra(ya, 'neg').label}{boton('Ver mi muestra', rutaMuestra(ya.id))}</>
+        : !features.muestras ? 'Por ahora no se pueden pedir muestras nuevas.'
         : !config || config.stock <= 0 ? 'No quedan muestras de este lote.'
         : log === undefined ? 'Cargando…'
         : !agenciasDe(log).length ? 'El caficultor aún no configuró sus envíos, así que no se puede pedir.'

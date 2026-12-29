@@ -52,6 +52,15 @@ service firebase.storage {
       allow update, delete: if false;
     }
 
+    // Evidencias de calidad del lote (N1–N3): las sube el caficultor y solo él y el admin las leen.
+    // Mientras estén en revisión o rechazadas no pueden tener URL pública (EV-PUB-02). La app guarda
+    // privado/evidencias/{uid}/{lote}/… y la web privado/evidencias/{uid}/…
+    match /privado/evidencias/{uid}/{archivo=**} {
+      allow read: if esDueno(uid) || esAdminVerificado();
+      allow create: if resource == null && esDueno(uid) && esImagenOPdf(10);
+      allow update, delete: if false;
+    }
+
     // Constancia de la transferencia al caficultor: la sube el admin y la ve el caficultor.
     match /privado/constancias/{caficultorId}/{archivo} {
       allow read: if esDueno(caficultorId) || esAdminVerificado();

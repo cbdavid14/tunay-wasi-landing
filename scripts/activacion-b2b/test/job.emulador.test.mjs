@@ -55,3 +55,22 @@ test('simulación, aprobación, rechazo, pendientes y pedidos en validación', {
   await db.doc('one_usuarios/noexiste').update({ 'empresa.ruc': RUC_OK, 'empresa.fichaRucUrl': 'ficha-nueva' })
   assert.equal((await correr()).aprobadas, 1)
 })
+
+test('con configurations/features.b2b en false el job no revisa ni cambia nada', { skip: !emulador && 'sin emulador' }, async () => {
+  const db = getFirestore(initializeApp({ projectId: 'demo-b2b-job-apagado' }, 'b2b-apagado'))
+  const RUC_OK = ruc('2010000000')
+  await db.doc('configurations/features').set({ b2b: false })
+  await db.doc('one_usuarios/pendiente').set({
+    rol: 'buyer_b2b',
+    empresa: { ruc: RUC_OK, razonSocial: 'Cafetería Prueba S.A.C.', fichaRucUrl: 'ficha', estadoAprobacion: 'PENDING_APPROVAL' },
+  })
+  const resumen = await ejecutar({
+    db, aplicar: true,
+    leerFicha: async () => [`RUC ${RUC_OK}`, 'CAFETERIA PRUEBA S.A.C.'],
+    consultarPadron: async () => new Map([[RUC_OK, { nombre: 'CAFETERIA PRUEBA SAC', estado: 'ACTIVO', condicion: 'HABIDO' }]]),
+  })
+  assert.equal(resumen.modo, 'APAGADO')
+  assert.equal(resumen.errores, 0)
+  assert.equal((await db.doc('one_usuarios/pendiente').get()).data().empresa.estadoAprobacion, 'PENDING_APPROVAL')
+  assert.equal((await db.collection('one_b2b_revisiones').get()).size, 0)
+})

@@ -41,6 +41,8 @@ import CatalogoPublicoV2 from './CatalogoPublicoV2'
 import ChatPedido from './ChatPedido'
 import ModalCalificacion from './ModalCalificacion'
 import WasiChat from './WasiChat'
+import { useFeatures } from '../features'
+import { WASI_EN_APP } from '../featuresBase'
 import OrdenExpiradaB2C from './OrdenExpiradaB2C'
 import OrdenExpiradaB2B from './OrdenExpiradaB2B'
 import NotificacionesNegocio from './NotificacionesNegocio'
@@ -467,6 +469,8 @@ const PortalEmprendedor: React.FC<Props> = ({ usuarioId, nombreUsuario, isDemo =
   const setTab = (t: Tab) => { setTabInterno(t); onTabChange?.(t) }
   const [subTab, setSubTab] = useState<SubTab>(() =>
     new URLSearchParams(window.location.search).get('sub') === 'reclamos' ? 'reclamos' : 'pedidos')
+  // Interruptores de funciones: lo apagado no se muestra (pestañas, botones ni accesos).
+  const features = useFeatures()
   const [pedidos, setPedidos] = useState<PedidoONE[]>([])
   const [usuario, setUsuario] = useState<UsuarioONE | null>(null)
   const [loading, setLoading] = useState(true)
@@ -1040,10 +1044,10 @@ const PortalEmprendedor: React.FC<Props> = ({ usuarioId, nombreUsuario, isDemo =
           isDemo={isDemo}
           embeddedMode={true}
           onSeleccionar={(producto, fmt) => agregarAlCarrito(producto, fmt ?? '1kg')}
-          onSolicitarCotizacion={(producto) => {
+          onSolicitarCotizacion={features.cotizaciones ? (producto) => {
             setModalNuevaCotiz(producto)
             setNuevaCotizForm({ kg: '', precioCents: '', plazo: '', mensaje: '' })
-          }}
+          } : undefined}
           carritoCount={carritoItems.length}
           totalCarritoCents={totalCarritoCents}
           carritoProductoIds={carritoProductoIds}
@@ -1457,7 +1461,8 @@ const PortalEmprendedor: React.FC<Props> = ({ usuarioId, nombreUsuario, isDemo =
                 {(() => {
                   const tabs: { id: 'pedido' | 'mensajes' | 'resenia'; label: string }[] = [
                     { id: 'pedido', label: '📦 Pedido' },
-                    { id: 'mensajes', label: '💬 Mensajes' },
+                    // Interruptor chatPedido: sin chat del pedido
+                    ...(features.chatPedido ? [{ id: 'mensajes' as const, label: '💬 Mensajes' }] : []),
                     { id: 'resenia', label: '⭐ Reseña' },
                   ]
                   return (
@@ -1475,7 +1480,7 @@ const PortalEmprendedor: React.FC<Props> = ({ usuarioId, nombreUsuario, isDemo =
                 <div style={{ padding: '20px 24px', flex: 1, display: 'flex', flexDirection: 'column', gap: 16 }}>
 
                   {/* TAB: Pedido */}
-                  {detallePedidoTab === 'pedido' && (<>
+                  {(detallePedidoTab === 'pedido' || (detallePedidoTab === 'mensajes' && !features.chatPedido)) && (<>
                     {/* Stepper */}
                     <StepperPedido pedido={p} />
 
@@ -1802,7 +1807,7 @@ const PortalEmprendedor: React.FC<Props> = ({ usuarioId, nombreUsuario, isDemo =
                   </>)}
 
                   {/* TAB: Mensajes — un chat por caficultor */}
-                  {detallePedidoTab === 'mensajes' && (() => {
+                  {detallePedidoTab === 'mensajes' && features.chatPedido && (() => {
                     const caficultoresUnicos = Array.from(new Map(p.items.map(i => [i.caficultorId, i])).values())
                     return (
                       <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
@@ -2878,7 +2883,8 @@ const PortalEmprendedor: React.FC<Props> = ({ usuarioId, nombreUsuario, isDemo =
 
   function renderMisCompras() {
     const SUB_TABS: { id: SubTab; label: string }[] = [
-      { id: 'ofertas',  label: '🤝 Ofertas' },
+      // Interruptor cotizaciones: sin la pestaña de ofertas
+      ...(features.verCotizaciones ? [{ id: 'ofertas' as const, label: '🤝 Ofertas' }] : []),
       { id: 'pedidos',  label: '📦 Pedidos' },
       { id: 'mensajes', label: 'Mensajes' },
       { id: 'resenias', label: 'Reseñas' },
@@ -2923,8 +2929,8 @@ const PortalEmprendedor: React.FC<Props> = ({ usuarioId, nombreUsuario, isDemo =
             </button>
           ))}
         </div>
-        {subTab === 'ofertas'   && renderOfertasNeg()}
-        {subTab === 'pedidos'   && renderPedidos()}
+        {subTab === 'ofertas'   && features.verCotizaciones && renderOfertasNeg()}
+        {(subTab === 'pedidos' || (subTab === 'ofertas' && !features.verCotizaciones)) && renderPedidos()}
         {subTab === 'mensajes'  && <MensajesTab pedidos={pedidos} cotizaciones={cotizaciones} setPedidoDetalle={setPedidoDetalle} setDetallePedidoTab={setDetallePedidoTab} setSubTab={setSubTab} setTab={setTab} />}
         {subTab === 'resenias'  && renderResenias()}
         {subTab === 'reclamos'  && renderReclamos()}
@@ -4291,9 +4297,9 @@ const PortalEmprendedor: React.FC<Props> = ({ usuarioId, nombreUsuario, isDemo =
 
           {tab === 'inicio'      && renderInicio()}
           {tab === 'favoritos'   && renderFavoritos()}
-          {tab === 'mis_compras' && renderMisCompras()}
+          {(tab === 'mis_compras' || (tab === 'wasi' && !WASI_EN_APP)) && renderMisCompras()}
           {tab === 'perfil'      && renderPerfil()}
-          {tab === 'wasi' && (
+          {tab === 'wasi' && WASI_EN_APP && (
             <div style={{ height: 'calc(100dvh - 180px)', display: 'flex', flexDirection: 'column' }}>
               <WasiChat rol="buyer_b2b" nombreUsuario={nombreLocal} />
             </div>
@@ -4332,7 +4338,7 @@ const PortalEmprendedor: React.FC<Props> = ({ usuarioId, nombreUsuario, isDemo =
       )}
 
       {/* Modal nueva cotización (desde catálogo — producto NEGOTIABLE) */}
-      {modalNuevaCotiz && (
+      {features.cotizaciones && modalNuevaCotiz && (
         <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,.75)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 999, padding: 16 }}>
           <div style={{ background: 'var(--tw-card)', borderRadius: 16, padding: 24, width: '100%', maxWidth: 420, border: `1px solid var(--tw-border)` }}>
             <h3 style={{ margin: '0 0 4px', fontFamily: 'Cormorant Garamond, serif', fontSize: 20, color: 'var(--tw-text)' }}>Solicitar cotización</h3>

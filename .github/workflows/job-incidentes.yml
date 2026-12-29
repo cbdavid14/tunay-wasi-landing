@@ -19,6 +19,9 @@ on:
 
 jobs:
   incidentes:
+    # Interruptor: la corrida programada solo corre con la variable de repo JOB_INCIDENTES_ACTIVO=true;
+    # el disparo manual (workflow_dispatch) corre siempre.
+    if: github.event_name != 'schedule' || vars.JOB_INCIDENTES_ACTIVO == 'true'
     name: Detectar y clasificar incidentes
     runs-on: ubuntu-latest
     timeout-minutes: 15

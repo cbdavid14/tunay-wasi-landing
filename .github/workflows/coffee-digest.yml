@@ -10,6 +10,9 @@ on:
 
 jobs:
   send-digest:
+    # Interruptor: la corrida programada solo corre con la variable de repo COFFEE_DIGEST_ACTIVO=true;
+    # el disparo manual (workflow_dispatch) corre siempre.
+    if: github.event_name != 'schedule' || vars.COFFEE_DIGEST_ACTIVO == 'true'
     runs-on: ubuntu-latest
 
     steps:
