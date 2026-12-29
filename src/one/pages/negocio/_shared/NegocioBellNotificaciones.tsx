@@ -27,6 +27,7 @@ const PRESENTACION: Record<string, { tipo: Notif['tipo']; ico: string; accion: s
   cotizacion_respuesta: { tipo: 'oferta',  ico: '🤝', accion: '/negocio/mis-ofertas',     accionLabel: 'Ver oferta →' },
   stock_bajo:           { tipo: 'stock',   ico: '⚠️', accion: '/',                accionLabel: 'Ver catálogo →' },
   oferta_especial:      { tipo: 'oferta',  ico: '🏷️', accion: '/',                accionLabel: 'Ver catálogo →' },
+  mensaje_pedido:       { tipo: 'pedido',  ico: '💬', accion: '/negocio/pedidos', accionLabel: 'Ver mensaje →' },
   sistema:              { tipo: 'sistema', ico: '⚙️', accion: '/negocio/inicio',          accionLabel: 'Ver →' },
 }
 

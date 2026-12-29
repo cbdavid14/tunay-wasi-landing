@@ -8,7 +8,7 @@
 //
 // Reglas:
 // - Pide la sesión de Firebase de quien hizo el cambio (Authorization: Bearer <ID token>).
-// - Body: { evento, pedidoId, caficultorId?, pagoId? }. El texto del aviso lo arma la Lambda con
+// - Body: { evento, pedidoId, caficultorId?, pagoId?, mensajeId? }. El texto del aviso lo arma la Lambda con
 //   el pedido que lee de Firestore; si el pedido no está en el estado del evento, no avisa (409).
 // - Solo puede pedir el aviso quien pudo hacer el cambio (comprador, caficultor del pedido o admin).
 // - Repetir la llamada no duplica avisos (id fijo por evento y destinatario).
@@ -133,7 +133,7 @@ module.exports.avisarPedido = async (event) => {
   // 2. Datos
   let body
   try { body = JSON.parse(event.body || '{}') } catch { return respuesta(400, headers, { ok: false, error: 'Body inválido' }) }
-  const { evento, pedidoId, caficultorId, pagoId } = body
+  const { evento, pedidoId, caficultorId, pagoId, mensajeId } = body
   if (typeof evento !== 'string' || typeof pedidoId !== 'string' || !pedidoId || pedidoId.includes('/')) {
     return respuesta(400, headers, { ok: false, error: 'evento y pedidoId son requeridos' })
   }
@@ -168,10 +168,18 @@ module.exports.avisarPedido = async (event) => {
       const ps = await db.collection('one_pagos_caficultor').doc(pagoId).get()
       pago = ps.exists ? ps.data() : null
     }
+    let mensaje
+    if (evento === 'mensaje_nuevo') {
+      if (typeof mensajeId !== 'string' || !mensajeId || mensajeId.includes('/')) return respuesta(400, headers, { ok: false, error: 'mensajeId es requerido' })
+      const ms = await db.collection('one_mensajes').doc(mensajeId).get()
+      if (!ms.exists) return respuesta(404, headers, { ok: false, error: 'Mensaje no encontrado' })
+      mensaje = { ...ms.data(), id: ms.id }
+      if (mensaje.autorId !== token.uid) return respuesta(403, headers, { ok: false, error: 'No autorizado' })
+    }
     // Un caficultor solo avisa de su propio despacho.
     const cafDespacho = evento === 'despachado' ? (esAdmin ? caficultorId : token.uid) : undefined
 
-    const avisos = A.avisosDe({ evento, pedidoId, pedido, caficultorId: cafDespacho, pago })
+    const avisos = A.avisosDe({ evento, pedidoId, pedido, caficultorId: cafDespacho, pago, mensaje })
     const nuevos = await A.guardarAvisos(db, avisos)
     if (nuevos) await enviarPush(db, avisos)
     console.log('Avisos', evento, pedidoId, `${nuevos}/${avisos.length}`)

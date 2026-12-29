@@ -14,11 +14,12 @@ export type EventoPedido =
   | 'pedido_cancelado'
   | 'pago_liberado'
   | 'calificacion_creada' // no avisa: la Lambda recalcula el puntaje del caficultor
+  | 'mensaje_nuevo'       // chat del pedido: lo pide quien escribió el mensaje
 
 export async function avisarPedido(
   evento: EventoPedido,
   pedidoId: string,
-  extra: { caficultorId?: string; pagoId?: string } = {},
+  extra: { caficultorId?: string; pagoId?: string; mensajeId?: string } = {},
 ): Promise<void> {
   const urlBase = (import.meta.env.VITE_LAMBDA_AVISOS_URL as string | undefined)?.replace(/\/$/, '')
   const usuario = auth.currentUser

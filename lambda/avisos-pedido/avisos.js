@@ -23,6 +23,7 @@ const EVENTOS = [
   'pedido_vencido',         // job de pedidos
   'conformidad_automatica', // job de pedidos
   'calificacion_creada',    // comprador: no avisa a nadie, recalcula el puntaje del caficultor (puntaje.js)
+  'mensaje_nuevo',          // comprador, caficultor o admin: quien escribió en el chat (lee one_mensajes)
 ]
 
 class Rechazo extends Error {
@@ -80,6 +81,8 @@ function puedePedir(evento, pedido, uid, esAdmin) {
       return pedido.negocioId === uid
     case 'despachado':
       return caficultoresDe(pedido).includes(uid)
+    case 'mensaje_nuevo':
+      return pedido.negocioId === uid || caficultoresDe(pedido).includes(uid)
     default:
       return false   // pagos y eventos del job: solo admin / servidor
   }
@@ -87,11 +90,11 @@ function puedePedir(evento, pedido, uid, esAdmin) {
 
 /**
  * Avisos que corresponden a `evento` dado el estado actual del pedido.
- * @param {object} a { evento, pedidoId, pedido, caficultorId?, pago? }
+ * @param {object} a { evento, pedidoId, pedido, caficultorId?, pago?, mensaje? } mensaje: { id, ...one_mensajes }
  * @returns {Array<{id, data}>} documentos para one_notificaciones (sin createdAt)
  * @throws {Rechazo} 409 si el pedido no está en el estado del evento
  */
-function avisosDe({ evento, pedidoId, pedido: p, caficultorId, pago }) {
+function avisosDe({ evento, pedidoId, pedido: p, caficultorId, pago, mensaje }) {
   if (!EVENTOS.includes(evento)) throw new Rechazo(400, 'Evento desconocido')
   const avisos = []
   const add = (destinatarioId, tipo, titulo, descripcion, sufijo = '') => {
@@ -177,6 +180,23 @@ function avisosDe({ evento, pedidoId, pedido: p, caficultorId, pago }) {
       add(pago.caficultorId, 'pago_liberado', `Pago liberado · ${soles(pago.montoNetoCents)}`,
         `Transferimos ${soles(pago.montoNetoCents)} del pedido ${pedidoId} a tu cuenta. La constancia está en Mis pagos.`)
       break
+
+    case 'mensaje_nuevo': {
+      if (!mensaje || mensaje.pedidoId !== pedidoId) no('El mensaje no es de este pedido')
+      if (mensaje.tipo === 'tracking') break // el despacho ya tiene su propio aviso
+      // El nombre sale del pedido, no del mensaje: autorNombre lo escribe el navegador.
+      const hilo = mensaje.caficultorId || (cafs.length === 1 ? cafs[0] : '')
+      const itemDe = (id) => (p.items || []).find(it => it && it.caficultorId === id) || {}
+      const quien = mensaje.autorId === p.negocioId ? comprador
+        : cafs.includes(mensaje.autorId) ? (itemDe(mensaje.autorId).caficultorNombre || 'El caficultor')
+        : 'TunayWasi'
+      const texto = String(mensaje.texto || '').replace(/\s+/g, ' ').trim()
+      const resumen = texto.length > 120 ? `${texto.slice(0, 119)}…` : texto || '📷 Te envió una foto'
+      const destinos = new Set([p.negocioId, ...(cafs.includes(hilo) ? [hilo] : [])])
+      destinos.delete(mensaje.autorId)
+      for (const d of destinos) add(d, 'mensaje_pedido', `Mensaje de ${quien} · ${pedidoId}`, resumen, mensaje.id)
+      break
+    }
   }
   return avisos
 }

@@ -16,6 +16,7 @@ export type TipoNotifNeg =
   | 'cotizacion_respuesta'
   | 'stock_bajo'
   | 'oferta_especial'
+  | 'mensaje_pedido'
   | 'sistema'
 
 export interface NotifNegocio {
@@ -54,6 +55,7 @@ const ICON_MAP: Record<TipoNotifNeg, string> = {
   cotizacion_respuesta: '🤝',
   stock_bajo:         '⚠️',
   oferta_especial:    '🏷️',
+  mensaje_pedido:     '💬',
   sistema:            '⚙️',
 }
 
@@ -64,6 +66,7 @@ const COLOR_MAP: Record<TipoNotifNeg, string> = {
   cotizacion_respuesta: 'rgba(201,110,75,.12)',
   stock_bajo:         'rgba(243,156,18,.12)',
   oferta_especial:    'rgba(201,110,75,.1)',
+  mensaje_pedido:     'rgba(74,144,196,.12)',
   sistema:            'rgba(100,100,100,.08)',
 }
 
@@ -73,6 +76,8 @@ function ctaLabel(tipo: TipoNotifNeg): string | null {
     case 'pedido_entregado':
     case 'pago_confirmado':
       return 'Ver pedido →'
+    case 'mensaje_pedido':
+      return 'Ver mensaje →'
     case 'cotizacion_respuesta':
       return 'Ver cotización →'
     case 'stock_bajo':
@@ -143,7 +148,7 @@ const FILTRO_TABS: { id: FiltroTab; label: string }[] = [
 
 function tipoEnFiltro(tipo: TipoNotifNeg, filtro: FiltroTab): boolean {
   if (filtro === 'todos') return true
-  if (filtro === 'pedidos')     return ['pedido_en_camino', 'pedido_entregado'].includes(tipo)
+  if (filtro === 'pedidos')     return ['pedido_en_camino', 'pedido_entregado', 'mensaje_pedido'].includes(tipo)
   if (filtro === 'cotizaciones') return ['cotizacion_respuesta'].includes(tipo)
   if (filtro === 'pagos')       return ['pago_confirmado'].includes(tipo)
   if (filtro === 'sistema')     return ['stock_bajo', 'oferta_especial', 'sistema'].includes(tipo)
@@ -203,6 +208,7 @@ const NotificacionesNegocio: React.FC<{
       case 'pago_confirmado':
       case 'pedido_en_camino':
       case 'pedido_entregado':
+      case 'mensaje_pedido':
         onNavigatePedido?.(notif.referenceId); break
       case 'cotizacion_respuesta':
         onNavigateCotizacion?.(notif.referenceId); break

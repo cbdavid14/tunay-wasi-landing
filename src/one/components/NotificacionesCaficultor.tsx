@@ -16,6 +16,7 @@ export type TipoNotif =
   | 'doc_rechazado'
   | 'reposicion'
   | 'conformidad_auto'
+  | 'mensaje_pedido'
   | 'sistema'
 
 export interface NotifCaficultor {
@@ -54,6 +55,7 @@ const ICON_MAP: Record<TipoNotif, string> = {
   doc_rechazado:   '📋',
   reposicion:      '🔄',
   conformidad_auto:'✅',
+  mensaje_pedido:  '💬',
   sistema:         '🔔',
 }
 
@@ -65,12 +67,14 @@ const COLOR_MAP: Record<TipoNotif, string> = {
   doc_rechazado:   'rgba(100,100,100,.1)',
   reposicion:      'rgba(100,149,237,.12)',
   conformidad_auto:'rgba(143,175,138,.12)',
+  mensaje_pedido:  'rgba(74,144,196,.12)',
   sistema:         'rgba(100,100,100,.08)',
 }
 
 function ctaLabel(tipo: TipoNotif): string | null {
   switch (tipo) {
     case 'nuevo_pedido':     return 'Ver pedido →'
+    case 'mensaje_pedido':   return 'Ver mensaje →'
     case 'cotizacion':       return 'Responder cotización →'
     case 'stock_bajo':       return 'Actualizar stock →'
     case 'doc_rechazado':    return 'Volver a subir →'
@@ -189,6 +193,7 @@ const NotificacionesCaficultor: React.FC<{
       case 'reposicion':
       case 'pago_liberado':
       case 'conformidad_auto':
+      case 'mensaje_pedido':
         onNavigatePedido?.(notif.referenceId); break
       case 'cotizacion':
         onNavigateCotizacion?.(notif.referenceId); break
@@ -208,7 +213,7 @@ const NotificacionesCaficultor: React.FC<{
 
   function matchesFiltro(n: NotifCaficultor): boolean {
     if (filtro === 'todos') return true
-    if (filtro === 'pedidos') return ['nuevo_pedido', 'reposicion'].includes(n.tipo)
+    if (filtro === 'pedidos') return ['nuevo_pedido', 'reposicion', 'mensaje_pedido'].includes(n.tipo)
     if (filtro === 'cotizaciones') return n.tipo === 'cotizacion'
     if (filtro === 'pagos') return ['pago_liberado', 'conformidad_auto'].includes(n.tipo)
     if (filtro === 'sistema') return ['stock_bajo', 'doc_rechazado', 'sistema'].includes(n.tipo)

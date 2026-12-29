@@ -72,3 +72,27 @@ test('pago verificado le dice al caficultor por dónde enviar', () => {
   assert.match(av[1].data.descripcion, /Envíalo por Olva Courier, a domicilio\.$/)
   assert.match(av[2].data.descripcion, /Envíalo por shalom, para recoger en agencia\.$/)
 })
+
+test('mensaje nuevo avisa a la otra parte del hilo, nunca a quien escribe', () => {
+  const pedido = { ...base(), items: [{ caficultorId: 'caf1', caficultorNombre: 'Rosa' }, { caficultorId: 'caf2' }] }
+  const de = (mensaje) => A.avisosDe({ evento: 'mensaje_nuevo', pedidoId: 'TW-1', pedido, mensaje: { id: 'm1', pedidoId: 'TW-1', caficultorId: 'caf1', ...mensaje } })
+  const comprador = de({ autorId: 'comp', autorNombre: 'Soporte falso', texto: '¿Ya salió?' })
+  assert.deepStrictEqual(comprador.map(a => a.data.destinatarioId), ['caf1'])
+  assert.strictEqual(comprador[0].data.titulo, 'Mensaje de Café Prueba · TW-1')
+  assert.strictEqual(comprador[0].data.tipo, 'mensaje_pedido')
+  const caf = de({ autorId: 'caf1', texto: 'Sale mañana' })
+  assert.deepStrictEqual(caf.map(a => [a.data.destinatarioId, a.data.titulo]), [['comp', 'Mensaje de Rosa · TW-1']])
+  assert.deepStrictEqual(de({ autorId: 'adm', texto: 'Hola' }).map(a => a.data.destinatarioId), ['comp', 'caf1'])
+})
+
+test('mensaje nuevo: foto, texto largo, seguimiento, ids y pedido ajeno', () => {
+  const de = (m, id = 'm1') => A.avisosDe({ evento: 'mensaje_nuevo', pedidoId: 'TW-1', pedido: base(), mensaje: { id, pedidoId: 'TW-1', caficultorId: 'caf1', autorId: 'comp', ...m } })
+  assert.match(de({ texto: '', imageUrl: 'https://x' })[0].data.descripcion, /foto/)
+  assert.strictEqual(de({ texto: 'a'.repeat(500) })[0].data.descripcion.length, 120)
+  assert.deepStrictEqual(de({ texto: 'Guía', tipo: 'tracking' }), [])
+  assert.notStrictEqual(de({ texto: 'a' }, 'm1')[0].id, de({ texto: 'a' }, 'm2')[0].id)
+  assert.deepStrictEqual(de({ texto: 'a', caficultorId: 'intruso' }), [])
+  assert.throws(() => de({ texto: 'a', pedidoId: 'TW-2' }), e => e.statusCode === 409)
+  assert.ok(A.puedePedir('mensaje_nuevo', base(), 'caf2', false))
+  assert.ok(!A.puedePedir('mensaje_nuevo', base(), 'otro', false))
+})

@@ -339,8 +339,8 @@ export async function createPedido(input: CreatePedidoInput): Promise<string> {
     ...(input.reposicionIds?.length ? { reposicionIds: input.reposicionIds } : {}),
     ...(input.fichaRucUrl ? { fichaRucUrl: input.fichaRucUrl } : {}),
     ...(input.validacionB2b ? { validacionB2b: input.validacionB2b } : {}),
-    // ORD-02: expiresAt = 24h para B2C (comprador tiene 24h para subir voucher)
-    expiresAt: new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString(),
+    // Plazo para pagar: 24 h un consumidor y 72 h una empresa
+    expiresAt: input.rolComprador === 'buyer_b2b' ? expiraAtB2BPedido() : new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString(),
     createdAt: new Date().toISOString(),
     updatedAt: new Date().toISOString(),
   }
@@ -1363,6 +1363,8 @@ export async function sendMensaje(input: SendMensajeInput): Promise<string> {
     tipo: input.tipo ?? (input.imageUrl ? 'imagen' : 'texto'),
     createdAt: serverTimestamp(),
   })
+  // El mensaje de seguimiento ya tiene su propio aviso ('despachado')
+  if (input.tipo !== 'tracking') void avisarPedido('mensaje_nuevo', input.pedidoId, { mensajeId: docRef.id })
   return docRef.id
 }
 

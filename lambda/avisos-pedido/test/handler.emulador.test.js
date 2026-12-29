@@ -82,6 +82,18 @@ test('Lambda avisos-pedido en emulador', { skip: !EMU && 'sin emuladores' }, asy
   assert.strictEqual((await llamar(comp, { evento: 'pedido_creado', pedidoId: 'x/y' })).status, 400)
   assert.deepStrictEqual((await avisosDe('otro')), [])
 
+  // Chat: solo avisa quien escribió el mensaje, y una vez por mensaje
+  await db.collection('one_mensajes').doc('msj1').set({ pedidoId: 'TW-2026-0001', caficultorId: 'caf1', autorId: 'comp', texto: '¿Cómo va?' })
+  const msj = { evento: 'mensaje_nuevo', pedidoId: 'TW-2026-0001', mensajeId: 'msj1' }
+  assert.strictEqual((await llamar(otro, msj)).status, 403)
+  assert.strictEqual((await llamar(caf1, msj)).status, 403, 'no lo escribió')
+  assert.strictEqual((await llamar(comp, { ...msj, mensajeId: undefined })).status, 400)
+  assert.strictEqual((await llamar(comp, { ...msj, mensajeId: 'no-existe' })).status, 404)
+  r = await llamar(comp, msj)
+  assert.deepStrictEqual([r.status, r.nuevos], [200, 1])
+  assert.strictEqual((await llamar(comp, msj)).nuevos, 0, 'repetir no duplica')
+  assert.ok((await avisosDe('caf1')).some(a => a.tipo === 'mensaje_pedido' && a.descripcion === '¿Cómo va?'))
+
   // Calificación: el comprador avisa y la Lambda recalcula el puntaje del caficultor
   await db.collection('one_usuarios').doc('caf1').set({ rol: 'seller', nombre: 'Caf 1', caficultor: { region: 'Cusco' } })
   assert.strictEqual((await llamar(comp, { evento: 'calificacion_creada', pedidoId: 'TW-2026-0001' })).status, 409, 'aún sin calificar')
