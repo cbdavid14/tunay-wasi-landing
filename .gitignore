@@ -30,3 +30,6 @@ lambda/kyc-validacion/kyc/
 
 # Llave local del job de pedidos (nunca en el repo)
 firebase-service-account.json
+
+# Paquetes de Serverless: llevan las variables con credenciales
+.serverless/

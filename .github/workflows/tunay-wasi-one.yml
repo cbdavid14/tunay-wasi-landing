@@ -61,6 +61,8 @@ jobs:
           # y la variable LAMBDA_CULQI_URL_PROD con la URL de culqi-pagar del stage prod.
           VITE_CULQI_PUBLIC_KEY: ${{ secrets.VITE_CULQI_PUBLIC_KEY_PROD }}
           VITE_LAMBDA_CULQI_URL: ${{ vars.LAMBDA_CULQI_URL_PROD }}
+          # Precio real del envío: URL de lambda/cotizar-flete del stage prod. Sin ella el checkout no cobra envío.
+          VITE_LAMBDA_FLETE_URL: ${{ vars.LAMBDA_FLETE_URL_PROD }}
           VITE_LAMBDA_AVISOS_URL: ${{ vars.LAMBDA_AVISOS_URL_PROD }}
           VITE_LAMBDA_SUNAT_URL: ${{ vars.LAMBDA_SUNAT_URL_PROD }}
           # Cuenta para transferencias (se muestra en el checkout). Sin ellas el checkout
