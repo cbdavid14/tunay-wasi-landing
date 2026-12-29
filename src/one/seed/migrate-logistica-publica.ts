@@ -57,6 +57,7 @@ db.settings({ ignoreUndefinedProperties: true })
 const CAMPOS_PUBLICOS = [
   'ubigeo', 'departamento', 'provincia', 'distrito', 'origenTexto',
   'agencias', 'agenciasMap', 'agenciasActivas', 'agenciasPermiteDomicilio', 'agenciasDetalle',
+  'gratisTostadoActivo', 'gratisTostadoKg', 'gratisVerdeActivo', 'gratisVerdeKg', 
   'gratisAgenciaActivo', 'gratisAgenciaKg', 'gratisDomicilioActivo', 'gratisDomicilioKg',
   'tarifaFijaAgenciaSoles', 'tarifaFijaDomicilioSoles',
 ]

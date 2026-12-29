@@ -28,14 +28,20 @@ beforeEach(async () => {
     await setDoc(doc(db, 'one_usuarios', 'b2b'), { rol: 'buyer_b2b', empresa: { estadoAprobacion: 'APPROVED' } })
     await setDoc(doc(db, 'one_usuarios', 'b2bpend'), { rol: 'buyer_b2b', empresa: { estadoAprobacion: 'PENDING_APPROVAL' } })
     await setDoc(doc(db, 'one_usuarios', 'caf'), { rol: 'seller', estadoKyc: 'ACTIVO' })
-    await setDoc(doc(db, 'one_logistica', 'caf'), { caficultorId: 'caf', tarifaFijaAgenciaSoles: 12, tarifaFijaDomicilioSoles: 20 })
+    const cot = { compradorId: 'b2b', caficultorId: 'caf', muestraLoteId: 'L1', venceMs: Date.now() + 3_600_000, agencias: {
+      olva: { estado: 'precio', precioCents: 1000, cobrarCents: 1200 }, movil: { estado: 'similar', precioCents: 1000 }, shalom: { estado: 'sin_cobertura' },
+    }, domicilio: { estado: 'precio', precioCents: 1800, cobrarCents: 2000 } }
+    await setDoc(doc(db, 'one_cotizaciones_flete', 'c1'), cot)
+    await setDoc(doc(db, 'one_cotizaciones_flete', 'otra'), { ...cot, compradorId: 'b2bpend' })
+    await setDoc(doc(db, 'one_cotizaciones_flete', 'pedido'), { ...cot, muestraLoteId: 'L2' })
+    await setDoc(doc(db, 'one_cotizaciones_flete', 'vencida'), { ...cot, venceMs: Date.now() - 1000 })
     await setDoc(doc(db, 'one_productos', 'L1'), { caficultorId: 'caf', status: 'activo', tipoCafe: 'verde', muestras: MUESTRAS })
   })
 })
 
 const nueva = (uid, cambios = {}) => ({
   buyerId: uid, empresaId: uid, buyerNombre: 'E', caficultorId: 'caf', caficultorNombre: 'C', loteId: 'L1', loteNombre: 'Lote',
-  pesoGramos: 200, costoMuestraCents: 1550, envio: { modo: 'agencia', agenciaId: 'olva', costoCents: 1200, estado: 'tarifa' }, totalCents: 2750,
+  pesoGramos: 200, costoMuestraCents: 1550, envio: { modo: 'agencia', agenciaId: 'olva', costoCents: 1200, estado: 'tarifa', cotizacionId: 'c1' }, totalCents: 2750,
   metodoPago: 'transferencia', pagoStatus: 'pendiente', estado: 'pendiente', fechaSolicitud: 'x', createdAt: 'x', updatedAt: 'x', ...cambios,
 })
 /** Igual que solicitarMuestra(): crea la muestra y aparta una del lote. */
@@ -55,12 +61,12 @@ test('solicitar: empresa aprobada, con los datos del lote y apartando stock', op
   await assertFails(pedir('b2b', 'm0', {}, 2))
   await assertFails(pedir('b2b', 'm0', { costoMuestraCents: 0, totalCents: 1200 }))
   await assertFails(pedir('b2b', 'm0', { totalCents: 1 }))
-  await assertFails(pedir('b2b', 'm0', { envio: { modo: 'agencia', costoCents: 100, estado: 'tarifa' }, totalCents: 1650 }))
+  await assertFails(pedir('b2b', 'm0', { envio: { modo: 'agencia', agenciaId: 'olva', costoCents: 100, estado: 'tarifa', cotizacionId: 'c1' }, totalCents: 1650 }))
   await assertFails(pedir('b2b', 'm0', { pesoGramos: 500 }))
   await assertFails(pedir('b2b', 'm0', { estado: 'preparando' }))
   await assertFails(pedir('b2b', 'm0', { buyerId: 'otro' }))
   await assertSucceeds(pedir('b2b', 'm1'))
-  await assertSucceeds(pedir('b2b', 'm2', { envio: { modo: 'domicilio', direccion: 'Av. 1', costoCents: 2000, estado: 'tarifa' }, totalCents: 3550 }, 0))
+  await assertSucceeds(pedir('b2b', 'm2', { envio: { modo: 'domicilio', direccion: 'Av. 1', costoCents: 2000, estado: 'tarifa', cotizacionId: 'c1' }, totalCents: 3550 }, 0))
   await assertFails(pedir('b2b', 'm3', {}, -1))
 })
 
@@ -152,4 +158,13 @@ test('MUE-08: la muestra pasa a ofertada solo con su oferta', opciones, async ()
   await assertSucceeds(getDoc(doc(fs('caf'), 'one_muestras', 'm1')))
   await sinReglas(db => setDoc(doc(db, 'one_muestras', 'ajena'), nueva('otro', { estado: 'catada' })))
   await assertFails(ofertar('o3', 'ajena', null))
+})
+
+test('el envío de la muestra sale de la cotización del servidor', opciones, async () => {
+  const envio = { modo: 'agencia', agenciaId: 'olva', costoCents: 1200, estado: 'tarifa', cotizacionId: 'c1' }
+  for (const cotizacionId of ['otra', 'pedido', 'vencida', 'no-existe']) await assertFails(pedir('b2b', 'm1', { envio: { ...envio, cotizacionId } }))
+  await assertFails(pedir('b2b', 'm1', { envio: { modo: 'agencia', agenciaId: 'olva', costoCents: 1200, estado: 'tarifa' } }))
+  // Una agencia con precio no se puede pasar a «al recoger», ni usar una que no llega
+  for (const agenciaId of ['olva', 'shalom']) await assertFails(pedir('b2b', 'm1', { envio: { ...envio, agenciaId, costoCents: 0, estado: 'recoger' }, totalCents: 1550 }))
+  await assertSucceeds(pedir('b2b', 'm1', { envio: { ...envio, agenciaId: 'movil', costoCents: 0, estado: 'recoger' }, totalCents: 1550 }))
 })

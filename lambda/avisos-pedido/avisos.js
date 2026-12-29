@@ -60,6 +60,14 @@ function esAdminToken(token) {
   return /@tunaywasi\.pe$/i.test(token.email) || token.email === 'tunaywasi@gmail.com'
 }
 
+/** « Envíalo por Olva Courier, a domicilio.» según lo que eligió el comprador; vacío si no hay agencia. */
+function porDondeEnviar(p, cafId) {
+  const e = p.envioDetalle && p.envioDetalle[cafId]
+  const agencia = e && (e.agenciaNombre || e.agencia)
+  if (!agencia) return e && e.tipo === 'domicilio' ? ' El envío es a domicilio.' : ''
+  return ` Envíalo por ${agencia}, ${e.tipo === 'domicilio' ? 'a domicilio' : 'para recoger en agencia'}.`
+}
+
 /** ¿Puede este usuario pedir este aviso? (el job no pasa por aquí) */
 function puedePedir(evento, pedido, uid, esAdmin) {
   if (esAdmin) return true
@@ -109,7 +117,7 @@ function avisosDe({ evento, pedidoId, pedido: p, caficultorId, pago }) {
       add(p.negocioId, 'pago_confirmado', `Pago confirmado · ${pedidoId}`,
         'Verificamos tu pago. El caficultor ya está preparando tu café.')
       for (const c of cafs) add(c, 'nuevo_pedido', `Pago verificado · ${pedidoId}`,
-        `Ya puedes preparar y despachar ${resumenItems(p, c)}.`)
+        `Ya puedes preparar y despachar ${resumenItems(p, c)}.${porDondeEnviar(p, c)}`)
       break
 
     case 'pago_rechazado':
@@ -125,8 +133,8 @@ function avisosDe({ evento, pedidoId, pedido: p, caficultorId, pago }) {
       if (!['en_agencia', 'entregado'].includes(estado)) no('El pedido aún no está en la agencia')
       const agencia = (envio && envio.agencia) || p.agencia || ''
       const codigo = (envio && envio.codigoAgencia) || p.codigoAgencia || ''
-      add(p.negocioId, 'pedido_en_camino', `Tu pedido ${pedidoId} está en la agencia`,
-        [agencia, codigo ? `código de retiro ${codigo}` : ''].filter(Boolean).join(' · ') || 'Ya puedes recogerlo en la agencia.',
+      add(p.negocioId, 'pedido_en_camino', `Tu pedido ${pedidoId} está en camino`,
+        [agencia, codigo ? `código de seguimiento ${codigo}` : ''].filter(Boolean).join(' · ') || 'El caficultor ya lo despachó.',
         cafId || 'pedido')
       break
     }

@@ -4,8 +4,8 @@
  * Finales: ofertada, descartada, declinada (caficultor) y cancelada (negocio).
  * Mockup: tunay-wasi-docs/static/mockups/screens/_muestras.js
  */
-import { envioTrato, type Entrega } from './negociacion'
-import type { EnvioCalculado, ModoEnvio } from './envio'
+import type { Entrega } from './negociacion'
+import { calcularEnvio, kgVerde, sinGratis, type CotizacionFlete, type EnvioCalculado, type ModoEnvio } from './envio'
 import type { CotizacionONE, EstadoMuestra, LogisticaCaficultorONE, Muestra, ProductoONE } from './types'
 
 export const MAX_ACTIVAS = 2             // MUE-02
@@ -125,11 +125,13 @@ export function errorSolicitud(p: ProductoONE | undefined, ms: Muestra[], usuari
 }
 
 /**
- * MUE-04: la muestra paga la tarifa normal del caficultor; el envío gratis por kg no aplica.
- * Sin tarifa el envío no se puede cobrar por adelantado, así que esa entrega no se ofrece.
+ * MUE-04: la muestra paga el envío como cualquier pedido pequeño: el precio real de la agencia, o al recoger si esa
+ * agencia no lo tiene en línea. No aplica el envío gratis ni una tarifa fija de antes (lo comprueban las reglas de Firestore).
  */
-export const envioMuestra = (log: LogisticaCaficultorONE | null | undefined, modo: ModoEnvio): EnvioCalculado => envioTrato(log, modo, 0, true)
-export const llega = (log: LogisticaCaficultorONE | null | undefined, modo: ModoEnvio) => envioMuestra(log, modo).estado === 'tarifa'
+export function envioMuestra(log: LogisticaCaficultorONE | null | undefined, modo: ModoEnvio, gramos: number, cot: CotizacionFlete | null | undefined, agenciaId?: string): EnvioCalculado {
+  const limpio = sinGratis(log)
+  return calcularEnvio(limpio && { ...limpio, tarifaFijaAgenciaSoles: 0, tarifaFijaDomicilioSoles: 0, agenciasPermiteDomicilio: {} }, modo, kgVerde(gramos / 1000), cot, agenciaId)
+}
 export const entregaCompleta = (e: Entrega) => e.modo === 'agencia' ? !!e.agenciaId : !!e.direccion?.trim()
 
 // ─── Textos ──────────────────────────────────────────────────────────────────

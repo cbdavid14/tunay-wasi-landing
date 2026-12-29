@@ -4,12 +4,17 @@
  */
 import React, { useState, useEffect, useCallback, useRef } from 'react'
 import { navigate } from '@/router'
-import type { CompradorPedidoONE, DatosEmpresaExtra, FormatoONE, LogisticaCaficultorONE } from '../types'
+import type { EmpresaB2B, CompradorPedidoONE, CreatePedidoInput, DatosEmpresaExtra, EncargadoCompraB2B, FormatoONE, LogisticaCaficultorONE, QuienRecogeONE } from '../types'
+import { selloEmpresa } from '../selloEmpresa'
 import { createPedido, subirVoucher, fetchLogisticaCaficultor, guardarEmpresaParaValidacion, MAX_ITEMS_PEDIDO } from '../service'
 import { auth } from '../../shared/firebase'
 import { subirArchivoPrivado } from '../archivosPrivados'
 import { subirArchivoCloudinary } from '../pages/consumo/_shared/pedidoB2C'
-import { calcularEnvio, kgDePresentacion, solesEnvio, textoEnvio, type EnvioCalculado } from '../envio'
+import { agenciaAutomatica, agenciaDomicilio, aprox, avisoDomicilio, cafeDe, calcularEnvio, desdeKgTxt, errorQuienRecoge, kgDePresentacion, kgTotal, MAX_KG_COBRO, MAX_KG_DOMICILIO, PLAZO_ENTREGA, solesEnvio, superaDomicilio, textoEnvio, type CotizacionFlete, type EnvioCalculado, type KgCafe } from '../envio'
+import { cotizarFlete } from '../cotizarFlete'
+import { PedidoListo } from './PedidoListo'
+import { QuienRecoge, quienRecogeInicial } from './QuienRecoge'
+import { DestinoEnvio, nombreDistrito, type DestinoEnvioONE } from './DestinoEnvio'
 import { demoCreatePedido, demoSubirVoucher, demoUploadVoucher, demoFetchLogisticaCaficultor } from '../demoService'
 import { errorFormatoRuc } from '../documentos'
 import { ONE_CONFIG, FORMATO_LABELS, calcularPrecioFinal, calcularSeguroCarga } from '../config'
@@ -28,12 +33,16 @@ const STEP_LABELS  = ['Carrito', 'Envío', 'Pago', 'Listo']
 
 // ─── Persistencia ─────────────────────────────────────────────────────────────
 
+/** Datos de la factura de un consumidor (B2C). */
+interface FacturaB2c { ruc: string; razonSocial: string; correo: string }
+
 interface ModalidadEnvio { modo: 'agencia' | 'domicilio'; agenciaId: string }
 
 interface CheckoutState {
   paso: number
   modalidadPorCaficultor: Record<string, ModalidadEnvio>
   activeAddr: string
+  destino?: DestinoEnvioONE
   tipoComprobante: 'boleta' | 'factura'
   pagoMetodo: 'transferencia' | 'culqi'
   nombreLocal: string
@@ -146,6 +155,10 @@ interface Props {
   estadoAprobacionB2B?: string | null
   rucEmpresa?: string | null
   razonSocialEmpresa?: string | null
+  /** Encargado de compras de la empresa: es quien recoge, salvo que lo cambien. */
+  encargadoEmpresa?: EncargadoCompraB2B | null
+  /** Datos guardados de la empresa, para el paso Pago. */
+  empresa?: Partial<EmpresaB2B> | null
   pasoInicial?: number
   esVisita?: boolean
   onPedidoConfirmado?: () => void
@@ -196,40 +209,54 @@ const Stepper: React.FC<{ paso: number }> = ({ paso }) => (
 )
 
 // ─── Resumen sidebar (mockup .sum-card) ──────────────────────────────────────
-/** kg por caficultor del carrito (para sus reglas de envío gratis, SHP-03) */
-function kgPorCaficultorDe(items: ItemCarrito[]): Record<string, number> {
-  const kg: Record<string, number> = {}
+/** kg de cada café por caficultor del carrito (para sus reglas de envío gratis, SHP-03) */
+function kgPorCaficultorDe(items: ItemCarrito[]): Record<string, KgCafe> {
+  const kg: Record<string, KgCafe> = {}
   for (const item of items) {
     const cafId = item.producto.caficultorId ?? 'sin-caficultor'
-    kg[cafId] = (kg[cafId] ?? 0) + kgDePresentacion(item.formato, item.qty)
+    kg[cafId] ??= { tostado: 0, verde: 0 }
+    kg[cafId][cafeDe(item.producto)] += kgDePresentacion(item.formato, item.qty)
   }
   return kg
 }
 
+const SIN_KG: KgCafe = { tostado: 0, verde: 0 }
+
 /** Texto de cada opción en el paso Envío, con el costo que aplica a este pedido (SHP-03). */
-function textoOpcionEnvio(log: LogisticaCaficultorONE | undefined, modo: 'agencia' | 'domicilio', kg: number): { sub: string; badge: string } {
-  const e = calcularEnvio(log, modo, kg)
-  const desde = e.gratisDesdeKg !== undefined ? `gratis desde ${e.gratisDesdeKg} kg` : ''
-  if (e.estado === 'gratis') return { sub: `Gratis para este pedido (${desde})`, badge: 'GRATIS' }
-  if (e.estado === 'tarifa') return { sub: desde ? `${solesEnvio(e.costoCents)} · ${desde}` : solesEnvio(e.costoCents), badge: solesEnvio(e.costoCents) }
-  return { sub: desde ? `Flete a coordinar con el productor · ${desde}` : 'Costo de flete a coordinar con el productor', badge: '' }
+function textoOpcionEnvio(e: EnvioCalculado): { sub: string; badge: string } {
+  const desde = e.gratisDesdeKg !== undefined ? `gratis ${desdeKgTxt(e)}` : ''
+  if (e.estado === 'recoger') {
+    return {
+      sub: [e.similar ? 'Lo pagas al recoger · según envíos similares' : 'Lo pagas en la agencia al recoger', desde].filter(Boolean).join(' · '),
+      badge: e.referencialCents ? aprox(e.referencialCents) : 'Al recoger',
+    }
+  }
+  if (e.estado === 'gratis') return { sub: `Lo paga el productor (${desde})`, badge: 'GRATIS' }
+  if (e.estado === 'tarifa' || e.estado === 'cotizado') return { sub: ['Lo pagas ahora', desde].filter(Boolean).join(' · '), badge: solesEnvio(e.costoCents) }
+  // Solo mientras se consulta el precio, o si el productor no configuró sus agencias
+  return { sub: ['Costo a coordinar con el productor', desde].filter(Boolean).join(' · '), badge: '' }
 }
 
+/** Cotización de un caficultor. `clave`: productos y destino con los que se pidió; si cambian, ya no vale. */
+interface CotizacionCheckout { clave: string; cot: CotizacionFlete | null }
+
 /** Paso carrito: aún no hay modalidad elegida; se muestra la regla de envío gratis más cercana del caficultor. */
-function nudgeEnvioCarrito(log: LogisticaCaficultorONE | undefined, kg: number): { texto: string; gratis: boolean } {
+function nudgeEnvioCarrito(log: LogisticaCaficultorONE | undefined, kg: KgCafe): { texto: string; gratis: boolean } {
   const opciones = (['agencia', 'domicilio'] as const)
     .map(modo => ({ modo, e: calcularEnvio(log, modo, kg) }))
     .filter(o => o.e.gratisDesdeKg !== undefined)
   const gratis = opciones.filter(o => o.e.estado === 'gratis')
   if (gratis.length === 2) return { texto: 'Gratis a agencia y domicilio ✓', gratis: true }
   if (gratis.length === 1) return { texto: `Gratis a ${gratis[0].modo} ✓`, gratis: true }
+  const alRecoger = calcularEnvio(log, 'agencia', kg).estado === 'recoger' ? `Más de ${MAX_KG_COBRO} kg: en agencia lo pagas al recoger` : ''
   if (opciones.length) {
-    const cerca = opciones.reduce((a, b) => (a.e.gratisDesdeKg! <= b.e.gratisDesdeKg! ? a : b))
-    const falta = cerca.e.gratisDesdeKg! - kg
-    const ambos = opciones.length === 2 && opciones[0].e.gratisDesdeKg === opciones[1].e.gratisDesdeKg
-    return { texto: `faltan ${falta.toFixed(falta % 1 === 0 ? 0 : 2)} kg para envío gratis a ${ambos ? 'agencia y domicilio' : cerca.modo}`, gratis: false }
+    const cerca = opciones.reduce((a, b) => (a.e.faltaKg! <= b.e.faltaKg! ? a : b))
+    const falta = cerca.e.faltaKg!
+    const ambos = opciones.length === 2 && opciones[0].e.faltaKg === opciones[1].e.faltaKg
+    return { texto: `${alRecoger && `${alRecoger} · `}faltan ${falta.toFixed(falta % 1 === 0 ? 0 : 2)} kg${cerca.e.gratisCafe ? ` de café ${cerca.e.gratisCafe}` : ''} para envío gratis a ${ambos ? 'agencia y domicilio' : cerca.modo}`, gratis: false }
   }
-  if (log && (log.tarifaFijaDomicilioSoles || log.tarifaFijaAgenciaSoles)) return { texto: 'Se calcula al elegir el envío', gratis: false }
+  if (alRecoger) return { texto: alRecoger, gratis: false }
+  if (log && (log.tarifaFijaDomicilioSoles || log.tarifaFijaAgenciaSoles || Object.values(log.agenciasActivas ?? {}).some(Boolean))) return { texto: 'Se calcula al elegir el envío', gratis: false }
   return { texto: 'A coordinar con el productor', gratis: false }
 }
 
@@ -239,12 +266,13 @@ const ResumenCard: React.FC<{
   totalCents: number
   logisticasPorCaficultor: Record<string, LogisticaCaficultorONE>
   envioPorCaficultor: Record<string, EnvioCalculado>
+  cotizaciones: Record<string, CotizacionFlete | null | undefined>
   deliveryCents: number
   esB2b?: boolean
   esB2bPendiente?: boolean
   esCaficultor?: boolean
   paso?: number
-}> = ({ items, modalidadPorCaficultor, totalCents, logisticasPorCaficultor, envioPorCaficultor, deliveryCents, esB2b, esB2bPendiente, esCaficultor, paso }) => {
+}> = ({ items, modalidadPorCaficultor, totalCents, logisticasPorCaficultor, envioPorCaficultor, cotizaciones, deliveryCents, esB2b, esB2bPendiente, esCaficultor, paso }) => {
   const grupos = agruparPorCaficultor(items)
   const totalUds = items.reduce((s, l) => s + l.qty, 0)
 
@@ -255,10 +283,18 @@ const ResumenCard: React.FC<{
   const kgPorCaficultor = kgPorCaficultorDe(items)
 
   const esPaso1 = paso === PASO_CARRITO || paso === undefined
+  // Con un solo productor el envío va solo en la fila de abajo; con varios, también el de cada uno.
+  const unProductor = Object.keys(grupos).length === 1
+  const nombreEnvio = (cafId: string) => {
+    const m = modalidadPorCaficultor[cafId]
+    if (m?.modo === 'agencia') return logisticasPorCaficultor[cafId]?.agenciasMap?.[m.agenciaId] ?? `Agencia ${m.agenciaId}`
+    const a = agenciaDomicilio(logisticasPorCaficultor[cafId], cotizaciones[cafId])
+    return a ? `Domicilio, ${a.nombre}` : 'Domicilio'
+  }
 
   return (
     <div style={{ background: 'var(--tw-card)', border: '1px solid var(--tw-border)', borderRadius: 14, padding: 16 }}>
-      <div style={{ fontSize: 16, fontWeight: 700, color: 'var(--tw-text)', marginBottom: 10, fontFamily: 'Montserrat, sans-serif' }}>Resumen del pedido</div>
+      <div style={{ fontSize: 16, fontWeight: 700, color: 'var(--tw-text)', marginBottom: 10, fontFamily: 'Montserrat, sans-serif' }}>{paso === PASO_PAGO ? 'Resumen final' : 'Resumen del pedido'}</div>
 
       {/* Paso 1: cabecera de productos + badge B2B */}
       {esPaso1 && (
@@ -286,8 +322,8 @@ const ResumenCard: React.FC<{
         const sub = lineas.reduce((s, l) => s + calcularPrecioFinal(l.producto.precioBaseKgCents, l.formato) * l.qty, 0)
         const subFinal = sub
         const modalidad = modalidadPorCaficultor[cafId]
-        const kgCaf = kgPorCaficultor[cafId] ?? 0
-        const nudge = nudgeEnvioCarrito(logisticasPorCaficultor[cafId], kgCaf)
+        const kgCafe = kgPorCaficultor[cafId] ?? SIN_KG, kgCaf = kgTotal(kgCafe)
+        const nudge = nudgeEnvioCarrito(logisticasPorCaficultor[cafId], kgCafe)
         const envioCaf = envioPorCaficultor[cafId]
         return (
           <div key={cafId} style={{ marginBottom: 12, paddingBottom: 12, borderBottom: '1px solid var(--tw-border)' }}>
@@ -295,7 +331,7 @@ const ResumenCard: React.FC<{
             {!esPaso1 && lineas.map((l, i) => (
               <div key={i} style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, color: 'var(--tw-text-muted)', fontFamily: 'Montserrat, sans-serif', marginBottom: 3 }}>
                 <span>{l.producto.nombre.split(' — ')[0]} · {FORMATO_LABELS[l.formato]} ×{l.qty}</span>
-                <span style={{ fontWeight: 700 }}>{formatCents(calcularPrecioFinal(l.producto.precioBaseKgCents, l.formato) * l.qty)}</span>
+                <span style={{ fontWeight: 700, whiteSpace: 'nowrap', marginLeft: 8 }}>{formatCents(calcularPrecioFinal(l.producto.precioBaseKgCents, l.formato) * l.qty)}</span>
               </div>
             ))}
             {/* Envío por productor en Paso 1 */}
@@ -308,10 +344,10 @@ const ResumenCard: React.FC<{
                 }
               </div>
             )}
-            {modalidad && !esPaso1 && (
+            {modalidad && !esPaso1 && !unProductor && (
               <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 9, color: 'var(--tw-text-muted)', marginTop: 4, fontFamily: 'Montserrat, sans-serif' }}>
-                <span>🚚 {modalidad.modo === 'agencia' ? `Agencia ${modalidad.agenciaId}` : 'Domicilio'}</span>
-                {!esB2b && envioCaf && <span style={{ fontWeight: 700, color: envioCaf.estado === 'gratis' ? '#25D366' : 'var(--tw-text-muted)' }}>{textoEnvio(envioCaf)}</span>}
+                <span>🚚 {nombreEnvio(cafId)}</span>
+                {envioCaf && <span style={{ fontWeight: 700, color: envioCaf.estado === 'gratis' ? '#25D366' : 'var(--tw-text-muted)' }}>{textoEnvio(envioCaf)}</span>}
               </div>
             )}
             <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, fontWeight: 700, color: 'var(--tw-text)', marginTop: 5, fontFamily: 'Montserrat, sans-serif' }}>
@@ -323,34 +359,32 @@ const ResumenCard: React.FC<{
 
       {/* Fila envío contextual (pasos 2–3): suma de las reglas de cada caficultor (SHP-03) */}
       {!esPaso1 && (() => {
-        const hayDomicilio = Object.values(modalidadPorCaficultor).some(m => m.modo === 'domicilio')
-        if (esB2b && hayDomicilio) {
-          return (
-            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, color: '#7090c0', marginBottom: 6, fontFamily: 'Montserrat, sans-serif' }}>
-              <span>🚚 Flete (B2B)</span>
-              <span style={{ fontStyle: 'italic' }}>Pendiente de cotización</span>
-            </div>
-          )
-        }
         const envios = Object.keys(grupos).map(id => envioPorCaficultor[id]).filter(Boolean)
-        if (esB2b || envios.length === 0) {
+        if (envios.length === 0) {
           return (
             <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, color: 'var(--tw-text-muted)', marginBottom: 6, fontFamily: 'Montserrat, sans-serif' }}>
-              <span>🚚 Envío</span><span>{esB2b ? 'A coordinar con el productor' : 'Por confirmar en paso 2'}</span>
+              <span>🚚 Envío</span><span>Por confirmar en paso 2</span>
             </div>
           )
         }
         const todoGratis = envios.every(e => e.estado === 'gratis')
         const hayCoordinar = envios.some(e => e.estado === 'coordinar')
+        const alRecoger = Object.keys(grupos).filter(id => envioPorCaficultor[id]?.estado === 'recoger')
+          .map(id => grupos[id][0].producto.caficultorNombre ?? 'un productor')
         return (
           <>
             <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, color: todoGratis ? 'var(--tw-sage)' : 'var(--tw-text-muted)', marginBottom: 6, fontFamily: 'Montserrat, sans-serif' }}>
-              <span>🚚 Envío</span>
-              <span style={{ fontWeight: 700 }}>{todoGratis ? 'Gratis' : deliveryCents > 0 ? formatCents(deliveryCents) : 'A coordinar con el productor'}</span>
+              <span>🚚 Envío{unProductor && ` · ${nombreEnvio(Object.keys(grupos)[0])}`}</span>
+              <span style={{ fontWeight: 700 }}>{todoGratis ? 'Gratis' : deliveryCents > 0 ? formatCents(deliveryCents) : hayCoordinar ? 'A coordinar con el productor' : 'Se paga al recoger'}</span>
             </div>
             {hayCoordinar && deliveryCents > 0 && (
               <div style={{ fontSize: 9, color: 'var(--tw-text-muted)', marginTop: -4, marginBottom: 6, fontFamily: 'Montserrat, sans-serif' }}>
                 Más el flete que coordines con los productores sin tarifa.
+              </div>
+            )}
+            {alRecoger.length > 0 && (
+              <div style={{ fontSize: 10, lineHeight: 1.5, color: 'var(--tw-text-muted)', marginTop: -2, marginBottom: 8, fontFamily: 'Montserrat, sans-serif' }}>
+                El total no incluye el envío de {alRecoger.join(' ni ')}: lo pagas en la agencia al recoger.
               </div>
             )}
           </>
@@ -366,7 +400,7 @@ const ResumenCard: React.FC<{
       )}
 
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', borderTop: '1px solid var(--tw-border)', paddingTop: 10, marginTop: 4 }}>
-        <span style={{ fontSize: 14, fontWeight: 700, color: 'var(--tw-text)', fontFamily: 'Montserrat, sans-serif' }}>Total</span>
+        <span style={{ fontSize: 14, fontWeight: 700, color: 'var(--tw-text)', fontFamily: 'Montserrat, sans-serif' }}>{paso === PASO_PAGO && !esB2bPendiente ? 'Paga ahora' : 'Total'}</span>
         <span style={{ fontSize: 20, fontWeight: 800, color: 'var(--tw-terra)', fontFamily: 'Montserrat, sans-serif' }}>{formatCents(totalCents)}</span>
       </div>
 
@@ -393,24 +427,24 @@ const ModalDireccion: React.FC<{
   open: boolean
   direcciones: Direccion[]
   activeAddr: string
+  destinoTexto: string
   onSelect: (label: string) => void
   onAgregar: (d: Direccion) => void
   onEliminar: (id: string) => void
   onClose: () => void
-}> = ({ open, direcciones, activeAddr, onSelect, onAgregar, onEliminar, onClose }) => {
+}> = ({ open, direcciones, activeAddr, destinoTexto, onSelect, onAgregar, onEliminar, onClose }) => {
   const [form, setForm] = useState(false)
   const [nombre, setNombre] = useState(''); const [calle, setCalle] = useState('')
-  const [distrito, setDistrito] = useState(''); const [provincia, setProvincia] = useState('')
   const [referencia, setReferencia] = useState('')
 
   if (!open) return null
 
   function guardar() {
     if (!calle.trim()) return
-    const label = `${nombre ? nombre + ' · ' : ''}${calle}${distrito ? ', ' + distrito : ''}${provincia ? ', ' + provincia : ''}`
+    const label = `${nombre ? nombre + ' · ' : ''}${calle}, ${destinoTexto}${referencia ? ` (${referencia})` : ''}`
     onAgregar({ id: `addr_${Date.now()}`, label })
     onSelect(label)
-    setForm(false); setNombre(''); setCalle(''); setDistrito(''); setProvincia(''); setReferencia('')
+    setForm(false); setNombre(''); setCalle(''); setReferencia('')
     onClose()
   }
 
@@ -455,15 +489,7 @@ const ModalDireccion: React.FC<{
                   <input value={f.v} onChange={e => f.s(e.target.value)} placeholder={f.p} style={inputSt} />
                 </div>
               ))}
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
-                {[{ l: 'Distrito', v: distrito, s: setDistrito, p: 'Miraflores' },
-                  { l: 'Provincia', v: provincia, s: setProvincia, p: 'Lima' }].map(f => (
-                  <div key={f.l}>
-                    <label style={{ fontSize: 10, fontWeight: 700, color: 'var(--tw-text-muted)', fontFamily: 'Montserrat, sans-serif', display: 'block', marginBottom: 4 }}>{f.l}</label>
-                    <input value={f.v} onChange={e => f.s(e.target.value)} placeholder={f.p} style={inputSt} />
-                  </div>
-                ))}
-              </div>
+              <div style={{ fontSize: 11, color: 'var(--tw-text-muted)', fontFamily: 'Montserrat, sans-serif' }}>📍 {destinoTexto}</div>
               <div>
                 <label style={{ fontSize: 10, fontWeight: 700, color: 'var(--tw-text-muted)', fontFamily: 'Montserrat, sans-serif', display: 'block', marginBottom: 4 }}>Referencia</label>
                 <input value={referencia} onChange={e => setReferencia(e.target.value)} placeholder="Ej. Frente al parque, 2do piso" style={inputSt} />
@@ -544,7 +570,8 @@ const PasoCarrito: React.FC<{
               {/* Tarjeta por caficultor */}
               {Object.entries(region.caficultores).map(([cafId, caf]) => {
                 const colorIdx = hashColor(cafId)
-                const nudge = nudgeEnvioCarrito(logisticasPorCaficultor[cafId], kgPorCaficultor[cafId] ?? 0)
+                const nudge = nudgeEnvioCarrito(logisticasPorCaficultor[cafId], kgPorCaficultor[cafId] ?? SIN_KG)
+                const aviso = avisoDomicilio(logisticasPorCaficultor[cafId], kgPorCaficultor[cafId] ?? SIN_KG)
                 return (
                   <div key={cafId} style={{ background: 'var(--tw-card)', border: '1px solid var(--tw-border)', borderRadius: 12, padding: '14px 16px', marginBottom: 10 }}>
                     {/* Header caficultor */}
@@ -556,6 +583,7 @@ const PasoCarrito: React.FC<{
                       </div>
                       <div style={{ fontSize: 10, color: nudge.gratis ? '#6d9767' : 'var(--tw-text-muted)', fontFamily: 'Montserrat, sans-serif', fontWeight: 600, textAlign: 'right', maxWidth: 160 }}>🚚 {nudge.texto}</div>
                     </div>
+                    {aviso && <div style={{ fontSize: 10, lineHeight: 1.5, color: 'var(--tw-text-muted)', fontFamily: 'Montserrat, sans-serif', padding: '4px 0' }}>🏠 {aviso}</div>}
 
                     {/* Items del caficultor */}
                     {caf.items.map((item) => {
@@ -625,8 +653,9 @@ const PasoCarrito: React.FC<{
 }
 
 // ─── Paso 2: Envío ────────────────────────────────────────────────────────────
-/** Paso 2 listo: cada caficultor tiene modalidad y, si alguno va a domicilio, hay dirección elegida. */
-function envioListo(cafIds: string[], modalidades: Record<string, ModalidadEnvio>, activeAddr: string): boolean {
+/** Paso 2 listo: hay destino, se sabe quién recoge (empresas), cada caficultor tiene modalidad y, si alguno va a domicilio, hay dirección elegida. */
+function envioListo(cafIds: string[], modalidades: Record<string, ModalidadEnvio>, activeAddr: string, destino: DestinoEnvioONE | undefined, cotizando: boolean, quien: QuienRecogeONE | null): boolean {
+  if (!destino || cotizando || (quien && errorQuienRecoge(quien))) return false
   const todas = cafIds.every(id => modalidades[id] !== undefined)
   const faltaDireccion = cafIds.some(id => modalidades[id]?.modo === 'domicilio') && !activeAddr.trim()
   return todas && !faltaDireccion
@@ -637,6 +666,15 @@ const PasoEnvio: React.FC<{
   logisticasPorCaficultor: Record<string, LogisticaCaficultorONE>
   modalidadPorCaficultor: Record<string, ModalidadEnvio>
   activeAddr: string
+  destino?: DestinoEnvioONE
+  onDestinoChange: (d: DestinoEnvioONE | undefined) => void
+  /** undefined: consultando. null: no se pudo consultar. */
+  cotizaciones: Record<string, CotizacionFlete | null | undefined>
+  onReintentar: () => void
+  esVisita: boolean
+  /** Empresas: quién recoge. En una compra personal recoge el comprador (se identifica en el paso Pago). */
+  quien: QuienRecogeONE | null
+  onQuienChange: (q: QuienRecogeONE) => void
   direcciones: Direccion[]
   onModalidadChange: (cafId: string, m: ModalidadEnvio) => void
   onAddrSelect: (addr: string) => void
@@ -644,29 +682,53 @@ const PasoEnvio: React.FC<{
   onNext: () => void
   onBack: () => void
   ocultarCTA?: boolean
-}> = ({ lineas, logisticasPorCaficultor, modalidadPorCaficultor, activeAddr, direcciones, onModalidadChange, onAddrSelect, onDireccionesChange, onNext, onBack, ocultarCTA }) => {
+}> = ({ lineas, logisticasPorCaficultor, modalidadPorCaficultor, activeAddr, destino, onDestinoChange, cotizaciones, onReintentar, esVisita, quien, onQuienChange, direcciones, onModalidadChange, onAddrSelect, onDireccionesChange, onNext, onBack, ocultarCTA }) => {
   const [modalOpen, setModalOpen] = useState(false)
+  const [verOtras, setVerOtras] = useState<Record<string, boolean>>({})
   const grupos = agruparPorCaficultor(lineas)
   const cafIds = Object.keys(grupos)
-  const todoConfigurado = envioListo(cafIds, modalidadPorCaficultor, activeAddr)
+  const cotizando = !!destino && cafIds.some(id => cotizaciones[id] === undefined)
+  const todoConfigurado = envioListo(cafIds, modalidadPorCaficultor, activeAddr, destino, cotizando, quien)
   const faltaDireccion = cafIds.some(id => modalidadPorCaficultor[id]?.modo === 'domicilio') && !activeAddr.trim()
 
   return (
     <div>
-      <ModalDireccion open={modalOpen} direcciones={direcciones} activeAddr={activeAddr}
+      <ModalDireccion open={modalOpen} direcciones={direcciones.filter(d => destino && d.label.includes(destino.texto))} activeAddr={activeAddr} destinoTexto={destino?.texto ?? ''}
         onSelect={onAddrSelect} onAgregar={d => onDireccionesChange([...direcciones, d])}
         onEliminar={id => onDireccionesChange(direcciones.filter(d => d.id !== id))}
         onClose={() => setModalOpen(false)} />
 
-      {cafIds.map(cafId => {
+      <DestinoEnvio destino={destino} onChange={onDestinoChange} />
+
+      {destino && cafIds.map(cafId => {
         const items = grupos[cafId]
         const nombre = items[0].producto.caficultorNombre ?? cafId
         const log = logisticasPorCaficultor[cafId]
-        const kgCaf = kgPorCaficultorDe(items)[cafId] ?? 0
-        const optAgencia = textoOpcionEnvio(log, 'agencia', kgCaf)
-        const optDomicilio = textoOpcionEnvio(log, 'domicilio', kgCaf)
-        const agencias = log ? Object.keys(log.agenciasActivas ?? {}).filter(id => (log.agenciasActivas as Record<string, boolean>)[id]) : []
+        const kgCafe = kgPorCaficultorDe(items)[cafId] ?? SIN_KG, kgCaf = kgTotal(kgCafe)
+        const cot = cotizaciones[cafId]
+        const consultando = cot === undefined
+        const domicilio = calcularEnvio(log, 'domicilio', kgCafe, cot)
+        const optDomicilio = textoOpcionEnvio(domicilio)
+        const porDomicilio = agenciaDomicilio(log, cot)
+        const monto = (e: EnvioCalculado) => (e.estado === 'coordinar' || (e.estado === 'recoger' && !e.referencialCents) ? Infinity : e.referencialCents ?? e.costoCents)
+        const activas = Object.entries(log?.agenciasActivas ?? {}).filter(([, on]) => on).map(([id]) => id)
+        // Solo las que llegan al destino. Primero las que se pagan ahora, de menor a mayor
+        const opciones = activas.map(id => ({ id, nombre: log?.agenciasMap?.[id] ?? id, e: calcularEnvio(log, 'agencia', kgCafe, cot, id), op: cot?.agencias[id] }))
+          .filter(o => o.e.estado !== 'no_disponible')
+          .sort((a, b) => Number(a.e.estado === 'recoger') - Number(b.e.estado === 'recoger') || (monto(a.e) < monto(b.e) ? -1 : monto(a.e) > monto(b.e) ? 1 : 0))
+        const agencias = opciones.map(o => o.id)
+        // Falta el precio de alguna agencia que sí lo da en línea: se puede reintentar
+        const falla = cot === null || (!!cot && (Object.values(cot.agencias).some(o => o.estado === 'sin_precio') || cot.domicilio?.estado === 'sin_precio'))
+        const domicilioSinPrecio = falla && domicilio.estado === 'no_disponible' && !superaDomicilio(kgCaf) && !!porDomicilio && !!agenciaAutomatica(porDomicilio)
+        const sinPrecio = !esVisita && falla && activas.some(id => agenciaAutomatica({ id, nombre: log?.agenciasMap?.[id] }))
+          && (domicilioSinPrecio || opciones.some(o => o.e.estado === 'recoger' && !o.e.referencialCents))
         const modalidad = modalidadPorCaficultor[cafId]
+        const elegida = opciones.find(o => modalidad?.modo === 'agencia' && o.id === modalidad.agenciaId) ?? opciones[0]
+        // Con envío gratis se ve solo la agencia gratis. Las otras, que paga el comprador, van detrás de un enlace.
+        const deGratis = opciones.filter(o => o.e.estado === 'gratis'), otras = deGratis.length ? opciones.filter(o => o.e.estado !== 'gratis') : []
+        const abiertas = !!verOtras[cafId] || otras.some(o => modalidad?.modo === 'agencia' && o.id === modalidad.agenciaId)
+        const visibles = otras.length && !abiertas ? deGratis : opciones
+        const optAgencia = elegida ? textoOpcionEnvio(elegida.e) : { sub: '', badge: '' }
         const avatarColors = ['rgba(143,175,138,.25)', 'rgba(201,110,75,.2)', 'rgba(100,140,220,.18)']
         const colorIdx = Math.abs(cafId.split('').reduce((s, c) => s + c.charCodeAt(0), 0)) % 3
 
@@ -681,10 +743,22 @@ const PasoEnvio: React.FC<{
               </div>
             </div>
 
+            {sinPrecio && (
+              <div style={{ fontSize: 11, lineHeight: 1.5, color: 'var(--tw-text-muted)', fontFamily: 'Montserrat, sans-serif', marginBottom: 8 }}>
+                No pudimos consultar {domicilioSinPrecio && opciones.every(o => o.e.estado !== 'recoger') ? 'el precio a domicilio' : 'todos los precios'}.{' '}
+                <button onClick={onReintentar} style={{ border: 'none', background: 'none', padding: 0, color: 'var(--tw-terra)', fontSize: 11, fontWeight: 700, textDecoration: 'underline', cursor: 'pointer', fontFamily: 'Montserrat, sans-serif' }}>Reintentar</button>
+              </div>
+            )}
+            {esVisita && (
+              <div style={{ fontSize: 11, color: 'var(--tw-text-muted)', fontFamily: 'Montserrat, sans-serif', marginBottom: 8 }}>Inicia sesión para ver el precio del envío.</div>
+            )}
+            {activas.length > 0 && !opciones.length && (
+              <div style={{ fontSize: 11, lineHeight: 1.5, color: 'var(--tw-text-muted)', fontFamily: 'Montserrat, sans-serif', marginBottom: 8 }}>🏢 Ninguna agencia de este productor llega a {destino.texto}. Prueba con un distrito cercano.</div>
+            )}
             {/* Opción: agencia */}
             {agencias.length > 0 && (
               <div>
-                <div onClick={() => onModalidadChange(cafId, { modo: 'agencia', agenciaId: modalidad?.agenciaId || agencias[0] })} style={{
+                <div onClick={() => onModalidadChange(cafId, { modo: 'agencia', agenciaId: elegida.id })} style={{
                   border: `1px solid ${modalidad?.modo === 'agencia' ? 'var(--tw-terra)' : 'var(--tw-border)'}`,
                   borderRadius: 10, overflow: 'hidden', marginBottom: 8, cursor: 'pointer',
                   background: modalidad?.modo === 'agencia' ? 'rgba(201,110,75,.03)' : 'transparent',
@@ -697,14 +771,14 @@ const PasoEnvio: React.FC<{
                     <span style={{ fontSize: 15 }}>🏢</span>
                     <div style={{ flex: 1 }}>
                       <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--tw-text)', fontFamily: 'Montserrat, sans-serif' }}>Retiro en agencia</div>
-                      <div style={{ fontSize: 9, color: 'var(--tw-text-muted)', fontFamily: 'Montserrat, sans-serif' }}>{optAgencia.sub}</div>
+                      <div style={{ fontSize: 9, color: 'var(--tw-text-muted)', fontFamily: 'Montserrat, sans-serif' }}>{consultando ? 'Consultando precio…' : modalidad?.modo === 'agencia' ? elegida.nombre : optAgencia.sub}</div>
                     </div>
-                    <span style={{ fontSize: 11, fontWeight: 600, color: 'var(--tw-sage)', fontFamily: 'Montserrat, sans-serif' }}>{optAgencia.badge}</span>
+                    <span style={{ fontSize: 11, fontWeight: 600, color: 'var(--tw-sage)', fontFamily: 'Montserrat, sans-serif' }}>{consultando ? '…' : optAgencia.badge}</span>
                   </div>
                   {modalidad?.modo === 'agencia' && agencias.length > 0 && (
                     <div style={{ borderTop: '1px solid var(--tw-border)', padding: '11px 13px', background: 'rgba(201,110,75,.02)' }}>
                       <div style={{ display: 'flex', flexDirection: 'column', gap: 6, marginBottom: 9 }}>
-                        {agencias.map(agId => (
+                        {visibles.map(({ id: agId, nombre: agNombre, e: envioAg, op }) => { const t = textoOpcionEnvio(envioAg), txt = deGratis.length && envioAg.estado !== 'gratis' ? { ...t, sub: t.sub.replace('Lo pagas', 'Esta la pagas tú,') } : t; return (
                           <div key={agId} onClick={e => { e.stopPropagation(); onModalidadChange(cafId, { modo: 'agencia', agenciaId: agId }) }} style={{
                             display: 'flex', alignItems: 'center', gap: 8, padding: '7px 10px', borderRadius: 8,
                             border: `1px solid ${modalidad.agenciaId === agId ? 'var(--tw-sage)' : 'var(--tw-border)'}`,
@@ -713,9 +787,23 @@ const PasoEnvio: React.FC<{
                             <div style={{ width: 12, height: 12, borderRadius: '50%', border: `2px solid ${modalidad.agenciaId === agId ? 'var(--tw-sage)' : 'var(--tw-border)'}`, flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                               {modalidad.agenciaId === agId && <div style={{ width: 5, height: 5, borderRadius: '50%', background: 'var(--tw-sage)' }} />}
                             </div>
-                            <span style={{ fontSize: 11, fontWeight: 600, color: 'var(--tw-text)', fontFamily: 'Montserrat, sans-serif', flex: 1 }}>{(log?.agenciasMap as Record<string, string> | undefined)?.[agId] ?? agId}</span>
+                            <span style={{ fontSize: 11, fontWeight: 600, color: 'var(--tw-text)', fontFamily: 'Montserrat, sans-serif', flex: 1, minWidth: 0 }}>
+                              {agNombre}
+                              {op?.destino?.ubigeo && op.destino.ubigeo !== destino.ubigeo && nombreDistrito(op.destino.ubigeo) && (
+                                <span style={{ display: 'block', fontSize: 10, fontWeight: 700, lineHeight: 1.4, color: 'var(--tw-terra)' }}>Se recoge en {nombreDistrito(op.destino.ubigeo)}, no en {destino.texto.split(',')[0]}</span>
+                              )}
+                              {!consultando && <span style={{ display: 'block', fontSize: 10, fontWeight: 400, lineHeight: 1.4, color: 'var(--tw-text-muted)' }}>{op?.destino ? `Recoges en ${op.destino.nombre}: ${op.destino.direccion}` : 'Confirma con el productor en qué agencia recoges'}</span>}
+                              {!consultando && <span style={{ display: 'block', fontSize: 10, fontWeight: 400, color: 'var(--tw-text-muted)' }}>{txt.sub}</span>}
+                            </span>
+                            <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--tw-text)', fontFamily: 'Montserrat, sans-serif', whiteSpace: 'nowrap' }}>{consultando ? '…' : txt.badge}</span>
                           </div>
-                        ))}
+                        ) })}
+                        {otras.length > 0 && !consultando && (
+                          <button onClick={e => { e.stopPropagation(); setVerOtras(v => ({ ...v, [cafId]: !abiertas })); if (abiertas) onModalidadChange(cafId, { modo: 'agencia', agenciaId: deGratis[0].id }) }}
+                            style={{ border: 'none', background: 'none', padding: '4px 0', textAlign: 'left', color: 'var(--tw-terra)', fontSize: 11, fontWeight: 700, cursor: 'pointer', fontFamily: 'Montserrat, sans-serif' }}>
+                            {abiertas ? 'Ocultar otras agencias' : '¿Prefieres otra agencia? La pagas tú →'}
+                          </button>
+                        )}
                       </div>
                     </div>
                   )}
@@ -724,7 +812,9 @@ const PasoEnvio: React.FC<{
             )}
 
             {/* Opción: domicilio */}
-            <div>
+            {domicilio.estado === 'no_disponible'
+              ? <div style={{ fontSize: 10, color: 'var(--tw-text-muted)', fontFamily: 'Montserrat, sans-serif', lineHeight: 1.5 }}>🏠 {superaDomicilio(kgCaf) ? domicilio.gratisDesdeKg !== undefined ? `Con más de ${MAX_KG_DOMICILIO} kg, la entrega a domicilio es desde ${domicilio.gratisDesdeKg} kg y es gratis.` : `La entrega a domicilio es solo para pedidos de hasta ${MAX_KG_DOMICILIO} kg por productor.` : domicilioSinPrecio ? (esVisita ? 'Inicia sesión para ver la entrega a domicilio.' : 'Ahora no tenemos el precio de la entrega a domicilio. Reintenta en un momento.') : `Este productor no tiene entrega a domicilio en ${destino.texto}.`}</div>
+              : <div>
               <div onClick={() => onModalidadChange(cafId, { modo: 'domicilio', agenciaId: '' })} style={{
                 border: `1px solid ${modalidad?.modo === 'domicilio' ? 'var(--tw-terra)' : 'var(--tw-border)'}`,
                 borderRadius: 10, overflow: 'hidden', marginBottom: modalidad?.modo === 'domicilio' ? 0 : 0, cursor: 'pointer',
@@ -737,9 +827,9 @@ const PasoEnvio: React.FC<{
                   <span style={{ fontSize: 15 }}>🏠</span>
                   <div style={{ flex: 1 }}>
                     <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--tw-text)', fontFamily: 'Montserrat, sans-serif' }}>Entrega a domicilio</div>
-                    <div style={{ fontSize: 9, color: 'var(--tw-text-muted)', fontFamily: 'Montserrat, sans-serif' }}>{optDomicilio.sub}</div>
+                    <div style={{ fontSize: 9, color: 'var(--tw-text-muted)', fontFamily: 'Montserrat, sans-serif' }}>{consultando ? 'Consultando precio…' : <>{porDomicilio && <>{porDomicilio.nombre}<br /></>}{optDomicilio.sub}</>}</div>
                   </div>
-                  <span style={{ fontSize: 11, fontWeight: 600, color: 'var(--tw-sage)', fontFamily: 'Montserrat, sans-serif' }}>{optDomicilio.badge}</span>
+                  <span style={{ fontSize: 11, fontWeight: 600, color: 'var(--tw-sage)', fontFamily: 'Montserrat, sans-serif' }}>{consultando ? '…' : optDomicilio.badge}</span>
                 </div>
                 {modalidad?.modo === 'domicilio' && (
                   <div style={{ borderTop: '1px solid var(--tw-border)', padding: '11px 13px', background: 'rgba(201,110,75,.02)' }}>
@@ -751,11 +841,13 @@ const PasoEnvio: React.FC<{
                   </div>
                 )}
               </div>
-            </div>
+            </div>}
           </div>
         )
       })}
 
+      {destino && cafIds.length > 0 && <div data-plazo style={{ fontSize: 11, lineHeight: 1.5, color: 'var(--tw-text-muted)', fontFamily: 'Montserrat, sans-serif', margin: '0 2px 12px' }}>🕒 {PLAZO_ENTREGA}</div>}
+      {destino && quien && <QuienRecoge valor={quien} onCambio={onQuienChange} domicilio={cafIds.length > 0 && cafIds.every(id => modalidadPorCaficultor[id]?.modo === 'domicilio')} />}
       {faltaDireccion && (
         <div style={{ fontSize: 11, color: 'var(--tw-terra)', fontFamily: 'Montserrat, sans-serif', marginBottom: 8 }}>
           📍 Elige la dirección de entrega para continuar.
@@ -774,6 +866,44 @@ const PasoEnvio: React.FC<{
 }
 
 // ─── Paso 3: Pago ─────────────────────────────────────────────────────────────
+const tarjetaPago: React.CSSProperties = { background: 'var(--tw-card)', border: '1px solid var(--tw-border)', borderRadius: 12, padding: '14px 16px', marginBottom: 12 }
+const tituloPago: React.CSSProperties = { fontSize: 13, fontWeight: 700, color: 'var(--tw-text)', fontFamily: 'Montserrat, sans-serif', marginBottom: 10 }
+const lineaPago: React.CSSProperties = { fontSize: 10, color: 'var(--tw-text-muted)', marginTop: 3, fontFamily: 'Montserrat, sans-serif' }
+
+const METODOS_PAGO = [
+  { id: 'transferencia' as const, ico: '🏦', nombre: 'Transferencia bancaria', sub: 'BCP / Interbank · hasta 24h para confirmar', tag: '' },
+  { id: 'culqi' as const, ico: '💳', nombre: 'Tarjeta / Yape / Billeteras', sub: 'Visa · Mastercard · AmEx · Yape · procesado por Culqi', tag: 'Instantáneo' },
+]
+
+const BotonCopiar: React.FC<{ valor: string }> = ({ valor }) => {
+  const [copiado, setCopiado] = useState(false)
+  return <button type="button" onClick={() => { void navigator.clipboard?.writeText(valor).then(() => { setCopiado(true); setTimeout(() => setCopiado(false), 1500) }) }}
+    style={{ padding: '3px 9px', borderRadius: 6, border: '1px solid var(--tw-border)', background: 'transparent', color: 'var(--tw-text-muted)', fontSize: 9, fontWeight: 600, cursor: 'pointer', fontFamily: 'Montserrat, sans-serif' }}>{copiado ? 'Copiado ✓' : 'Copiar'}</button>
+}
+
+/** Los datos de la empresa se llenan solo en su primer pedido; después se muestran en solo lectura. */
+const EmpresaLectura: React.FC<{ empresa?: Partial<EmpresaB2B> | null; ruc: string; razonSocial: string; correo: string }> = ({ empresa, ruc, razonSocial, correo }) => {
+  const encargado = empresa?.encargado?.nombre || empresa?.contactoNombre
+  return (
+    <div style={tarjetaPago} data-empresa="lectura">
+      <div style={tituloPago}>🏢 Empresa</div>
+      <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--tw-text)', fontFamily: 'Montserrat, sans-serif' }}>{razonSocial || 'Falta la razón social'}</div>
+      <div style={lineaPago}>RUC {ruc || '—'}{encargado && ` · Encargado: ${encargado}`}</div>
+      {empresa?.dirFiscal && <div style={lineaPago}>📍 {empresa.dirFiscal}</div>}
+      {correo && <div style={lineaPago}>📧 {correo}</div>}
+    </div>
+  )
+}
+
+/** Una empresa siempre recibe factura: no hay boleta que elegir. */
+const FacturaEmpresa: React.FC<{ ruc: string; razonSocial: string; correo: string }> = ({ ruc, razonSocial, correo }) => (
+  <div style={tarjetaPago}>
+    <div style={tituloPago}>🧾 Comprobante: factura electrónica</div>
+    <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--tw-text)', fontFamily: 'Montserrat, sans-serif' }}>{razonSocial && ruc ? `${razonSocial} · RUC ${ruc}` : 'Se emite con el RUC y la razón social de tu empresa'}</div>
+    <div style={lineaPago}>PDF y XML{correo ? ` a ${correo}` : ' a tu correo'}</div>
+  </div>
+)
+
 const PasoPago: React.FC<{
   items: ItemCarrito[]
   totalCents: number
@@ -797,6 +927,8 @@ const PasoPago: React.FC<{
   rucEmpresa?: string | null
   razonSocialEmpresa?: string | null
   onEmpresaCompletada?: (ruc: string, razonSocial: string, extra: DatosEmpresaExtra) => void
+  /** Consumidor que pide factura; null mientras falte algo. */
+  onFacturaChange?: (f: FacturaB2c | null) => void
   ocultarCTA?: boolean
   /** Sube cuando hay que volver a mostrar el formulario de tarjeta (tras un pago fallido). */
   culqiIntento?: number
@@ -806,8 +938,12 @@ const PasoPago: React.FC<{
   onIdentidadChange?: (d: CompradorPedidoONE | null) => void
   fichaRucUrl?: string
   onFichaRucUrlChange?: (url: string) => void
-}> = ({ items, totalCents, esVisita, esB2b, b2bAprobado, esCaficultor, tipoComprobante, pagoMetodo, cargando, error, isDemo, usuarioNombre, usuarioTelefono, onTipoComprobanteChange, onMetodoChange, onVoucherSubido, onConfirmar, onBack, onAbrirLogin, rucEmpresa, razonSocialEmpresa, onEmpresaCompletada, ocultarCTA, culqiIntento = 0, onVoucherSubidoChange, onEmpresaValidaChange, onIdentidadChange, fichaRucUrl: fichaRucUrlProp = '', onFichaRucUrlChange }) => {
+  /** Empresas: lo que ya guardaron, para no volver a pedirlo. */
+  empresa?: Partial<EmpresaB2B> | null
+  correoEmpresa?: string
+}> = ({ items, totalCents, esVisita, esB2b, b2bAprobado, esCaficultor, tipoComprobante, pagoMetodo, cargando, error, isDemo, usuarioNombre, usuarioTelefono, onTipoComprobanteChange, onMetodoChange, onVoucherSubido, onConfirmar, onBack, onAbrirLogin, rucEmpresa, razonSocialEmpresa, onEmpresaCompletada, ocultarCTA, culqiIntento = 0, onVoucherSubidoChange, onEmpresaValidaChange, onIdentidadChange, fichaRucUrl: fichaRucUrlProp = '', onFichaRucUrlChange, onFacturaChange, empresa, correoEmpresa = '' }) => {
   const [subiendoVoucher, setSubiendoVoucher] = useState(false)
+  const [errorVoucher, setErrorVoucher] = useState<string | null>(null)
   const [voucherSubido, setVoucherSubido] = useState(false)
 
   // Identificación visitante / B2C
@@ -827,14 +963,16 @@ const PasoPago: React.FC<{
   const [rucLocal, setRucLocal] = useState(rucEmpresa ?? '')
   const [razonLocal, setRazonLocal] = useState(razonSocialEmpresa ?? '')
   const [correoFactura, setCorreoFactura] = useState('')
-  const [facturaAbierta, setFacturaAbierta] = useState(false)
-  const [encargadoDni, setEncargadoDni] = useState('')
-  const [encargadoNombre, setEncargadoNombre] = useState('')
-  const [encargadoCargo, setEncargadoCargo] = useState('')
-  const [encargadoWhatsapp, setEncargadoWhatsapp] = useState('')
-  const [dirFiscalLocal, setDirFiscalLocal] = useState('')
+  const [facturaAbierta, setFacturaAbierta] = useState(true)
+  const [encargadoDni, setEncargadoDni] = useState(empresa?.encargado?.dni ?? '')
+  const [encargadoNombre, setEncargadoNombre] = useState(empresa?.encargado?.nombre ?? empresa?.contactoNombre ?? '')
+  const [encargadoCargo, setEncargadoCargo] = useState(empresa?.encargado?.cargo ?? '')
+  const [encargadoWhatsapp, setEncargadoWhatsapp] = useState(empresa?.encargado?.whatsapp ?? '')
+  const [dirFiscalLocal, setDirFiscalLocal] = useState(empresa?.dirFiscal ?? '')
   const [errorFicha, setErrorFicha] = useState<string | null>(null)
   const [empresaGuardada, setEmpresaGuardada] = useState(false)
+  // Mientras corrige un dato, el formulario no se le cierra al completarlo
+  const [empresaTocada, setEmpresaTocada] = useState(false)
   const fichaRucUrl = fichaRucUrlProp
   const setFichaRucUrl = (url: string) => onFichaRucUrlChange?.(url)
   const [subiendoFicha, setSubiendoFicha] = useState(false)
@@ -844,6 +982,8 @@ const PasoPago: React.FC<{
   const encargadoCompleto = encargadoDni.length === 8 && encargadoNombre.trim().length >= 3
   const empresaCompleta = rucLocal.trim().length >= 11 && !errorRuc && razonLocal.trim().length >= 3 &&
     dirFiscalLocal.trim().length >= 5 && encargadoCompleto
+  // Ya envió sus datos con el primer pedido: solo lectura. Rechazada o con algo por corregir, puede editarlos.
+  const empresaEnviada = selloEmpresa(empresa) === 'EN_VALIDACION' && empresaCompleta && !empresaTocada
   const extraEmpresa = (): DatosEmpresaExtra => ({
     dirFiscal: dirFiscalLocal.trim(),
     encargado: {
@@ -939,11 +1079,17 @@ const PasoPago: React.FC<{
     } : null)
   }, [identidadValida, identNombre, identApellidos, identTel, identTipoDoc, identDoc, identMkt, identPerfil, onIdentidadChange])
 
+  const correoFacturaOk = !correoFactura.trim() || /\S@\S+\.\S/.test(correoFactura)
+  const facturaOk = tipoEfectivo === 'factura' && rucLocal.trim().length === 11 && !errorRuc && razonLocal.trim().length >= 3 && correoFacturaOk
+  useEffect(() => {
+    if (!esB2b) onFacturaChange?.(facturaOk ? { ruc: rucLocal.trim(), razonSocial: razonLocal.trim(), correo: correoFactura.trim() || correoEmpresa } : null)
+  }, [esB2b, facturaOk, rucLocal, razonLocal, correoFactura, correoEmpresa, onFacturaChange])
+
   async function handleVoucher(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0]; if (!file) return
-    setSubiendoVoucher(true)
+    setSubiendoVoucher(true); setErrorVoucher(null)
     try { const url = await subirComprobante(file, isDemo, 'voucher'); onVoucherSubido(url); setVoucherSubido(true) }
-    catch { /* ok */ } finally { setSubiendoVoucher(false) }
+    catch { setErrorVoucher('No se pudo subir el voucher. Revisa tu conexión y vuelve a intentarlo (JPG, PNG o PDF).') } finally { setSubiendoVoucher(false) }
   }
 
   if (esCaficultor) return (
@@ -1153,13 +1299,14 @@ const PasoPago: React.FC<{
       <div style={{ display: 'flex', alignItems: 'flex-start', gap: 8, padding: '10px 13px', borderRadius: 9, background: 'rgba(100,140,220,.07)', border: '1px solid rgba(100,140,220,.2)', marginBottom: 14 }}>
         <span style={{ fontSize: 16, flexShrink: 0 }}>🤝</span>
         <div style={{ fontSize: 10, color: '#7090c0', lineHeight: 1.5, fontFamily: 'Montserrat, sans-serif' }}>
-          <strong>Primera compra B2B · Validación de empresa</strong><br />
-          Puedes armar tu pedido a precio mayorista. Enviamos la orden y los datos de tu empresa a nuestro equipo en un solo paso. <strong>Sin cobro anticipado.</strong>
+          <strong>{empresaEnviada ? 'Tu empresa está en validación' : 'Primera compra B2B · Validación de empresa'}</strong><br />
+          {empresaEnviada ? 'Ya tenemos tus datos, no tienes que volver a llenarlos. Puedes enviar otro pedido.' : 'Puedes armar tu pedido a precio mayorista. Enviamos la orden y los datos de tu empresa a nuestro equipo en un solo paso.'} <strong>Sin cobro anticipado.</strong>
         </div>
       </div>
 
+      {empresaEnviada ? <EmpresaLectura empresa={empresa} ruc={rucLocal} razonSocial={razonLocal} correo={correoEmpresa} /> : (<>
       {/* Datos de empresa */}
-      <div style={{ background: 'var(--tw-card)', border: '1px solid var(--tw-border)', borderRadius: 12, padding: '14px 16px', marginBottom: 12 }}>
+      <div onChange={() => setEmpresaTocada(true)} style={{ background: 'var(--tw-card)', border: '1px solid var(--tw-border)', borderRadius: 12, padding: '14px 16px', marginBottom: 12 }}>
         <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--tw-text)', fontFamily: 'Montserrat, sans-serif', marginBottom: 12 }}>🏢 Datos de la empresa</div>
         <div style={{ fontSize: 9, color: 'var(--tw-text-muted)', marginBottom: 5, fontFamily: 'Montserrat, sans-serif' }}>RUC (11 dígitos · se valida automáticamente en SUNAT)</div>
         <input
@@ -1206,7 +1353,7 @@ const PasoPago: React.FC<{
       </div>
 
       {/* Datos del encargado */}
-      <div style={{ background: 'var(--tw-card)', border: '1px solid var(--tw-border)', borderRadius: 12, padding: '14px 16px', marginBottom: 12 }}>
+      <div onChange={() => setEmpresaTocada(true)} style={{ background: 'var(--tw-card)', border: '1px solid var(--tw-border)', borderRadius: 12, padding: '14px 16px', marginBottom: 12 }}>
         <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--tw-text)', fontFamily: 'Montserrat, sans-serif', marginBottom: 12 }}>🪪 Datos del encargado de compra</div>
         <div style={{ display: 'flex', gap: 7, marginBottom: 10 }}>
           <div style={{ flex: 1 }}>
@@ -1239,6 +1386,7 @@ const PasoPago: React.FC<{
           <option value="Dueño">Dueño</option>
           <option value="Compras">Compras</option>
           <option value="Encargado">Encargado</option>
+          {encargadoCargo && !['Dueño', 'Compras', 'Encargado'].includes(encargadoCargo) && <option value={encargadoCargo}>{encargadoCargo}</option>}
         </select>
         <div style={{ fontSize: 9, color: 'var(--tw-text-muted)', marginBottom: 5, fontFamily: 'Montserrat, sans-serif' }}>WhatsApp de contacto</div>
         <input
@@ -1265,6 +1413,7 @@ const PasoPago: React.FC<{
           </button>
         )}
       </div>
+      </>)}
 
       {/* Método de pago — preferencia para cuando se apruebe la empresa */}
       <div style={{ background: 'var(--tw-card)', border: '1px solid var(--tw-border)', borderRadius: 12, padding: '14px 16px', marginBottom: 12 }}>
@@ -1299,44 +1448,75 @@ const PasoPago: React.FC<{
         <div style={{ fontSize: 10, color: '#ca8a04', lineHeight: 1.5, fontFamily: 'Montserrat, sans-serif' }}>No pagarás nada ahora. Al validar tu empresa te enviaremos el enlace directo a tu pedido con este método listo para pagar.</div>
       </div>
 
-      {/* Tipo de comprobante */}
-      <div style={{ background: 'var(--tw-card)', border: '1px solid var(--tw-border)', borderRadius: 12, padding: '14px 16px', marginBottom: 12 }}>
-        <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--tw-text)', fontFamily: 'Montserrat, sans-serif', marginBottom: 10 }}>🧾 Tipo de comprobante</div>
-        <div style={{ display: 'flex', gap: 7 }}>
-          {(['boleta', 'factura'] as const).map(tipo => (
-            <div key={tipo} onClick={() => onTipoComprobanteChange(tipo)} style={{
-              flex: 1, padding: '11px 10px', borderRadius: 9,
-              border: `1.5px solid ${tipoComprobante === tipo ? 'var(--tw-terra)' : 'var(--tw-border)'}`,
-              background: tipoComprobante === tipo ? 'rgba(201,110,75,.07)' : 'transparent',
-              cursor: 'pointer', transition: 'all .15s',
+      <FacturaEmpresa ruc={rucLocal} razonSocial={razonLocal} correo={correoEmpresa} />
+
+      {error && <div style={{ marginBottom: 10, fontSize: 11, color: '#e55', fontFamily: 'Montserrat, sans-serif' }}>{error}</div>}
+    </div>
+  )
+
+  // Empresa aprobada: sus datos ya están verificados. Nada del formulario del consumidor (DNI, género, boleta).
+  // Los botones van en la columna del resumen (escritorio) o en la barra de abajo (celular).
+  if (esB2b) return (
+    <div data-pago="empresa">
+      <div style={{ display: 'flex', alignItems: 'flex-start', gap: 8, padding: '9px 13px', borderRadius: 9, background: 'rgba(143,175,138,.1)', border: '1px solid rgba(143,175,138,.3)', marginBottom: 12 }}>
+        <span style={{ fontSize: 14, flexShrink: 0 }}>✅</span>
+        <div style={{ fontSize: 10, color: '#6d9767', lineHeight: 1.5, fontFamily: 'Montserrat, sans-serif' }}>
+          <strong>Empresa verificada · datos precargados</strong><br />Solo elige cómo pagar.
+        </div>
+      </div>
+
+      <EmpresaLectura empresa={empresa} ruc={rucLocal} razonSocial={razonLocal} correo={correoEmpresa} />
+
+      <div style={{ ...tarjetaPago, overflow: 'visible' }}>
+        <div style={tituloPago}>💳 Método de pago</div>
+        <div role="radiogroup" aria-label="Método de pago">
+          {METODOS_PAGO.filter(m => m.id !== 'culqi' || CULQI_CONFIGURADO).map(m => (
+            <button key={m.id} type="button" role="radio" aria-checked={pagoMetodo === m.id} onClick={() => onMetodoChange(m.id)} style={{
+              display: 'flex', alignItems: 'center', gap: 10, width: '100%', textAlign: 'left', padding: '10px 12px', borderRadius: 10, marginBottom: 7, cursor: 'pointer',
+              border: `1px solid ${pagoMetodo === m.id ? 'var(--tw-terra)' : 'var(--tw-border)'}`, background: pagoMetodo === m.id ? 'rgba(201,110,75,.06)' : 'transparent',
             }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 3 }}>
-                <div style={{ width: 14, height: 14, borderRadius: '50%', border: `2px solid ${tipoComprobante === tipo ? 'var(--tw-terra)' : 'var(--tw-border)'}`, background: tipoComprobante === tipo ? 'var(--tw-terra)' : 'transparent', flexShrink: 0 }} />
-                <div style={{ fontSize: 11, fontWeight: 700, color: tipoComprobante === tipo ? 'var(--tw-terra)' : 'var(--tw-text)', fontFamily: 'Montserrat, sans-serif' }}>{tipo === 'boleta' ? 'Boleta electrónica' : 'Factura con RUC'}</div>
-              </div>
-              <div style={{ fontSize: 9, color: 'var(--tw-text-muted)', paddingLeft: 20, fontFamily: 'Montserrat, sans-serif' }}>{tipo === 'boleta' ? 'A tu nombre y WhatsApp' : 'Empresa verificada'}</div>
-            </div>
+              <span style={{ width: 16, height: 16, borderRadius: '50%', flexShrink: 0, boxSizing: 'border-box', border: pagoMetodo === m.id ? '5px solid var(--tw-terra)' : '2px solid var(--tw-border)' }} />
+              <span style={{ width: 30, height: 30, borderRadius: 8, background: 'rgba(201,110,75,.1)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 15, flexShrink: 0 }}>{m.ico}</span>
+              <span style={{ flex: 1 }}>
+                <span style={{ display: 'block', fontSize: 12, fontWeight: 700, color: 'var(--tw-text)', fontFamily: 'Montserrat, sans-serif' }}>{m.nombre}</span>
+                <span style={{ ...lineaPago, display: 'block', marginTop: 0 }}>{m.sub}</span>
+              </span>
+              {m.tag && <span style={{ fontSize: 8, fontWeight: 700, padding: '2px 6px', borderRadius: 3, background: 'rgba(201,110,75,.12)', color: 'var(--tw-terra)', fontFamily: 'Montserrat, sans-serif' }}>{m.tag}</span>}
+            </button>
           ))}
         </div>
-        {/* Si eligió factura y hay datos de empresa → mostrarlos precargados */}
-        {tipoComprobante === 'factura' && (
-          rucLocal.length >= 11 && razonLocal.length >= 3 ? (
-            <div style={{ display: 'flex', gap: 8, padding: '9px 11px', borderRadius: 8, background: 'rgba(100,140,220,.06)', border: '1px solid rgba(100,140,220,.18)', fontSize: 10, color: 'var(--tw-text)', alignItems: 'center', marginTop: 10 }}>
-              <span style={{ fontSize: 14 }}>🏢</span>
-              <div>
-                <div style={{ fontWeight: 700, fontFamily: 'Montserrat, sans-serif' }}>{razonLocal}</div>
-                <div style={{ color: 'var(--tw-text-muted)', marginTop: 1, fontFamily: 'Montserrat, sans-serif' }}>RUC {rucLocal}</div>
+        {pagoMetodo === 'culqi' && <div id="culqi-container" style={{ marginTop: 8, marginLeft: -16, marginRight: -16, minHeight: 800, width: 'calc(100% + 32px)', overflow: 'visible' }} />}
+        {pagoMetodo === 'transferencia' && (
+          <div style={{ background: 'rgba(201,110,75,.06)', border: '1px solid rgba(201,110,75,.2)', borderRadius: 10, padding: '11px 13px', marginTop: 5 }}>
+            {datosTransferencia(totalCents).map(r => (
+              <div key={r.lbl} style={{ display: 'flex', alignItems: 'center', gap: 7, marginBottom: 7 }}>
+                <span style={{ fontSize: 14, flexShrink: 0, width: 20, textAlign: 'center' }}>{r.ico}</span>
+                <span style={{ ...lineaPago, marginTop: 0, width: 80, flexShrink: 0 }}>{r.lbl}</span>
+                <span style={{ fontSize: r.lbl === 'Monto exacto' ? 15 : 11, fontWeight: 700, color: r.lbl === 'Monto exacto' ? 'var(--tw-terra)' : 'var(--tw-text)', flex: 1, fontFamily: 'Montserrat, sans-serif' }}>{r.val}</span>
+                {(r.lbl === 'CCI' || (r.lbl === 'Cuenta' && r.ico === '#')) && <BotonCopiar valor={r.val} />}
               </div>
-            </div>
-          ) : (
-            <div style={{ fontSize: 9, color: '#ca8a04', background: 'rgba(234,179,8,.06)', border: '1px solid rgba(234,179,8,.2)', borderRadius: 7, padding: '7px 10px', marginTop: 10, fontFamily: 'Montserrat, sans-serif' }}>
-              ⚠ Completa los datos de empresa arriba para emitir la factura a tu RUC
-            </div>
-          )
+            ))}
+          </div>
         )}
       </div>
 
-      {error && <div style={{ marginBottom: 10, fontSize: 11, color: '#e55', fontFamily: 'Montserrat, sans-serif' }}>{error}</div>}
+      {pagoMetodo === 'transferencia' && (
+        <div style={tarjetaPago}>
+          <div style={tituloPago}>📎 Comprobante de pago</div>
+          <label style={{ display: 'block', border: `1.5px dashed ${voucherSubido ? 'var(--tw-sage)' : 'var(--tw-border)'}`, borderRadius: 10, padding: 14, textAlign: 'center', cursor: subiendoVoucher ? 'wait' : 'pointer', background: voucherSubido ? 'rgba(143,175,138,.08)' : 'var(--tw-bg)' }}>
+            <input type="file" accept="image/*,.pdf" onChange={handleVoucher} style={{ display: 'none' }} />
+            <div style={{ fontSize: 22, marginBottom: 4 }}>{voucherSubido ? '✅' : '📄'}</div>
+            <span style={{ fontSize: 11, color: voucherSubido ? '#6d9767' : 'var(--tw-text-muted)', fontFamily: 'Montserrat, sans-serif' }}>
+              {subiendoVoucher ? 'Subiendo...' : voucherSubido ? 'Voucher adjuntado · toca para cambiar' : 'Selecciona el voucher de pago'}
+            </span>
+            {!voucherSubido && <div style={{ ...lineaPago, marginTop: 2 }}>JPG, PNG, PDF hasta 5MB</div>}
+          </label>
+          {errorVoucher && <div role="alert" style={{ fontSize: 10, color: '#c85046', marginTop: 6, fontFamily: 'Montserrat, sans-serif' }}>{errorVoucher}</div>}
+        </div>
+      )}
+
+      <FacturaEmpresa ruc={rucLocal} razonSocial={razonLocal} correo={correoEmpresa} />
+      {error && <div role="alert" style={{ marginBottom: 10, fontSize: 11, color: '#e55', fontFamily: 'Montserrat, sans-serif' }}>{error}</div>}
     </div>
   )
 
@@ -1565,29 +1745,6 @@ const PasoPago: React.FC<{
   )
 }
 
-// ─── Paso 4: Listo ────────────────────────────────────────────────────────────
-const PasoListo: React.FC<{ pedidoId: string; totalCents: number; esB2b: boolean; b2bAprobado: boolean }> = ({ pedidoId, totalCents, esB2b, b2bAprobado }) => (
-  <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', textAlign: 'center', padding: '24px 0' }}>
-    <div style={{ fontSize: 56, marginBottom: 12, animation: 'popIn .4s cubic-bezier(.34,1.56,.64,1) forwards' }}>✅</div>
-    <div style={{ fontSize: 18, fontWeight: 700, color: 'var(--tw-text)', marginBottom: 4, fontFamily: 'Montserrat, sans-serif' }}>
-      {esB2b && !b2bAprobado ? '¡Pedido enviado a validación!' : '¡Pedido confirmado!'}
-    </div>
-    <div style={{ fontSize: 14, fontWeight: 800, color: 'var(--tw-terra)', marginBottom: 6, fontFamily: 'Montserrat, sans-serif' }}>#{pedidoId.toUpperCase()}</div>
-    <div style={{ fontSize: 11, color: 'var(--tw-text-muted)', marginBottom: 18, fontFamily: 'Montserrat, sans-serif' }}>
-      {esB2b && !b2bAprobado ? 'Nuestro equipo validará tu empresa en ≤24h hábiles.' : `Total pagado: ${formatCents(totalCents)}`}
-    </div>
-    <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', justifyContent: 'center' }}>
-      <button onClick={() => navigate('/')} style={{ padding: '10px 20px', borderRadius: 10, border: 'none', background: 'var(--tw-terra)', color: '#fff', fontSize: 11, fontWeight: 700, cursor: 'pointer', fontFamily: 'Montserrat, sans-serif' }}>Seguir comprando →</button>
-      {esB2b && <button onClick={() => navigate('/negocio/pedidos')} style={{ padding: '10px 20px', borderRadius: 10, border: '1px solid var(--tw-border)', background: 'transparent', color: 'var(--tw-text)', fontSize: 11, fontWeight: 600, cursor: 'pointer', fontFamily: 'Montserrat, sans-serif' }}>Ver mis compras</button>}
-    </div>
-    <style>{`
-      @keyframes popIn{from{transform:scale(0);opacity:0}to{transform:scale(1);opacity:1}}
-      #culqi-container { display: flex; justify-content: center; }
-      #culqi-container iframe { display: block !important; }
-    `}</style>
-  </div>
-)
-
 // ─── Componente principal ─────────────────────────────────────────────────────
 const CheckoutONEv2: React.FC<Props> = ({
   items, usuarioId, usuarioNombre, usuarioEmail, usuarioTelefono,
@@ -1595,7 +1752,7 @@ const CheckoutONEv2: React.FC<Props> = ({
   isDemo = false, rolUsuario = null,
   estadoAprobacionB2B = null, rucEmpresa = null, razonSocialEmpresa = null,
   pasoInicial, esVisita = false,
-  onPedidoConfirmado, onPasoChange, onAbrirLogin, onVerDetalle, onItemsChange,
+  encargadoEmpresa, empresa = null, onPedidoConfirmado, onPasoChange, onAbrirLogin, onVerDetalle, onItemsChange,
 }) => {
   const esB2b       = rolUsuario === 'buyer_b2b'
   const b2bAprobado = esB2b && estadoAprobacionB2B === 'APPROVED'
@@ -1637,18 +1794,24 @@ const CheckoutONEv2: React.FC<Props> = ({
   const [cargando, setCargando] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [pedidoId, setPedidoId] = useState<string | null>(null)
+  // Al terminar se limpian carrito y envío: el pedido se guarda antes para mostrar su detalle en Listo
+  const [pedidoFinal, setPedidoFinal] = useState<{ pedido: CreatePedidoInput; totalCents: number } | null>(null)
   const [isMobile, setIsMobile] = useState(() => window.innerWidth < 700)
 
 
   const [empresaRuc, setEmpresaRuc] = useState(rucEmpresa ?? '')
   const [empresaRazon, setEmpresaRazon] = useState(razonSocialEmpresa ?? '')
   const [empresaExtra, setEmpresaExtra] = useState<DatosEmpresaExtra | null>(null)
+  const [quienRecoge, setQuienRecoge] = useState(() => quienRecogeInicial(encargadoEmpresa, usuarioTelefono))
   // Estado subido desde PasoPago para habilitar/deshabilitar CTA en sticky column
   const [voucherSubidoPaso3, setVoucherSubidoPaso3] = useState(false)
   const [empresaValidaPaso3, setEmpresaValidaPaso3] = useState(!!(rucEmpresa && rucEmpresa.length >= 11))
   const [identidad, setIdentidad] = useState<CompradorPedidoONE | null>(null)
-  const faltaIdentidad = !esB2b && !identidad
-  const [fichaRucUrl, setFichaRucUrl] = useState('')
+  const [facturaB2c, setFacturaB2c] = useState<FacturaB2c | null>(null)
+  const pideFacturaB2c = !esB2b && estado.tipoComprobante === 'factura'
+  const faltaIdentidad = !esB2b && (!identidad || (pideFacturaB2c && !facturaB2c))
+  const avisoIdentidad = identidad && pideFacturaB2c ? 'Completa el RUC y la razón social para tu factura.' : 'Completa tu nombre y tu documento (DNI de 8 dígitos) para emitir tu comprobante.'
+  const [fichaRucUrl, setFichaRucUrl] = useState(empresa?.fichaRucUrl ?? '')
 
   useEffect(() => {
     const h = () => setIsMobile(window.innerWidth < 700)
@@ -1671,19 +1834,62 @@ const CheckoutONEv2: React.FC<Props> = ({
   const productosCents = lineas.reduce((s, l) => s + calcularPrecioFinal(l.producto.precioBaseKgCents, l.formato) * l.qty, 0)
   // Seguro de carga solo B2B desde el umbral (SEG-03); createPedido lo vuelve a calcular con la misma función.
   const seguroCargaCents = calcularSeguroCarga(productosCents, esB2b)
-  // Envío por caficultor según su configuración (SHP-03). B2B: flete se cotiza aparte (no se cobra aquí).
+  // Precio real del envío: se consulta desde el paso Envío, por caficultor, con el destino y los productos del carrito.
+  const [cotizado, setCotizado] = useState<Record<string, CotizacionCheckout>>({})
+  const [intentoFlete, setIntentoFlete] = useState(0)
+  const destino = estado.destino
+  const cotiza = !isDemo && !!destino && (estado.paso === PASO_ENVIO || estado.paso === PASO_PAGO)
+  const itemsPorCaf: Record<string, Array<{ productoId: string; presentacion: string; qty: number }>> = {}
+  if (cotiza) {
+    for (const l of lineas) {
+      const id = l.producto.caficultorId
+      if (id) (itemsPorCaf[id] ??= []).push({ productoId: l.producto.id, presentacion: l.formato, qty: l.qty })
+    }
+  }
+  const claves = Object.fromEntries(Object.entries(itemsPorCaf).map(([id, its]) => [id, JSON.stringify([usuarioId, intentoFlete, destino?.ubigeo, its])]))
+  const firmaFlete = JSON.stringify(claves)
+  useEffect(() => {
+    let vivo = true
+    for (const [cafId, clave] of Object.entries(claves)) {
+      if (cotizado[cafId]?.clave === clave) continue
+      void cotizarFlete({ caficultorId: cafId, destinoUbigeo: destino!.ubigeo, items: itemsPorCaf[cafId] })
+        .then(cot => { if (vivo) setCotizado(c => ({ ...c, [cafId]: { clave, cot } })) })
+    }
+    return () => { vivo = false }
+    // firmaFlete resume destino, productos, sesión y reintentos
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [firmaFlete])
+  // undefined: consultando. null: sin precio (sin sesión, sin conexión, demo o producto sin caficultor).
+  const cotizaciones: Record<string, CotizacionFlete | null | undefined> = {}
+  for (const id of Object.keys(agruparPorCaficultor(lineas))) {
+    cotizaciones[id] = claves[id] === undefined ? null : cotizado[id]?.clave === claves[id] ? cotizado[id].cot : undefined
+  }
+  const cotizando = Object.values(cotizaciones).some(c => c === undefined)
+
+  // Envío por caficultor según su configuración (SHP-03). Con más de 5 kg se paga al recoger.
   const kgPorCaf = kgPorCaficultorDe(lineas)
+  // Una empresa por validar registra a su encargado en el paso Pago: ese será quien recoja
+  const quien = b2bAprobado ? quienRecoge : null
   const envioPorCaficultor: Record<string, EnvioCalculado> = {}
+  // Solo las modalidades que siguen valiendo: si eligió domicilio y luego pasó de 15 kg, tiene que elegir otra vez.
+  const modalidades: Record<string, ModalidadEnvio> = {}
   for (const [cafId, m] of Object.entries(estado.modalidadPorCaficultor)) {
     if (!m?.modo || kgPorCaf[cafId] === undefined) continue
-    envioPorCaficultor[cafId] = calcularEnvio(logisticasPorCaficultor[cafId], m.modo, kgPorCaf[cafId])
+    const e = calcularEnvio(logisticasPorCaficultor[cafId], m.modo, kgPorCaf[cafId], cotizaciones[cafId], m.agenciaId || undefined)
+    if (e.estado === 'no_disponible') continue
+    modalidades[cafId] = m
+    envioPorCaficultor[cafId] = e
   }
-  const deliveryCents = esB2b ? 0 : Object.values(envioPorCaficultor).reduce((s, e) => s + e.costoCents, 0)
+  const deliveryCents = Object.values(envioPorCaficultor).reduce((s, e) => s + e.costoCents, 0)
+  // Al recargar en el paso Pago, si la agencia elegida ya no sirve (o el pedido es de antes y no tiene destino), vuelve a Envío.
+  const envioIncompleto = estado.paso === PASO_PAGO && !cotizando && !envioListo(Object.keys(agruparPorCaficultor(lineas)), modalidades, estado.activeAddr, destino, false, quien)
+  useEffect(() => { if (envioIncompleto && !cargando) setPaso(PASO_ENVIO) }, [envioIncompleto, cargando]) // eslint-disable-line react-hooks/exhaustive-deps
   const totalCents = productosCents + deliveryCents + seguroCargaCents
 
   // Datos del pedido tal como se guardan en one_pedidos (transferencia y tarjeta usan los mismos).
-  function armarInputPedido() {
-    const primeraModalidad = Object.values(estado.modalidadPorCaficultor)[0]
+  function armarInputPedido(): CreatePedidoInput {
+    const recoge = quien ?? (esB2b && empresaExtra ? quienRecogeInicial(empresaExtra.encargado, usuarioTelefono) : null)
+    const primeraModalidad = Object.values(modalidades)[0]
     const agencia = primeraModalidad?.modo === 'agencia' ? (primeraModalidad.agenciaId as import('../types').AgenciaONE) : undefined
     return {
       negocioId: usuarioId,
@@ -1691,24 +1897,38 @@ const CheckoutONEv2: React.FC<Props> = ({
       negocioEmail: usuarioEmail,
       negocioTelefono: identidad?.telefono || usuarioTelefono, nombreLocal: estado.nombreLocal, distritoLocal: estado.distritoLocal,
       items: lineas.map(l => ({ productoId: l.producto.id, productoNombre: l.producto.nombre, caficultorId: l.producto.caficultorId, caficultorNombre: l.producto.caficultorNombre, presentacion: l.formato, qty: l.qty, unitCents: calcularPrecioFinal(l.producto.precioBaseKgCents, l.formato) })),
-      metodoPago: estado.pagoMetodo, direccionEntrega: estado.activeAddr, agencia,
+      metodoPago: estado.pagoMetodo, direccionEntrega: Object.values(modalidades).some(m => m.modo === 'domicilio') ? estado.activeAddr : `Recojo en agencia · ${destino?.texto ?? ''}`, agencia,
       // Pedido de un solo caficultor: guardarlo arriba para notificarlo y crear su cobro al verificar
       ...(new Set(lineas.map(l => l.producto.caficultorId).filter(Boolean)).size === 1 && { caficultorId: lineas[0].producto.caficultorId }),
       esKitProveedor: false, isReposicion: false,
       ...(!esB2b && identidad && { comprador: identidad }),
+      ...(!esB2b && (pideFacturaB2c && facturaB2c ? { tipoComprobante: 'factura' as const, negocioRuc: facturaB2c.ruc, negocioRazonSocial: facturaB2c.razonSocial } : { tipoComprobante: 'boleta' as const })),
+      ...(recoge && !errorQuienRecoge(recoge) && { quienRecoge: { ...recoge, nombre: recoge.nombre.trim() } }),
       deliveryCentsOverride: deliveryCents,
       envioDetalle: Object.fromEntries(Object.entries(envioPorCaficultor).map(([cafId, e]) => {
-        const m = estado.modalidadPorCaficultor[cafId]
+        const m = modalidades[cafId], log = logisticasPorCaficultor[cafId], cot = cotizaciones[cafId]
+        // A domicilio la agencia también queda en el pedido, para que el caficultor sepa por dónde enviar
+        const porDomicilio = m.modo === 'domicilio' ? agenciaDomicilio(log, cot) : undefined
+        const agenciaId = m.modo === 'agencia' ? m.agenciaId : porDomicilio?.id
+        const agenciaNombre = porDomicilio?.nombre ?? (agenciaId ? log?.agenciasMap?.[agenciaId] : undefined)
+        const opcion = m.modo === 'agencia' ? cot?.agencias[m.agenciaId] : cot?.domicilio
+        const sede = (s?: { nombre: string; direccion: string }) => s && { nombre: s.nombre, direccion: s.direccion }
         return [cafId, {
-          tipo: m.modo, ...(m.modo === 'agencia' && m.agenciaId ? { agencia: m.agenciaId } : {}),
-          costoCents: esB2b ? 0 : e.costoCents, gratis: e.estado === 'gratis',
+          tipo: m.modo, ...(agenciaId && { agencia: agenciaId }), ...(agenciaNombre && { agenciaNombre }),
+          costoCents: e.costoCents, gratis: e.estado === 'gratis',
+          ...(e.estado === 'recoger' && { pagoAlRecoger: true, ...(e.referencialCents && { estimadoCents: e.referencialCents }) }),
+          ...((e.estado === 'cotizado' || (e.estado === 'gratis' && opcion?.estado === 'precio')) && opcion?.precioCents && { costoAgenciaCents: opcion.precioCents }),
+          ...(cot && { cotizacionId: cot.id }),
+          ...(destino && { destinoUbigeo: destino.ubigeo, destinoTexto: destino.texto }),
+          ...(opcion?.origen && { agenciaOrigen: sede(opcion.origen) }),
+          ...(opcion?.destino && { agenciaDestino: sede(opcion.destino) }),
         }]
       })),
       ...(esB2b && {
         rolComprador: 'buyer_b2b' as const,
         negocioRuc: empresaRuc || rucEmpresa || undefined,
         negocioRazonSocial: empresaRazon || razonSocialEmpresa || undefined,
-        tipoComprobante: estado.tipoComprobante, fichaRucUrl: fichaRucUrl || undefined,
+        tipoComprobante: 'factura' as const, fichaRucUrl: fichaRucUrl || undefined,
         ...(!b2bAprobado && { validacionB2b: 'PENDIENTE_VALIDACION' as const }),
       }),
     }
@@ -1732,6 +1952,7 @@ const CheckoutONEv2: React.FC<Props> = ({
   }
 
   function terminarCompra(id: string, metodoPago?: 'culqi') {
+    setPedidoFinal({ pedido: armarInputPedido(), totalCents })
     track('purchase', { pedidoId: id, totalCents, rolUsuario: rolUsuario ?? undefined, itemCount: lineas.length, ...(metodoPago && { metodoPago }) })
     track('checkout_confirmado', { pedidoId: id, totalCents })
     setPedidoId(id); setPaso(PASO_LISTO); limpiarCheckoutState(); onPedidoConfirmado?.()
@@ -1744,7 +1965,8 @@ const CheckoutONEv2: React.FC<Props> = ({
 
   async function pagarConTarjeta(r: Parameters<CulqiTokenHandler>[0]) {
     if (!r.ok) { setError(r.error); return }
-    if (faltaIdentidad) { setError('Completa tu nombre y tu documento (DNI de 8 dígitos) para emitir la boleta.'); setCulqiIntento(n => n + 1); return }
+    if (cotizando) { setError('Estamos consultando el precio del envío. Intenta de nuevo en unos segundos.'); setCulqiIntento(n => n + 1); return }
+    if (faltaIdentidad) { setError(avisoIdentidad); setCulqiIntento(n => n + 1); return }
     if (lineas.length > MAX_ITEMS_PEDIDO) {
       setError(`Un pedido puede tener hasta ${MAX_ITEMS_PEDIDO} productos distintos. Divide tu compra en dos pedidos.`)
       setCulqiIntento(n => n + 1)
@@ -1811,7 +2033,7 @@ const CheckoutONEv2: React.FC<Props> = ({
   async function confirmarPedido() {
     if (esB2b && !b2bAprobado) { await enviarPedidoAValidacion(); return }
     if (estado.pagoMetodo === 'transferencia' && !voucherUrl) return
-    if (faltaIdentidad) { setError('Completa tu nombre y tu documento (DNI de 8 dígitos) para emitir la boleta.'); return }
+    if (faltaIdentidad) { setError(avisoIdentidad); return }
     // Con tarjeta el pedido se confirma desde el formulario de Culqi (pagarConTarjeta).
     if (estado.pagoMetodo === 'culqi') {
       setError('Completa los datos de tu tarjeta en el formulario para pagar.')
@@ -1890,7 +2112,11 @@ const CheckoutONEv2: React.FC<Props> = ({
 
       {/* Paso 4 pantalla completa */}
       {paso === PASO_LISTO && pedidoId ? (
-        <PasoListo pedidoId={pedidoId} totalCents={totalCents} esB2b={esB2b} b2bAprobado={b2bAprobado} />
+        <div style={{ padding: isMobile ? 14 : 20 }}>
+          {!isMobile && <div style={{ maxWidth: 640, margin: '0 auto' }}><Stepper paso={PASO_LISTO} /></div>}
+          {pedidoFinal && <PedidoListo pedidoId={pedidoId} pedido={pedidoFinal.pedido} totalCents={pedidoFinal.totalCents} pendiente={esB2b && !b2bAprobado}
+            correoFactura={esB2b ? empresa?.contactoEmail || usuarioEmail : facturaB2c?.correo} />}
+        </div>
       ) : (
         <div style={{
           maxWidth: 1100, margin: '0 auto', padding: isMobile ? '16px 12px 80px' : '24px 24px 80px',
@@ -1913,7 +2139,11 @@ const CheckoutONEv2: React.FC<Props> = ({
             )}
             {paso === PASO_ENVIO && (
               <PasoEnvio lineas={lineas} logisticasPorCaficultor={logisticasPorCaficultor}
-                modalidadPorCaficultor={estado.modalidadPorCaficultor} activeAddr={estado.activeAddr}
+                modalidadPorCaficultor={modalidades} activeAddr={estado.activeAddr}
+                destino={destino} cotizaciones={cotizaciones} esVisita={esVisita}
+                onDestinoChange={d => setEstado(s => ({ ...s, destino: d, activeAddr: '' }))}
+                onReintentar={() => setIntentoFlete(n => n + 1)}
+                quien={quien} onQuienChange={setQuienRecoge}
                 direcciones={direcciones}
                 onModalidadChange={(cafId, m) => setEstado(s => ({ ...s, modalidadPorCaficultor: { ...s.modalidadPorCaficultor, [cafId]: m } }))}
                 onAddrSelect={addr => setEstado(s => ({ ...s, activeAddr: addr }))}
@@ -1925,7 +2155,7 @@ const CheckoutONEv2: React.FC<Props> = ({
             {paso === PASO_PAGO && (
               <PasoPago items={lineas} totalCents={totalCents} esVisita={esVisita} esB2b={esB2b} b2bAprobado={b2bAprobado}
                 esCaficultor={esCaficultor} tipoComprobante={estado.tipoComprobante} pagoMetodo={estado.pagoMetodo}
-                cargando={cargando} error={error} isDemo={isDemo}
+                cargando={cargando || cotizando} error={error} isDemo={isDemo}
                 usuarioNombre={usuarioNombre || undefined}
                 usuarioTelefono={usuarioTelefono || undefined}
                 rucEmpresa={empresaRuc || rucEmpresa || null}
@@ -1939,9 +2169,10 @@ const CheckoutONEv2: React.FC<Props> = ({
                 culqiIntento={culqiIntento}
                 onVoucherSubidoChange={setVoucherSubidoPaso3}
                 onEmpresaValidaChange={setEmpresaValidaPaso3}
-                onIdentidadChange={setIdentidad}
+                onIdentidadChange={setIdentidad} onFacturaChange={setFacturaB2c}
                 fichaRucUrl={fichaRucUrl}
-                onFichaRucUrlChange={setFichaRucUrl} />
+                onFichaRucUrlChange={setFichaRucUrl}
+                empresa={empresa} correoEmpresa={empresa?.contactoEmail || usuarioEmail} />
             )}
           </div>
 
@@ -1950,10 +2181,11 @@ const CheckoutONEv2: React.FC<Props> = ({
             <div style={{ position: 'sticky', top: 68 }}>
               <ResumenCard
                 items={lineas}
-                modalidadPorCaficultor={estado.modalidadPorCaficultor}
+                modalidadPorCaficultor={modalidades}
                 totalCents={totalCents}
                 logisticasPorCaficultor={logisticasPorCaficultor}
                 envioPorCaficultor={envioPorCaficultor}
+                cotizaciones={cotizaciones}
                 deliveryCents={deliveryCents}
                 esB2b={esB2b}
                 esB2bPendiente={esB2b && !b2bAprobado}
@@ -1988,7 +2220,7 @@ const CheckoutONEv2: React.FC<Props> = ({
               {/* CTA paso 2 */}
               {paso === PASO_ENVIO && (() => {
                 const cafIds = Object.keys(agruparPorCaficultor(lineas))
-                const todoConfigurado = envioListo(cafIds, estado.modalidadPorCaficultor, estado.activeAddr)
+                const todoConfigurado = envioListo(cafIds, modalidades, estado.activeAddr, destino, cotizando, quien)
                 return (
                   <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginTop: 10 }}>
                     <button
@@ -2038,7 +2270,7 @@ const CheckoutONEv2: React.FC<Props> = ({
                       )}
                       <button
                         onClick={confirmarPedido}
-                        disabled={cargando || !empresaValidaPaso3}
+                        disabled={cargando || cotizando || !empresaValidaPaso3}
                         style={{ padding: '11px 20px', borderRadius: 11, border: 'none', background: 'var(--tw-terra)', color: '#fff', fontSize: 12, fontWeight: 700, cursor: (cargando || !empresaValidaPaso3) ? 'not-allowed' : 'pointer', opacity: (cargando || !empresaValidaPaso3) ? 0.5 : 1, fontFamily: 'Montserrat, sans-serif', width: '100%', transition: 'opacity .15s' }}
                       >
                         {cargando ? 'Enviando...' : '🤝 Enviar pedido y validar empresa →'}
@@ -2054,22 +2286,18 @@ const CheckoutONEv2: React.FC<Props> = ({
                     <>
                       <button
                         onClick={confirmarPedido}
-                        disabled={cargando || (estado.pagoMetodo === 'transferencia' && !voucherSubidoPaso3) || faltaIdentidad}
+                        disabled={cargando || cotizando || (estado.pagoMetodo === 'transferencia' && !voucherSubidoPaso3) || faltaIdentidad}
                         style={{ padding: '11px 20px', borderRadius: 11, border: 'none', background: 'var(--tw-terra)', color: '#fff', fontSize: 12, fontWeight: 700, cursor: (cargando || (estado.pagoMetodo === 'transferencia' && !voucherSubidoPaso3) || faltaIdentidad) ? 'not-allowed' : 'pointer', opacity: (cargando || (estado.pagoMetodo === 'transferencia' && !voucherSubidoPaso3) || faltaIdentidad) ? 0.5 : 1, fontFamily: 'Montserrat, sans-serif', width: '100%', transition: 'opacity .15s', display: estado.pagoMetodo === 'culqi' ? 'none' : undefined }}
                       >
                         {cargando ? 'Procesando...' : 'Finalizar Compra →'}
                       </button>
+                      {esB2b && estado.pagoMetodo === 'transferencia' && !voucherSubidoPaso3 && <div style={{ ...lineaPago, marginTop: 0, textAlign: 'center' }}>Adjunta el voucher para finalizar.</div>}
                       <button
                         onClick={() => setPaso(PASO_ENVIO)}
                         style={{ padding: '10px 20px', borderRadius: 9, border: '1px solid var(--tw-border)', background: 'transparent', color: 'var(--tw-text)', fontSize: 11, fontWeight: 600, cursor: 'pointer', fontFamily: 'Montserrat, sans-serif', width: '100%' }}
                       >
                         ‹ Volver al envío
                       </button>
-                      <div style={{ display: 'flex', flexDirection: 'column', gap: 3, marginTop: 2 }}>
-                        {['✓ Entrega garantizada', '✓ Pago antes de despachar', '✓ Devolución si llega dañado'].map(t => (
-                          <div key={t} style={{ fontSize: 10, color: '#6d9767', fontFamily: 'Montserrat, sans-serif' }}>{t}</div>
-                        ))}
-                      </div>
                     </>
                   )}
                 </div>
@@ -2108,7 +2336,7 @@ const CheckoutONEv2: React.FC<Props> = ({
                 )
               ) : paso === PASO_ENVIO ? (() => {
                 const cafIds = Object.keys(agruparPorCaficultor(lineas))
-                const todoConfigurado = envioListo(cafIds, estado.modalidadPorCaficultor, estado.activeAddr)
+                const todoConfigurado = envioListo(cafIds, modalidades, estado.activeAddr, destino, cotizando, quien)
                 return (
                   <button
                     onClick={() => { track('add_shipping_info', { totalCents, itemCount: lineas.length }); setPaso(PASO_PAGO) }}
@@ -2126,11 +2354,11 @@ const CheckoutONEv2: React.FC<Props> = ({
                     Iniciar sesión →
                   </button>
                 ) : esB2b && !b2bAprobado ? (
-                  <button onClick={confirmarPedido} disabled={cargando || !empresaValidaPaso3} style={{ padding: '9px 16px', borderRadius: 9, border: 'none', background: 'var(--tw-terra)', color: '#fff', fontSize: 11, fontWeight: 700, cursor: (cargando || !empresaValidaPaso3) ? 'not-allowed' : 'pointer', opacity: (cargando || !empresaValidaPaso3) ? 0.5 : 1, fontFamily: 'Montserrat, sans-serif', flexShrink: 0 }}>
+                  <button onClick={confirmarPedido} disabled={cargando || cotizando || !empresaValidaPaso3} style={{ padding: '9px 16px', borderRadius: 9, border: 'none', background: 'var(--tw-terra)', color: '#fff', fontSize: 11, fontWeight: 700, cursor: (cargando || !empresaValidaPaso3) ? 'not-allowed' : 'pointer', opacity: (cargando || !empresaValidaPaso3) ? 0.5 : 1, fontFamily: 'Montserrat, sans-serif', flexShrink: 0 }}>
                     {cargando ? 'Enviando...' : '🤝 Enviar + Validar →'}
                   </button>
                 ) : estado.pagoMetodo !== 'culqi' ? (
-                  <button onClick={confirmarPedido} disabled={cargando || (estado.pagoMetodo === 'transferencia' && !voucherSubidoPaso3) || faltaIdentidad} style={{ padding: '9px 16px', borderRadius: 9, border: 'none', background: 'var(--tw-terra)', color: '#fff', fontSize: 11, fontWeight: 700, cursor: (cargando || (estado.pagoMetodo === 'transferencia' && !voucherSubidoPaso3) || faltaIdentidad) ? 'not-allowed' : 'pointer', opacity: (cargando || (estado.pagoMetodo === 'transferencia' && !voucherSubidoPaso3) || faltaIdentidad) ? 0.5 : 1, fontFamily: 'Montserrat, sans-serif', flexShrink: 0 }}>
+                  <button onClick={confirmarPedido} disabled={cargando || cotizando || (estado.pagoMetodo === 'transferencia' && !voucherSubidoPaso3) || faltaIdentidad} style={{ padding: '9px 16px', borderRadius: 9, border: 'none', background: 'var(--tw-terra)', color: '#fff', fontSize: 11, fontWeight: 700, cursor: (cargando || (estado.pagoMetodo === 'transferencia' && !voucherSubidoPaso3) || faltaIdentidad) ? 'not-allowed' : 'pointer', opacity: (cargando || (estado.pagoMetodo === 'transferencia' && !voucherSubidoPaso3) || faltaIdentidad) ? 0.5 : 1, fontFamily: 'Montserrat, sans-serif', flexShrink: 0 }}>
                     {cargando ? 'Procesando...' : 'Finalizar Compra →'}
                   </button>
                 ) : null

@@ -2,7 +2,7 @@
 import React, { useState } from 'react'
 import type { LogisticaCaficultorONE, MetodoPagoTrato, RondaCotizacion, UsuarioONE } from '../../../types'
 import {
-  agenciasDe, costoTxt, envioTrato, PLAZOS_DESPACHO, ponerEnvio, type Condiciones, type Entrega,
+  agenciasDe, costoOpcionTxt, costoTxt, envioTrato, NOTA_ENVIO, PLAZOS_DESPACHO, ponerEnvio, type Condiciones, type Entrega,
 } from '../../../negociacion'
 import { CULQI_CONFIGURADO } from '@/features/checkout/adapters/culqiAdapter'
 
@@ -127,7 +127,7 @@ export const CampoEnvio: React.FC<{ f: FormOferta }> = ({ f }) => {
     const sub = on && envio.ajustado ? 'Ajustado por el caficultor'
       : conDescuento || desde === undefined ? ''
       : `Gratis desde ${desde} kg${kg < desde ? ` · te faltan ${desde - kg} kg` : ''}`
-    return { on, sub, der: costoTxt(e) }
+    return { on, sub, der: on && envio.ajustado ? costoTxt(e) : costoOpcionTxt(envioTrato(log, modo, kg, conDescuento), kg), no: !on && e.estado === 'no_disponible' }
   }
   const ag = cabecera('agencia')
   const dom = cabecera('domicilio')
@@ -150,7 +150,7 @@ export const CampoEnvio: React.FC<{ f: FormOferta }> = ({ f }) => {
         </div>
       )}
       <div className={`nx-env${dom.on ? ' on' : ''}`}>
-        <Opcion on={dom.on} ico="🚚" t="Entrega a domicilio" sub={dom.sub} der={dom.der}
+        <Opcion on={dom.on} ico="🚚" t="Entrega a domicilio" sub={dom.sub} der={dom.der} disabled={dom.no}
           onClick={() => { if (!dom.on) { setOtra(false); domicilio(direcciones[0] ?? '') } }} />
         {dom.on && (
           <div className="nx-sub">
@@ -167,9 +167,9 @@ export const CampoEnvio: React.FC<{ f: FormOferta }> = ({ f }) => {
         )}
       </div>
       {envio.ajustado
-        ? <div className="nx-s">El caficultor puso este costo para {kg} kg con esta entrega. Si cambias la entrega o los kg, vuelve su tarifa.</div>
-        : envio.estado === 'coordinar'
-          ? <div className="nx-s">El caficultor no tiene una tarifa fija: el costo del flete se coordina con él y no entra en el total.</div>
+        ? <div className="nx-s">El caficultor puso este costo para {kg} kg con esta entrega. Si cambias la entrega o los kg, se calcula de nuevo.</div>
+        : envio.estado === 'recoger'
+          ? <div className="nx-s">{NOTA_ENVIO}</div>
           : conDescuento && hayGratis && <div className="nx-s">El envío gratis aplica solo a precio de lista. El caficultor puede ajustar este costo al responder.</div>}
       <label className="nx-campo" style={{ marginTop: 14 }}>Plazo de despacho
         <select className="nx-sel" value={f.form.plazo} onChange={e => f.set({ plazo: e.target.value })}>

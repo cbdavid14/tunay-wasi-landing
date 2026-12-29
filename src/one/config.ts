@@ -69,12 +69,14 @@ export const ONE_COLLECTIONS = {
   // Copia pública de caficultor.logistica (solo envío): la lee el comprador, que no puede leer
   // el perfil de un caficultor con KYC o habilitación de tostado.
   LOGISTICA: 'one_logistica',
+  COTIZACIONES_FLETE: 'one_cotizaciones_flete',   // solo la escribe lambda/cotizar-flete
 } as const
 
 /** Campos de caficultor.logistica que se copian a one_logistica (solo envío, nada personal). */
 export const CAMPOS_LOGISTICA_PUBLICA = [
   'ubigeo', 'departamento', 'provincia', 'distrito', 'origenTexto',
   'agencias', 'agenciasMap', 'agenciasActivas', 'agenciasPermiteDomicilio', 'agenciasDetalle',
+  'gratisTostadoActivo', 'gratisTostadoKg', 'gratisVerdeActivo', 'gratisVerdeKg', 
   'gratisAgenciaActivo', 'gratisAgenciaKg', 'gratisDomicilioActivo', 'gratisDomicilioKg',
   'tarifaFijaAgenciaSoles', 'tarifaFijaDomicilioSoles',
 ] as const

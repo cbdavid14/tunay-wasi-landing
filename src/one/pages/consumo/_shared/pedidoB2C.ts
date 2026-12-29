@@ -33,11 +33,13 @@ export function presentacionLabel(p: FormatoONE | string): string {
 const AGENCIA_LABEL: Record<AgenciaONE, string> = {
   olva: 'Olva Courier',
   shalom: 'Shalom',
-  servientrega: 'Servientrega',
+  cruz_del_sur_cargo: 'Cruz del Sur Cargo',
+  servientrega: 'Servientrega', // solo pedidos antiguos
   otra: 'Otra agencia',
 }
 export function agenciaLabel(a: AgenciaONE | undefined): string {
-  return a ? AGENCIA_LABEL[a] ?? a : ''
+  // Agencias del catálogo sin nombre propio aquí: movil_carga → Movil Carga
+  return a ? AGENCIA_LABEL[a] ?? a.replace(/[_-]+/g, ' ').replace(/(^|\s)\S/g, x => x.toUpperCase()) : ''
 }
 
 export function metodoPagoLabel(m: PedidoONE['metodoPago'] | undefined): { label: string; ico: string } {

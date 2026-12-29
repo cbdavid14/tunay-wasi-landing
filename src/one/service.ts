@@ -5,12 +5,15 @@ import { avisarPedido } from './avisosPedido'
 import { obtenerComisionPct } from './comision'
 import { esCciValido, normalizarCci } from './documentos'
 import { calcularFechaPagoB2C, calcularFechaPagoB2B } from './pagos'
-import { calcularEnvio, kgDePresentacion, type ModoEnvio } from './envio'
+import type { GuiaLista } from './guia'
+import { agenciaLabel } from './pages/consumo/_shared/pedidoB2C'
+import { agenciaDomicilio, cafeDe, calcularEnvio, kgDePresentacion, kgTotal, type CotizacionFlete, type KgCafe, type ModoEnvio } from './envio'
 import { codigoMuestra, configMuestra, errorSolicitud, leerMuestra, pagoEnRevision, puedeCancelar } from './muestras'
-import { estaAbierta, estaVencida, HORAS_PAGO, HORAS_RESPUESTA, MAX_RONDAS, ponerEnvio } from './negociacion'
+import { seRecogeYPaga, estaAbierta, estaVencida, HORAS_PAGO, HORAS_RESPUESTA, MAX_RONDAS, ponerEnvio } from './negociacion'
 import {
   collection,
   doc,
+  documentId,
   getDoc,
   getDocs,
   addDoc,
@@ -48,12 +51,13 @@ import type {
   FormatoONE,
   MensajePedidoONE,
   SendMensajeInput,
-  UbigeoONE,
+  AgenciaLogisticaONE, UbigeoONE,
   LogisticaCaficultorONE,
   SaveLogisticaInput,
   SolicitudB2B,
   EmpresaB2B,
   EncargadoCompraB2B,
+  QuienRecogeONE,
   CuentaBancariaB2B,
   DocsB2B,
   CotizacionONE,
@@ -304,7 +308,9 @@ export async function createPedido(input: CreatePedidoInput): Promise<string> {
     negocioTelefono: input.negocioTelefono,
     ...(input.negocioRazonSocial ? { negocioRazonSocial: input.negocioRazonSocial } : {}),
     ...(input.negocioRuc ? { negocioRuc: input.negocioRuc } : {}),
+    ...(input.tipoComprobante ? { tipoComprobante: input.tipoComprobante } : {}),
     ...(input.comprador ? { comprador: input.comprador } : {}),
+    ...(input.quienRecoge ? { quienRecoge: input.quienRecoge } : {}),
     nombreLocal: input.nombreLocal,
     distritoLocal: input.distritoLocal,
     items,
@@ -660,7 +666,7 @@ export async function revisarMontosPedido(pedido: PedidoONE): Promise<string[]> 
   const seguro = calcularSeguroCarga(subtotal, pedido.rolComprador === 'buyer_b2b')
   if ((pedido.seguroCargaCents ?? 0) !== seguro) dif.push(`Seguro de carga ${soles(pedido.seguroCargaCents ?? 0)} y debería ser ${soles(seguro)}`)
   // Envío (SHP-03): el costo de cada caficultor contra su configuración de hoy.
-  dif.push(...await revisarEnvioPedido(pedido, cafs, soles))
+  dif.push(...await revisarEnvioPedido(pedido, cafs, productos, soles))
   const total = subtotal + (pedido.deliveryCents ?? 0) + seguro
   if (total !== pedido.totalCents) dif.push(`Total ${soles(pedido.totalCents)} y debería ser ${soles(total)}`)
   // Pago con tarjeta: tiene que haber cargo de Culqi y por el total del pedido.
@@ -671,20 +677,16 @@ export async function revisarMontosPedido(pedido: PedidoONE): Promise<string[]> 
   return dif
 }
 
-async function revisarEnvioPedido(pedido: PedidoONE, cafs: string[], soles: (c: number) => string): Promise<string[]> {
+async function revisarEnvioPedido(pedido: PedidoONE, cafs: string[], productos: Array<ProductoONE | null>, soles: (c: number) => string): Promise<string[]> {
   const dif: string[] = []
   const delivery = pedido.deliveryCents ?? 0
-  const detalle = (pedido as PedidoONE & { envioDetalle?: Record<string, { tipo: ModoEnvio; costoCents: number }> }).envioDetalle
+  const detalle = (pedido as PedidoONE & { envioDetalle?: Record<string, { tipo: ModoEnvio; agencia?: string; costoCents: number; gratis?: boolean; cotizacionId?: string; destinoUbigeo?: string }> }).envioDetalle
   if (pedido.origenCotizacion) {
     // El envío es el que acordaron las partes en la última ronda.
     const cot = await getDoc(doc(db, ONE_COLLECTIONS.COTIZACIONES, pedido.origenCotizacion))
     const rondas = (cot.data() as CotizacionONE | undefined)?.rondas ?? []
     const acordado = rondas[rondas.length - 1]?.envio?.costoCents ?? 0
     if (delivery !== acordado) dif.push(`Envío ${soles(delivery)} y en la negociación se acordó ${soles(acordado)}`)
-    return dif
-  }
-  if (pedido.rolComprador === 'buyer_b2b') {
-    if (delivery !== 0) dif.push(`Envío ${soles(delivery)} en un pedido B2B (el flete se cotiza aparte)`)
     return dif
   }
   if (!detalle) {
@@ -696,15 +698,36 @@ async function revisarEnvioPedido(pedido: PedidoONE, cafs: string[], soles: (c: 
     const d = detalle[cafId]
     if (!d) { dif.push(`Falta el envío del caficultor ${cafId}`); continue }
     suma += d.costoCents ?? 0
-    const kg = (pedido.items ?? []).filter(it => it.caficultorId === cafId)
-      .reduce((a, it) => a + kgDePresentacion(it.presentacion ?? '', it.qty), 0)
-    const esperado = calcularEnvio(await fetchLogisticaCaficultor(cafId), d.tipo, kg)
-    if (esperado.costoCents !== d.costoCents) {
-      dif.push(`Envío de ${cafId} (${d.tipo}, ${kg} kg): ${soles(d.costoCents)} en el pedido, ${esperado.estado === 'coordinar' ? 'a coordinar' : soles(esperado.costoCents)} con su configuración hoy`)
+    const kgCafe: KgCafe = { tostado: 0, verde: 0 }
+    ;(pedido.items ?? []).forEach((it, i) => {
+      if (it.caficultorId === cafId) kgCafe[cafeDe(productos[i])] += kgDePresentacion(it.presentacion ?? '', it.qty)
+    })
+    const kg = kgTotal(kgCafe)
+    const cot = d.cotizacionId ? await cotizacionDelPedido(d.cotizacionId, pedido, cafId, kg, d.destinoUbigeo) : null
+    if (typeof cot === 'string') dif.push(`Envío de ${cafId}: ${cot}`)
+    // La configuración con la que se cotizó: si el caficultor la cambió después, el pedido sigue bien
+    const guardada = cot && typeof cot !== 'string' ? cot.logistica : undefined
+    const esperado = calcularEnvio(guardada ?? await fetchLogisticaCaficultor(cafId), d.tipo, kgCafe, typeof cot === 'string' ? null : cot, d.agencia)
+    // Un envío que no se ofrece se avisa aunque diga S/ 0: nadie lo estaría pagando
+    if (d.gratis && esperado.estado !== 'gratis' && esperado.costoCents === d.costoCents && esperado.estado !== 'no_disponible') {
+      dif.push(`Envío de ${cafId}: el pedido dice gratis, pero no le toca con ${d.agencia ?? 'esa agencia'}`)
+    } else if (esperado.costoCents !== d.costoCents || esperado.estado === 'no_disponible') {
+      dif.push(`Envío de ${cafId} (${d.tipo}, ${kg} kg): ${soles(d.costoCents)} en el pedido, ${esperado.estado === 'coordinar' ? 'a coordinar' : esperado.estado === 'recoger' ? 'se paga al recoger' : esperado.estado === 'no_disponible' ? 'no se ofrece para ese peso o destino' : soles(esperado.costoCents)} con su configuración ${guardada ? 'al cotizar' : 'de hoy'}`)
     }
   }
   if (suma !== delivery) dif.push(`Envío ${soles(delivery)} y la suma por caficultor da ${soles(suma)}`)
   return dif
+}
+
+/** La cotización que cita el pedido, o el motivo por el que no vale: tiene que ser de ese comprador, caficultor, peso y destino. */
+async function cotizacionDelPedido(id: string, pedido: PedidoONE, cafId: string, kg: number, destinoUbigeo?: string): Promise<(CotizacionFlete & { logistica?: LogisticaCaficultorONE }) | string> {
+  const snap = await getDoc(doc(db, ONE_COLLECTIONS.COTIZACIONES_FLETE, id))
+  const c = snap.data() as (CotizacionFlete & { logistica?: LogisticaCaficultorONE; compradorId: string; caficultorId: string; venceAt: string }) | undefined
+  if (!c) return 'la cotización del envío no existe'
+  if (c.compradorId !== pedido.negocioId || c.caficultorId !== cafId || Math.abs(c.kg - kg) > 0.001 || c.destinoUbigeo !== destinoUbigeo) return 'la cotización del envío es de otro pedido'
+  const creado = (pedido.createdAt as unknown as { toMillis?: () => number })?.toMillis?.() ?? new Date(pedido.createdAt as string).getTime()
+  if (creado > new Date(c.venceAt).getTime()) return 'la cotización del envío ya había vencido'
+  return { ...c, id }
 }
 
 /** Error de verificarPago cuando los montos no calzan con el catálogo; trae la lista para mostrarla. */
@@ -713,6 +736,13 @@ export class MontosDistintosError extends Error {
     super('Los montos del pedido no calzan con el catálogo')
     this.name = 'MontosDistintosError'
   }
+}
+
+/** El comprador indica quién recoge o recibe, hasta que el caficultor despacha. */
+export async function guardarQuienRecoge(pedidoId: string, q: QuienRecogeONE): Promise<void> {
+  await updateDoc(doc(db, ONE_COLLECTIONS.PEDIDOS, pedidoId), {
+    quienRecoge: { nombre: q.nombre.trim(), dni: q.dni, telefono: q.telefono }, updatedAt: serverTimestamp(),
+  })
 }
 
 export async function verificarPago(pedidoId: string, opciones: { aceptarDiferencias?: boolean } = {}): Promise<void> {
@@ -791,13 +821,13 @@ export async function updateLogistica(
 
 export async function despacharAgencia(
   pedidoId: string,
-  data: { codigoAgencia: string; fotoDespacho?: string; caficultorId?: string; agencia?: string }
+  data: GuiaLista & { fotoDespacho?: string; caficultorId?: string; agencia?: string }
 ): Promise<void> {
-  // enAgenciaAt marca el inicio de los 7 días para la confirmación automática (ESC-02, jobs/pedidos).
   const base = {
     logisticaStatus: 'en_agencia',
     enAgenciaAt: new Date().toISOString(),
     codigoAgencia: data.codigoAgencia,
+    ...(data.agencia ? { agencia: data.agencia } : {}),
     ...(data.fotoDespacho ? { fotoDespacho: data.fotoDespacho } : {}),
     updatedAt: serverTimestamp(),
   }
@@ -807,6 +837,8 @@ export async function despacharAgencia(
       ...base,
       [key]: {
         codigoAgencia: data.codigoAgencia,
+        ...(data.guia ? { guia: data.guia } : {}),
+        ...(data.claveRecojo ? { claveRecojo: data.claveRecojo } : {}),
         ...(data.agencia ? { agencia: data.agencia } : {}),
         ...(data.fotoDespacho ? { fotoDespacho: data.fotoDespacho } : {}),
         logisticaStatus: 'en_agencia',
@@ -829,7 +861,7 @@ export async function despacharAgencia(
     if (pedido.negocioTelefono) {
       fetch(`${_ch}/api/v1/notify/whatsapp`, {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ to: pedido.negocioTelefono, body: `🚚 Tu pedido ${pedidoId} está en la agencia${data.agencia ? ` ${data.agencia}` : ''}. Código de retiro: *${data.codigoAgencia}*` }),
+        body: JSON.stringify({ to: pedido.negocioTelefono, body: `🚚 Tu pedido ${pedidoId} fue despachado${data.agencia ? ` por ${agenciaLabel(data.agencia as PedidoONE['agencia'])}` : ''}. Código de seguimiento: *${data.codigoAgencia}*` }),
       }).catch(() => {})
     }
   }
@@ -1354,6 +1386,19 @@ export async function fetchUbigeos(): Promise<UbigeoONE[]> {
   return snap.docs.map(d => ({ id: d.id, ...d.data() } as UbigeoONE))
 }
 
+/** Agencias de un distrito (id = código INEI). Vacío si no hay ninguna registrada; lanza si no se pudo leer. */
+export async function fetchAgenciasDistrito(codigoInei: string): Promise<AgenciaLogisticaONE[]> {
+  const snap = await getDoc(doc(db, ONE_COLLECTIONS.UBIGEOS, codigoInei))
+  return (snap.data() as UbigeoONE | undefined)?.agencias ?? []
+}
+
+/** Distritos con agencias de un departamento (primeros 2 dígitos del código INEI). */
+export async function fetchDistritosConAgencias(codigoDepto: string): Promise<UbigeoONE[]> {
+  const snap = await getDocs(query(collection(db, ONE_COLLECTIONS.UBIGEOS),
+    where(documentId(), '>=', `${codigoDepto}0000`), where(documentId(), '<=', `${codigoDepto}9999`)))
+  return snap.docs.map(d => ({ ...d.data(), id: d.id }) as UbigeoONE).filter(u => u.agencias?.length)
+}
+
 export async function fetchLogisticaCaficultor(caficultorId: string): Promise<LogisticaCaficultorONE | null> {
   // Primero la copia pública (one_logistica): el comprador no puede leer el perfil de un caficultor
   // con KYC o habilitación de tostado (regla get de one_usuarios). Si no existe, el perfil.
@@ -1398,6 +1443,10 @@ export async function saveLogisticaCaficultor(input: SaveLogisticaInput): Promis
     agenciasActivas: input.agenciasActivas,
     agenciasPermiteDomicilio: input.agenciasPermiteDomicilio,
     ...(input.agenciasDetalle && { agenciasDetalle: input.agenciasDetalle }),
+    ...(input.gratisTostadoActivo !== undefined && { gratisTostadoActivo: input.gratisTostadoActivo }),
+    ...(input.gratisTostadoKg !== undefined && { gratisTostadoKg: input.gratisTostadoKg }),
+    ...(input.gratisVerdeActivo !== undefined && { gratisVerdeActivo: input.gratisVerdeActivo }),
+    ...(input.gratisVerdeKg !== undefined && { gratisVerdeKg: input.gratisVerdeKg }),
     ...(input.gratisAgenciaActivo !== undefined && { gratisAgenciaActivo: input.gratisAgenciaActivo }),
     ...(input.gratisAgenciaKg !== undefined && { gratisAgenciaKg: input.gratisAgenciaKg }),
     ...(input.gratisDomicilioActivo !== undefined && { gratisDomicilioActivo: input.gratisDomicilioActivo }),
@@ -1751,6 +1800,10 @@ export async function createPedidoFromCotizacion(cotizacionId: string): Promise<
   const envio = ultimaRonda.envio
   const deliveryCents = envio?.costoCents ?? 0
   const totalCents = subtotalCents + deliveryCents + seguroCargaCents
+  // A domicilio la lleva la agencia que configuró el caficultor: queda en el pedido para que sepa por dónde enviar
+  const porDomicilio = envio?.modo === 'domicilio' ? agenciaDomicilio(await fetchLogisticaCaficultor(cot.caficultorId).catch(() => null)) : undefined
+  const agenciaEnvio = porDomicilio?.id ?? envio?.agenciaId
+  const agenciaNombre = porDomicilio?.nombre ?? envio?.agenciaNombre
 
   const pedidoId = generarIdPedido()
   const now = new Date().toISOString()
@@ -1784,8 +1837,9 @@ export async function createPedidoFromCotizacion(cotizacionId: string): Promise<
     ...(envio ? {
       envioDetalle: {
         [cot.caficultorId]: {
-          tipo: envio.modo, ...(envio.agenciaId ? { agencia: envio.agenciaId } : {}),
+          tipo: envio.modo, ...(agenciaEnvio ? { agencia: agenciaEnvio } : {}), ...(agenciaNombre ? { agenciaNombre } : {}),
           costoCents: envio.costoCents, gratis: envio.estado === 'gratis',
+          ...(seRecogeYPaga(envio) ? { pagoAlRecoger: true } : {}),
         },
       },
       ...(envio.direccion ? { direccionEntrega: envio.direccion } : {}),

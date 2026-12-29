@@ -11,7 +11,7 @@ import { obtenerComisionPct } from '../../comision'
 import { codigoMuestra, ofertasDe } from '../../muestras'
 import { calcularComision } from '../../config'
 import {
-  cafeCents, contraListaTxt, entregaTxt, envioCents, envioTrato, errorOferta, estaAbierta, estaVencida, HORAS_URGENTE,
+  cafeCents, contraListaTxt, entregaTxt, envioCents, envioTrato, errorOferta, seRecogeYPaga, estaAbierta, estaVencida, HORAS_URGENTE,
   horasRestantes, MAX_RONDAS, metodoTxt, PLAZOS_DESPACHO, ponerEnvio, soles, totalCents, ultimaRonda, type Condiciones,
 } from '../../negociacion'
 import type { CotizacionONE, EnvioRonda, LogisticaCaficultorONE, PedidoONE, ProductoONE } from '../../types'
@@ -23,7 +23,6 @@ import { Capa, CondicionesTrato, Dato, Desglose, loteTxt, pasaFiltro, TabsOferta
 type Accion = 'aceptar' | 'rechazar' | 'contraofertar'
 type Log = LogisticaCaficultorONE | null | undefined   // undefined mientras carga
 
-const MAX_ENVIO_CENTS = 200000   // = maxDeliveryCents() en firestore.rules
 const leToca = (c: CotizacionONE) => estaAbierta(c) && ultimaRonda(c).autorRol === 'buyer_b2b'
 const empresa = (c: CotizacionONE) => c.negocioRazonSocial || c.negocioNombre
 
@@ -32,14 +31,15 @@ const Neto: React.FC<{ r: Condiciones; log: Log; pct: number }> = ({ r, log, pct
   if (!(r.kgSolicitados > 0) || !(r.precioOfertadoCents > 0)) return null
   const tarifa = r.envio && envioTrato(log, r.envio.modo, r.kgSolicitados, true)
   const sinTarifa = !tarifa || tarifa.estado === 'coordinar'
-  const asume = tarifa && !sinTarifa ? Math.max(0, tarifa.costoCents - envioCents(r)) : 0
+  const asume = tarifa?.estado === 'tarifa' ? Math.max(0, tarifa.costoCents - envioCents(r)) : 0
   const { comisionCents } = calcularComision(cafeCents(r) + envioCents(r), pct)
-  const fleteAbierto = sinTarifa && !!r.envio
+  const alRecoger = !!r.envio && !r.envio.ajustado && seRecogeYPaga(r.envio)
+  const fleteAbierto = !!r.envio && !alRecoger && (sinTarifa || tarifa?.estado === 'recoger' || tarifa?.estado === 'no_disponible')
   return (
     <>
       {r.envio && (
         <Dato k="Envío que asumes">
-          {asume ? soles(asume) : !fleteAbierto ? 'Nada, lo paga el negocio'
+          {alRecoger ? 'Nada, el negocio lo paga al recoger' : asume ? soles(asume) : !fleteAbierto ? 'Nada, lo paga el negocio'
             : r.envio.ajustado ? (envioCents(r) ? `Lo que pase de ${soles(envioCents(r))}` : 'Todo el flete') : 'Por coordinar con el negocio'}
         </Dato>
       )}
@@ -133,26 +133,18 @@ const Contraoferta: React.FC<{
   const [precioTxt, setPrecio] = useState((previa.precioOfertadoCents / 100).toFixed(2))
   const [plazo, setPlazo] = useState(previa.plazoEntrega || PLAZOS_DESPACHO[1])
   const [mensaje, setMensaje] = useState('')
-  /** null: sigue el costo que toca; texto: lo escribió el caficultor. */
-  const [flete, setFlete] = useState<string | null>(null)
-  const [usarTarifa, setUsarTarifa] = useState(false)
+  const eraGratis = !!previa.envio?.ajustado && previa.envio.costoCents === 0
+  const [regalo, setRegalo] = useState(eraGratis)
 
   const kg = Math.floor(Number(kgTxt)) || 0
   const precio = Math.round(Number(precioTxt) * 100) || 0
-  const base = previa.envio && ponerEnvio(previa.envio, log, kg, precio, lista, usarTarifa ? undefined : previa)
-  const fleteCents = flete === null ? base?.costoCents ?? 0 : flete.trim() === '' ? NaN : Math.round(Number(flete) * 100)
-  // Escribir el mismo monto de su tarifa no cuenta como ajuste.
-  const ajusta = flete !== null && !(base && base.estado !== 'coordinar' && fleteCents === base.costoCents)
-  const envio: EnvioRonda | undefined = base && (ajusta
-    ? { ...base, costoCents: fleteCents || 0, estado: fleteCents ? 'tarifa' : 'gratis', ajustado: true } : base)
+  const base = previa.envio && ponerEnvio(previa.envio, log, kg, precio, lista, eraGratis ? undefined : previa)
+  const envio: EnvioRonda | undefined = base && (regalo ? { ...base, costoCents: 0, estado: 'gratis', ajustado: true } : base)
   const o: Condiciones = {
     kgSolicitados: kg, precioOfertadoCents: precio, plazoEntrega: plazo, mensaje: mensaje.trim(),
     ...(envio ? { envio } : {}), ...(previa.metodoPago ? { metodoPago: previa.metodoPago } : {}),
   }
-  const error = Number.isNaN(fleteCents) || fleteCents < 0 ? 'Escribe el costo de envío. Pon 0 si lo incluyes gratis.'
-    : fleteCents > MAX_ENVIO_CENTS ? `El costo de envío no puede pasar de ${soles(MAX_ENVIO_CENTS)}.`
-    : errorOferta(o, { listaCents: lista, disponibleKg: lote ? kgLibres(lote) : null, minimoKg: (lote && kgMinimo(lote)) ?? 1 }, previa)
-  const porCoordinar = !ajusta && envio?.estado === 'coordinar'
+  const error = errorOferta(o, { listaCents: lista, disponibleKg: lote ? kgLibres(lote) : null, minimoKg: (lote && kgMinimo(lote)) ?? 1 }, previa)
 
   return (
     <>
@@ -169,17 +161,16 @@ const Contraoferta: React.FC<{
       <Dato k="Entrega que pide el negocio">{entregaTxt(previa.envio)}</Dato>
       <Dato k="Método de pago del negocio">{metodoTxt(previa.metodoPago)}</Dato>
       <div style={{ height: 14 }} />
-      {previa.envio && <>
-        <label className="nx-campo" style={{ marginBottom: 8 }}>Costo de envío que paga el negocio
-          <span className="nx-in">S/ <input type="number" inputMode="decimal" min={0} step={1} placeholder="Por coordinar"
-            value={flete ?? (porCoordinar ? '' : String((base?.costoCents ?? 0) / 100))} onChange={e => setFlete(e.target.value)} /></span>
+      {base && base.estado !== 'no_disponible' && (
+        <label style={{ display: 'flex', gap: 8, alignItems: 'flex-start', marginBottom: 14, fontSize: 12, fontWeight: 700, cursor: 'pointer' }}>
+          <input type="checkbox" checked={regalo} onChange={e => setRegalo(e.target.checked)} style={{ margin: '2px 0 0', accentColor: 'var(--tw-terra)' }} />
+          <span>Incluir el envío gratis
+            <small className="nx-s" style={{ display: 'block', fontWeight: 400 }}>
+              Lo pagas tú. Si no lo marcas, {base.costoCents > 0 ? `el negocio paga ${soles(base.costoCents)} de envío con su pedido` : base.estado === 'gratis' ? 'igual va gratis por tu regla de envío' : 'el negocio lo paga en la agencia al recoger'}.
+            </small>
+          </span>
         </label>
-        <div className="nx-acc" style={{ justifyContent: 'flex-start', margin: '0 0 14px' }}>
-          <button type="button" className="nx-btn" onClick={() => setFlete('0')}>Incluirlo gratis</button>
-          <button type="button" className="nx-btn" onClick={() => { setFlete(null); setUsarTarifa(true) }}>Usar mi tarifa</button>
-        </div>
-        {porCoordinar && <p className="nx-s" style={{ marginBottom: 12 }}>No tienes una tarifa fija para esta entrega: escribe un costo o queda por coordinar con el negocio.</p>}
-      </>}
+      )}
       <label className="nx-campo">Despacho
         <select className="nx-sel" value={plazo} onChange={e => setPlazo(e.target.value)}>
           {[...new Set([...PLAZOS_DESPACHO, previa.plazoEntrega || PLAZOS_DESPACHO[1]])].map(p => <option key={p} value={p}>{p}</option>)}
@@ -188,7 +179,7 @@ const Contraoferta: React.FC<{
       <label className="nx-campo">Aclaración (opcional, no cambia las condiciones)
         <textarea className="nx-area" maxLength={300} value={mensaje} onChange={e => setMensaje(e.target.value)} />
       </label>
-      {!Number.isNaN(fleteCents) && <><Desglose r={o} total="Total que paga el negocio" /><Neto r={o} log={log} pct={pct} /></>}
+      <Desglose r={o} total="Total que paga el negocio" /><Neto r={o} log={log} pct={pct} />
       <div className={`nx-s${error ? ' nx-rojo' : ''}`} role="status" style={{ marginTop: 8 }}>{error || contraListaTxt(precio, lista)}</div>
       <div className="nx-acc">
         <button type="button" className="nx-btn" onClick={onCerrar}>Cancelar</button>

@@ -36,7 +36,7 @@ test('despacho de un caficultor en pedido de varios avisa al comprador con su c�
   const av = A.avisosDe({ evento: 'despachado', pedidoId: 'TW-1', pedido: p, caficultorId: 'caf1' })
   assert.strictEqual(av.length, 1)
   assert.strictEqual(av[0].data.destinatarioId, 'comp')
-  assert.match(av[0].data.descripcion, /Shalom · código de retiro AB12/)
+  assert.match(av[0].data.descripcion, /Shalom · código de seguimiento AB12/)
   assert.throws(() => A.avisosDe({ evento: 'despachado', pedidoId: 'TW-1', pedido: p, caficultorId: 'caf2' }), e => e.statusCode === 409)
 })
 
@@ -64,4 +64,11 @@ test('quién puede pedir cada aviso', () => {
   assert.ok(A.esAdminToken({ email: 'x@tunaywasi.pe', email_verified: true }))
   assert.ok(!A.esAdminToken({ email: 'x@tunaywasi.pe', email_verified: false }))
   assert.ok(!A.esAdminToken({ email: 'x@tunaywasi.pe.evil.com', email_verified: true }))
+})
+
+test('pago verificado le dice al caficultor por dónde enviar', () => {
+  const p = { ...base(), pagoStatus: 'verificado', envioDetalle: { caf1: { tipo: 'domicilio', agencia: 'olva', agenciaNombre: 'Olva Courier' }, caf2: { tipo: 'agencia', agencia: 'shalom' } } }
+  const av = A.avisosDe({ evento: 'pago_verificado', pedidoId: 'TW-1', pedido: p })
+  assert.match(av[1].data.descripcion, /Envíalo por Olva Courier, a domicilio\.$/)
+  assert.match(av[2].data.descripcion, /Envíalo por shalom, para recoger en agencia\.$/)
 })

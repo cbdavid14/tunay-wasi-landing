@@ -1,0 +1,31 @@
+service: tunaywasi-cotizar-flete
+frameworkVersion: '3'
+
+provider:
+  name: aws
+  runtime: nodejs20.x
+  region: us-east-1
+  timeout: 28
+  memorySize: 256
+  environment:
+    FIREBASE_PROJECT_ID: ${env:FIREBASE_PROJECT_ID}
+    GOOGLE_SERVICE_ACCOUNT: ${env:GOOGLE_SERVICE_ACCOUNT}
+    # QA (alpaso-app) '(default)'; prod (tunay-wasi) 'default'
+    FIRESTORE_DATABASE: ${env:FIRESTORE_DATABASE, '(default)'}
+    # Orígenes de la app separados por coma (sin '*')
+    ALLOWED_ORIGIN: ${env:ALLOWED_ORIGIN}
+    LOGISTICA_URL: ${env:LOGISTICA_URL}
+    LOGISTICA_API_KEY: ${env:LOGISTICA_API_KEY}
+    # Lo que se suma al precio de la agencia, en céntimos
+    MARGEN_CENTS: ${env:MARGEN_CENTS, '200'}
+
+functions:
+  cotizarFlete:
+    handler: handler.cotizarFlete
+    events:
+      - httpApi:
+          path: /flete/cotizar
+          method: POST
+      - httpApi:
+          path: /flete/cotizar
+          method: OPTIONS
