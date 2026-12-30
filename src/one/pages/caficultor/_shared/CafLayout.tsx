@@ -110,7 +110,7 @@ export const CafLayout: React.FC<CafLayoutProps> = ({ caficultorId, isDemo = fal
           <div style={{
             width: drawerOpen ? drawerAncho : 0,
             overflow: 'hidden',
-            borderLeft: drawerOpen ? '1px solid var(--tw-border)' : '1px solid transparent',
+            borderLeft: drawerOpen ? '1px solid var(--tw-border)' : 'none',
             background: 'var(--tw-card)',
             transition: 'width .22s cubic-bezier(.4,0,.2,1)',
             flexShrink: 0,
