@@ -94,3 +94,17 @@ test('recalcularPuntaje no toca nada si ninguna calificación cuenta o el caficu
   assert.strictEqual(await P.recalcularPuntaje(db2, 'caf1'), null)
   assert.deepStrictEqual([...db.updates, ...db2.updates], [])
 })
+
+test('recalcularPuntaje copia el puntaje a la ficha pública solo si está visible', async () => {
+  for (const visible of [true, false]) {
+    const db = baseFalsa({
+      one_calificaciones_caficultor: { cal1: cal({ estrellas: 5 }) },
+      one_pedidos: { 'TW-1': pedido() },
+      one_usuarios: { caf1: { rol: 'seller' } },
+      one_caficultores: { caf1: { uid: 'caf1', visible } },
+    })
+    await P.recalcularPuntaje(db, 'caf1')
+    assert.deepStrictEqual(db.updates.filter(u => u.col === 'one_caficultores'),
+      visible ? [{ col: 'one_caficultores', id: 'caf1', datos: { scoreConfianza: 5, totalCalificaciones: 1 } }] : [])
+  }
+})

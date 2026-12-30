@@ -154,6 +154,8 @@ export async function ejecutar({ db, analizarFotos, consultarPadron, aplicar = f
         reintentar: resultado === 'PENDIENTE' && motivos.some(esTransitorio),
         fecha: FieldValue.serverTimestamp(),
       })
+      // Sin aprobación no hay ficha pública (al aprobar la publica la web o la app cuando entra el caficultor)
+      if (resultado !== 'APROBADO') lote.delete(db.collection('one_caficultores').doc(uid))
       await lote.commit()
       resumen.evaluados++
       resumen[contador]++

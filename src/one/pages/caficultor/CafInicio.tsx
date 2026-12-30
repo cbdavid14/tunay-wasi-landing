@@ -9,6 +9,7 @@ import { NavIcon } from '@/shared/NavIcon'
 import { KYC_CONSENTIMIENTO_TEXTO, registroConsentimientoKyc } from '../../kycConsentimiento'
 import { HabilitarTostadoDrawer, ctaHabilitarTostado } from './_shared/HabilitarTostadoDrawer'
 import { FormFinca } from './_shared/FormFinca'
+import { faltaParaPublicar, leerFinca } from '../../ficha'
 import { ConfigEnvioForm } from './CafConfigEnvio'
 
 // ─── Estilos comunes para formularios del drawer ──────────────────────────────
@@ -269,7 +270,7 @@ const InicioRevision: React.FC = () => {
       const u = snap.data() as { kycDocs?: { selfie?: string }; caficultor?: { region?: string; altitudMsnm?: number; logistica?: unknown } } | undefined
       setPasos({
         identidad: !!u?.kycDocs?.selfie,
-        finca: !!u?.caficultor?.region && (u?.caficultor?.altitudMsnm ?? 0) > 0,
+        finca: faltaParaPublicar(leerFinca(u)).length === 0,
         envios: !!u?.caficultor?.logistica,
       })
     }, () => { /* sin permiso o sin conexión: se queda la lista sin marcar */ })
@@ -357,7 +358,7 @@ const InicioRevision: React.FC = () => {
       {chkItem('🪪', 'Validar mi identidad', pasos.identidad ? 'Fotos enviadas · el equipo las revisa' : 'Foto de DNI (anverso + reverso) y selfie con DNI', () => openDrawer(<DrawerIdentidad onDone={closeDrawer} caficultorId={caficultorId} />, '🪪 Validar identidad', 'Paso 2 de 3'), 'Subir fotos →', true, pasos.identidad ? 'En revisión' : undefined)}
       {/* Finca y envíos se completan en el drawer derecho, sin salir de Inicio. /mi-finca y
           /mi-configuracion?tab=envio se abren desde el menú lateral. */}
-      {chkItem('🌾', 'Datos de mi finca', 'Región, distrito, altitud e historia · Obligatorio para publicar', () => openDrawer(<FormFinca colapsable onGuardado={closeDrawer} />, '🌾 Datos de mi finca', 'Obligatorio para publicar'), 'Registrar →', true, pasos.finca ? '✓ Listo' : undefined)}
+      {chkItem('🌾', 'Datos de mi finca', 'Nombre, ubicación, altitud y variedades · Obligatorio para publicar', () => openDrawer(<FormFinca soloFinca onGuardado={closeDrawer} />, '🌾 Datos de mi finca', 'Obligatorio para publicar'), 'Registrar →', true, pasos.finca ? '✓ Listo' : undefined)}
       {chkItem('🚚', 'Configurar envíos', 'Agencia(s) de salida, cobertura y tarifas · Obligatorio para despachar', () => openDrawer(<ConfigEnvioForm compacto onGuardado={closeDrawer} />, '🚚 Configurar envíos', 'Origen, agencias y reglas de envío gratis', 440), 'Configurar →', false, pasos.envios ? '✓ Listo' : undefined)}
       <PasoTostado />
 

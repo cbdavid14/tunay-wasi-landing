@@ -1,6 +1,7 @@
 // Validación de caficultores (F-03): historial de revisiones y decisión manual del admin.
 // El job nocturno (scripts/kyc) escribe en la misma colección; sus códigos se traducen aquí.
 import { collection, doc, getDocs, query, serverTimestamp, where, writeBatch, type Firestore, type Timestamp } from 'firebase/firestore'
+import { fichaPublica } from './ficha'
 import type { UsuarioONE } from './types'
 
 export type ResultadoKyc = 'APROBADO' | 'RECHAZADO' | 'PENDIENTE'
@@ -84,7 +85,7 @@ export async function cargarKyc(db: Firestore): Promise<{ revisiones: RevisionKy
 
 /** Decisión del admin: cambia el estado y deja el registro de auditoría en la misma operación. */
 export async function resolverKyc(db: Firestore, args: {
-  caficultor: Pick<UsuarioONE, 'uid' | 'nombre'>
+  caficultor: Pick<UsuarioONE, 'uid' | 'nombre'> & Partial<UsuarioONE>
   resultado: 'APROBADO' | 'RECHAZADO'
   mensaje: string
   admin: { uid: string; email: string }
@@ -116,5 +117,10 @@ export async function resolverKyc(db: Firestore, args: {
     kycRevisionId: revision.id,
     updatedAt: serverTimestamp(),
   })
+  // La ficha pública existe solo mientras esté aprobado; los datos salen de su Mi Finca
+  const refFicha = doc(db, 'one_caficultores', caficultor.uid)
+  const ficha = resultado === 'APROBADO' && fichaPublica(caficultor.uid, { ...caficultor, caficultor: { ...caficultor.caficultor, activo: true } })
+  if (ficha) lote.set(refFicha, ficha)
+  else if (resultado === 'RECHAZADO') lote.delete(refFicha)
   await lote.commit()
 }

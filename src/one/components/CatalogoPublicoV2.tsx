@@ -3,9 +3,12 @@
  * Inspirado en el mockup tunaywasi-marketplace-editorial.html
  */
 import React, { useState, useEffect, useMemo } from 'react'
-import { fetchProductos, fetchCaficultores, fetchProducto } from '../service'
+import { fetchProductos, fetchProducto } from '../service'
+import { fetchFichas } from '../fichas'
+import { destacados, type FichaCaficultor } from '../ficha'
+import { TarjetaCaficultor } from './caficultores/TarjetaCaficultor'
 import { calcularPrecioFinal } from '../config'
-import type { ProductoONE, CaficultorONE, FormatoONE } from '../types'
+import type { ProductoONE, FormatoONE } from '../types'
 import type { CatalogoProps } from './catalogo/catalogoData'
 import { DetalleProductoInline } from './catalogo/DetalleProductoInline'
 import { navigate } from '@/router'
@@ -409,20 +412,6 @@ const CSS = `
   .ed-legend-item strong { display: block; font-size: 13px; color: #fff; }
   .ed-legend-item span  { display: block; font-size: 10px; color: #b8c4bc; }
 
-  /* Producers grid */
-  .ed-producers-grid { display: grid; grid-template-columns: repeat(3,1fr); gap: 16px; }
-  .ed-producer-card {
-    background: var(--ed-forest-deep); border: 1px solid rgba(245,237,226,0.14);
-    border-radius: 16px; overflow: hidden; display: flex; flex-direction: column;
-  }
-  .ed-producer-photo { height: 160px; overflow: hidden; background: #101d16; }
-  .ed-producer-photo img { width: 100%; height: 100%; object-fit: cover; object-position: center 20%; }
-  .ed-producer-body { padding: 14px 16px 16px; display: flex; flex-direction: column; gap: 6px; }
-  .ed-producer-place { font-size: 9.5px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: #a7cba5; }
-  .ed-producer-name { font-family: 'Cormorant Garamond', serif; font-size: 20px; font-weight: 600; margin: 0; color: #fff; }
-  .ed-producer-quote { margin: 0; font-family: 'Cormorant Garamond', serif; font-style: italic; font-size: 15px; color: #e6ddd0; line-height: 1.3; }
-  .ed-producer-meta { margin-top: 6px; padding-top: 8px; border-top: 1px solid rgba(245,237,226,0.14); font-size: 10px; color: #b8c4bc; }
-
   /* Btn estilos */
   .ed-btn {
     display: inline-flex; align-items: center; justify-content: center; gap: 6px;
@@ -456,11 +445,11 @@ const CSS = `
 
   /* Responsive */
   @media (max-width: 980px) {
-    .ed-hero-grid, .ed-split-grid, .ed-lots-grid, .ed-producers-grid { grid-template-columns: 1fr 1fr; }
+    .ed-hero-grid, .ed-split-grid, .ed-lots-grid { grid-template-columns: 1fr 1fr; }
     .ed-value-strip { grid-template-columns: 1fr; }
   }
   @media (max-width: 640px) {
-    .ed-hero-grid, .ed-split-grid, .ed-lots-grid, .ed-producers-grid { grid-template-columns: 1fr; }
+    .ed-hero-grid, .ed-split-grid, .ed-lots-grid { grid-template-columns: 1fr; }
   }
   @media (max-width: 480px) {
     .ed-hero-band { padding: 16px 14px 8px; }
@@ -532,7 +521,7 @@ export function LotCard({
   variant = 'full',
 }: {
   producto: ProductoONE
-  caf: CaficultorONE | undefined
+  caf: FichaCaficultor | undefined
   inCart: boolean
   qty: number
   selectedPack: PackOpt
@@ -762,48 +751,6 @@ export function LotCard({
 }
 
 
-// ─── Caficultores vitrina — aparecen cuando Firestore no tiene perfiles completos ─
-
-const VITRINA_CAFICULTORES: Array<CaficultorONE & { detalle?: string }> = [
-  {
-    id: '_vitrina_aydee',
-    nombre: 'Aydee Rojas Saldívar',
-    foto: 'https://res.cloudinary.com/dtc9meqbc/image/upload/v1778767831/aydeFinca_rm5arr.jpg',
-    region: 'Cajamarca',
-    distrito: 'Jaén',
-    altitudMsnm: 1500,
-    historia: 'Siempre vendía pergamino al acopiador y esperaba que me pagara. Con TunayWasi, el dinero ya estaba apartado antes de despachar. Es otra cosa.',
-    activo: true,
-    createdAt: '',
-    detalle: 'Caturra · Geisha · 1500 msnm',
-  },
-  {
-    id: '_vitrina_darlyn',
-    nombre: 'Darlyn John Sánchez Hilario',
-    foto: 'https://res.cloudinary.com/dtc9meqbc/image/upload/v1796967194/nsvpy2bcmkcrzoulk4z6.png',
-    region: 'Pasco',
-    distrito: 'Oxapampa',
-    altitudMsnm: 1800,
-    historia: 'El lote Las Travesuras de Milán sacó 88 puntos y la compró HELEN COFFEE. Este café merece llegar directamente al que lo va a apreciar.',
-    activo: true,
-    createdAt: '',
-    scoreConfianza: 4.9,
-    totalCalificaciones: 7,
-    detalle: 'Geisha Honey · 88 SCA',
-  },
-  {
-    id: '_vitrina_jose',
-    nombre: 'Jose Antonio Rever Cruz',
-    foto: undefined as any,
-    region: 'Junín',
-    distrito: 'Chanchamayo',
-    altitudMsnm: 1800,
-    historia: 'Somos la tercera generación. La abuela María fue quien introdujo el café — tostaba en ollas y sartenes. Con mi hija recorrimos el mundo buscando café.',
-    activo: true,
-    createdAt: '',
-    detalle: 'Geisha Lavado · 3ra generación',
-  },
-]
 
 /** ?tipo=negociable: el catálogo llega filtrado desde «Nueva negociación». */
 const urlNegociable = () => new URLSearchParams(window.location.search).get('tipo') === 'negociable'
@@ -827,7 +774,13 @@ export const CatalogoPublicoV2: React.FC<CatalogoProps> = ({
   void carritoCount; void totalCarritoCents; void onIrAlCheckout
   const puedeComprarVerde = rolUsuario === 'buyer_b2b' && estadoAprobacionB2B === 'APPROVED'
   const [productos, setProductos] = useState<ProductoONE[]>([])
-  const [caficultores, setCaficultores] = useState<Map<string, CaficultorONE>>(new Map())
+  const [caficultores, setCaficultores] = useState<Map<string, FichaCaficultor>>(new Map())
+  const lotesPorCaf = useMemo(() => {
+    const m = new Map<string, number>()
+    for (const p of productos) if (p.status === 'activo') m.set(p.caficultorId, (m.get(p.caficultorId) ?? 0) + 1)
+    return m
+  }, [productos])
+  const fichasDestacadas = useMemo(() => destacados([...caficultores.values()], uid => lotesPorCaf.get(uid) ?? 0), [caficultores, lotesPorCaf])
   const [loading, setLoading] = useState(true)
   const [productoDetalle, setProductoDetalle] = useState<ProductoONE | null>(null)
   const [detalleFormato, setDetalleFormato] = useState('1kg')
@@ -901,7 +854,7 @@ export const CatalogoPublicoV2: React.FC<CatalogoProps> = ({
 
   useEffect(() => {
     if (isDemo) { setLoading(false); return }
-    Promise.all([fetchProductos(), fetchCaficultores().catch(() => [])])
+    Promise.all([fetchProductos(), fetchFichas().catch(() => [])])
       .then(([prods, cafs]) => {
         const activos = prods.filter(p =>
           (p.status === 'activo' || p.status === 'agotado') &&
@@ -971,10 +924,10 @@ export const CatalogoPublicoV2: React.FC<CatalogoProps> = ({
         ]
         const todosActivos = [...activos, ...mockVerdes]
         setProductos(todosActivos)
-        const cafMap = new Map<string, CaficultorONE>()
+        const cafMap = new Map<string, FichaCaficultor>()
         cafs.forEach(c => {
           if (!/\bqa\b|test|e2e|prueba|demo/i.test(c.nombre ?? '')) {
-            cafMap.set(c.id, c)
+            cafMap.set(c.uid, c)
           }
         })
         setCaficultores(cafMap)
@@ -1560,78 +1513,27 @@ export const CatalogoPublicoV2: React.FC<CatalogoProps> = ({
               </div>
             </div>
 
-            {/* Producers grid */}
-            {(() => {
-              // Preferir caficultores de Firestore con foto e historia reales
-              const reales = Array.from(caficultores.values()).filter(c => c.foto && c.historia)
-              const paraMostrar = reales.length >= 3
-                ? reales.slice(0, 3)
-                : VITRINA_CAFICULTORES
-              return (
-                <>
-                  <div className="ed-section-row" style={{ marginTop: 20 }}>
-                    <div>
-                      <div className="ed-eyebrow" style={{ color: '#e39a7a' }}>Caficultores destacados</div>
-                      <h2>Quienes cultivan y publican cada lote</h2>
-                    </div>
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: 12, alignItems: 'flex-start' }}>
-                      <p style={{ margin: 0 }}>Sin mezclas anónimas: cada lote muestra quién lo produce, en qué región y bajo qué modalidad se entrega.</p>
-                      <a href="/para-caficultores" style={{
-                        fontFamily: 'Montserrat, sans-serif', fontSize: 13, fontWeight: 600,
-                        color: 'var(--ed-terra)', textDecoration: 'none', letterSpacing: '0.04em',
-                        display: 'inline-flex', alignItems: 'center', gap: 6,
-                        transition: 'gap .2s ease',
-                      }}
-                        onMouseEnter={e => (e.currentTarget.style.gap = '10px')}
-                        onMouseLeave={e => (e.currentTarget.style.gap = '6px')}
-                      >
-                        Ver todos →
-                      </a>
-                    </div>
-                  </div>
-                  <div className="ed-producers-grid">
-                    {paraMostrar.map(caf => (
-                      <article key={caf.id} className="ed-producer-card">
-                        <div className="ed-producer-photo">
-                          {caf.foto
-                            ? <img src={caf.foto} alt={caf.nombre} loading="lazy" />
-                            : <div style={{ width: '100%', height: '100%', background: 'linear-gradient(135deg, #1f3028 0%, #2d4a38 100%)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 48 }}>☕</div>
-                          }
-                        </div>
-                        <div className="ed-producer-body">
-                          <div className="ed-producer-place">
-                            {[caf.distrito, caf.region, caf.altitudMsnm ? `${caf.altitudMsnm} msnm` : null].filter(Boolean).join(' · ')}
-                          </div>
-                          <h3 className="ed-producer-name">{caf.nombre}</h3>
-                          {caf.historia && (
-                            <p className="ed-producer-quote">"{caf.historia}"</p>
-                          )}
-                          <div className="ed-producer-meta" style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                            <span>
-                              {caf.id.startsWith('_vitrina_')
-                                ? ((caf as any).detalle ?? 'En plataforma')
-                                : (() => {
-                                    const n = productos.filter(p => p.caficultorId === caf.id).length
-                                    return n > 0 ? `${n} lote${n > 1 ? 's' : ''} publicado${n > 1 ? 's' : ''}` : 'En plataforma'
-                                  })()
-                              }
-                            </span>
-                            {caf.scoreConfianza != null && caf.totalCalificaciones != null && caf.totalCalificaciones > 0 && (
-                              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 3, fontSize: 11, color: '#c9a060', fontWeight: 600 }}>
-                                ★ {caf.scoreConfianza.toFixed(1)}
-                                <span style={{ fontWeight: 400, color: 'var(--tw-text-muted)', fontSize: 10 }}>({caf.totalCalificaciones})</span>
-                              </span>
-                            )}
-                          </div>
-                        </div>
-                      </article>
-                    ))}
-                  </div>
-                </>
-              )
-            })()}
           </div>
         </section>
+
+        {/* Caficultores destacados: solo reales; si nadie cumple todavía, la sección no aparece */}
+        {fichasDestacadas.length > 0 && (
+          <section id="caficultores-destacados" style={{ background: 'var(--tw-bg)', color: 'var(--tw-text)', padding: '32px 20px 36px', fontFamily: 'Montserrat, sans-serif' }}>
+            <div style={{ maxWidth: 1280, margin: '0 auto' }}>
+              <div style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', gap: 16, flexWrap: 'wrap', marginBottom: 16 }}>
+                <div>
+                  <div className="ed-eyebrow">Caficultores destacados</div>
+                  <h2 style={{ margin: '4px 0', fontFamily: "'Cormorant Garamond',serif", fontSize: 30, fontWeight: 600, color: 'var(--tw-text)' }}>Quienes cultivan y publican cada lote</h2>
+                  <p style={{ margin: 0, fontSize: 13, color: 'var(--tw-text-muted)', maxWidth: '62ch', lineHeight: 1.5 }}>Sin mezclas anónimas: cada lote muestra quién lo produce, en qué región y bajo qué modalidad se entrega.</p>
+                </div>
+                <a href="/caficultores" onClick={e => { e.preventDefault(); navigate('/caficultores') }} style={{ fontSize: 13, fontWeight: 700, color: 'var(--tw-terra)', textDecoration: 'none' }}>Ver todos →</a>
+              </div>
+              <div className="cfp-grid">
+                {fichasDestacadas.map(f => <TarjetaCaficultor key={f.uid} ficha={f} lotes={lotesPorCaf.get(f.uid) ?? 0} onAbrir={() => navigate(`/caficultor/${encodeURIComponent(f.uid)}`)} />)}
+              </div>
+            </div>
+          </section>
+        )}
 
         {/* Toast */}
         <div className={`ed-toast${toastVis ? ' show' : ''}`}>{toast}</div>

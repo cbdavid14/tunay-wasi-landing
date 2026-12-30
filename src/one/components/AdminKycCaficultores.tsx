@@ -5,6 +5,7 @@ import { auth, db } from '@/shared/firebase'
 import { cargarKyc, resolverKyc, requiereMensaje, MENSAJE_MINIMO, NOMBRE_PASO, TEXTO_MOTIVO, type EstadoPaso, type ResultadoKyc, type RevisionKyc } from '../kyc'
 import type { UsuarioONE } from '../types'
 import { useEnlaceArchivo } from '../archivosPrivados'
+import { fetchCertificaciones, verificarCertificacion, type CertPorRevisar } from '../fichas'
 import { decidirHabilitacionTostado, urlCertificado } from '../habilitacionTostado'
 
 type Filtro = 'TODOS' | ResultadoKyc
@@ -130,6 +131,46 @@ const HabilitacionTostado: React.FC<{
   )
 }
 
+// Certificaciones que el caficultor subió en Mi Finca: solo las verificadas salen en su perfil público.
+const Certificaciones: React.FC<{ caficultores: UsuarioONE[]; onToast: (t: string, tipo?: 'ok' | 'error' | 'info') => void }> = ({ caficultores, onToast }) => {
+  const [certs, setCerts] = useState<CertPorRevisar[]>([])
+  const [ocupado, setOcupado] = useState('')
+  useEffect(() => {
+    fetchCertificaciones(caficultores).then(setCerts).catch(e => { console.error(e); onToast('No se pudieron cargar las certificaciones', 'error') })
+  }, [caficultores]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  async function cambiar(c: CertPorRevisar) {
+    setOcupado(c.uid + c.nombre)
+    try {
+      await verificarCertificacion(c.uid, c.nombre, !c.verificada)
+      setCerts(l => l.map(x => x === c ? { ...c, verificada: !c.verificada } : x))
+      onToast(c.verificada ? 'Certificación retirada del perfil' : 'Certificación verificada', c.verificada ? 'info' : 'ok')
+    } catch (e) {
+      console.error(e)
+      onToast('No se pudo guardar', 'error')
+    } finally { setOcupado('') }
+  }
+  if (!certs.length) return null
+  const pendientes = certs.filter(c => !c.verificada && c.url).length
+  return (
+    <section>
+      <h3 style={{ fontSize: 13, color: 'var(--tw-text)' }}>🏅 Certificaciones de la finca{pendientes ? ` por revisar (${pendientes})` : ''}</h3>
+      <div style={caja}>
+        {[...certs].sort((a, b) => Number(a.verificada) - Number(b.verificada)).map(c => (
+          <div key={c.uid + c.nombre} style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', padding: '6px 0', fontSize: 13, color: 'var(--tw-text)' }}>
+            <span style={{ flex: '1 1 180px' }}><b>{c.nombre}</b> · {c.caficultor}</span>
+            {/^https:\/\//.test(c.url) ? <a href={c.url} target="_blank" rel="noopener noreferrer" style={{ fontSize: 12, color: 'var(--tw-terra)' }}>Ver documento</a> : <span style={tenue}>Sin documento</span>}
+            <button onClick={() => cambiar(c)} disabled={ocupado !== '' || (!c.verificada && !c.url)}
+              style={{ padding: '6px 14px', borderRadius: 8, cursor: 'pointer', fontSize: 12, border: '1px solid var(--tw-sage)', background: c.verificada ? 'none' : 'var(--tw-sage)', color: c.verificada ? 'var(--tw-text)' : '#fff', opacity: ocupado || (!c.verificada && !c.url) ? .5 : 1 }}>
+              {c.verificada ? '✓ Verificada · Quitar' : 'Verificar'}
+            </button>
+          </div>
+        ))}
+      </div>
+    </section>
+  )
+}
+
 export const AdminKycCaficultores: React.FC<{ onToast: (t: string, tipo?: 'ok' | 'error' | 'info') => void }> = ({ onToast }) => {
   const [revisiones, setRevisiones] = useState<RevisionKyc[]>([])
   const [caficultores, setCaficultores] = useState<UsuarioONE[]>([])
@@ -224,6 +265,8 @@ export const AdminKycCaficultores: React.FC<{ onToast: (t: string, tipo?: 'ok' |
           {tostadoPendientes.map(c => <HabilitacionTostado key={c.uid} caficultor={c} onToast={onToast} onHecho={cargar} />)}
         </section>
       )}
+
+      {!loading && <Certificaciones caficultores={caficultores} onToast={onToast} />}
 
       {!loading && !fecha && (filtro === 'TODOS' || filtro === 'PENDIENTE') && sinRevision.length > 0 && (
         <section>

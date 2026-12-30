@@ -147,18 +147,6 @@ function usuarioToCaficultor(snap: { id: string; data: () => any }): CaficultorO
   }
 }
 
-export async function fetchCaficultores(): Promise<CaficultorONE[]> {
-  const snap = await getDocs(
-    query(
-      collection(db, ONE_COLLECTIONS.USUARIOS),
-      where('rol', '==', 'seller')
-    )
-  )
-  return snap.docs
-    .map((d) => usuarioToCaficultor({ id: d.id, data: d.data.bind(d) }))
-    .filter((c) => c.activo)
-}
-
 export async function fetchCaficultor(id: string): Promise<CaficultorONE> {
   const snap = await getDoc(doc(db, ONE_COLLECTIONS.USUARIOS, id))
   if (!snap.exists()) throw new Error(`Caficultor ${id} no encontrado`)

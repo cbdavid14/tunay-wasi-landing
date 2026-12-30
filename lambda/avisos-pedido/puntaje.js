@@ -18,6 +18,7 @@ const { caficultoresDe } = require('./avisos')
 const CALIFICACIONES = 'one_calificaciones_caficultor'
 const PEDIDOS = 'one_pedidos'
 const USUARIOS = 'one_usuarios'
+const FICHAS = 'one_caficultores'
 
 /** ¿Cuenta esta calificación para el puntaje? `pedido` es el documento de su pedidoId (o null). */
 function calificacionValida(calId, cal, pedido) {
@@ -74,6 +75,10 @@ async function recalcularPuntaje(db, caficultorId) {
     'caficultor.scoreConfianza': puntaje.scoreConfianza,
     'caficultor.totalCalificaciones': puntaje.totalCalificaciones,
   })
+  // La ficha pública repite el puntaje (portada y perfil del caficultor)
+  const ficha = db.collection(FICHAS).doc(caficultorId)
+  const actual = await ficha.get()
+  if (actual.exists && actual.data().visible === true) await ficha.update(puntaje)
   return puntaje
 }
 

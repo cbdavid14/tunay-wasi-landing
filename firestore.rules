@@ -732,9 +732,48 @@
         }
       }
 
+      // Ficha pública del caficultor: copia de «Mi Finca» sin DNI, teléfono ni cuentas (src/one/ficha.ts).
+      // La publica su dueño, solo si está aprobado. El nombre y el puntaje tienen que ser los de su cuenta,
+      // y las certificaciones verificadas solo las agrega el admin.
       match /one_caficultores/{id} {
+        function fichaValida() {
+          let f = request.resource.data;
+          let u = getAfter(/databases/$(database)/documents/one_usuarios/$(id)).data;
+          let c = u.get('caficultor', {});
+          return f.keys().hasOnly(['uid', 'nombre', 'visible', 'certsVerificadas', 'nombreFinca', 'region', 'provincia',
+                   'distrito', 'altitudMsnm', 'hectareas', 'cultivaDesde', 'variedades', 'procesos', 'portadaUrl', 'foto',
+                   'frase', 'historia', 'impacto', 'fotos', 'scoreConfianza', 'totalCalificaciones']) &&
+                 f.uid == id && u.get('rol', '') == 'seller' && c.get('activo', false) == true &&
+                 f.nombre == u.nombre && f.visible is bool && f.certsVerificadas is list && f.certsVerificadas.size() <= 8 &&
+                 (!('scoreConfianza' in f) || f.scoreConfianza == c.get('scoreConfianza', null)) &&
+                 (!('totalCalificaciones' in f) || f.totalCalificaciones == c.get('totalCalificaciones', null));
+        }
+        function textosValidos() {
+          let f = request.resource.data;
+          let foto = '^(https://res[.]cloudinary[.]com/[^ ]{1,300})?$';
+          return f.get('nombreFinca', '') is string && f.get('nombreFinca', '').size() <= 80 &&
+                 f.get('region', '') is string && f.get('region', '').size() <= 60 &&
+                 f.get('provincia', '') is string && f.get('provincia', '').size() <= 60 &&
+                 f.get('distrito', '') is string && f.get('distrito', '').size() <= 60 &&
+                 f.get('frase', '') is string && f.get('frase', '').size() <= 160 &&
+                 f.get('historia', '') is string && f.get('historia', '').size() <= 800 &&
+                 f.get('impacto', '') is string && f.get('impacto', '').size() <= 400 &&
+                 f.get('altitudMsnm', 0) is number && f.get('hectareas', 0) is number && f.get('cultivaDesde', 0) is number &&
+                 f.get('variedades', []) is list && f.get('variedades', []).size() <= 15 &&
+                 f.get('procesos', []) is list && f.get('procesos', []).size() <= 10 &&
+                 f.get('portadaUrl', '').matches(foto) && f.get('foto', '').matches(foto) &&
+                 f.get('fotos', []) is list && f.get('fotos', []).size() <= 8 &&
+                 f.get('fotos', []).join(' ').size() <= 2700 &&
+                 f.get('fotos', []).join(' ').matches('^(https://res[.]cloudinary[.]com/[^ ]+( |$))*$');
+        }
+        function certsSinAgregar() {
+          let antes = resource == null ? [] : resource.data.get('certsVerificadas', []);
+          return antes.hasAll(request.resource.data.certsVerificadas);
+        }
         allow read: if true;
-        allow write: if false;
+        allow create, update: if fichaValida() && textosValidos() &&
+                                 (esAdminVerificado() || (request.auth != null && request.auth.uid == id && certsSinAgregar()));
+        allow delete: if esAdminVerificado();
       }
 
       // Kit de identidad: lo crea el negocio dueño del pedido; solo él cambia sus enlaces.

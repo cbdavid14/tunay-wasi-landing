@@ -4,13 +4,14 @@
  */
 import React, { useEffect, useState } from 'react'
 import { navigate } from '@/router'
-import { fetchCaficultor, fetchLotesPublicosDeCaficultor, crearCalificacionCafeteria } from '../service'
+import { fetchLotesPublicosDeCaficultor, crearCalificacionCafeteria } from '../service'
 import { demoFetchCaficultor, demoFetchProductosByCaficultor, demoCrearCalificacionCafeteria } from '../demoService'
-import type { CaficultorONE, ProductoONE } from '../types'
+import type { ProductoONE } from '../types'
 import { PROCESO_LABELS, calcularPrecioFinal } from '../config'
 import { miniatura } from '../imagenes'
-import seedCaficultores from '../seed/one_caficultores.json'
-import seedProductos from '../seed/one_productos.json'
+import { fetchFicha } from '../fichas'
+import { fichaPublica, type FichaCaficultor } from '../ficha'
+import { PerfilFicha, PortadaFicha } from './caficultores/PerfilFicha'
 
 /** Tarjetas visibles en el carrusel del perfil; el resto se ve en el catálogo filtrado. */
 const MAX_PREVIEW = 4
@@ -27,9 +28,10 @@ interface Props {
 }
 
 const PerfilCaficultor: React.FC<Props> = ({ caficultorId, isDemo = false }) => {
-  const [caficultor, setCaficultor] = useState<CaficultorONE | null>(null)
+  const [caficultor, setCaficultor] = useState<FichaCaficultor | null>(null)
   const [productos, setProductos] = useState<ProductoONE[]>([])
   const [loading, setLoading] = useState(true)
+  const [fallo, setFallo] = useState(false)
   const [mostrarFormCafeteria, setMostrarFormCafeteria] = useState(false)
   const [estrellasForm, setEstrellasForm] = useState<1|2|3|4|5>(5)
   const [comentarioForm, setComentarioForm] = useState('')
@@ -38,40 +40,16 @@ const PerfilCaficultor: React.FC<Props> = ({ caficultorId, isDemo = false }) => 
   const [enviado, setEnviado] = useState(false)
 
   useEffect(() => {
-    const timer = setTimeout(() => {
-      // Fallback al seed si Firestore no responde
-      const c = (seedCaficultores as CaficultorONE[]).find(x => x.id === caficultorId) ?? null
-      const p = (seedProductos as ProductoONE[]).filter(x => x.caficultorId === caficultorId)
-      setCaficultor(c)
-      setProductos(p)
-      setLoading(false)
-    }, 3000)
-
-    async function cargar() {
-      try {
-        const [c, p] = await Promise.all([
-          isDemo
-            ? demoFetchCaficultor(caficultorId)
-            : fetchCaficultor(caficultorId).catch(() => null),
-          isDemo
-            ? demoFetchProductosByCaficultor(caficultorId)
-            : fetchLotesPublicosDeCaficultor(caficultorId),
-        ])
-        clearTimeout(timer)
-        setCaficultor(c)
-        setProductos(p)
-      } catch {
-        clearTimeout(timer)
-        const c = (seedCaficultores as CaficultorONE[]).find(x => x.id === caficultorId) ?? null
-        const p = (seedProductos as ProductoONE[]).filter(x => x.caficultorId === caficultorId)
-        setCaficultor(c)
-        setProductos(p)
-      } finally {
-        setLoading(false)
-      }
-    }
-    cargar()
-    return () => clearTimeout(timer)
+    let vivo = true
+    window.scrollTo(0, 0)   // se llega desde la portada, que suele estar más abajo
+    setLoading(true); setFallo(false)
+    Promise.all([
+      isDemo ? demoFetchCaficultor(caficultorId).then(c => c && fichaPublica(c.id, { rol: 'seller', nombre: c.nombre, caficultor: { ...c, activo: true } })) : fetchFicha(caficultorId),
+      (isDemo ? demoFetchProductosByCaficultor(caficultorId) : fetchLotesPublicosDeCaficultor(caficultorId)).catch(() => []),
+    ]).then(([c, p]) => { if (vivo) { setCaficultor(c); setProductos(p) } })
+      .catch(e => { console.error('perfil del caficultor', e); if (vivo) setFallo(true) })
+      .finally(() => { if (vivo) setLoading(false) })
+    return () => { vivo = false }
   }, [caficultorId, isDemo])
 
   async function enviarCalificacionCafeteria() {
@@ -108,7 +86,7 @@ const PerfilCaficultor: React.FC<Props> = ({ caficultorId, isDemo = false }) => 
   if (!caficultor) {
     return (
       <div style={{ minHeight: '100vh', background: 'var(--tw-bg)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-        <p style={{ color: 'var(--tw-text-faint)', fontFamily: 'Montserrat, sans-serif', fontSize: 14 }}>Caficultor no encontrado.</p>
+        <p style={{ color: 'var(--tw-text-faint)', fontFamily: 'Montserrat, sans-serif', fontSize: 14 }}>{fallo ? 'No se pudo cargar el perfil. Vuelve a intentarlo en un momento.' : 'Este perfil no está disponible.'}</p>
       </div>
     )
   }
@@ -119,126 +97,14 @@ const PerfilCaficultor: React.FC<Props> = ({ caficultorId, isDemo = false }) => 
   return (
     <div style={{ minHeight: '100vh', background: 'var(--tw-bg)', fontFamily: 'Montserrat, sans-serif' }}>
       <style>{`
-        @media (max-width: 480px) {
-          .caf-perfil-stats { grid-template-columns: 1fr !important; }
-        }
         .caf-perfil-lotes { scrollbar-width: none; }
         .caf-perfil-lotes::-webkit-scrollbar { display: none; }
       `}</style>
 
-      {/* Header */}
-      <header style={{
-        position: 'fixed', top: 0, left: 0, right: 0, zIndex: 100,
-        padding: '14px 4%',
-        background: 'linear-gradient(to bottom, rgba(0,0,0,0.9) 0%, transparent 100%)',
-        display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-      }}>
-        <a href="/" onClick={(e) => { e.preventDefault(); navigate('/') }} style={{ textDecoration: 'none' }}>
-          <span style={{ fontSize: 18, fontWeight: 700, color: 'var(--tw-terra)', fontFamily: 'Cormorant Garamond, serif', letterSpacing: '0.08em' }}>
-            TUNAY WASI
-          </span>
-        </a>
-        <a href="/" onClick={(e) => { e.preventDefault(); navigate('/') }} style={{
-          color: 'var(--tw-text)', fontSize: 12, textDecoration: 'none',
-          fontFamily: 'Montserrat, sans-serif', fontWeight: 600,
-          padding: '6px 16px', borderRadius: 4, background: 'var(--tw-terra)',
-        }}>
-          Ver catálogo
-        </a>
-      </header>
+      <PortadaFicha ficha={caficultor} alto={260} />
 
-      {/* Hero — foto de fondo */}
-      <div style={{
-        position: 'relative',
-        height: '60vw', maxHeight: 480, minHeight: 260,
-        background: 'var(--tw-card)', overflow: 'hidden',
-      }}>
-        <div style={{
-          position: 'absolute', inset: 0,
-          background: 'url(https://images.unsplash.com/photo-1611348524140-53c9a25263d6?w=1400&q=80) center/cover no-repeat',
-          filter: 'brightness(0.4)',
-        }} />
-        <div style={{
-          position: 'absolute', inset: 0,
-          background: `linear-gradient(to bottom, transparent 30%, ${"var(--tw-bg)"} 100%)`,
-        }} />
-        <div style={{
-          position: 'absolute', bottom: '10%', left: '5%', zIndex: 2,
-        }}>
-          <p style={{
-            margin: '0 0 6px', fontSize: 11, fontWeight: 700,
-            color: 'var(--tw-terra)', letterSpacing: '0.18em', textTransform: 'uppercase',
-          }}>
-            {caficultor.region} · {caficultor.altitudMsnm.toLocaleString()} msnm
-          </p>
-          <h1 style={{
-            margin: 0,
-            fontSize: 'clamp(28px, 5vw, 48px)',
-            fontFamily: 'Cormorant Garamond, serif',
-            fontWeight: 700, color: 'var(--tw-text-inverse)', lineHeight: 1.1,
-          }}>
-            {caficultor.nombre}
-          </h1>
-          <p style={{ margin: '6px 0 0', fontSize: 13, color: 'var(--tw-text-faint)' }}>
-            {caficultor.distrito}
-          </p>
-          {/* Score de confianza */}
-          {caficultor.scoreConfianza && caficultor.totalCalificaciones ? (
-            <div style={{ marginTop: 10, display: 'flex', alignItems: 'center', gap: 6 }}>
-              <span style={{ color: '#f39c12', fontSize: 14 }}>
-                {'★'.repeat(Math.round(caficultor.scoreConfianza))}{'☆'.repeat(5 - Math.round(caficultor.scoreConfianza))}
-              </span>
-              <span style={{ fontSize: 12, color: 'var(--tw-text)', fontWeight: 700 }}>
-                {caficultor.scoreConfianza.toFixed(1)}
-              </span>
-              <span style={{ fontSize: 11, color: 'var(--tw-text-faint)' }}>
-                ({caficultor.totalCalificaciones} pedidos)
-              </span>
-            </div>
-          ) : null}
-        </div>
-      </div>
-
-      {/* Contenido */}
-      <div style={{ maxWidth: 680, margin: '0 auto', padding: '32px 5% 80px' }}>
-
-        {/* Historia */}
-        <section style={{ marginBottom: 40 }}>
-          <p style={{
-            fontSize: 'clamp(15px, 2vw, 17px)',
-            color: 'var(--tw-text)' + 'dd',
-            lineHeight: 1.8,
-            fontFamily: 'Cormorant Garamond, serif',
-            fontStyle: 'italic',
-          }}>
-            "{caficultor.historia}"
-          </p>
-        </section>
-
-        {/* Datos de la finca */}
-        <section style={{ marginBottom: 40 }}>
-          <div className="caf-perfil-stats" style={{
-            display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 12,
-          }}>
-            {[
-              { label: 'Región', value: caficultor.region },
-              { label: 'Altitud', value: `${caficultor.altitudMsnm.toLocaleString()} msnm` },
-              { label: 'Distrito', value: caficultor.distrito },
-            ].map(({ label, value }) => (
-              <div key={label} style={{
-                background: 'var(--tw-card)', borderRadius: 8, padding: '14px 16px',
-                borderLeft: `3px solid ${"var(--tw-terra)"}`,
-              }}>
-                <p style={{ margin: '0 0 4px', fontSize: 10, color: 'var(--tw-text-faint)', textTransform: 'uppercase', letterSpacing: '0.08em' }}>
-                  {label}
-                </p>
-                <p style={{ margin: 0, fontSize: 14, fontWeight: 700, color: 'var(--tw-text)' }}>
-                  {value}
-                </p>
-              </div>
-            ))}
-          </div>
-        </section>
+      <div style={{ maxWidth: 680, margin: '0 auto', padding: '24px 5% 80px' }}>
+        <div style={{ marginBottom: 32 }}><PerfilFicha ficha={caficultor} /></div>
 
         {/* Sus lotes — vista previa liviana; la lista completa vive en el catálogo filtrado */}
         <section style={{ marginBottom: 40 }}>
@@ -324,6 +190,11 @@ const PerfilCaficultor: React.FC<Props> = ({ caficultorId, isDemo = false }) => 
             </>
           )}
         </section>
+
+        <a href={`https://wa.me/51905933391?text=${encodeURIComponent(`Hola, me interesa el café de ${caficultor.nombre}`)}`} target="_blank" rel="noopener noreferrer" style={{
+          display: 'block', textAlign: 'center', padding: '12px 0', borderRadius: 10, marginBottom: 40, textDecoration: 'none',
+          border: '1px solid rgba(37,211,102,.45)', background: 'rgba(37,211,102,.08)', color: '#1a9e4b', fontSize: 13, fontWeight: 700,
+        }}>💬 Contactar por WhatsApp</a>
 
         {/* Calificación del cliente final */}
         <section style={{ marginBottom: 32 }}>
@@ -427,7 +298,7 @@ const PerfilCaficultor: React.FC<Props> = ({ caficultorId, isDemo = false }) => 
             ¿Por qué escanear este QR?
           </p>
           <p style={{ margin: 0, fontSize: 13, color: 'var(--tw-text-faint)', lineHeight: 1.6 }}>
-            Este café fue producido por <strong style={{ color: 'var(--tw-text)' }}>{caficultor.nombre}</strong> en {caficultor.distrito}, {caficultor.region}.
+            Este café fue producido por <strong style={{ color: 'var(--tw-text)' }}>{caficultor.nombre}</strong> en {[caficultor.distrito, caficultor.region].filter(Boolean).join(', ')}.
             Tunay Wasi conecta directamente al productor con la cafetería donde estás —
             sin intermediarios, con precio transparente al productor.
           </p>

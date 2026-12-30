@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react'
-import { db } from '@/shared/firebase'
+import { auth, db } from '@/shared/firebase'
+import { ponerFichaAlDia } from '../fichas'
 import { doc, getDoc } from 'firebase/firestore'
 import {
   fetchPedidosByCaficultor, fetchProductosByCaficultor, fetchCaficultor,
@@ -66,6 +67,7 @@ export function useCaficultor(caficultorId: string, isDemo = false, slim = false
   }
 
   useEffect(() => {
+    if (!isDemo && auth.currentUser?.uid === caficultorId) ponerFichaAlDia(caficultorId)
     async function cargar() {
       try {
         if (slim && !isDemo) {
