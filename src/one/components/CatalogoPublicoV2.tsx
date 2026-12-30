@@ -8,6 +8,7 @@ import { fetchFichas } from '../fichas'
 import { destacados, type FichaCaficultor } from '../ficha'
 import { TarjetaCaficultor } from './caficultores/TarjetaCaficultor'
 import { calcularPrecioFinal } from '../config'
+import { etiquetaPeso, formatoDePeso, pesosVerde } from '../pesos'
 import type { ProductoONE, FormatoONE } from '../types'
 import type { CatalogoProps } from './catalogo/catalogoData'
 import { DetalleProductoInline } from './catalogo/DetalleProductoInline'
@@ -504,11 +505,7 @@ export type PackOpt = { key: FormatoONE; label: string; priceCents: number }
 
 export function packsParaProducto(p: ProductoONE): PackOpt[] {
   if (esVerde(p)) {
-    return [
-      { key: '5kg', label: '5 kg', priceCents: calcularPrecioFinal(p.precioBaseKgCents, '5kg') },
-      { key: '10kg', label: '10 kg', priceCents: calcularPrecioFinal(p.precioBaseKgCents, '10kg') },
-      { key: '1saco', label: '1 saco (60 kg)', priceCents: calcularPrecioFinal(p.precioBaseKgCents, '1saco') },
-    ]
+    return pesosVerde(p).map(kg => ({ key: formatoDePeso(kg) as FormatoONE, label: etiquetaPeso(kg), priceCents: Math.round(p.precioBaseKgCents * kg) }))
   }
   return [
     { key: '250g', label: '250 g', priceCents: calcularPrecioFinal(p.precioBaseKgCents, '250g') },
@@ -1067,6 +1064,12 @@ export const CatalogoPublicoV2: React.FC<CatalogoProps> = ({
     'Honey': 'Lotes honey',
     'Anaeróbico': 'Lotes anaeróbicos',
   }
+  /** Los tamaños de los tostados más los pesos que venden los lotes verdes publicados. */
+  const presentaciones = useMemo(() => {
+    const verdes = [...new Set(productos.filter(esVerde).flatMap(pesosVerde))].filter(kg => kg > 1).sort((a, b) => a - b)
+    return ['250 g', '500 g', '1 kg', ...verdes.map(etiquetaPeso)]
+  }, [productos])
+
   const grupoKeys = [
     ...ORDEN_PROCESO.filter(k => grupos[k]?.length),
     ...Object.keys(grupos).filter(k => !ORDEN_PROCESO.includes(k) && grupos[k]?.length),
@@ -1112,8 +1115,7 @@ export const CatalogoPublicoV2: React.FC<CatalogoProps> = ({
           onAgregar={(p, fmt, qty) => { onSeleccionar?.(p, fmt, qty); showToast(`Agregado: ${p.nombre.split(' — ')[0]}`) }}
           onVerOtro={p => { setProductoDetalle(p); setDetalleFormato('1kg'); setDetalleCantidad(1); window.scrollTo(0, 0) }}
           negocioMuestras={negocioMuestras}
-          // Solo en lotes negociables: el panel mayorista de precio fijo aún agrega 1 kg sea cual sea la cantidad elegida.
-          {...(productoDetalle.pricingMode === 'NEGOTIABLE' ? { rolUsuario, estadoAprobacionB2B, userUid, onSolicitarCotizacion } : {})}
+          {...(esVerde(productoDetalle) || productoDetalle.pricingMode === 'NEGOTIABLE' ? { rolUsuario, estadoAprobacionB2B, userUid, onSolicitarCotizacion } : {})}
         />
       </>
     )
@@ -1360,7 +1362,7 @@ export const CatalogoPublicoV2: React.FC<CatalogoProps> = ({
                     <div style={{ marginBottom: 12 }}>
                       <span style={EYEBROW}>PRESENTACIÓN / EMPAQUE</span>
                       <div style={row}>
-                        {(['all', '250 g', '500 g', '1 kg', '5 kg', '10 kg', '1 saco (60 kg)'] as const).map(v => (
+                        {['all', ...presentaciones].map(v => (
                           <button key={v} style={chipStyle(adv.presentacion === v)} onClick={() => setAdv(a => ({ ...a, presentacion: v }))}>{v === 'all' ? 'Todas' : v}</button>
                         ))}
                       </div>

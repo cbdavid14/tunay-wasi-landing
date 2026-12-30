@@ -4,7 +4,8 @@ import React from 'react'
 import { navigate } from '@/router'
 import type { CreatePedidoInput } from '../types'
 import { aprox, kgDePresentacion, pasosEntrega, PLAZO_ENTREGA, solesEnvio, type EntregaPedido } from '../envio'
-import { FORMATO_LABELS, ONE_CONFIG } from '../config'
+import { ONE_CONFIG } from '../config'
+import { etiquetaFormato } from '../pesos'
 
 const F = 'Montserrat, sans-serif'
 const gris: React.CSSProperties = { color: 'var(--tw-text-muted)' }
@@ -97,7 +98,7 @@ export const PedidoListo: React.FC<{
           <Caja key={id} titulo={`📦 ${cafs.length > 1 ? `Paquete ${n + 1} de ${cafs.length} · ` : ''}${nombreCaf(id)} · ${Number(kg.toFixed(2))} kg`}>
             {lineas.map((i, k) => (
               <Fila key={k} monto v={solesEnvio(i.unitCents * i.qty)}
-                k={<>{i.productoNombre.split(' — ')[0]}<br /><span style={{ fontSize: 11 }}>{FORMATO_LABELS[i.presentacion] ?? i.presentacion} × {i.qty} · {solesEnvio(i.unitCents)} c/u</span></>} />
+                k={<>{i.productoNombre.split(' — ')[0]}<br /><span style={{ fontSize: 11 }}>{etiquetaFormato(i.presentacion)} × {i.qty} · {solesEnvio(i.unitCents)} c/u</span></>} />
             ))}
             {e && <>
               <Raya />

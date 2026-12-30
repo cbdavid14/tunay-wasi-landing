@@ -5,9 +5,10 @@ import { faltaCata } from '../../muestras'
 import CajaMuestra from './CajaMuestra'
 import { PROCESO_BADGE, FORMATOS_DETALLE } from './catalogoData'
 import { navigate } from '@/router'
-import { esVerde } from '../../pages/negocio/_shared/resumenNegocio'
-import CompraNegociable, { CajaNegociable, EtiquetaNegociable } from './CompraNegociable'
+import { esVerde, kgMinimo } from '../../pages/negocio/_shared/resumenNegocio'
+import CompraVerde, { CajaNegociable, EtiquetaNegociable } from './CompraVerde'
 import { useFeatures } from '../../features'
+import { pesosVerde } from '../../pesos'
 import { fetchFicha } from '../../fichas'
 import type { FichaCaficultor } from '../../ficha'
 import { miniatura } from '../../imagenes'
@@ -89,7 +90,6 @@ export const DetalleProductoInline: React.FC<Props> = ({
   onToggleFavorito,
 }) => {
   const [imgIdx, setImgIdx] = useState(0)
-  const [cantidadKgVerde, setCantidadKgVerde] = useState(10)
   const [agregado, setAgregado] = useState(false)
   const compradorId = negocioMuestras && negocioMuestras !== producto.caficultorId && esVerde(producto) ? negocioMuestras : null
   /** null mientras cargan o si no aplica */
@@ -158,16 +158,7 @@ export const DetalleProductoInline: React.FC<Props> = ({
     return (nivel === 'N2' || nivel === 'N3') && estado === 'APPROVED'
   })()
 
-  // ── Precios mayoristas TYPE_A (escala por volumen) ────────────────────────────
-  const kgDisp = producto.kgDisponibles ?? 0
-  const kgMinVerde = (producto as any).kgMinPedido ?? 5
-  const tramosVerde = [
-    { rango: `≥ ${kgMinVerde} kg (fracción)`, precio: precioKg * 0.75, min: kgMinVerde },
-    { rango: `≥ 20 kg (medio lote)`,           precio: precioKg * 0.67, min: 20 },
-    { rango: `${kgDisp} kg (lote completo)`,   precio: precioKg * 0.58, min: kgDisp },
-  ]
-  const tramoActivo = [...tramosVerde].reverse().find(t => cantidadKgVerde >= t.min) ?? tramosVerde[0]
-  const subtotalVerde = tramoActivo.precio * cantidadKgVerde
+  const kgMinVerde = kgMinimo(producto) ?? pesosVerde(producto)[0]
 
   const datosProducto = ([
     { label: 'Presentación',   value: presentacion,                                                   color: undefined },
@@ -209,10 +200,6 @@ export const DetalleProductoInline: React.FC<Props> = ({
         .badge-tipo { font-size:9px; font-weight:700; padding:3px 8px; border-radius:4px; display:inline-block; }
         .badge-proceso { font-size:9px; font-weight:700; padding:3px 8px; border-radius:4px; display:inline-block; }
         .badge-calidad { font-size:9px; font-weight:700; padding:3px 8px; border-radius:5px; display:inline-block; }
-        .tramo-verde { display:flex; justify-content:space-between; align-items:center; padding:5px 9px; border-radius:7px; margin-bottom:4px; cursor:pointer; border:1px solid transparent; transition: background .1s; }
-        .tramo-verde.activo { border:1px solid rgba(192,128,48,.35); background:rgba(192,128,48,.1); }
-        .chip-kg { padding:3px 9px; border-radius:6px; border:1px solid var(--tw-border); background:transparent; color:var(--tw-text-muted); font-size:9px; font-weight:600; cursor:pointer; transition: background .1s; }
-        .chip-kg.activo { border:1px solid var(--tw-terra); background:var(--tw-terra); color:#fff; }
         @media (max-width: 700px) {
           .detalle-inline-grid { display: block; }
           .detalle-inline-panel { position: static; margin-top: 20px; }
@@ -461,63 +448,7 @@ export const DetalleProductoInline: React.FC<Props> = ({
                   </span>
                 </div>
 
-                {/* NEGOTIABLE: compra a precio publicado o hacer oferta */}
-                {esNegociable ? (
-                  <CompraNegociable producto={producto} negocioId={esB2bAprobado ? userUid : null} onAgregar={onAgregar} onOfertar={onSolicitarCotizacion} porCatar={!!faltaCata(muestras ?? [], producto.id)} />
-                ) : (
-                  <>
-                    {/* Precios mayoristas por volumen (solo para FIXED) */}
-                    <div style={{ background: 'var(--tw-card)', border: '1px solid rgba(192,128,48,.3)', borderRadius: 12, padding: '14px' }}>
-                      <div style={{ fontSize: 10, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.07em', color: 'var(--tw-text-muted)', marginBottom: 10 }}>Precio mayorista</div>
-                      <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-                        {tramosVerde.map(t => {
-                          const activo = cantidadKgVerde >= t.min
-                          return (
-                            <div key={t.rango} className={`tramo-verde${activo ? ' activo' : ''}`} onClick={() => setCantidadKgVerde(t.min)} style={{ background: activo ? 'rgba(192,128,48,.1)' : 'transparent' }}>
-                              <span style={{ fontSize: 10, color: 'var(--tw-text-muted)' }}>{t.rango}</span>
-                              <span style={{ fontSize: 14, fontWeight: 800, color: '#d4a800', fontFamily: 'Cormorant Garamond, serif' }}>S/ {t.precio.toFixed(0)}/kg</span>
-                            </div>
-                          )
-                        })}
-                      </div>
-                      <div style={{ marginTop: 6, fontSize: 9, color: 'var(--tw-text-muted)' }}>Precio retail referencial: S/ {precioKg.toFixed(0)}/kg</div>
-                    </div>
-
-                    {/* Selector de cantidad en kg */}
-                    <div style={{ background: 'var(--tw-card)', border: '1px solid var(--tw-border)', borderRadius: 12, padding: '14px' }}>
-                      <div style={{ fontSize: 10, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.07em', color: 'var(--tw-text-muted)', marginBottom: 10 }}>Cantidad a pedir</div>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 8 }}>
-                        <div style={{ display: 'inline-flex', alignItems: 'center', border: '1px solid var(--tw-border)', borderRadius: 9, overflow: 'hidden' }}>
-                          <button onClick={() => setCantidadKgVerde(c => Math.max(kgMinVerde, c - kgMinVerde))} style={{ width: 36, height: 36, border: 'none', background: 'transparent', color: 'var(--tw-text)', fontSize: 18, cursor: 'pointer' }}>−</button>
-                          <span style={{ width: 52, textAlign: 'center', fontSize: 14, fontWeight: 700, color: 'var(--tw-text)', background: 'var(--tw-bg)' }}>{cantidadKgVerde}</span>
-                          <button onClick={() => setCantidadKgVerde(c => Math.min(kgDisp, c + kgMinVerde))} style={{ width: 36, height: 36, border: 'none', background: 'transparent', color: 'var(--tw-text)', fontSize: 18, cursor: 'pointer' }}>+</button>
-                        </div>
-                        <span style={{ fontSize: 12, color: 'var(--tw-text-muted)' }}>kg</span>
-                        <div style={{ marginLeft: 'auto', textAlign: 'right' }}>
-                          <div style={{ fontSize: 9, color: 'var(--tw-text-muted)' }}>Subtotal</div>
-                          <div style={{ fontSize: 16, fontWeight: 800, color: '#d4a800', fontFamily: 'Cormorant Garamond, serif' }}>S/ {subtotalVerde.toFixed(2)}</div>
-                        </div>
-                      </div>
-                      <div style={{ display: 'flex', gap: 5, flexWrap: 'wrap' }}>
-                        {[kgMinVerde, 10, 20, kgDisp].filter((v, i, a) => a.indexOf(v) === i && v <= kgDisp).map(kg => (
-                          <button key={kg} className={`chip-kg${cantidadKgVerde === kg ? ' activo' : ''}`} onClick={() => setCantidadKgVerde(kg)}>
-                            {kg === kgDisp ? `${kg} kg · Lote completo` : `${kg} kg`}
-                          </button>
-                        ))}
-                      </div>
-                      <div style={{ marginTop: 7, fontSize: 9, color: 'var(--tw-text-muted)' }}>Mínimo: {kgMinVerde} kg · Disponible: {kgDisp} kg</div>
-                    </div>
-
-                    {/* CTA verde */}
-                    <button
-                      onClick={() => onAgregar(producto, '1kg')}
-                      style={{ width: '100%', padding: '12px 16px', borderRadius: 10, border: 'none', background: 'var(--tw-terra)', color: '#fff', fontSize: 13, fontWeight: 700, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontFamily: 'Montserrat, sans-serif' }}
-                    >
-                      <span>Agregar al pedido · {cantidadKgVerde} kg</span>
-                      <span style={{ fontWeight: 800 }}>S/ {subtotalVerde.toFixed(2)}</span>
-                    </button>
-                  </>
-                )}
+                <CompraVerde producto={producto} negociable={esNegociable} negocioId={esB2bAprobado ? userUid : null} onAgregar={onAgregar} onOfertar={onSolicitarCotizacion} porCatar={!!faltaCata(muestras ?? [], producto.id)} />
               </>
             )}
 
@@ -613,11 +544,10 @@ export const DetalleProductoInline: React.FC<Props> = ({
             <div style={{ background: 'var(--tw-card)', border: '1px solid var(--tw-border)', borderRadius: 10, padding: '12px 14px' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 7, marginBottom: 8 }}>
                 <span style={{ fontSize: 16 }}>🚚</span>
-                <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--tw-sage)' }}>Envío gratis para este artículo</span>
-                <span style={{ fontSize: 8, fontWeight: 700, background: 'rgba(143,175,138,.15)', color: 'var(--tw-sage)', border: '1px solid rgba(143,175,138,.3)', borderRadius: 4, padding: '2px 6px' }}>6 DÍAS HÁBILES</span>
+                <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--tw-text)' }}>Envío a todo el Perú</span>
               </div>
-              <div style={{ fontSize: 10, color: 'var(--tw-text-muted)', marginBottom: 8 }}>
-                Transportista: 🏢 Shalom &nbsp;·&nbsp; 📦 Olva Courier &nbsp;·&nbsp; 🛵 HubApp
+              <div style={{ fontSize: 10, color: 'var(--tw-text-muted)', marginBottom: 8, lineHeight: 1.5 }}>
+                Ves el costo antes de pagar, según tu ciudad y el peso. Agencias: Shalom y Olva Courier.
               </div>
               <div style={{ borderTop: '1px solid var(--tw-border)', paddingTop: 10, display: 'flex', flexDirection: 'column', gap: 7 }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
@@ -632,7 +562,7 @@ export const DetalleProductoInline: React.FC<Props> = ({
                   <div>
                     <div style={{ fontSize: 10, fontWeight: 700, color: 'var(--tw-text)', marginBottom: 4 }}>Garantía de pedidos</div>
                     <div style={{ display: 'flex', gap: 5, flexWrap: 'wrap' }}>
-                      {['Devoluciones gratis', 'S/ 4.00 crédito por retraso', 'Devolución si artículo dañado'].map(tag => (
+                      {['Pago retenido hasta la entrega', 'Reclamo si llega dañado'].map(tag => (
                         <span key={tag} style={{ background: 'rgba(143,175,138,.15)', color: 'var(--tw-sage)', border: '1px solid rgba(143,175,138,.3)', borderRadius: 4, padding: '2px 7px', fontSize: 8, fontWeight: 700 }}>{tag}</span>
                       ))}
                     </div>

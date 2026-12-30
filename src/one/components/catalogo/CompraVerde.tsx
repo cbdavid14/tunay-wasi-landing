@@ -1,9 +1,11 @@
-// Lote verde con precio negociable en el detalle del catálogo: se compra a precio publicado o se hace una oferta.
+// Lote verde en el detalle del catálogo: se compra a precio publicado, en los pesos que define el caficultor.
+// Si además es negociable, se puede hacer una oferta.
 // Mockup: tunay-wasi-docs/static/mockups/screens/simulador-home.html (buildDetailHtml y buildOfertaHtml)
 import React, { useEffect, useState } from 'react'
 import { navigate } from '@/router'
 import type { CotizacionONE, FormatoONE, LogisticaCaficultorONE, ProductoONE } from '../../types'
 import { calcularPrecioFinal } from '../../config'
+import { etiquetaPeso, formatoDePeso, pesosVerde } from '../../pesos'
 import { fetchCotizacionesNegocio, fetchLogisticaCaficultor } from '../../service'
 import { costoOpcionTxt, envioTrato, estaAbierta, HORAS_RESPUESTA, soles } from '../../negociacion'
 import { FALTA_CATA } from '../../muestras'
@@ -11,11 +13,8 @@ import { kgLibres, kgMinimo } from '../../pages/negocio/_shared/resumenNegocio'
 import { rutaOferta } from '../../pages/negocio/_shared/rutas'
 
 const FUENTE = 'Montserrat, sans-serif'
-const FORMATOS: { key: FormatoONE; label: string; kg: number }[] = [
-  { key: '5kg', label: '5 kg', kg: 5 },
-  { key: '10kg', label: '10 kg', kg: 10 },
-  { key: '1saco', label: '1 saco (60 kg)', kg: 60 },
-]
+const formatosDe = (p: ProductoONE): { key: FormatoONE; label: string; kg: number }[] =>
+  pesosVerde(p).map(kg => ({ key: formatoDePeso(kg) as FormatoONE, label: etiquetaPeso(kg), kg }))
 
 /** El lote tiene precio publicado y además acepta ofertas. */
 export const EtiquetaNegociable: React.FC = () => (
@@ -33,18 +32,21 @@ const Etiqueta: React.FC<{ children: React.ReactNode }> = ({ children }) => (
   <div style={{ fontSize: 10, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.07em', color: 'var(--tw-text-muted)' }}>{children}</div>
 )
 
-const CompraNegociable: React.FC<{
+const CompraVerde: React.FC<{
   producto: ProductoONE
+  negociable: boolean
   /** Empresa aprobada: puede comprar y ofertar. Sin esto (el dueño del lote) es solo lectura. */
   negocioId: string | null
   onAgregar: (p: ProductoONE, formato: FormatoONE, qty: number) => void
   onOfertar?: (p: ProductoONE, kg: number) => void
   /** MUE-08: tiene una muestra activa de este lote sin catar. */
   porCatar?: boolean
-}> = ({ producto, negocioId, onAgregar, onOfertar, porCatar = false }) => {
+}> = ({ producto, negociable, negocioId, onAgregar, onOfertar, porCatar = false }) => {
   const disponible = kgLibres(producto)
   const minimo = kgMinimo(producto) ?? 1
-  const [formato, setFormato] = useState(FORMATOS[0])
+  const formatos = formatosDe(producto)
+  const [elegido, setElegido] = useState(0)
+  const formato = formatos[elegido] ?? formatos[0]
   const [qty, setQty] = useState(1)
   const [agregado, setAgregado] = useState(false)
   const [abierta, setAbierta] = useState<CotizacionONE | undefined>()
@@ -52,15 +54,15 @@ const CompraNegociable: React.FC<{
 
   useEffect(() => {
     let vigente = true
-    setFormato(FORMATOS[0]); setQty(1); setAgregado(false); setAbierta(undefined); setLog(null)
-    if (negocioId) {
+    setElegido(0); setQty(1); setAgregado(false); setAbierta(undefined); setLog(null)
+    if (negocioId && negociable) {
       fetchCotizacionesNegocio(negocioId)
         .then(cs => { if (vigente) setAbierta(cs.find(c => c.productoId === producto.id && c.rondas?.length && estaAbierta(c))) })
         .catch(() => { /* sin esto el botón lleva al formulario, que también revisa si ya hay una oferta */ })
       fetchLogisticaCaficultor(producto.caficultorId).then(l => { if (vigente) setLog(l) }).catch(() => { /* no se muestra el envío */ })
     }
     return () => { vigente = false }
-  }, [producto.id, producto.caficultorId, negocioId])
+  }, [producto.id, producto.caficultorId, negocioId, negociable])
 
   const precio = calcularPrecioFinal(producto.precioBaseKgCents, formato.key)
   const kg = formato.kg * qty
@@ -79,7 +81,7 @@ const CompraNegociable: React.FC<{
           <span style={{ fontFamily: 'Cormorant Garamond, serif', fontSize: 28, fontWeight: 800, color: 'var(--tw-terra)' }}>{soles(negocioId ? precio : producto.precioBaseKgCents)}</span>
           <span style={{ fontSize: 11, color: 'var(--tw-text-muted)', marginLeft: 4 }}>/ {negocioId ? formato.label : 'kg'}</span>
         </div>
-        <EtiquetaNegociable />
+        {negociable && <EtiquetaNegociable />}
       </div>
       <div style={{ fontSize: 11, color: 'var(--tw-text-muted)' }}>
         Precio publicado {soles(producto.precioBaseKgCents)}/kg · {disponible} kg disponibles
@@ -89,12 +91,12 @@ const CompraNegociable: React.FC<{
         <div>
           <Etiqueta>Formato</Etiqueta>
           <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 6 }}>
-            {FORMATOS.map(f => {
+            {formatos.map((f, i) => {
               const on = f.key === formato.key
               const sinStock = f.kg > disponible
               return (
                 <button key={f.key} type="button" aria-pressed={on} disabled={sinStock} title={sinStock ? 'Sin stock suficiente' : undefined}
-                  onClick={() => { setFormato(f); setQty(q => Math.max(1, Math.min(q, Math.floor(disponible / f.kg)))) }}
+                  onClick={() => { setElegido(i); setQty(q => Math.max(1, Math.min(q, Math.floor(disponible / f.kg)))) }}
                   style={{
                     padding: '6px 11px', borderRadius: 7, cursor: sinStock ? 'not-allowed' : 'pointer', opacity: sinStock ? 0.45 : 1,
                     border: `1px solid ${on ? 'var(--tw-terra)' : 'var(--tw-border)'}`, background: on ? 'var(--tw-terra)' : 'transparent',
@@ -127,7 +129,7 @@ const CompraNegociable: React.FC<{
         )}
       </>}
 
-      <CajaNegociable>
+      {negociable && <CajaNegociable>
         {!negocioId ? 'Los negocios verificados pueden hacerte ofertas por este lote.' : !enVenta && !abierta ? 'No recibe ofertas por ahora.' : porCatar && !abierta ? FALTA_CATA : <>
           Propón precio, cantidad y envío. El caficultor responde en un máximo de {HORAS_RESPUESTA} h.
           {log && <><br />🚚 Agencia: {envio('agencia')} · Domicilio: {envio('domicilio')}.</>}
@@ -137,9 +139,9 @@ const CompraNegociable: React.FC<{
               background: 'transparent', color: 'var(--tw-terra)', fontFamily: FUENTE, fontSize: 12, fontWeight: 700, cursor: 'pointer',
             }}>{abierta ? 'Ver mi oferta en curso' : 'Hacer oferta'}</button>
         </>}
-      </CajaNegociable>
+      </CajaNegociable>}
     </div>
   )
 }
 
-export default CompraNegociable
+export default CompraVerde

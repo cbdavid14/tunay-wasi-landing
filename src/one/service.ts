@@ -7,6 +7,7 @@ import { esCciValido, normalizarCci } from './documentos'
 import { calcularFechaPagoB2C, calcularFechaPagoB2B } from './pagos'
 import type { GuiaLista } from './guia'
 import { agenciaLabel } from './pages/consumo/_shared/pedidoB2C'
+import { kgDeFormato } from './pesos'
 import { agenciaDomicilio, cafeDe, calcularEnvio, kgDePresentacion, kgTotal, type CotizacionFlete, type KgCafe, type ModoEnvio } from './envio'
 import { codigoMuestra, configMuestra, errorSolicitud, leerMuestra, pagoEnRevision, puedeCancelar } from './muestras'
 import { seRecogeYPaga, estaAbierta, estaVencida, HORAS_PAGO, HORAS_RESPUESTA, MAX_RONDAS, ponerEnvio } from './negociacion'
@@ -107,17 +108,7 @@ function normalizeDate(value: unknown): string {
 
 // Convierte presentación a kg equivalente para cálculo de stock
 function parseKgFromPresentacion(presentacion: FormatoONE, qty: number): number {
-  switch (presentacion) {
-    case '250g':     return 0.25 * qty
-    case '500g':     return 0.5  * qty
-    case '1kg':      return 1.0  * qty
-    case '5kg':      return 5.0  * qty
-    case '10kg':     return 10.0 * qty
-    case '20kg':     return 20.0 * qty
-    case '1quintal': return 46.0 * qty
-    case '1saco':    return 60.0 * qty
-    default:         return 0
-  }
+  return (kgDeFormato(presentacion) ?? 0) * qty
 }
 
 // ─── CATÁLOGO ─────────────────────────────────────────────────────────────────

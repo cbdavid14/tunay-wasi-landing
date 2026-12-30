@@ -3,6 +3,7 @@ import { navigate } from '@/router'
 import { collection, addDoc, serverTimestamp } from 'firebase/firestore'
 import { db } from '@/shared/firebase'
 import { useLandingCifras } from '../landingCifras'
+import { useEnLista } from '../features'
 
 // Paleta editorial dark-forest — misma que LandingEmprendedor (B2C)
 const CSS_B2B_GLOBAL = `
@@ -216,7 +217,7 @@ const HeroForm: React.FC<{ onActivar?: () => void }> = () => {
 
     // Fire-and-forget a tunaywasi-ai → n8n
     try {
-      await fetch(`${import.meta.env.VITE_AI_URL || 'http://localhost:3001'}/api/leads`, {
+      await fetch(`${import.meta.env.VITE_AI_URL ?? 'https://channels.tunaywasi.com'}/api/leads`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload),
@@ -319,7 +320,7 @@ const HeroForm: React.FC<{ onActivar?: () => void }> = () => {
             ¡Listo, {nombre}!
           </p>
           <p style={{ fontFamily: 'Montserrat, sans-serif', fontSize: 13, color: 'var(--tw-text-muted)', lineHeight: 1.65, margin: '0 0 20px' }}>
-            Te enviamos la plantilla a tu correo en los próximos minutos.
+            Recibimos tus datos. Te enviaremos la plantilla a tu correo.
           </p>
           <button onClick={() => navigate('/')} style={{ padding: '12px 28px', borderRadius: 999, border: '1px solid #f4ece122', background: 'linear-gradient(135deg, var(--tw-terra) 0%, var(--tw-terra-h) 100%)', color: '#f4ece1', fontSize: 12, fontWeight: 700, fontFamily: 'Montserrat, sans-serif', cursor: 'pointer' }}>
             Explorar catálogo →
@@ -331,7 +332,7 @@ const HeroForm: React.FC<{ onActivar?: () => void }> = () => {
 }
 
 // FIX 1 — Hero 2 columnas: texto izquierda + formulario derecha
-const Hero: React.FC<{ onActivar: () => void }> = ({ onActivar }) => (
+const Hero: React.FC<{ onActivar: () => void; enLista: boolean }> = ({ onActivar, enLista }) => (
   <section style={{ position: 'relative', minHeight: '82vh', overflow: 'hidden', paddingTop: 64 }}>
     <img
       src="https://images.pexels.com/photos/4815898/pexels-photo-4815898.jpeg?auto=compress&cs=tinysrgb&w=1400"
@@ -402,7 +403,7 @@ const Hero: React.FC<{ onActivar: () => void }> = ({ onActivar }) => (
           0% comisión durante la beta · RUC requerido
         </p>
 
-        <CTABtn onClick={onActivar}>Activar cuenta B2B →</CTABtn>
+        <CTABtn onClick={onActivar}>{enLista ? 'Unirme a la lista →' : 'Activar cuenta B2B →'}</CTABtn>
       </div>
 
       {/* Columna derecha — formulario */}
@@ -813,7 +814,7 @@ const SeccionFAQ: React.FC = () => {
 
 // ─── CTA final ────────────────────────────────────────────────────────────────
 
-const SeccionCTA: React.FC<{ onActivar: () => void }> = ({ onActivar }) => (
+const SeccionCTA: React.FC<{ onActivar: () => void; enLista: boolean }> = ({ onActivar, enLista }) => (
   <section style={{ background: 'var(--tw-bg)', padding: '100px 36px', textAlign: 'center', position: 'relative', overflow: 'hidden' }}>
     <div style={{ position: 'absolute', top: '-30%', left: '50%', transform: 'translateX(-50%)', width: 900, height: 900, borderRadius: '50%', background: 'radial-gradient(circle, #c96e4b22 0%, #c96e4b00 60%)', filter: 'blur(40px)', pointerEvents: 'none' }} />
     <div style={{ position: 'relative', maxWidth: 880, margin: '0 auto' }}>
@@ -822,28 +823,16 @@ const SeccionCTA: React.FC<{ onActivar: () => void }> = ({ onActivar }) => (
         <span style={{ fontStyle: 'italic', fontWeight: 500, color: 'var(--tw-terra)' }}>proveedor de café peruano.</span>
       </h2>
       <p style={{ fontFamily: 'Montserrat, sans-serif', fontSize: 16, color: 'var(--tw-text-muted)', lineHeight: 1.65, maxWidth: 540, margin: '28px auto 0' }}>
-        Activa tu cuenta B2B y explora el catálogo. Si quieres ver qué lotes hay para tu
+        {enLista ? 'Regístrate con tu RUC y te avisamos apenas abramos las compras.' : 'Activa tu cuenta B2B y explora el catálogo.'} Si quieres ver qué lotes hay para tu
         perfil, escríbenos por WhatsApp y lo revisamos juntos.
       </p>
       <div style={{ display: 'flex', gap: 14, justifyContent: 'center', flexWrap: 'wrap', marginTop: 40 }}>
-        <CTABtn onClick={onActivar}>Activar mi cuenta B2B →</CTABtn>
+        <CTABtn onClick={onActivar}>{enLista ? 'Unirme a la lista →' : 'Activar mi cuenta B2B →'}</CTABtn>
         <CTABtn onClick={() => window.open('https://wa.me/51905933391', '_blank')} secondary>WhatsApp →</CTABtn>
       </div>
       <p style={{ marginTop: 20, fontFamily: 'JetBrains Mono, monospace', fontSize: 10, letterSpacing: '0.18em', textTransform: 'uppercase', color: 'var(--tw-text-faint)' }}>
         Sin contrato · Sin membresía · RUC requerido
       </p>
-      <div style={{ marginTop: 28, maxWidth: 420, margin: '28px auto 0' }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 8 }}>
-          <span style={{ fontFamily: 'Montserrat, sans-serif', fontSize: 11, color: 'var(--tw-text-muted)' }}>Tarifa beta 0% — primeros 50 accesos</span>
-          <span style={{ fontFamily: 'JetBrains Mono, monospace', fontSize: 11, color: 'var(--tw-terra)', fontWeight: 700 }}>8 de 50</span>
-        </div>
-        <div style={{ height: 6, background: 'var(--tw-border)', borderRadius: 999, overflow: 'hidden' }}>
-          <div style={{ height: '100%', width: '16%', background: 'linear-gradient(90deg, var(--tw-terra) 0%, #e08060 100%)', borderRadius: 999 }} />
-        </div>
-        <p style={{ fontFamily: 'Montserrat, sans-serif', fontSize: 10, color: 'var(--tw-text-faint)', margin: '8px 0 0', textAlign: 'center' }}>
-          Quedan 42 cupos con comisión 0% · Después de la beta: 5% sobre el valor neto
-        </p>
-      </div>
     </div>
   </section>
 )
@@ -866,6 +855,8 @@ const LandingCompradorB2B: React.FC = () => {
     }
   }, [])
 
+  const enLista = useEnLista()
+
   function irAFormulario() {
     navigate('/registro?rol=buyer_b2b')
   }
@@ -874,7 +865,7 @@ const LandingCompradorB2B: React.FC = () => {
     <div style={{ background: 'var(--tw-bg)', minHeight: '100vh' }}>
       <style>{CSS_B2B_GLOBAL}</style>
       <Nav onActivar={irAFormulario} />
-      <Hero onActivar={irAFormulario} />
+      <Hero onActivar={irAFormulario} enLista={enLista} />
       <SeccionSocialProof />
       <SeccionDolor />
       <SeccionBeneficios />
@@ -884,7 +875,7 @@ const LandingCompradorB2B: React.FC = () => {
       <SeccionFuncionalidades />
       <SeccionPlantilla onActivar={irAFormulario} />
       <SeccionFAQ />
-      <SeccionCTA onActivar={irAFormulario} />
+      <SeccionCTA onActivar={irAFormulario} enLista={enLista} />
     </div>
   )
 }

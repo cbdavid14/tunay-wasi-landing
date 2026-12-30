@@ -1040,7 +1040,7 @@ const AppONE: React.FC = () => {
 
   if (user && !isDemo && !isAdmin && !esRutaLogin && !esRutaInformativa(ruta)) {
     if (puerta === 'cargando') return <CargandoPantalla />
-    if (puerta !== 'entra') return <ListaEspera rechazado={puerta === 'rechazado'} nombre={usuarioONE?.nombre} />
+    if (puerta !== 'entra') return <ListaEspera rechazado={puerta === 'rechazado'} nombre={usuarioONE?.nombre} rol={usuarioONE?.rol} />
   }
 
   // ─── Helper: envuelve contenido con el header global ─────────────────────

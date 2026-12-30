@@ -1,4 +1,5 @@
 // Helpers compartidos por la lista (B2C y B2B) y el detalle de pedidos del consumidor (B2C).
+import { etiquetaFormato } from '../../../pesos'
 import type { AgenciaONE, FormatoONE, PedidoONE } from '../../../types'
 
 export function formatCents(cents: number | undefined | null): string {
@@ -22,12 +23,8 @@ export function formatFechaHora(iso: string | undefined): string {
   return d.toLocaleDateString('es-PE', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })
 }
 
-const PRESENTACION_LABEL: Partial<Record<FormatoONE, string>> = {
-  '1quintal': '1 quintal',
-  '1saco': '1 saco',
-}
 export function presentacionLabel(p: FormatoONE | string): string {
-  return PRESENTACION_LABEL[p as FormatoONE] ?? p
+  return etiquetaFormato(p)
 }
 
 const AGENCIA_LABEL: Record<AgenciaONE, string> = {

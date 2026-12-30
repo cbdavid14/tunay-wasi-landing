@@ -2,7 +2,7 @@
 // Mockup: tunay-wasi-docs/static/mockups/screens/admin-funciones-accesos.html
 import React, { useEffect, useRef, useState } from 'react'
 import type { Timestamp } from 'firebase/firestore'
-import { useConfigFeatures } from '../features'
+import { useConfigFeatures, CUPOS_CAFICULTORES } from '../features'
 import { estadoFuncion, FEATURES_CON_PILOTO } from '../featuresBase'
 import type { EstadoAcceso, EstadoFuncion, FeatureONE, ModoAcceso } from '../featuresBase'
 import { aprobarAcceso, cambiarFuncion, cambiarModoAcceso, escucharCambios, marcarPiloto, NOMBRE_ESTADO, quitarAcceso } from '../accesosService'
@@ -174,11 +174,13 @@ const FILTROS: [EstadoAcceso, string][] = [['PENDIENTE', 'Por aprobar'], ['APROB
 export const AdminAccesos: React.FC<Props & { error: boolean }> = ({ accesos, error, onToast }) => {
   const { config, cargada } = useConfigFeatures()
   const [filtro, setFiltro] = useState<EstadoAcceso>('PENDIENTE')
+  const [rol, setRol] = useState<string>('todos')
   const [busca, setBusca] = useState('')
   const [pregunta, setPregunta] = useState<Pregunta | null>(null)
   const [guardando, setGuardando] = useState<string | null>(null)
   const cuantos = (e: EstadoAcceso) => accesos?.filter(a => a.estado === e).length ?? 0
-  const lista = (accesos ?? []).filter(a => a.estado === filtro && a.nombre.toLowerCase().includes(busca.trim().toLowerCase()))
+  const caficultores = accesos?.filter(a => a.rol === 'seller' && a.estado === 'APROBADO').length ?? 0
+  const lista = (accesos ?? []).filter(a => a.estado === filtro && (rol === 'todos' || a.rol === rol) && a.nombre.toLowerCase().includes(busca.trim().toLowerCase()))
 
   async function directo(uid: string, hacer: () => Promise<void>, ok: string) {
     setGuardando(uid)
@@ -211,6 +213,12 @@ export const AdminAccesos: React.FC<Props & { error: boolean }> = ({ accesos, er
       <div className="aa-chips">
         {FILTROS.map(([e, t]) => <button key={e} type="button" aria-pressed={filtro === e} onClick={() => setFiltro(e)}>{t} ({cuantos(e)})</button>)}
       </div>
+      <div className="aa-chips" role="group" aria-label="Tipo de persona">
+        <button type="button" aria-pressed={rol === 'todos'} onClick={() => setRol('todos')}>Todos</button>
+        {['seller', 'buyer_b2c', 'buyer_b2b'].map(r => <button key={r} type="button" aria-pressed={rol === r} onClick={() => setRol(r)}>
+          {ROL[r]?.ico} {ROL[r]?.n ?? r} ({(accesos ?? []).filter(a => a.estado === filtro && a.rol === r).length})</button>)}
+      </div>
+      {accesos !== null && <p className="sub" style={{ margin: '0 2px 10px' }}>🌱 Primera etapa: {caficultores} de {CUPOS_CAFICULTORES} caficultores aprobados.</p>}
       <input className="aa-busca" type="search" placeholder="Buscar por nombre" aria-label="Buscar por nombre" value={busca} onChange={e => setBusca(e.target.value)} />
       <div className="aa-caja">
         {error ? <div className="aa-vacio">No se pudo cargar la lista.</div>

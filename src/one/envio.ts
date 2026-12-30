@@ -13,6 +13,7 @@
  * Lo usan el checkout (para mostrar y cobrar) y el admin (revisarMontosPedido) para comprobarlo.
  * En una negociación el envío lo calcula negociacion.ts (envioTrato), con el mismo límite de peso.
  */
+import { kgDeFormato } from './pesos.ts'
 import type { LogisticaCaficultorONE, PedidoONE, QuienRecogeONE } from './types'
 
 /** Peso máximo por caficultor para cobrar el envío en el checkout. */
@@ -72,12 +73,8 @@ export interface CotizacionFlete {
   domicilio: OpcionFlete | null
 }
 
-const KG_POR_PRESENTACION: Record<string, number> = {
-  '250g': 0.25, '500g': 0.5, '1kg': 1, '5kg': 5, '10kg': 10, '20kg': 20, '1quintal': 46, '1saco': 60,
-}
-
 export function kgDePresentacion(presentacion: string, qty: number): number {
-  return (KG_POR_PRESENTACION[presentacion] ?? 1) * qty
+  return (kgDeFormato(presentacion) ?? 1) * qty
 }
 
 const aCents = (soles: number | undefined) =>

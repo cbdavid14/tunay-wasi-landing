@@ -9,7 +9,7 @@ import React, { useState, useEffect } from 'react'
 import { navigate } from '@/router'
 import { WhatsAppGuia } from './WhatsAppGuia'
 import { BetaRegistro } from './BetaRegistro'
-import { useLandingCifras } from '../landingCifras'
+import { CUPOS_CAFICULTORES } from '../features'
 
 // Paleta editorial dark-forest — se inyecta en html.cafi-ed-mode
 // Siempre dark independientemente del tema global (esta página es siempre oscura)
@@ -397,11 +397,11 @@ const Hero: React.FC = () => {
         <div style={{ display: 'flex', flexDirection: 'column', gap: 16, alignItems: 'flex-start' }}>
           {/* Primario */}
           <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 6 }}>
-            <CTABtn onClick={() => navigate('/login')}>
+            <CTABtn onClick={() => navigate('/login?rol=productor')}>
               🌱 Quiero vender mi café
             </CTABtn>
             <span style={{ fontFamily: 'JetBrains Mono, monospace', fontSize: 10, letterSpacing: '0.15em', textTransform: 'uppercase', color: 'var(--tw-sage)', paddingLeft: 4 }}>
-              Acceso gratuito a la beta
+              Invitación para los primeros {CUPOS_CAFICULTORES} caficultores
             </span>
           </div>
 
@@ -412,7 +412,7 @@ const Hero: React.FC = () => {
               Descargar app Android
             </CTABtn>
             <span style={{ fontFamily: 'JetBrains Mono, monospace', fontSize: 10, letterSpacing: '0.15em', textTransform: 'uppercase', color: 'var(--tw-text-faint)', paddingLeft: 4 }}>
-              Disponible en Google Play
+              Te enviamos la invitación de prueba
             </span>
           </div>
 
@@ -551,7 +551,7 @@ const SeccionTestimonios: React.FC = () => (
   <section style={{ background: 'var(--tw-section-dark)', padding: '80px 36px' }}>
     <div style={{ maxWidth: 1100, margin: '0 auto' }}>
       <div style={{ textAlign: 'center', marginBottom: 48 }}>
-        <Chip color="var(--tw-sage)">Caficultores en la beta</Chip>
+        <Chip color="var(--tw-sage)">Caficultores de la primera etapa</Chip>
         <H2>Lo que dicen quienes<br />
           <span style={{ fontStyle: 'italic', fontWeight: 500, color: 'var(--tw-sage)' }}>ya publican en TunayWasi.</span>
         </H2>
@@ -935,7 +935,7 @@ const SeccionSocialProof: React.FC = () => (
       flexWrap: 'wrap', alignItems: 'center',
     }}>
       {[
-        { n: '5', label: 'caficultores en la beta' },
+        { n: String(CUPOS_CAFICULTORES), label: 'caficultores en la primera etapa' },
         { n: 'Cajamarca · Junín · Amazonas · Cusco', label: 'regiones productoras' },
         { n: 'S/16 → S/54+', label: 'JNC vs TunayWasi por kg' },
       ].map(({ n, label }) => (
@@ -993,8 +993,6 @@ const SeccionDolor: React.FC = () => (
 )
 
 const SeccionCTA: React.FC = () => {
-  // Cupos reales del job de pedidos; sin ellos no se muestra ningún número
-  const cifras = useLandingCifras()
   return (
   <section style={{
     background: 'var(--tw-bg)',
@@ -1024,7 +1022,7 @@ const SeccionCTA: React.FC = () => {
       }}>
         Súmate a la beta. Publica tu primer lote y conecta con compradores de todo el Perú — sin acopiador en el medio.
       </p>
-      <button onClick={() => navigate('/login')} style={{
+      <button onClick={() => navigate('/login?rol=productor')} style={{
         marginTop: 40, display: 'inline-flex', alignItems: 'center', gap: 12,
         fontFamily: 'Montserrat, sans-serif', fontWeight: 600, fontSize: 14,
         letterSpacing: '0.08em', textTransform: 'uppercase',
@@ -1045,28 +1043,12 @@ const SeccionCTA: React.FC = () => {
         marginTop: 28,
         display: 'inline-flex', flexDirection: 'column', alignItems: 'center', gap: 8,
       }}>
-        <div style={{
-          background: 'var(--tw-card)', border: '1px solid var(--tw-border-dark)',
-          borderRadius: 12, padding: '10px 20px',
-          display: 'flex', alignItems: 'center', gap: 10,
-        }}>
-          <div style={{ display: 'flex', gap: 3 }}>
-            {Array.from({ length: cifras?.cuposBeta ?? 50 }).map((_, i) => (
-              <div key={i} style={{
-                width: 6, height: 6, borderRadius: '50%',
-                background: cifras && i < cifras.cuposTomadosCaficultores ? 'var(--tw-terra)' : 'var(--tw-border)',
-              }} />
-            ))}
-          </div>
-        </div>
         <p style={{
           fontFamily: 'JetBrains Mono, monospace', fontSize: 10,
           letterSpacing: '0.14em', textTransform: 'uppercase',
           color: 'var(--tw-text-muted)', margin: 0,
         }}>
-          {cifras
-            ? `${cifras.cuposTomadosCaficultores} de ${cifras.cuposBeta} cupos tomados · quedan ${cifras.cuposBeta - cifras.cuposTomadosCaficultores}`
-            : 'Beta abierta · cupos limitados'}
+          Primera etapa: {CUPOS_CAFICULTORES} caficultores invitados
         </p>
       </div>
       <p style={{

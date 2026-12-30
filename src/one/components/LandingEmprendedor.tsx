@@ -8,6 +8,7 @@ import React, { useState, useEffect } from 'react'
 import { navigate } from '@/router'
 import { GuiaForm } from './GuiaForm'
 import { BetaRegistro } from './BetaRegistro'
+import { useEnLista } from '../features'
 
 // Paleta editorial dark-forest — misma que LandingCaficultores
 const CSS_EMP_GLOBAL = `
@@ -190,7 +191,7 @@ const Nav: React.FC<{ onEmpezar: () => void }> = ({ onEmpezar }) => {
 
 // ─── Hero ─────────────────────────────────────────────────────────────────────
 
-const Hero: React.FC<{ onEmpezar: () => void }> = ({ onEmpezar }) => (
+const Hero: React.FC<{ onEmpezar: () => void; enLista: boolean }> = ({ onEmpezar, enLista }) => (
   <section style={{
     position: 'relative',
     minHeight: '82vh',
@@ -244,9 +245,9 @@ const Hero: React.FC<{ onEmpezar: () => void }> = ({ onEmpezar }) => (
         <CTABtn onClick={() => document.getElementById('seccion-tipos-cafe')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}>
           ☕ Ver qué café hay →
         </CTABtn>
-        <CTABtn onClick={onEmpezar} secondary>
-          🎁 Obtener guía gratuita
-        </CTABtn>
+        {enLista
+          ? <CTABtn onClick={() => navigate('/registro?rol=buyer_b2c')} secondary>🔔 Unirme a la lista</CTABtn>
+          : <CTABtn onClick={onEmpezar} secondary>🎁 Obtener guía gratuita</CTABtn>}
       </div>
 
       <p style={{
@@ -822,7 +823,7 @@ const SeccionComprasReales: React.FC = () => (
 
 // ─── CTA final ────────────────────────────────────────────────────────────────
 
-const SeccionCTA: React.FC = () => (
+const SeccionCTA: React.FC<{ enLista: boolean }> = ({ enLista }) => (
   <section style={{
     background: 'var(--tw-bg)',
     padding: '100px 36px', textAlign: 'center',
@@ -843,7 +844,7 @@ const SeccionCTA: React.FC = () => (
       }}>
         Encuentra tu caficultor.<br />
         <span style={{ fontStyle: 'italic', fontWeight: 500, color: 'var(--tw-terra)' }}>
-          Haz tu primer pedido hoy.
+          {enLista ? 'Sé de los primeros en comprar.' : 'Haz tu primer pedido hoy.'}
         </span>
       </h2>
       <p style={{
@@ -851,10 +852,11 @@ const SeccionCTA: React.FC = () => (
         color: 'var(--tw-text-muted)', lineHeight: 1.65,
         maxWidth: 580, margin: '28px auto 0',
       }}>
-        Explora el catálogo, elige el lote que te interesa y coordina el despacho
-        directo con el productor desde la app.
+        {enLista
+          ? 'Primero estamos sumando caficultores. Regístrate y te avisamos apenas abramos las compras.'
+          : 'Explora el catálogo, elige el lote que te interesa y coordina el despacho directo con el productor desde la app.'}
       </p>
-      <button onClick={() => navigate('/')} style={{
+      <button onClick={() => navigate(enLista ? '/registro?rol=buyer_b2c' : '/')} style={{
         marginTop: 40, display: 'inline-flex', alignItems: 'center', gap: 12,
         fontFamily: 'Montserrat, sans-serif', fontWeight: 600, fontSize: 14,
         letterSpacing: '0.08em', textTransform: 'uppercase',
@@ -869,7 +871,7 @@ const SeccionCTA: React.FC = () => (
         onMouseLeave={e => { (e.currentTarget as HTMLButtonElement).style.transform = 'translateY(0)' }}
       >
         <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M3.18 23.76c.3.17.64.24.97.24.37 0 .73-.1 1.05-.29l13.54-7.8-3.06-3.06-12.5 10.91zm-1.68-21.5C1.19 2.61 1 3.07 1 3.58v16.84c0 .51.19.97.5 1.32l.07.07L10.93 12l-9.36-9.81-.07.07zM20.8 9.4l-2.44-1.41-3.41 3.41 3.41 3.41 2.47-1.43c.7-.41.7-1.57-.03-1.98zm-17.6-7.3l12.5 10.91 3.06-3.06L5.22.56C4.9.37 4.54.27 4.17.27c-.33 0-.67.07-.97.24L3.2 2.1z"/></svg>
-        🌱 Hacer mi primer pedido →
+        {enLista ? '🔔 Unirme a la lista →' : '🌱 Hacer mi primer pedido →'}
       </button>
       <p style={{
         marginTop: 20, fontFamily: 'JetBrains Mono, monospace',
@@ -885,6 +887,7 @@ const SeccionCTA: React.FC = () => (
 // ─── Componente principal ─────────────────────────────────────────────────────
 
 const LandingEmprendedor: React.FC = () => {
+  const enLista = useEnLista()
   useEffect(() => {
     const styleId = 'emp-ed-global-style'
     document.documentElement.classList.add('emp-ed-mode')
@@ -918,7 +921,7 @@ const LandingEmprendedor: React.FC = () => {
     <div style={{ background: 'var(--tw-bg)', minHeight: '100vh' }}>
       <style>{CSS_EMP_GLOBAL}</style>
       <Nav onEmpezar={irAApp} />
-      <Hero onEmpezar={irAFormulario} />
+      <Hero onEmpezar={irAFormulario} enLista={enLista} />
       <SeccionSocialProof />
       <SeccionTiposCafe />
       <SeccionProductores />
@@ -927,7 +930,7 @@ const LandingEmprendedor: React.FC = () => {
       <SeccionFuncionalidades />
       <SeccionLlevateAlgo />
       <SeccionFAQ />
-      <SeccionCTA />
+      <SeccionCTA enLista={enLista} />
     </div>
   )
 }

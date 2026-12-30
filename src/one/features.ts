@@ -118,6 +118,15 @@ export function useConfigFeatures(): { config: ConfigFeatures; cargada: boolean 
   return { config, cargada }
 }
 
+/** Caficultores que invita la primera etapa. */
+export const CUPOS_CAFICULTORES = 20
+
+/** Hook: ¿se entra por lista de espera? Las landings invitan a anotarse en vez de comprar o vender ya. */
+export function useEnLista(): boolean {
+  const { config, cargada } = useVivo()
+  return cargada && config.acceso === 'lista'
+}
+
 /** Hook: ¿el admin marcó como piloto a quien tiene la sesión? */
 export const useEsPiloto = (): boolean => !!useVivo().acceso?.piloto
 

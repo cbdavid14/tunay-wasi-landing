@@ -2,6 +2,7 @@ import React, { useState, useRef } from 'react'
 import { CafLayout, useCaficultorContext } from './_shared/CafLayout'
 import { navigate } from '@/router'
 import { db } from '@/shared/firebase'
+import { MAX_PESO_KG, MAX_PESOS, PESOS_INICIALES, PESOS_SUGERIDOS, pesoValido } from '../../pesos'
 import { collection, addDoc, serverTimestamp } from 'firebase/firestore'
 import { esCafeProcesado, type ProcesoONE, type StatusProductoONE, type TipoCafeONE } from '../../types'
 import { subirFotoPublica } from '../../imagenes'
@@ -151,7 +152,9 @@ const AgregarLoteForm: React.FC = () => {
 
   // Empaque y almacenamiento — verde
   const [empaqueSaco, setEmpaqueSaco] = useState<'grain-pro' | 'yute' | 'polipropileno' | 'otro'>('grain-pro')
-  const [empaquePesoSaco, setEmpaquePesoSaco] = useState<'30kg' | '46kg' | '60kg' | 'personalizado'>('60kg')
+  /** Pesos en que se vende el verde: los define cada caficultor. */
+  const [pesosVenta, setPesosVenta] = useState<number[]>(PESOS_INICIALES)
+  const [otroPeso, setOtroPeso] = useState('')
   const [empaqueVacioVerde, setEmpaqueVacioVerde] = useState(false)
 
   // Empaque y almacenamiento — tostado
@@ -195,6 +198,21 @@ const AgregarLoteForm: React.FC = () => {
     })
   }
 
+  function agregarPeso() {
+    const kg = Number(otroPeso)
+    if (!pesoValido(kg)) { toast(`Escribe un peso entero de 1 a ${MAX_PESO_KG} kg`, 'error'); return }
+    if (!pesosVenta.includes(kg)) {
+      if (pesosVenta.length >= MAX_PESOS) { toast(`Puedes ofrecer hasta ${MAX_PESOS} pesos`, 'error'); return }
+      setPesosVenta(prev => [...prev, kg].sort((a, b) => a - b))
+    }
+    setOtroPeso('')
+  }
+
+  function togglePeso(kg: number) {
+    if (!pesosVenta.includes(kg) && pesosVenta.length >= MAX_PESOS) { toast(`Puedes ofrecer hasta ${MAX_PESOS} pesos`, 'error'); return }
+    setPesosVenta(prev => prev.includes(kg) ? prev.filter(x => x !== kg) : [...prev, kg].sort((a, b) => a - b))
+  }
+
   function toggleNota(n: string) {
     setNotas(prev => prev.includes(n) ? prev.filter(x => x !== n) : [...prev, n])
   }
@@ -211,6 +229,7 @@ const AgregarLoteForm: React.FC = () => {
 
   async function guardar(publicar: boolean) {
     if (!nombre.trim()) { toast('Escribe un nombre para el lote', 'error'); return }
+    if (esVerde && pesosVenta.length === 0) { toast('Elige al menos un peso de venta', 'error'); return }
     if (fotos.length < 2 && publicar && !soloBorrador) { toast('Sube al menos 2 fotos', 'error'); return }
 
     setGuardando(true)
@@ -271,7 +290,7 @@ const AgregarLoteForm: React.FC = () => {
       if (esVerde) {
         docData.empaque = {
           tipo: empaqueSaco,
-          pesoSaco: empaquePesoSaco,
+          pesoSaco: `${Math.max(...pesosVenta)}kg`,
           vacioVerde: empaqueVacioVerde,
         }
       } else {
@@ -285,6 +304,7 @@ const AgregarLoteForm: React.FC = () => {
       }
 
       if (esVerde) {
+        docData.pesosVentaKg = pesosVenta
         docData.humedad = parseFloat(humedad) || null
         docData.densidad = parseFloat(densidad) || null
         docData.criba = criba
@@ -590,12 +610,19 @@ const AgregarLoteForm: React.FC = () => {
                       selected={empaqueSaco === s} onToggle={() => setEmpaqueSaco(s)} sage />
                   ))}
                 </div>
-                <div style={{ fontSize: 9, fontWeight: 700, color: 'var(--tw-text-muted)', textTransform: 'uppercase', letterSpacing: '.06em', marginBottom: 6 }}>Peso por saco</div>
-                <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 12 }}>
-                  {(['30kg', '46kg', '60kg', 'personalizado'] as const).map(p => (
-                    <Chip key={p} label={p === 'personalizado' ? 'Personalizado' : p}
-                      selected={empaquePesoSaco === p} onToggle={() => setEmpaquePesoSaco(p)} sage />
+                <div style={{ fontSize: 9, fontWeight: 700, color: 'var(--tw-text-muted)', textTransform: 'uppercase', letterSpacing: '.06em', marginBottom: 6 }}>¿En qué pesos lo vendes?</div>
+                <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 8 }}>
+                  {[...new Set([...PESOS_SUGERIDOS, ...pesosVenta])].sort((a, b) => a - b).map(kg => (
+                    <Chip key={kg} label={`${kg} kg`} selected={pesosVenta.includes(kg)} onToggle={() => togglePeso(kg)} sage />
                   ))}
+                </div>
+                <div style={{ display: 'flex', gap: 5, marginBottom: 6 }}>
+                  <input style={{ ...fi, maxWidth: 150 }} type="number" min="1" max={MAX_PESO_KG} step="1" placeholder="Otro, ej. 45" aria-label="Otro peso en kg" value={otroPeso}
+                    onChange={e => setOtroPeso(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); agregarPeso() } }} />
+                  <button type="button" onClick={agregarPeso} style={{ padding: '0 14px', borderRadius: 7, border: '1px solid var(--tw-border)', background: 'var(--tw-card)', color: 'var(--tw-text)', fontSize: 11, fontWeight: 600, cursor: 'pointer', fontFamily: 'Montserrat, sans-serif' }}>Agregar</button>
+                </div>
+                <div style={{ fontSize: 10, color: 'var(--tw-text-muted)', marginBottom: 12, lineHeight: 1.5 }}>
+                  El comprador elige uno de estos pesos. El precio sale de tu precio por kg.
                 </div>
                 <label style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer' }}>
                   <input type="checkbox" checked={empaqueVacioVerde} onChange={() => setEmpaqueVacioVerde(v => !v)}

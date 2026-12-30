@@ -1,4 +1,6 @@
 import React, { useState } from 'react'
+import { addDoc, collection, serverTimestamp } from 'firebase/firestore'
+import { db } from '@/shared/firebase'
 
 interface GuiaFormProps {
   segmento: 'caficultor' | 'b2c' | 'b2b'
@@ -9,7 +11,7 @@ interface GuiaFormProps {
   textoFooter?: string
 }
 
-const AI_URL = import.meta.env.VITE_AI_URL || 'http://localhost:3001'
+const AI_URL = import.meta.env.VITE_AI_URL ?? 'https://channels.tunaywasi.com'
 
 export const GuiaForm: React.FC<GuiaFormProps> = ({
   segmento,
@@ -53,12 +55,11 @@ export const GuiaForm: React.FC<GuiaFormProps> = ({
         ? { nombre, celular: normalizarCelular(contacto), segmento, canal: 'whatsapp' }
         : { nombre, email: contacto, segmento, canal: 'web' }
 
-      const res = await fetch(`${AI_URL}/api/leads`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload),
-      })
-      if (!res.ok) throw new Error('Error del servidor')
+      // El contacto se guarda siempre en la base; el servicio que envía la guía es aparte y puede no estar.
+      if (!esWhatsapp) await addDoc(collection(db, 'one_leads'), { ...payload, createdAt: serverTimestamp(), n8nStatus: 'pending' })
+      const envio = fetch(`${AI_URL}/api/leads`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) })
+        .then(r => { if (!r.ok) throw new Error(`El servicio de guías respondió ${r.status}`) })
+      await envio.catch(err => { if (esWhatsapp) throw err; console.warn('[GuiaForm] La guía queda pendiente de envío', err) })
       setEstado('ok')
     } catch {
       setEstado('error')
@@ -77,14 +78,14 @@ export const GuiaForm: React.FC<GuiaFormProps> = ({
         <p style={{
           fontFamily: 'Cormorant Garamond, serif', fontSize: 22,
           color: '#f4ece1', margin: '0 0 8px',
-        }}>¡Listo! Revisa tu correo</p>
+        }}>¡Listo! Recibimos tus datos</p>
         <p style={{
           fontFamily: 'Montserrat, sans-serif', fontSize: 13,
           color: 'var(--tw-text-faint)', margin: 0,
         }}>
           {esWhatsapp
-            ? <>Te enviamos la guía por <strong style={{ color: '#f4ece1' }}>WhatsApp</strong> al {normalizarCelular(contacto)}</>
-            : <>Te enviamos la guía a <strong style={{ color: '#f4ece1' }}>{contacto}</strong></>
+            ? <>Te enviaremos la guía por <strong style={{ color: '#f4ece1' }}>WhatsApp</strong> al {normalizarCelular(contacto)}</>
+            : <>Te enviaremos la guía a <strong style={{ color: '#f4ece1' }}>{contacto}</strong></>
           }
         </p>
       </div>

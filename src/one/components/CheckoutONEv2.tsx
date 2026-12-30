@@ -17,7 +17,9 @@ import { QuienRecoge, quienRecogeInicial } from './QuienRecoge'
 import { DestinoEnvio, nombreDistrito, type DestinoEnvioONE } from './DestinoEnvio'
 import { demoCreatePedido, demoSubirVoucher, demoUploadVoucher, demoFetchLogisticaCaficultor } from '../demoService'
 import { errorFormatoRuc } from '../documentos'
-import { ONE_CONFIG, FORMATO_LABELS, calcularPrecioFinal, calcularSeguroCarga } from '../config'
+import { ONE_CONFIG, calcularPrecioFinal, calcularSeguroCarga } from '../config'
+import { etiquetaFormato, formatoDePeso, pesosVerde } from '../pesos'
+import { esCafeVerde } from '../../shared/tributario'
 import { track } from '../analytics'
 import type { ItemCarrito } from '../../AppONE'
 import { initCulqiEmbebido, destroyCulqiEmbebido, setCulqiTokenHandler, pagarPedidoConCulqi } from '@/features/checkout/adapters/culqiAdapter'
@@ -316,7 +318,7 @@ const ResumenCard: React.FC<{
             <div style={{ fontSize: 10, fontWeight: 700, color: 'var(--tw-text-muted)', marginBottom: 6, fontFamily: 'Montserrat, sans-serif' }}>☕ {nombre}</div>
             {!esPaso1 && lineas.map((l, i) => (
               <div key={i} style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, color: 'var(--tw-text-muted)', fontFamily: 'Montserrat, sans-serif', marginBottom: 3 }}>
-                <span>{l.producto.nombre.split(' — ')[0]} · {FORMATO_LABELS[l.formato]} ×{l.qty}</span>
+                <span>{l.producto.nombre.split(' — ')[0]} · {etiquetaFormato(l.formato)} ×{l.qty}</span>
                 <span style={{ fontWeight: 700, whiteSpace: 'nowrap', marginLeft: 8 }}>{formatCents(calcularPrecioFinal(l.producto.precioBaseKgCents, l.formato) * l.qty)}</span>
               </div>
             ))}
@@ -576,7 +578,8 @@ const PasoCarrito: React.FC<{
                       const globalIdx = lineasVisibles.indexOf(item)
                       const checked = checkedIds.has(globalIdx)
                       const precio = calcularPrecioFinal(item.producto.precioBaseKgCents, item.formato)
-                      const fmts: FormatoONE[] = item.producto.formatosDisponibles ?? ['250g', '500g', '1kg', '5kg']
+                      const fmts = esCafeVerde(item.producto.tipoCafe) ? pesosVerde(item.producto).map(formatoDePeso) as FormatoONE[]
+                        : item.producto.formatosDisponibles ?? ['250g', '500g', '1kg', '5kg']
                       return (
                         <div key={globalIdx} style={{ display: 'flex', alignItems: 'flex-start', gap: 6, padding: '10px 0', borderBottom: '1px solid var(--tw-border)' }}>
                           {/* Checkbox */}
@@ -593,7 +596,7 @@ const PasoCarrito: React.FC<{
                           <div onClick={() => onVerDetalle?.(item)} style={{ width: 62, height: 62, flexShrink: 0, borderRadius: 8, background: avatarColors[colorIdx], display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 24, position: 'relative', cursor: onVerDetalle ? 'pointer' : 'default' }}>
                             ☕
                             <div style={{ position: 'absolute', bottom: 0, left: 0, right: 0, background: 'rgba(0,0,0,.62)', color: '#fff', fontSize: 7, fontWeight: 700, textAlign: 'center', padding: '2px 0', borderRadius: '0 0 8px 8px' }}>
-                              {FORMATO_LABELS[item.formato]}
+                              {etiquetaFormato(item.formato)}
                             </div>
                           </div>
                           {/* Info */}
@@ -607,7 +610,7 @@ const PasoCarrito: React.FC<{
                                   background: item.formato === f ? 'rgba(201,110,75,.12)' : 'transparent',
                                   color: item.formato === f ? 'var(--tw-terra)' : 'var(--tw-text-muted)',
                                   fontSize: 11, fontWeight: 600, cursor: 'pointer', fontFamily: 'Montserrat, sans-serif',
-                                }}>{FORMATO_LABELS[f]}</button>
+                                }}>{etiquetaFormato(f)}</button>
                               ))}
                             </div>
                             <div style={{ fontSize: 13, fontWeight: 800, color: 'var(--tw-terra)', fontFamily: 'Montserrat, sans-serif' }}>{formatCents(precio * item.qty)}</div>

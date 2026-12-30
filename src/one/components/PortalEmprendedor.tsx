@@ -36,6 +36,7 @@ import { auth } from '@/shared/firebase'
 import { subirArchivoPrivado, subirArchivoPedido } from '../archivosPrivados'
 import { EnlaceArchivo, ImagenArchivo } from './EnlaceArchivo'
 import { ONE_CONFIG, calcularPrecioFinal } from '../config'
+import { kgDeFormato } from '../pesos'
 import type { PedidoONE, UsuarioONE, FormatoONE, CotizacionONE, ReclamoONE, TipoReclamo, DireccionEnvioONE } from '../types'
 import CatalogoPublicoV2 from './CatalogoPublicoV2'
 import ChatPedido from './ChatPedido'
@@ -1218,8 +1219,7 @@ const PortalEmprendedor: React.FC<Props> = ({ usuarioId, nombreUsuario, isDemo =
             <button
               onClick={() => {
                 pedido.items.forEach(item => {
-                  const kgPorUnidad: Record<string, number> = { '250g': 0.25, '500g': 0.5, '1kg': 1.0, '5kg': 5.0 }
-                  const kg = kgPorUnidad[item.presentacion] ?? 1.0
+                  const kg = kgDeFormato(item.presentacion) ?? 1
                   const precioBaseKgCents = kg > 0 ? Math.round(item.unitCents / kg) : item.unitCents
                   agregarAlCarrito({ id: item.productoId, nombre: item.productoNombre, precioBaseKgCents }, item.presentacion)
                 })

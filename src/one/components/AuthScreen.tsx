@@ -108,7 +108,7 @@ const AuthScreen: React.FC<Props> = ({ mensajePrevia, pasoInicial = 'inicio', co
   const googlePendingGuardado = leerGooglePending()
   const waOtpPendingGuardado = leerWaOtpPending()
   // AUTH-11 fix: leer query param ?rol=negocio para pre-seleccionar B2B desde Footer/LandingCafeVerde
-  const rolParamB2B = new URLSearchParams(window.location.search).get('rol') === 'negocio'
+  const rolParamB2B = ['negocio', 'buyer_b2b'].includes(new URLSearchParams(window.location.search).get('rol') ?? '')
   // AUTH-11b: ?rol=productor (o legado ?rol=seller) pre-selecciona caficultor desde Footer
   const rolParam = new URLSearchParams(window.location.search).get('rol')
   const rolParamSeller = rolParam === 'productor' || rolParam === 'seller'

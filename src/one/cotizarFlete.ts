@@ -1,6 +1,7 @@
 // Precio real del envío para el checkout: lo pide a la Lambda cotizar-flete (lambda/cotizar-flete), que lee
 // el origen y las agencias del caficultor en Firestore. Aquí solo van los productos, el peso no se manda.
 import { auth } from '../shared/firebase'
+import { paraCotizar } from './pesos'
 import type { CotizacionFlete } from './envio'
 
 export interface PedidoCotizacion {
@@ -21,7 +22,7 @@ export async function cotizarFlete(p: PedidoCotizacion): Promise<CotizacionFlete
     const res = await fetch(`${urlBase}/flete/cotizar`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${await usuario.getIdToken()}` },
-      body: JSON.stringify(p),
+      body: JSON.stringify({ ...p, items: p.items.map(paraCotizar) }),
       signal: AbortSignal.timeout(30_000),
     })
     const r = await res.json() as { ok?: boolean; cotizacion?: CotizacionFlete; error?: string }

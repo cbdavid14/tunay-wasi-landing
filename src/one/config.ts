@@ -1,3 +1,4 @@
+import { kgDeFormato } from './pesos'
 // TunayWasi ONE — constantes del modelo
 // Modelo: caficultor tuesta, empaca y envía directo al negocio.
 // TW es plataforma de conexión + pagos. No toca el café físicamente.
@@ -30,9 +31,8 @@ export const ONE_CONFIG = {
 
 // Precio al negocio = exactamente lo que fija el caficultor por kg × cantidad
 // El caficultor ya incluyó tueste, empaque y su margen en precioBaseKgCents.
-export function calcularPrecioFinal(precioBaseKgCents: number, formato: '250g' | '500g' | '1kg' | '5kg' | '10kg' | '20kg' | '1quintal' | '1saco'): number {
-  const kgs: Record<string, number> = { '250g': 0.25, '500g': 0.5, '1kg': 1, '5kg': 5, '10kg': 10, '20kg': 20, '1quintal': 46, '1saco': 60 }
-  return Math.round(precioBaseKgCents * (kgs[formato] ?? 1))
+export function calcularPrecioFinal(precioBaseKgCents: number, formato: string): number {
+  return Math.round(precioBaseKgCents * (kgDeFormato(formato) ?? 1))
 }
 
 // Presentaciones para lotes FIXED (B2C + B2B pequeño volumen)
@@ -104,18 +104,6 @@ export const PROCESO_LABELS: Record<string, string> = {
   natural: 'Natural',
   honey: 'Honey',
   anaerobico: 'Anaeróbico',
-}
-
-// Etiquetas de formato para UI
-export const FORMATO_LABELS: Record<string, string> = {
-  '250g':     '250 g',
-  '500g':     '500 g',
-  '1kg':      '1 kg',
-  '5kg':      '5 kg',
-  '10kg':     '10 kg',
-  '20kg':     '20 kg',
-  '1quintal': '1 quintal (46 kg)',
-  '1saco':    '1 saco (~60 kg)',
 }
 
 // Etiquetas de estado de pago para UI

@@ -118,6 +118,7 @@ export interface ProductoONE {
   pricingMode?: 'FIXED' | 'NEGOTIABLE'  // NEGOTIABLE habilita flujo de cotización B2B
   kgMinPedido?: number            // Volumen mínimo del lote verde, lo define el caficultor (PR-05)
   pedidoMin?: number | null       // El mismo mínimo, con el nombre que guarda "Agregar lote"
+  pesosVentaKg?: number[]         // Café verde: pesos en que lo vende el caficultor (ver pesos.ts)
   formatosDisponibles?: FormatoONE[]    // Presentaciones que ofrece (solo tostado/molido)
   fotos: string[]                 // URLs Firebase Storage (hasta 5)
   foto: string                    // Foto principal (primera de fotos o legacy)
@@ -141,7 +142,7 @@ export const PRESENTACIONES = [
 ] as const
 
 // FIXED → presentaciones pequeñas B2C/B2B; NEGOTIABLE → volúmenes B2B (PR-05)
-export type FormatoONE = '250g' | '500g' | '1kg' | '5kg' | '10kg' | '20kg' | '1quintal' | '1saco'
+export type FormatoONE = '250g' | '500g' | '1kg' | '5kg' | '10kg' | '20kg' | '1quintal' | '1saco' | `${number}kg`
 
 // ─── PEDIDO ──────────────────────────────────────────────────────────────────
 
