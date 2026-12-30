@@ -985,7 +985,7 @@ En `src/one/authService.ts`, cuando un usuario hace login con Google por primera
 ```typescript
 const ADMIN_EMAILS = ['tunaywasi@gmail.com']
 
-if (ADMIN_EMAILS.includes(email) || email.endsWith('@tunaywasi.pe')) {
+if (ADMIN_EMAILS.includes(email)) {
   await crearUsuario(uid, { uid, rol: 'admin', nombre, email })
   return { uid, esNuevo: false, ... }
 }

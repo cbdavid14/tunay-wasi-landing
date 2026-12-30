@@ -641,7 +641,6 @@ function useAuthONE(isDemo = false) {
 
   const ADMIN_EMAILS = ['tunaywasi@gmail.com']
   const isAdmin = isDemo ? false : (
-    (user?.email?.endsWith('@tunaywasi.pe') ?? false) ||
     ADMIN_EMAILS.includes(user?.email ?? '') ||
     (usuarioONE?.rol === 'admin' && !!user)
   )

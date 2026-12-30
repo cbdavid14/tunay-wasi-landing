@@ -48,7 +48,7 @@ function db() {
 // Mismo criterio que esAdminVerificado() en firestore.rules
 function esAdmin(token) {
   const email = String(token.email || '').toLowerCase()
-  return token.email_verified === true && (email.endsWith('@tunaywasi.pe') || email === 'tunaywasi@gmail.com')
+  return token.email_verified === true && email === 'tunaywasi@gmail.com'
 }
 
 // ─── CORS ─────────────────────────────────────────────────────────────────────

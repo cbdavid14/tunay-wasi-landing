@@ -31,7 +31,7 @@ export async function loginConGoogle(): Promise<{ uid: string; esNuevo: boolean;
     // Sin doc en one_usuarios aún
   }
   // Si es email admin, crear doc con rol admin automáticamente
-  if (ADMIN_EMAILS.includes(email) || email.endsWith('@tunaywasi.pe')) {
+  if (ADMIN_EMAILS.includes(email)) {
     await crearUsuario(uid, { uid, rol: 'admin', nombre, email })
     return { uid, esNuevo: false, nombre, email }
   }

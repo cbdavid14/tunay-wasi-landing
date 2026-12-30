@@ -29,7 +29,7 @@ test('solo ven el archivo sus dueños y el admin', () => {
   assert.strictEqual(rutaParaVer(eva, 'privado/pedidos/ana/beto/1.pdf').error, 403)
 })
 test('correo de admin sin verificar o parecido no es admin', () => {
-  for (const t of [{ ...admin, email_verified: false }, { ...admin, email: 'a@tunaywasi.pe.malo.com' }, { ...admin, email: 'tunaywasi@gmail.com.pe' }])
+  for (const t of [{ ...admin, email_verified: false }, { ...admin, email: 'a@tunaywasi.pe' }, { ...admin, email: 'a@tunaywasi.com' }, { ...admin, email: 'tunaywasi@gmail.com.pe' }])
     assert.strictEqual(rutaParaVer(t, 'kyc/ana/1.jpg').error, 403)
 })
 test('rutas raras se rechazan', () => {

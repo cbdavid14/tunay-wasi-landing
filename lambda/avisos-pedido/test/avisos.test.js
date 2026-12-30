@@ -61,9 +61,9 @@ test('quién puede pedir cada aviso', () => {
   assert.ok(!A.puedePedir('despachado', p, 'comp', false))
   assert.ok(!A.puedePedir('pago_verificado', p, 'comp', false))
   assert.ok(A.puedePedir('pago_verificado', p, 'otro', true))
-  assert.ok(A.esAdminToken({ email: 'x@tunaywasi.pe', email_verified: true }))
-  assert.ok(!A.esAdminToken({ email: 'x@tunaywasi.pe', email_verified: false }))
-  assert.ok(!A.esAdminToken({ email: 'x@tunaywasi.pe.evil.com', email_verified: true }))
+  assert.ok(A.esAdminToken({ email: 'tunaywasi@gmail.com', email_verified: true }))
+  assert.ok(!A.esAdminToken({ email: 'tunaywasi@gmail.com', email_verified: false }))
+  assert.ok(!A.esAdminToken({ email: 'x@tunaywasi.pe', email_verified: true }))
 })
 
 test('pago verificado le dice al caficultor por dónde enviar', () => {
