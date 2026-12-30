@@ -1,5 +1,5 @@
 > **Histórico.** Este documento es anterior a TunayWasi ONE y usa colecciones viejas (`pedidos/`, `productos/`).
-> El modelo de negocio vigente está en https://docs.tunay-wasi.com/negocio/modelo-negocio
+> El modelo de negocio vigente está en https://docs.tunaywasi.com/negocio/modelo-negocio
 
 # Tunay Wasi — Modelo de Negocio: Actual vs. Propuesto
 
