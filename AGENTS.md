@@ -99,7 +99,7 @@ src/
 ├── AppMayoristas.tsx   B2B supply root (Gen 1, frozen)
 ├── AppONE.tsx          TunayWasi ONE root (Gen 2, active — see section above)
 ├── main.tsx           Bootstraps correct app via VITE_APP_TARGET
-└── vite-env.d.ts      Types VITE_APP_TARGET, VITE_FIREBASE_*, VITE_EMAILJS_*
+└── vite-env.d.ts      Types VITE_APP_TARGET, VITE_FIREBASE_* (VITE_EMAILJS_* solo en la tienda antigua)
 ```
 
 ## Critical patterns

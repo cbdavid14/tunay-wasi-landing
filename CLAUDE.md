@@ -34,7 +34,7 @@ src/
 │   ├── catalog/         # Coffee catalog, product cards, caficultor profiles
 │   ├── cart/            # Cart store (Zustand), schema, totals, shipping
 │   ├── checkout/        # Checkout modal, adapters (niubiz / stripe / yapePlin)
-│   ├── contact/         # Contact form (EmailJS + WhatsApp fallback)
+│   ├── contact/         # Contact form de la tienda antigua (EmailJS). ONE envía por Amazon SES (channels)
 │   └── preventa/        # Pre-sale countdown
 ├── shared/
 │   ├── firebase.ts      # Firebase config
