@@ -76,7 +76,7 @@ export const PerfilFicha: React.FC<{ ficha: FichaCaficultor; children?: React.Re
           <div className="pf-datos">
             {datos.map(([v, t], i) => (
               <div key={t} className={i === datos.length - 1 && i % 2 === 0 ? 'ancho' : undefined}>
-                <b>{v}</b>
+                <b style={String(v).startsWith('★') ? { color: '#b7791f' } : undefined}>{v}</b>
                 <span>{t}</span>
               </div>
             ))}

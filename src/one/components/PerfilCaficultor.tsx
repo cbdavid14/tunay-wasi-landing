@@ -122,7 +122,7 @@ const PerfilCaficultor: React.FC<Props> = ({ caficultorId, isDemo = false }) => 
         .caf-perfil-lotes::-webkit-scrollbar { display: none; }
       `}</style>
 
-      <div style={{ maxWidth: 1320, margin: '0 auto', padding: '14px 20px 48px' }}>
+      <div style={{ maxWidth: 1280, margin: '0 auto', padding: esAncha ? '14px 0 48px' : '14px 8px 48px' }}>
         <button onClick={() => navigate('/caficultores')} style={{ background: 'none', border: 'none', padding: '4px 0 10px', cursor: 'pointer', color: 'var(--tw-terra)', fontSize: 12, fontWeight: 700, fontFamily: 'Montserrat, sans-serif' }}>← Todos los caficultores</button>
         <PortadaFicha ficha={caficultor} alto={esAncha ? 260 : 150} />
         <div style={{ height: 22 }} />
