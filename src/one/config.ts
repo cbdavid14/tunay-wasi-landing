@@ -5,8 +5,8 @@
 export const ONE_CONFIG = {
   // El caficultor fija su precioBaseKgCents ya incluyendo tueste y empaque.
   // TW no agrega costos de producción — ese costo es responsabilidad del caficultor.
-  // Comisión por defecto. El valor vigente se lee de Firestore configurations/comision
-  // (campo porcentaje), igual que en Android: ver obtenerComisionPct en comision.ts.
+  // Comisión por defecto. El valor vigente se lee de Firestore configurations/comisiones
+  // (campo commissionRate): ver obtenerComisionPct en comision.ts.
   // Este 0 solo se usa si ese documento no existe o no se puede leer.
   COMISION_PORCENTAJE: 0,           // Beta sin comisión (decidido el 2026-12-14)
   // Registro como socio de cooperativa: apagado mientras no se trabaja con cooperativas (17 dic 2026).

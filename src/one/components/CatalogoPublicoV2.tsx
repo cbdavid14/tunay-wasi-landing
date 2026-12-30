@@ -11,6 +11,7 @@ import { calcularPrecioFinal } from '../config'
 import type { ProductoONE, FormatoONE } from '../types'
 import type { CatalogoProps } from './catalogo/catalogoData'
 import { DetalleProductoInline } from './catalogo/DetalleProductoInline'
+import { BarrasReparto } from './catalogo/BarrasReparto'
 import { navigate } from '@/router'
 import { configMuestra } from '../muestras'
 import { esNegociable } from '../pages/negocio/_shared/resumenNegocio'
@@ -395,22 +396,25 @@ const CSS = `
     background: var(--ed-forest-deep); border: 1px solid rgba(245,237,226,0.14);
     border-radius: 18px; padding: 22px;
   }
+  .ed-reparto { margin-top: 16px; }
+  .ed-reparto + .ed-reparto { margin-top: 18px; padding-top: 16px; border-top: 1px solid rgba(245,237,226,0.14); }
+  .ed-reparto-titulo { font-size: 13px; font-weight: 700; color: #fff; }
   .ed-split-bar {
-    display: flex; height: 14px; border-radius: 999px;
-    overflow: hidden; margin: 14px 0 10px;
-    background: rgba(255,255,255,0.08);
+    display: flex; gap: 2px; height: 26px; border-radius: 999px;
+    overflow: hidden; margin: 8px 0 10px;
   }
-  .ed-split-bar-p { width: 78%; background: var(--ed-terra); }
-  .ed-split-bar-l { width: 14%; background: var(--ed-sage); }
-  .ed-split-bar-f { width: 8%; background: #e6c588; }
-  .ed-split-legend {
-    display: grid; grid-template-columns: repeat(3,1fr); gap: 10px; margin-top: 12px;
+  .ed-split-bar > div {
+    display: flex; align-items: center; justify-content: center; min-width: 0;
+    font-size: 11px; font-weight: 700; color: #fff;
   }
-  .ed-legend-item {
-    background: rgba(255,255,255,0.04); border-radius: 12px; padding: 10px 12px;
+  .ed-reparto-lista {
+    list-style: none; margin: 0; padding: 0;
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 8px 14px;
   }
-  .ed-legend-item strong { display: block; font-size: 13px; color: #fff; }
-  .ed-legend-item span  { display: block; font-size: 10px; color: #b8c4bc; }
+  .ed-reparto-lista li { display: flex; gap: 8px; }
+  .ed-reparto-lista i { flex: none; width: 10px; height: 10px; border-radius: 3px; margin-top: 3px; border: 1px solid rgba(255,255,255,0.45); }
+  .ed-reparto-lista strong { display: block; font-size: 12px; color: #fff; }
+  .ed-reparto-lista span { display: block; font-size: 11px; line-height: 1.45; color: #b8c4bc; }
 
   /* Btn estilos */
   .ed-btn {
@@ -456,7 +460,6 @@ const CSS = `
     .ed-hero-band { padding: 16px 14px 8px; }
     .ed-market { padding: 8px 20px 32px; }
     .ed-filter-toolbar { padding: 10px 12px; }
-    .ed-split-legend { grid-template-columns: 1fr; }
     .ed-lot-media { height: 140px; }
     select.ed-select-mobile { font-size: 16px !important; }
   }
@@ -1463,7 +1466,7 @@ export const CatalogoPublicoV2: React.FC<CatalogoProps> = ({
                 <h2>¿Cómo se mueve el valor en cada operación?</h2>
               </div>
               <p>
-                Cada caficultor fija su lote y publica sus condiciones. Tunay Wasi retiene el pago de forma segura y lo libera al productor al confirmar la entrega; cobra solo un porcentaje por operación finalizada.
+                Cada caficultor fija su lote y publica sus condiciones. Tunay Wasi custodia el pago de forma segura (Escrow) y lo libera al productor al confirmar la entrega; cobramos comisión únicamente por operación finalizada.
               </p>
             </div>
 
@@ -1473,33 +1476,18 @@ export const CatalogoPublicoV2: React.FC<CatalogoProps> = ({
                 <h3 style={{ fontFamily: "'Cormorant Garamond',serif", fontSize: 24, margin: '4px 0 0', color: '#fff', fontWeight: 600 }}>
                   El productor al centro; comisión solo al concretar
                 </h3>
-                <div className="ed-split-bar">
-                  <div className="ed-split-bar-p" title="Para el caficultor" />
-                  <div className="ed-split-bar-f" title="Comisión Tunay Wasi" />
-                </div>
-                <div className="ed-split-legend">
-                  {[
-                    ['Para el caficultor', 'Valor íntegro del lote + costo de empaque y envío acordado (bolsa, vacío o flete).'],
-                    ['Comisión Tunay Wasi', 'Solo un % al confirmar la entrega. Sin cuota por publicar (0% en fase beta).'],
-                  ].map(([t, d]) => (
-                    <div key={t} className="ed-legend-item">
-                      <strong>{t}</strong>
-                      <span>{d}</span>
-                    </div>
-                  ))}
-                </div>
+                <BarrasReparto />
               </div>
 
               <div className="ed-dark-panel">
                 <div className="ed-eyebrow" style={{ color: '#e39a7a' }}>Modalidades del caficultor</div>
                 <h3 style={{ fontFamily: "'Cormorant Garamond',serif", fontSize: 24, margin: '4px 0 10px', color: '#fff', fontWeight: 600 }}>
-                  Tres formas de publicar en el marketplace
+                  Dos formas de publicar en el marketplace
                 </h3>
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
                   {[
                     ['Lote terminado (Tostado / Molido)', 'Presentaciones de 250 g, 500 g o 1 kg en bolsa con válvula desgasificadora. Listo para despachar.'],
-                    ['Tueste bajo pedido', 'Se tuesta tras confirmar tu orden para máxima frescura. Disponible según acuerdo con el caficultor.'],
-                    ['Grano verde al vacío (Tostadores)', 'Lotes de 5 kg, 10 kg o sacos de 60 kg empacados al vacío. Humedad, rendimiento y malla verificados.'],
+                    ['Grano verde (Tostadores)', 'Lotes de 5 kg, 10 kg o sacos de 60 kg en empaque al vacío o bolsa hermética de alta barrera. Humedad, rendimiento y malla verificados.'],
                   ].map(([t, d]) => (
                     <div key={t} className="ed-model-point">
                       <strong>{t}</strong>
@@ -1508,7 +1496,7 @@ export const CatalogoPublicoV2: React.FC<CatalogoProps> = ({
                   ))}
                 </div>
                 <p style={{ fontFamily: 'Montserrat, sans-serif', fontSize: 11, color: '#c4b297', marginTop: 12, lineHeight: 1.6 }}>
-                  Los precios publicados son finales. Cada productor emite el comprobante correspondiente según su régimen tributario (Factura, Boleta o DNI).
+                  Los precios publicados incluyen impuestos de ley. El comprobante se emite según el régimen tributario del productor (Factura o Boleta con RUC, o Liquidación de Compra para productores con DNI).
                 </p>
               </div>
             </div>
