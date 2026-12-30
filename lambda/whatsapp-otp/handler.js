@@ -4,7 +4,7 @@ const crypto = require('node:crypto')
 const admin = require('firebase-admin')
 const { getFirestore } = require('firebase-admin/firestore')
 const { enviarCodigoWa } = require('./codigoWa')
-const { leerModo, crearSesion, recibirCodigo, estadoSesion } = require('./entrante')
+const { esSimulado, esDePrueba, leerModo, crearSesion, recibirCodigo, estadoSesion } = require('./entrante')
 
 // ─── Firebase Admin (singleton) ──────────────────────────────────────────────
 
@@ -329,7 +329,10 @@ exports.initLogin = async (event) => {
   const db = getDb()
 
   if (await leerModo(db) === 'entrante') {
+    if (esSimulado() && !esDePrueba(telefonoRaw))
+      return { statusCode: 400, headers: { ...cors, 'Content-Type': 'application/json' }, body: JSON.stringify({ ok: false, error: 'solo_prueba' }) }
     const r = await crearSesion(db, telefonoRaw)
+    if (r.ok && esSimulado()) r.simulado = true
     return { statusCode: r.ok ? 200 : r.error === 'muchos_intentos' ? 429 : 400, headers: { ...cors, 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }, body: JSON.stringify(r) }
   }
 
@@ -448,6 +451,20 @@ exports.estadoLogin = async (event) => {
     console.error('[estadoLogin]', e?.message ?? e)
     return { statusCode: 500, headers, body: JSON.stringify({ ok: false, error: 'interno' }) }
   }
+}
+
+// ─── POST /wa/simular (solo QA) ──────────────────────────────────────────────
+// Hace de Meta: el mensaje con el código «llega» desde ese celular. Body: { codigo, celular }
+
+exports.simular = async (event) => {
+  const headers = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'Content-Type', 'Content-Type': 'application/json' }
+  if (!esSimulado()) return { statusCode: 404, headers, body: JSON.stringify({ ok: false, error: 'no_disponible' }) }
+  let body
+  try { body = JSON.parse(event.body || '{}') } catch { return { statusCode: 400, headers, body: JSON.stringify({ ok: false, error: 'pedido_invalido' }) } }
+  if (!esDePrueba(body.celular)) return { statusCode: 400, headers, body: JSON.stringify({ ok: false, error: 'solo_prueba' }) }
+  const digitos = String(body.celular).replace(/\D/g, '')
+  const resultado = await recibirCodigo(getDb(), String(body.codigo ?? '').toUpperCase(), digitos.length === 9 ? `51${digitos}` : digitos)
+  return { statusCode: 200, headers, body: JSON.stringify({ ok: true, resultado }) }
 }
 
 // ─── GET /wa/check-phone ──────────────────────────────────────────────────────

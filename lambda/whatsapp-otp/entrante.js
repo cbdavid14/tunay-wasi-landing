@@ -34,8 +34,17 @@ const variantes = tel => {
   return [l, tel, `+${tel}`, `+51 ${l}`, `${l.slice(0, 3)} ${l.slice(3, 6)} ${l.slice(6)}`]
 }
 
+/**
+ * QA no tiene número de WhatsApp propio (el de Meta es de producción): el mensaje se simula con un botón.
+ * Solo con celulares de prueba (900 000 xxx), para que nadie entre a la cuenta de otra persona, y nunca
+ * en el proyecto de producción aunque alguien ponga la variable ahí.
+ */
+const esSimulado = (env = process.env) => env.WA_SIMULADO === '1' && env.FIREBASE_PROJECT_ID === 'alpaso-app'
+const esDePrueba = raw => /^51900000\d{3}$/.test(normalizar(raw) ?? '')
+
 /** 'enviado' solo si el admin lo eligió; sin documento o si no se puede leer vale el modo sin costo. */
 async function leerModo(db) {
+  if (esSimulado()) return 'entrante'   // QA nunca envía desde el número real
   try {
     const d = (await db.collection('configurations').doc('features').get()).data()
     return d?.ingresoWhatsapp === 'enviado' ? 'enviado' : 'entrante'
@@ -144,4 +153,4 @@ async function estadoSesion(db, auth, { codigo, secreto }, ahora = Date.now()) {
   }
 }
 
-module.exports = { normalizar, leerModo, crearSesion, recibirCodigo, estadoSesion, cuentaDe, MAX_POR_VENTANA, VIGENCIA_MS }
+module.exports = { esSimulado, esDePrueba, normalizar, leerModo, crearSesion, recibirCodigo, estadoSesion, cuentaDe, MAX_POR_VENTANA, VIGENCIA_MS }

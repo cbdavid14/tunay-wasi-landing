@@ -7,7 +7,7 @@ import { QRCodeSVG } from 'qrcode.react'
 const API = import.meta.env.VITE_LAMBDA_WA_URL
 const NUMERO = '51905933391'
 
-export interface SesionEntrante { codigo: string; secreto: string; expiraEnSeg: number }
+export interface SesionEntrante { codigo: string; secreto: string; expiraEnSeg: number; /** QA: el mensaje se simula, no hay WhatsApp de prueba. */ simulado?: boolean }
 export interface IngresoListo { token: string; rol: string | null; esNuevo: boolean }
 
 export const mensajeWhatsapp = (codigo: string) => `https://wa.me/${NUMERO}?text=${encodeURIComponent(`${codigo}\nQuiero ingresar a TunayWasi`)}`
@@ -35,6 +35,11 @@ const IngresoWhatsapp: React.FC<Props> = ({ telefono, sesion, onOtroCodigo, onCa
   const [pidiendo, setPidiendo] = useState(false)
   const [quedan, setQuedan] = useState(sesion.expiraEnSeg)
   const [movil] = useState(esCelular)
+  const [simulando, setSimulando] = useState(false)
+  async function simular(celular: string) {
+    setSimulando(true)
+    try { await llamarWa('simular', { codigo: sesion.codigo, celular }) } catch { setSinRed(true) } finally { setSimulando(false) }
+  }
   const alListo = React.useRef(onListo)
   alListo.current = onListo
 
@@ -94,10 +99,13 @@ const IngresoWhatsapp: React.FC<Props> = ({ telefono, sesion, onOtroCodigo, onCa
   return (
     <>
       <h2>Confirma tu número</h2>
-      <p>{movil ? <>Envíanos este código desde el WhatsApp <b>{telefono}</b>. El mensaje ya está escrito.</> : <>Escanea el QR con tu celular y envíanos el mensaje desde el WhatsApp <b>{telefono}</b>.</>}</p>
-      {!movil && <div className="qr-p"><QRCodeSVG value={mensajeWhatsapp(sesion.codigo)} size={172} fgColor="#1f3028" bgColor="#ffffff" level="M" title="Código QR para abrir WhatsApp con el mensaje escrito" /></div>}
+      <p>{sesion.simulado ? <>Ambiente de prueba: no se abre WhatsApp ni se envía nada. Simula el mensaje desde <b>{telefono}</b>.</> : movil ? <>Envíanos este código desde el WhatsApp <b>{telefono}</b>. El mensaje ya está escrito.</> : <>Escanea el QR con tu celular y envíanos el mensaje desde el WhatsApp <b>{telefono}</b>.</>}</p>
+      {!movil && !sesion.simulado && <div className="qr-p"><QRCodeSVG value={mensajeWhatsapp(sesion.codigo)} size={172} fgColor="#1f3028" bgColor="#ffffff" level="M" title="Código QR para abrir WhatsApp con el mensaje escrito" /></div>}
       <div className="cod-p">{sesion.codigo}</div>
-      <a className={movil ? 'cta wa' : 'cta lin'} href={mensajeWhatsapp(sesion.codigo)} target="_blank" rel="noopener noreferrer">{movil ? 'Abrir WhatsApp' : 'Usar WhatsApp en esta computadora'}</a>
+      {sesion.simulado ? <>
+        <button type="button" className="cta wa" disabled={simulando || entrando} onClick={() => void simular(telefono)}>Simular mensaje</button>
+        <button type="button" className="cta lin" disabled={simulando || entrando} onClick={() => void simular(telefono.replace(/\D/g, '').endsWith('999') ? '900000998' : '900000999')}>Simular desde otro número</button>
+      </> : <a className={movil ? 'cta wa' : 'cta lin'} href={mensajeWhatsapp(sesion.codigo)} target="_blank" rel="noopener noreferrer">{movil ? 'Abrir WhatsApp' : 'Usar WhatsApp en esta computadora'}</a>}
       <p className="mini" role="status">{entrando ? 'Listo, entrando…' : sinRed ? 'Sin conexión. Seguimos intentando…' : 'Esperando tu mensaje…'} Vence en {Math.floor(quedan / 60)}:{String(quedan % 60).padStart(2, '0')}</p>
       <p className="mini">Envíalo solo si tú abriste TunayWasi.</p>
       <button type="button" className="tx-p" onClick={onCambiarNumero}>Cambiar número</button>

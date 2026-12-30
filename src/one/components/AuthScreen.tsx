@@ -54,13 +54,13 @@ function rolGuardado(): Rol | null {
 interface WaGuardado { telefono: string; sesion: SesionEntrante | null }
 function waGuardado(): WaGuardado | null {
   try {
-    const g = JSON.parse(leer(K_WA) ?? 'null') as { telefono: string; codigo?: string; secreto?: string; fin?: number } | null
+    const g = JSON.parse(leer(K_WA) ?? 'null') as { telefono: string; codigo?: string; secreto?: string; fin?: number; simulado?: boolean } | null
     if (!g?.telefono) return null
     const quedan = Math.floor(((g.fin ?? 0) - Date.now()) / 1000)
-    return { telefono: g.telefono, sesion: g.codigo && g.secreto && quedan > 0 ? { codigo: g.codigo, secreto: g.secreto, expiraEnSeg: quedan } : null }
+    return { telefono: g.telefono, sesion: g.codigo && g.secreto && quedan > 0 ? { codigo: g.codigo, secreto: g.secreto, expiraEnSeg: quedan, simulado: g.simulado } : null }
   } catch { return null }
 }
-const guardarWa = (telefono: string, s: SesionEntrante | null) => guardar(K_WA, JSON.stringify(s ? { telefono, codigo: s.codigo, secreto: s.secreto, fin: Date.now() + s.expiraEnSeg * 1000 } : { telefono }))
+const guardarWa = (telefono: string, s: SesionEntrante | null) => guardar(K_WA, JSON.stringify(s ? { telefono, codigo: s.codigo, secreto: s.secreto, fin: Date.now() + s.expiraEnSeg * 1000, simulado: s.simulado } : { telefono }))
 
 const entroConGoogle = () => !!auth.currentUser?.providerData.some(p => p.providerId === 'google.com')
 
@@ -179,12 +179,13 @@ const AuthScreen: React.FC<Props> = ({ mensajePrevia, pasoInicial = 'inicio', co
         setSesion(null); setPaso('numero')
         setError(d.error === 'muchos_intentos' ? 'Pediste muchos códigos. Espera 10 minutos o entra con Google.'
           : d.error === 'whatsapp_no_enviado' ? 'No pudimos enviarte el código por WhatsApp. Intenta en unos minutos o entra con Google.'
+          : d.error === 'solo_prueba' ? 'Ambiente de prueba: usa un celular 900 000 y tres números más.'
           : 'No pudimos sacar tu código. Intenta de nuevo.')
         return
       }
       setTelefono(cel)
       if (d.modo === 'entrante') {
-        const s = { codigo: String(d.codigo), secreto: String(d.secreto), expiraEnSeg: Number(d.expiraEnSeg) || 180 }
+        const s = { codigo: String(d.codigo), secreto: String(d.secreto), expiraEnSeg: Number(d.expiraEnSeg) || 180, simulado: d.simulado === true }
         guardarWa(cel, s); setSesion(s); avanzar('codigo')
       } else { guardarWa(cel, null); setCodigo(''); avanzar('otp') }
     } catch (e) {
