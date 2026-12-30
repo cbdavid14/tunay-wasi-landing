@@ -17,6 +17,8 @@ import { navigate } from '@/router'
 import { configMuestra } from '../muestras'
 import { esNegociable } from '../pages/negocio/_shared/resumenNegocio'
 import { RUTA_OFERTAS_NEGOCIO } from '../pages/negocio/_shared/rutas'
+import { useEnEspera } from '../features'
+import { AvisarCompra } from './catalogo/AvisarCompra'
 
 // ─── Colores editoriales (compatibles con modo claro y oscuro) ────────────────
 
@@ -517,12 +519,14 @@ export function packsParaProducto(p: ProductoONE): PackOpt[] {
 // ─── Lot Card ─────────────────────────────────────────────────────────────────
 
 export function LotCard({
-  producto, caf, inCart, qty, selectedPack, onSelectPack, onAgregar, onQuitar, onVerDetalle, puedeComprarVerde,
+  producto, caf, inCart, qty, selectedPack, onSelectPack, onAgregar, onQuitar, onVerDetalle, puedeComprarVerde, enEspera,
   variant = 'full',
 }: {
   producto: ProductoONE
   caf: FichaCaficultor | undefined
   inCart: boolean
+  /** Las compras aún no abren para esta persona. */
+  enEspera?: boolean
   qty: number
   selectedPack: PackOpt
   onSelectPack: (key: FormatoONE) => void
@@ -716,7 +720,9 @@ export function LotCard({
           {/* Botones solo en full */}
           {variant === 'full' && (
             <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 4 }}>
-              {inCart ? (
+              {enEspera ? (
+                <button type="button" onClick={e => { e.stopPropagation(); onVerDetalle?.(producto) }} style={{ minHeight: 36, padding: '6px 14px', borderRadius: 18, border: `1px solid ${accentColor}`, background: 'transparent', color: accentColor, fontFamily: 'Montserrat, sans-serif', fontSize: 12, fontWeight: 700, cursor: 'pointer' }}>Ver lote</button>
+              ) : inCart ? (
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                   <button onClick={e => { e.stopPropagation(); onQuitar(producto.id) }}
                     style={{ width: 30, height: 30, borderRadius: '50%', border: `1px solid ${accentColor}`, background: 'transparent', color: accentColor, fontSize: 18, fontWeight: 700, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>−</button>
@@ -771,6 +777,7 @@ export const CatalogoPublicoV2: React.FC<CatalogoProps> = ({
   userUid = null,
   onSolicitarCotizacion,
 }) => {
+  const enEspera = useEnEspera() && rolUsuario !== 'admin'
   void carritoCount; void totalCarritoCents; void onIrAlCheckout
   const puedeComprarVerde = rolUsuario === 'buyer_b2b' && estadoAprobacionB2B === 'APPROVED'
   const [productos, setProductos] = useState<ProductoONE[]>([])
@@ -1433,6 +1440,7 @@ export const CatalogoPublicoV2: React.FC<CatalogoProps> = ({
                       selectedPack={selectedOpt}
                       onSelectPack={fmt => handleSelectPack(p.id, fmt)}
                       onAgregar={handleAgregar}
+                      enEspera={enEspera}
                       onQuitar={handleQuitar}
                       onVerDetalle={handleVerDetalle}
                       puedeComprarVerde={puedeComprarVerde}
@@ -1450,11 +1458,11 @@ export const CatalogoPublicoV2: React.FC<CatalogoProps> = ({
               borderRadius: 16, padding: '48px 24px', textAlign: 'center',
             }}>
               <p style={{ margin: '0 0 12px', fontWeight: 700, fontSize: 15, color: 'var(--ed-ink)' }}>
-                No hay lotes con esa combinación de filtros.
+                {productos.length ? 'No hay lotes con esa combinación de filtros.' : 'Los primeros caficultores están preparando sus lotes.'}
               </p>
-              <button className="ed-btn ed-btn-outline" onClick={resetFiltros}>
+              {productos.length ? <button className="ed-btn ed-btn-outline" onClick={resetFiltros}>
                 Ver todos los lotes
-              </button>
+              </button> : enEspera && <div style={{ maxWidth: 340, margin: '0 auto' }}><AvisarCompra /></div>}
             </div>
           )}
         </main>

@@ -899,7 +899,7 @@
         function txt(c, max) { return request.resource.data.get(c, '') is string && request.resource.data.get(c, '').size() <= max; }
         allow create: if request.resource.data.keys().hasOnly(['tipoPersona', 'nombre', 'dni', 'email', 'telefono',
                                                                'pedidoId', 'tipoReclamo', 'detalle', 'pedidoFecha',
-                                                               'creadoEn', 'estado']) &&
+                                                               'creadoEn', 'estado', 'domicilio', 'monto', 'solucion']) &&
                          request.resource.data.tipoPersona in ['natural', 'juridica'] &&
                          request.resource.data.tipoReclamo in ['reclamo', 'queja'] &&
                          request.resource.data.estado == 'pendiente' &&
@@ -908,7 +908,8 @@
                          request.resource.data.email is string && request.resource.data.email.size() > 0 &&
                          request.resource.data.detalle is string && request.resource.data.detalle.size() > 0 &&
                          txt('nombre', 200) && txt('dni', 20) && txt('email', 200) && txt('telefono', 30) &&
-                         txt('pedidoId', 60) && txt('pedidoFecha', 30) && txt('detalle', 5000);
+                         txt('pedidoId', 60) && txt('pedidoFecha', 30) && txt('detalle', 5000) &&
+                         txt('domicilio', 300) && txt('monto', 20) && txt('solucion', 2000);
         allow read, update: if esAdminVerificado();
         allow delete: if false;
       }

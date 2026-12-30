@@ -18,12 +18,6 @@ export async function llamarWa(ruta: string, cuerpo: object): Promise<Record<str
 }
 
 const esCelular = () => window.matchMedia('(pointer: coarse)').matches
-const titulo: React.CSSProperties = { margin: '0 0 8px', fontSize: 26, fontFamily: 'Cormorant Garamond, serif', color: 'var(--tw-text)', fontWeight: 700 }
-const parrafo: React.CSSProperties = { margin: '0 0 16px', fontSize: 14, lineHeight: 1.6, color: 'var(--tw-text-muted)' }
-const boton: React.CSSProperties = { display: 'block', width: '100%', boxSizing: 'border-box', padding: 14, borderRadius: 10, border: 'none', fontSize: 14, fontWeight: 700, fontFamily: 'Montserrat, sans-serif', cursor: 'pointer', textAlign: 'center', textDecoration: 'none', marginTop: 10 }
-const terra = { ...boton, background: 'var(--tw-terra)', color: '#fff' }
-const linea = { ...boton, background: 'none', border: '1px solid var(--tw-border)', color: 'var(--tw-text)' }
-
 interface Props {
   telefono: string
   sesion: SesionEntrante
@@ -88,35 +82,26 @@ const IngresoWhatsapp: React.FC<Props> = ({ telefono, sesion, onOtroCodigo, onCa
   }
 
   if (fallo) return (
-    <div style={{ width: '100%', maxWidth: 340 }} role="alert">
-      <h2 style={titulo}>{fallo === 'vencido' ? 'El código venció' : fallo === 'otro' ? 'El mensaje llegó de otro número' : 'No pudimos entrar a tu cuenta'}</h2>
-      <p style={parrafo}>{fallo === 'otro' ? <>Envíalo desde el WhatsApp <b style={{ color: 'var(--tw-text)' }}>{telefono}</b> o cambia el número.</> : 'Saca un código nuevo y envíalo antes de 3 minutos.'}</p>
-      <button type="button" style={{ ...terra, opacity: pidiendo ? .6 : 1 }} disabled={pidiendo} onClick={() => void otro()}>{pidiendo ? 'Un momento…' : fallo === 'otro' ? 'Intentar de nuevo' : 'Sacar otro código'}</button>
-      <button type="button" style={linea} onClick={onCambiarNumero}>Cambiar número</button>
-      <button type="button" style={{ ...linea, border: 'none', color: 'var(--tw-text-muted)' }} onClick={onGoogle}>Entrar con Google</button>
+    <div role="alert">
+      <h2>{fallo === 'vencido' ? 'El código venció' : fallo === 'otro' ? 'El mensaje llegó de otro número' : 'No pudimos entrar a tu cuenta'}</h2>
+      <p>{fallo === 'otro' ? <>Envíalo desde el WhatsApp <b>{telefono}</b> o cambia el número.</> : 'Saca un código nuevo y envíalo antes de 3 minutos.'}</p>
+      <button type="button" className="cta" disabled={pidiendo} onClick={() => void otro()}>{pidiendo ? 'Un momento…' : fallo === 'otro' ? 'Intentar de nuevo' : 'Sacar otro código'}</button>
+      <button type="button" className="cta lin" onClick={onCambiarNumero}>Cambiar número</button>
+      <button type="button" className="tx-p" onClick={onGoogle}>Entrar con Google</button>
     </div>
   )
 
   return (
-    <div style={{ width: '100%', maxWidth: 340 }}>
-      <h2 style={titulo}>Confirma tu número</h2>
-      <p style={parrafo}>{movil ? <>Envíanos este código desde el WhatsApp <b style={{ color: 'var(--tw-text)' }}>{telefono}</b>. El mensaje ya está escrito.</>
-        : <>Escanea el QR con tu celular y envíanos el mensaje desde el WhatsApp <b style={{ color: 'var(--tw-text)' }}>{telefono}</b>.</>}</p>
-      {!movil && <div style={{ background: '#fff', borderRadius: 14, padding: 16, width: 'fit-content', margin: '0 auto 14px' }}>
-        <QRCodeSVG value={mensajeWhatsapp(sesion.codigo)} size={172} fgColor="#1f3028" bgColor="#ffffff" level="M" title="Código QR para abrir WhatsApp con el mensaje escrito" />
-      </div>}
-      <div style={{ border: '1px dashed var(--tw-border)', borderRadius: 10, padding: 14, textAlign: 'center', fontSize: 20, fontWeight: 700, letterSpacing: '.06em', color: 'var(--tw-text)' }}>{sesion.codigo}</div>
-      <a href={mensajeWhatsapp(sesion.codigo)} target="_blank" rel="noopener noreferrer" style={movil ? { ...boton, background: '#1f8a4c', color: '#fff' } : linea}>
-        {movil ? 'Abrir WhatsApp' : 'Usar WhatsApp en esta computadora'}
-      </a>
-      <p role="status" style={{ ...parrafo, margin: '16px 0 6px', textAlign: 'center', color: 'var(--tw-text)' }}>
-        {entrando ? 'Listo, entrando…' : sinRed ? 'Sin conexión. Seguimos intentando…' : 'Esperando tu mensaje…'}
-      </p>
-      <p style={{ ...parrafo, fontSize: 12.5, textAlign: 'center', margin: 0 }}>
-        Envíalo solo si tú abriste TunayWasi. Vence en {Math.floor(quedan / 60)}:{String(quedan % 60).padStart(2, '0')}.
-      </p>
-      <button type="button" style={{ ...linea, border: 'none', color: 'var(--tw-text-muted)' }} onClick={onCambiarNumero}>Cambiar número</button>
-    </div>
+    <>
+      <h2>Confirma tu número</h2>
+      <p>{movil ? <>Envíanos este código desde el WhatsApp <b>{telefono}</b>. El mensaje ya está escrito.</> : <>Escanea el QR con tu celular y envíanos el mensaje desde el WhatsApp <b>{telefono}</b>.</>}</p>
+      {!movil && <div className="qr-p"><QRCodeSVG value={mensajeWhatsapp(sesion.codigo)} size={172} fgColor="#1f3028" bgColor="#ffffff" level="M" title="Código QR para abrir WhatsApp con el mensaje escrito" /></div>}
+      <div className="cod-p">{sesion.codigo}</div>
+      <a className={movil ? 'cta wa' : 'cta lin'} href={mensajeWhatsapp(sesion.codigo)} target="_blank" rel="noopener noreferrer">{movil ? 'Abrir WhatsApp' : 'Usar WhatsApp en esta computadora'}</a>
+      <p className="mini" role="status">{entrando ? 'Listo, entrando…' : sinRed ? 'Sin conexión. Seguimos intentando…' : 'Esperando tu mensaje…'} Vence en {Math.floor(quedan / 60)}:{String(quedan % 60).padStart(2, '0')}</p>
+      <p className="mini">Envíalo solo si tú abriste TunayWasi.</p>
+      <button type="button" className="tx-p" onClick={onCambiarNumero}>Cambiar número</button>
+    </>
   )
 }
 

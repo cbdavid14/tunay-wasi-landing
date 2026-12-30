@@ -1,72 +1,19 @@
-import PaginaLegal from './PaginaLegal'
+// /privacidad · Mockup: tunay-wasi-docs/static/mockups/screens/landing-privacidad.html
+import React from 'react'
+import { ConIndice, Marco } from '../publicas/Marco'
+import { enlaceCorreo } from '../publicas/sesion'
 
-export default function PrivacidadONE() {
-  return (
-    <PaginaLegal
-      titulo="Política de Privacidad"
-      subtitulo="Tratamiento de datos personales — AL PASO LIVE S.A.C."
-      fecha="noviembre 2026"
-      sections={[
-        {
-          title: '1. Responsable del tratamiento',
-          body: 'AL PASO LIVE S.A.C., con RUC 20615431631, domiciliada en Cal. El Greco 223 Dpto. 302, San Borja, Lima, Perú. Correo de contacto para privacidad: tunaywasi@gmail.com.',
-        },
-        {
-          title: '2. Datos que recopilamos',
-          body: [
-            'Datos de identidad: nombre, apellidos, DNI/RUC (solo para facturación).',
-            'Datos de contacto: correo electrónico, número de teléfono, dirección de entrega.',
-            'Datos de uso: historial de pedidos, preferencias de búsqueda, interacciones con la plataforma.',
-            'Datos técnicos: dirección IP, tipo de dispositivo, navegador (mediante Firebase Analytics).',
-          ],
-        },
-        {
-          title: '3. Finalidad del tratamiento',
-          body: [
-            'Gestionar el registro y la cuenta del usuario.',
-            'Procesar pedidos, pagos y devoluciones.',
-            'Emitir comprobantes de pago electrónicos (SUNAT).',
-            'Enviar comunicaciones transaccionales (confirmación de pedido, estado de envío).',
-            'Mejorar la plataforma mediante análisis de uso agregado y anónimo.',
-            'Cumplir obligaciones legales y regulatorias aplicables en el Perú.',
-          ],
-        },
-        {
-          title: '4. Base legal',
-          body: 'El tratamiento se basa en la ejecución del contrato de compraventa (Art. 11 Ley 29733), el cumplimiento de obligaciones legales (SUNAT, Indecopi) y el interés legítimo para la seguridad y mejora de la plataforma.',
-        },
-        {
-          title: '5. Destinatarios',
-          body: [
-            'Operadores logísticos (Shalom, Olva, Hub Lima): nombre y dirección de entrega, estrictamente para el despacho.',
-            'Pasarelas de pago (Culqi/Yape): datos necesarios para procesar la transacción.',
-            'Firebase / Google Cloud: alojamiento de datos bajo acuerdo de procesador de datos con cláusulas contractuales estándar.',
-            'No vendemos ni cedemos datos personales a terceros con fines comerciales.',
-          ],
-        },
-        {
-          title: '6. Conservación',
-          body: 'Los datos de cuenta se conservan mientras la cuenta esté activa. Los datos de transacciones se mantienen 7 años por obligación tributaria (SUNAT). Los datos de analytics se anonimizan a los 26 meses.',
-        },
-        {
-          title: '7. Derechos del titular (ARCO)',
-          body: [
-            'Acceso: solicitar qué datos tenemos sobre usted.',
-            'Rectificación: corregir datos inexactos.',
-            'Cancelación: solicitar la eliminación de sus datos cuando no sean necesarios.',
-            'Oposición: oponerse al tratamiento para fines de marketing.',
-            'Para ejercer sus derechos, envíe un correo a tunaywasi@gmail.com con asunto "ARCO + su nombre". Respondemos en 10 días hábiles.',
-          ],
-        },
-        {
-          title: '8. Seguridad',
-          body: 'Aplicamos cifrado TLS en tránsito y AES-256 en reposo para datos sensibles. Los accesos a bases de datos están restringidos por rol. Realizamos copias de seguridad diarias.',
-        },
-        {
-          title: '9. Ley aplicable',
-          body: 'Esta política se rige por la Ley 29733 (Protección de Datos Personales) y su Reglamento D.S. 003-2013-JUS, vigentes en el Perú.',
-        },
-      ]}
-    />
-  )
-}
+const SECCIONES: [string, string, React.ReactNode][] = [
+  ['quien', '1. Quién cuida tus datos', <><p><b>ALPASO LIVE COMMERCE S.A.C.</b> · RUC 20615431631 · Cal. El Greco 223 Dpto. 302, San Borja, Lima · tunaywasi@gmail.com</p></>],
+  ['datos', '2. Qué datos pedimos', <><ul><li><b>Cuenta:</b> nombre, celular y, si entras con Google, tu correo.</li><li><b>Lista de espera:</b> si quieres comprar o vender, y tu WhatsApp para avisarte.</li><li><b>Guías y plantillas:</b> el correo o celular que dejas para recibirlas.</li><li><b>Caficultores:</b> datos y fotos de la finca, DNI, foto del DNI, selfie y cuenta para pagarte.</li><li><b>Empresas:</b> RUC, razón social y Ficha RUC.</li><li><b>Pedidos:</b> dirección, compras, comprobantes de pago y mensajes del pedido.</li><li><b>Uso:</b> páginas que visitas y tipo de dispositivo.</li></ul><div className="aviso"><b>No guardamos</b> contraseñas ni datos de tarjetas. Tu DNI y tu selfie son privados: solo los ve nuestro equipo para validar tu identidad.</div></>],
+  ['uso', '3. Para qué los usamos', <><ul><li>Crear tu cuenta y avisarte cuando puedas entrar.</li><li>Validar la identidad de caficultores y empresas.</li><li>Gestionar pedidos, pagos, envíos y reclamos.</li><li>Emitir comprobantes y cumplir con SUNAT.</li><li>Mejorar la plataforma.</li><li>Enviarte novedades, solo si lo aceptas. Puedes darte de baja cuando quieras.</li></ul></>],
+  ['quienes', '4. Con quién los compartimos', <><ul><li><b>Agencias de envío:</b> nombre, dirección y celular.</li><li><b>El caficultor o el comprador de tu pedido:</b> lo necesario para la entrega.</li><li><b>SUNAT:</b> datos de los comprobantes.</li><li><b>Proveedores de tecnología:</b> Google (cuentas y base de datos), Cloudinary (fotos), Amazon (correos) y Meta (WhatsApp). Algunos guardan datos fuera del Perú.</li></ul><p><b>No vendemos tus datos.</b> El nombre, la finca y las fotos que publica un caficultor sí son públicos.</p></>],
+  ['tiempo', '5. Cuánto tiempo los guardamos', <><ul><li>Mientras tengas tu cuenta.</li><li>Si la eliminas, conservamos pedidos y comprobantes por <b>5 años</b>, por obligación tributaria.</li><li>Si solo estás en la lista de espera, puedes pedirnos que te borremos en cualquier momento.</li></ul></>],
+  ['derechos', '6. Tus derechos', <><div className="rej dos" style={{ marginTop: '6px' }}><div className="tarj"><h3>Acceso</h3><p>Saber qué datos tenemos de ti.</p></div><div className="tarj"><h3>Rectificación</h3><p>Corregir los que estén mal.</p></div><div className="tarj"><h3>Cancelación</h3><p>Pedir que los borremos.</p></div><div className="tarj"><h3>Oposición</h3><p>Pedir que no los usemos para algo.</p></div></div><p style={{ marginTop: '16px' }}><a className="cta" href={enlaceCorreo('Solicitud sobre mis datos personales')} style={{ margin: '4px 0 14px' }}>Pedir algo sobre mis datos</a></p><p>Dinos tu nombre y lo que necesitas. Respondemos en <b>20 días hábiles</b> como máximo. También puedes acudir a la Autoridad Nacional de Protección de Datos Personales.</p></>],
+  ['cookies', '7. Cookies', <><ul><li><b>Sesión:</b> para que no tengas que ingresar a cada rato.</li><li><b>Preferencias:</b> recuerda el color que elegiste.</li><li><b>Estadísticas:</b> cuántas personas visitan cada página.</li></ul><p>No usamos cookies de publicidad.</p></>],
+  ['ley', '8. Ley aplicable', <><p>Ley 29733, Ley de Protección de Datos Personales, y su reglamento.</p></>],
+]
+
+const PrivacidadONE: React.FC = () => <Marco volver><ConIndice secciones={SECCIONES} cabecera={<><span className="cupo">🔒 Ley 29733 · Diciembre 2026</span><h2 role="heading" aria-level={1}>Tus datos, <em>bajo tu control.</em></h2><p>Qué información pedimos, para qué la usamos y cómo pedirnos que la corrijamos o la borremos.</p></>} /></Marco>
+
+export default PrivacidadONE

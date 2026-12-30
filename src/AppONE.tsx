@@ -40,6 +40,7 @@ import CatalogoPublicoV2 from '@/one/components/CatalogoPublicoV2'
 const CheckoutONEv2 = lazy(() => import('@/one/components/CheckoutONEv2'))
 import { limpiarCheckoutState } from '@/one/checkoutEstado'
 const AuthScreen = lazy(() => import('@/one/components/AuthScreen'))
+const ProbarApp = lazy(() => import('@/one/components/ProbarApp'))
 const AdminONE = lazy(() => import('@/one/components/AdminONE'))
 const PortalEmprendedor = lazy(() => import('@/one/components/PortalEmprendedor'))
 const CafInicio = lazy(() => import('@/one/pages/caficultor/CafInicio'))
@@ -86,8 +87,9 @@ import Footer from '@/components/layout/Footer'
 import { DEMO_USER } from '@/one/demoService'
 import { useTheme, setTheme as applyTheme, getStoredTheme } from '@/shared/useTheme'
 import type { Theme } from '@/shared/useTheme'
-import { navigate } from './router'
-import { useFeatures, usePuerta, featuresCargadas } from '@/one/features'
+import { navigate, reemplazar } from './router'
+import { useEnEspera, useFeatures, usePuerta, featuresCargadas } from '@/one/features'
+import { SesionPublica } from '@/one/publicas/sesion'
 import ListaEspera from '@/one/components/ListaEspera'
 
 // ─── GlobalHeader ─────────────────────────────────────────────────────────────
@@ -793,6 +795,7 @@ const AppONE: React.FC = () => {
   // Interruptores de funciones (configurations/features). El admin entra a todo.
   const features = useFeatures()
   // Lista de espera: quien aún no fue aprobado no entra. Las páginas públicas se ven sin sesión.
+  const enEspera = useEnEspera()
   const puerta = usePuerta(isDemo || isAdmin ? null : usuarioONE)
   /** La ruta es de una función apagada: hay que llevar al usuario al inicio de su rol. */
   const apagada = (on: boolean) => !on && !isAdmin
@@ -1040,20 +1043,21 @@ const AppONE: React.FC = () => {
 
   if (user && !isDemo && !isAdmin && !esRutaLogin && !esRutaInformativa(ruta)) {
     if (puerta === 'cargando') return <CargandoPantalla />
-    if (puerta !== 'entra') return <ListaEspera rechazado={puerta === 'rechazado'} nombre={usuarioONE?.nombre} rol={usuarioONE?.rol} />
+    if (puerta !== 'entra') return <SesionPublica.Provider value={usuarioONE}><ListaEspera rechazado={puerta === 'rechazado'} nombre={usuarioONE?.nombre} rol={usuarioONE?.rol} /></SesionPublica.Provider>
   }
 
   // ─── Helper: envuelve contenido con el header global ─────────────────────
 
   // Rutas que no muestran el header (fullscreen)
   const sinHeader = ruta === '/login' || ruta.startsWith('/login') || ruta === '/registro' || ruta === '/para-caficultores' || ruta === '/para-compradores' || ruta === '/para-compras-b2c' || ruta === '/para-compras-b2b' || ruta === '/cafe-verde-peru' || ruta === '/soporte' || ruta === '/docs' || ruta.startsWith('/docs/')
+    || ruta === '/terminos' || ruta === '/contrato' || ruta === '/privacidad' || ruta === '/reclamaciones' || ruta === '/probar-app'
 
   function withHeader(contenido: React.ReactNode) {
     // Las pantallas se bajan al abrirlas (lazy); el header queda visible mientras carga
     const content = <Suspense fallback={<CargandoPantalla />}>{contenido}</Suspense>
-    if (sinHeader) return <>{content}</>
+    if (sinHeader) return <SesionPublica.Provider value={usuarioONE}>{content}</SesionPublica.Provider>
     return (
-      <>
+      <SesionPublica.Provider value={usuarioONE}>
         <GlobalHeader
           carritoCount={carritoItems.length}
           onIrAlCheckout={() => {
@@ -1066,7 +1070,7 @@ const AppONE: React.FC = () => {
           onPortalTabChange={ruta === '/portal' ? setPortalTabNeg : undefined}
           searchValue={catalogoSearch}
           onSearchChange={setCatalogoSearch}
-          mostrarCarrito={!esCaficultor}
+          mostrarCarrito={!esCaficultor && (!enEspera || isAdmin || isDemo)}
         />
         {carritoBlockToast && (
           <div style={{ position: 'fixed', bottom: 20, right: 20, background: 'rgba(239,68,68,.95)', color: '#fff', borderRadius: 10, padding: '10px 16px', fontSize: 12, fontWeight: 700, zIndex: 1000, fontFamily: 'Montserrat, sans-serif', boxShadow: '0 4px 20px rgba(0,0,0,.3)' }}>
@@ -1105,7 +1109,7 @@ const AppONE: React.FC = () => {
           </div>
           {ruta !== '/carrito' && ruta !== '/checkout' && <Footer />}
         </div>
-      </>
+      </SesionPublica.Provider>
     )
   }
 
@@ -1651,57 +1655,43 @@ const AppONE: React.FC = () => {
     return withHeader(<AdminONE isDemo={isDemo} />)
   }
 
-  // GAP-F01-17: /registro (P3) usa el mismo <AuthScreen> que /login: un solo formulario Persona.
-  if (ruta === '/login' || ruta.startsWith('/login') || ruta === '/registro') {
-    const esRegistro = ruta === '/registro'
-    const meta = esRegistro
-      ? <PageMeta title="Crear cuenta" description="Crea tu cuenta en Tunay Wasi para comprar café de especialidad directo del productor." canonical={`${BASE_URL}/registro`} />
-      : null
-    if (!esRegistro) track('login_iniciado', { itemCount: carritoItems.length })
+  // Los enlaces antiguos de registro llegan al mismo ingreso, con el rol ya elegido
+  if (ruta === '/registro') {
+    const q = new URLSearchParams(path.split('?')[1] ?? '')
+    q.set('registro', '1')
+    reemplazar(`/login?${q}`)
+    return null
+  }
+
+  if (ruta === '/probar-app') {
+    if (!user && !isDemo) { irALogin({ rol: 'productor' }); return null }
+    if (!isDemo && usuarioONE?.rol !== 'seller') { reemplazar('/'); return null }
+    return withHeader(<ProbarApp />)
+  }
+
+  if (esRutaLogin) {
+    // Con sesión pero sin rol se completa el registro aquí mismo. Mientras se muestra la despedida no se
+    // redirige: decide el botón. Un caficultor a medias (sin su bloque) tampoco sale.
+    // Es el mismo elemento <AuthScreen> en todos los casos: React conserva el paso en que está la persona.
+    let pasoInicial: 'inicio' | 'cargando' | 'rol' | 'estado' = 'inicio'
     if (user || isDemo) {
-      // GAP-F01-11: con sesión pero SIN rol asignado (Google o WhatsApp OTP por primera vez)
-      // se completa "¿Quién eres?" aquí mismo en /login.
-      // GAP-F01-18: mientras se muestra "¡Bienvenido/a!" no se redirige; el botón decide el destino.
-      // Mismo elemento <AuthScreen> en la misma posición → React conserva su estado (el paso actual).
-      // BUG-REG-04: un seller sin bloque `caficultor` (alta a medias) tampoco sale: completa Finca + Identidad.
+      const aMedias = sellerIncompleto(usuarioONE)
       const sinRol = !isAdmin && !usuarioONE?.rol
-      if (user && !isDemo && (loadingUsuario || sinRol || confirmacionPendiente() || sellerIncompleto(usuarioONE))) {
-        const pasoInicialAuth = sellerIncompleto(usuarioONE)
-          ? 'wa_verificado'
-          : sinRol
-            ? (loadingUsuario ? 'cargando' : 'seleccion_rol_registro')
-            : usuarioONE?.rol
-              ? 'wa_verificado'
-              : 'cargando'
-        return (
-          <>
-            {meta}
-            <AuthScreen
-              key="auth"
-              onSuccess={() => { /* AuthScreen maneja la redirección directamente */ }}
-              pasoInicial={pasoInicialAuth}
-              completarSeller={sellerIncompleto(usuarioONE)}
-              soloRolB2B={carritoConMayorista}
-            />
-          </>
-        )
+      if (!user || isDemo || !(loadingUsuario || sinRol || confirmacionPendiente() || aMedias)) {
+        // Destino único (carrito → página de la que vino → portal del rol), igual que AuthScreen
+        reemplazar(destinoTrasAcceso(isAdmin ? 'admin' : usuarioONE?.rol, false))
+        return null
       }
-      // GAP-F01-09/10: destino único (carrito → returnTo → portal del rol), igual que AuthScreen
-      const destino = destinoTrasAcceso(isAdmin ? 'admin' : usuarioONE?.rol, false)
-      navigate(destino)
-      return null
-    }
-    return (
-      <>
-        {meta}
-        <AuthScreen
-          key="auth"
-          mensajePrevia={hayCarrito && carritoConMayorista ? 'Tu carrito incluye lotes mayoristas. Solo puedes registrarte como Negocio B2B.' : hayCarrito ? 'Para continuar con tu pedido, ingresa o crea tu cuenta.' : undefined}
-          onSuccess={() => { /* AuthScreen maneja la redirección directamente */ }}
-          pasoInicial='inicio'
-          soloRolB2B={carritoConMayorista}
-        />
-      </>
+      pasoInicial = aMedias ? 'estado' : sinRol ? (loadingUsuario ? 'cargando' : 'rol') : 'estado'
+    } else track('login_iniciado', { itemCount: carritoItems.length })
+    return withHeader(
+      <AuthScreen
+        key="auth"
+        mensajePrevia={!hayCarrito || enEspera ? undefined : carritoConMayorista ? 'Tu carrito tiene lotes para empresas. Regístrate como negocio para comprarlos.' : 'Para continuar con tu pedido, ingresa o crea tu cuenta.'}
+        pasoInicial={pasoInicial}
+        completarSeller={sellerIncompleto(usuarioONE)}
+        soloRolB2B={carritoConMayorista && !enEspera}
+      />
     )
   }
 

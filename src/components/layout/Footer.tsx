@@ -1,6 +1,11 @@
 import { navigate } from '@/router'
 import { marcarOrigenOnboarding } from '@/one/onboarding'
 import { NavIcon } from '@/shared/NavIcon'
+import { useContext } from 'react'
+import { SesionPublica } from '@/one/publicas/sesion'
+import { CUPOS_CAFICULTORES, useEnLista, useFeatures } from '@/one/features'
+import { cuposLibres, useLandingCifras } from '@/one/landingCifras'
+import { portalDeRol } from '@/one/retorno'
 
 const CHECK_SVG = (
   <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="#8faf8a" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
@@ -65,6 +70,25 @@ const ESCROW_SVG = (
 // Usamos la misma lógica del mockup con footer-bg via clase tw-footer
 
 export default function Footer() {
+  const rol = useContext(SesionPublica)?.rol
+  const lista = useEnLista()
+  const { b2b } = useFeatures()
+  const libres = cuposLibres(useLandingCifras())
+  // Mockup: tunay-wasi-docs/static/mockups/screens/simulador-home.html (pintarTarjetas)
+  const arriba = (hacer: () => void) => () => { marcarOrigenOnboarding('footer'); hacer(); window.scrollTo({ top: 0 }) }
+  const mio = (r: string) => rol === r
+  const tarjetas = [
+    { para: 'Para consumidores', clase: ' tw-footer-cta-card--persona', color: 'var(--pie-terra)', titulo: 'Café para tu casa', boton: 'tw-footer-btn--primary',
+      ...(mio('buyer_b2c') ? { sub: 'Conoce las fincas y elige tu próximo café.', texto: 'Ver el catálogo', ir: arriba(() => navigate('/')) }
+        : { sub: lista ? 'Abriremos las compras pronto. Mientras tanto, pide tu guía gratis para preparar café en casa.' : 'Guardamos tu pago hasta que lo recibas. Además, guía gratis para preparar café en casa.', texto: 'Quiero comprar para mí', ir: arriba(() => navigate('/para-compradores?para=b2c')) }) },
+    ...(b2b || mio('buyer_b2b') ? [{ para: 'Para empresas', clase: ' tw-footer-cta-card--empresa', color: 'var(--pie-verde)', titulo: 'Café por kilo para tu negocio', boton: 'tw-footer-btn--outline-sage',
+      ...(mio('buyer_b2b') ? { sub: 'Revisa tus pedidos y tu cuenta de empresa.', texto: 'Ir a mi portal', ir: arriba(() => navigate(portalDeRol('buyer_b2b'))) }
+        : { sub: lista ? 'Abriremos las compras pronto. Mientras tanto, pide tu plantilla gratis para calcular tus costos.' : 'Con factura y RUC validado. Además, plantilla gratis para calcular tus costos.', texto: 'Quiero comprar para mi negocio', ir: arriba(() => navigate('/para-compradores?para=b2b')) }) }] : []),
+    { para: 'Para caficultores', clase: '', color: '', titulo: 'Vende directo, sin comisión en esta etapa', boton: 'tw-footer-btn--outline',
+      ...(mio('seller') ? { sub: 'Pon tu precio y los pesos que vendes.', texto: 'Ir a mi portal', ir: arriba(() => navigate(portalDeRol('seller'))) }
+        : { sub: libres === null ? 'Tú pones el precio. Además, guía gratis para llevar tu café a concursos.' : libres ? `${libres === 1 ? 'Queda 1' : `Quedan ${libres}`} de ${CUPOS_CAFICULTORES} cupos. Además, guía gratis para llevar tu café a concursos.` : 'Los primeros cupos están completos. Te avisamos cuando abra la segunda etapa.',
+          texto: libres === 0 ? 'Anotarme para la segunda etapa' : libres === null ? 'Quiero vender mi café' : 'Quiero mi cupo', ir: arriba(() => navigate('/para-caficultores')) }) },
+  ]
   return (
     <footer className="tw-footer">
 
@@ -94,24 +118,14 @@ export default function Footer() {
       <div className="tw-footer-cta-band">
         <div className="tw-footer-inner">
           <div className="tw-footer-cta-grid">
-            <div className="tw-footer-cta-card tw-footer-cta-card--persona">
-              <div className="tw-footer-cta-label" style={{ color: 'var(--tw-terra)' }}>Para consumidores</div>
-              <div className="tw-footer-cta-title">Café tostado y molido</div>
-              <div className="tw-footer-cta-sub">Por presentación (250 g · 500 g · 1 kg). Pago protegido.</div>
-              <button className="tw-footer-btn tw-footer-btn--primary" onClick={() => { marcarOrigenOnboarding('footer'); navigate('/login'); window.scrollTo({ top: 0 }); }}>Registrarme gratis →</button>
-            </div>
-            <div className="tw-footer-cta-card tw-footer-cta-card--empresa">
-              <div className="tw-footer-cta-label" style={{ color: 'var(--tw-sage)' }}>Para empresas</div>
-              <div className="tw-footer-cta-title">Verde · tostado · molido a granel</div>
-              <div className="tw-footer-cta-sub">Precio S/kg + escalas de volumen. RUC requerido.</div>
-              <button className="tw-footer-btn tw-footer-btn--outline-sage" onClick={() => { marcarOrigenOnboarding('footer'); navigate('/login'); window.scrollTo({ top: 0 }); }}>Crear cuenta empresa →</button>
-            </div>
-            <div className="tw-footer-cta-card">
-              <div className="tw-footer-cta-label">Para caficultores</div>
-              <div className="tw-footer-cta-title">Vende directo. 0% comisión beta</div>
-              <div className="tw-footer-cta-sub">Fija tu precio, publica tus lotes y recibe el pago al confirmar la entrega.</div>
-              <button className="tw-footer-btn tw-footer-btn--outline" onClick={() => { marcarOrigenOnboarding('footer'); navigate('/login?rol=productor'); window.scrollTo({ top: 0 }); }}>Publicar mi lote →</button>
-            </div>
+            {tarjetas.map(x => (
+              <div key={x.para} className={`tw-footer-cta-card${x.clase}`}>
+                <div className="tw-footer-cta-label" style={x.color ? { color: x.color } : undefined}>{x.para}</div>
+                <div className="tw-footer-cta-title">{x.titulo}</div>
+                <div className="tw-footer-cta-sub">{x.sub}</div>
+                <button className={`tw-footer-btn ${x.boton}`} onClick={x.ir}>{x.texto} →</button>
+              </div>
+            ))}
           </div>
         </div>
       </div>
@@ -125,7 +139,7 @@ export default function Footer() {
             <div>
               <div className="tw-footer-brand-name">Tunay · Wasi</div>
               <div className="tw-footer-brand-sub">
-                Operado por <strong>AL PASO LIVE S.A.C.</strong> · RUC 20615431631
+                Operado por <strong>ALPASO LIVE COMMERCE S.A.C.</strong> · RUC 20615431631
               </div>
               <div className="tw-footer-checks">
                 {[
@@ -233,7 +247,7 @@ export default function Footer() {
           {/* Bottom bar */}
           <div className="tw-footer-bottom">
             <div className="tw-footer-bottom-left">
-              <span>© 2026 AL PASO LIVE S.A.C. · RUC 20615431631</span>
+              <span>© 2026 ALPASO LIVE COMMERCE S.A.C. · RUC 20615431631</span>
               <span className="tw-footer-bottom-sep">|</span>
               <span>tunay-wasi.com</span>
               <span className="tw-footer-bottom-sep">|</span>
@@ -248,7 +262,7 @@ export default function Footer() {
                 { label: 'Fase beta · 0% comisión'           },
               ].map(({ svg, icon, label }) => (
                 <div key={label} className="tw-footer-badge">
-                  {svg}{icon && <span style={{ fontSize: 9 }}>{icon}</span>}
+                  {svg}{icon && <span style={{ fontSize: 12 }}>{icon}</span>}
                   <span>{label}</span>
                 </div>
               ))}
@@ -296,21 +310,23 @@ export default function Footer() {
           width: 34px; height: 34px; border-radius: 8px; flex-shrink: 0; margin-top: 1px;
           display: flex; align-items: center; justify-content: center;
         }
-        .tw-footer-guarantee-title { font-size: 11px; font-weight: 700; color: var(--tw-footer-text); line-height: 1.3; margin-bottom: 2px; }
-        .tw-footer-guarantee-sub   { font-size: 9px;  color: var(--tw-footer-text-muted); line-height: 1.5; }
+        .tw-footer-guarantee-title { font-size: 12px; font-weight: 700; color: var(--tw-footer-text); line-height: 1.3; margin-bottom: 2px; }
+        .tw-footer-guarantee-sub   { font-size: 12px;  color: var(--tw-footer-text-muted); line-height: 1.5; }
 
         /* CTA band */
         .tw-footer-cta-band  { border-bottom: 1px solid var(--tw-footer-border); padding: 26px 0; background: linear-gradient(135deg,rgba(201,110,75,.04),rgba(143,175,138,.02)); }
         .tw-footer-cta-grid  { display: flex; align-items: stretch; justify-content: space-between; gap: 20px; flex-wrap: wrap; }
         .tw-footer-cta-card  { flex: 1; min-width: 0; padding: 16px 18px; border-radius: 12px; background: var(--tw-footer-card); border: 1px solid var(--tw-footer-card-border); }
         .tw-footer-cta-card--empresa { border-color: rgba(143,175,138,.2); }
-        .tw-footer-cta-label { font-size: 9px; font-weight: 700; text-transform: uppercase; letter-spacing: .12em; margin-bottom: 5px; color: var(--tw-footer-text-muted); }
+        :root { --pie-terra: #a34c2c; --pie-verde: #4b6b47; }
+        [data-theme="dark"] { --pie-terra: var(--tw-terra); --pie-verde: var(--tw-sage); }
+        .tw-footer-cta-label { font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .12em; margin-bottom: 5px; color: var(--tw-footer-text-muted); }
         .tw-footer-cta-title { font-family: var(--tw-font-display); font-size: 15px; font-weight: 700; color: var(--tw-footer-text); margin-bottom: 3px; }
-        .tw-footer-cta-sub   { font-size: 10px; color: var(--tw-footer-text-muted); margin-bottom: 10px; }
-        .tw-footer-btn       { padding: 8px 16px; border-radius: 7px; font-size: 11px; font-weight: 700; cursor: pointer; font-family: var(--tw-font-body); transition: opacity .15s; border: none; }
-        .tw-footer-btn--primary      { background: var(--tw-terra); color: #fff; }
+        .tw-footer-cta-sub   { font-size: 12px; color: var(--tw-footer-text-muted); margin-bottom: 10px; }
+        .tw-footer-btn       { padding: 8px 16px; border-radius: 7px; font-size: 12px; font-weight: 700; cursor: pointer; font-family: var(--tw-font-body); transition: opacity .15s; border: none; }
+        .tw-footer-btn--primary      { background: #b85c3a; color: #fff; }
         .tw-footer-btn--primary:hover{ opacity: .85; }
-        .tw-footer-btn--outline-sage { background: transparent; color: var(--tw-sage); border: 1.5px solid rgba(143,175,138,.4); }
+        .tw-footer-btn--outline-sage { background: transparent; color: var(--pie-verde); border: 1.5px solid rgba(143,175,138,.4); }
         .tw-footer-btn--outline-sage:hover { border-color: var(--tw-sage); }
         .tw-footer-btn--outline      { background: transparent; color: var(--tw-footer-text-muted); border: 1.5px solid var(--tw-footer-card-border); }
 
@@ -318,39 +334,39 @@ export default function Footer() {
         .tw-footer-cols-band  { padding: 30px 0 24px; }
         .tw-footer-cols-grid  { display: grid; grid-template-columns: 1.8fr 1fr 1fr 1.3fr; gap: 28px; margin-bottom: 26px; min-width: 0; }
         .tw-footer-brand-name { font-family: var(--tw-font-display); font-size: 21px; font-weight: 700; color: var(--tw-footer-text); margin-bottom: 3px; letter-spacing: -.01em; }
-        .tw-footer-brand-sub  { font-size: 10px; color: var(--tw-footer-text-muted); margin-bottom: 12px; line-height: 1.5; }
+        .tw-footer-brand-sub  { font-size: 12px; color: var(--tw-footer-text-muted); margin-bottom: 12px; line-height: 1.5; }
         .tw-footer-brand-sub strong { color: var(--tw-footer-text); }
         .tw-footer-checks     { display: flex; flex-direction: column; gap: 6px; margin-bottom: 14px; }
-        .tw-footer-check-row  { display: flex; align-items: center; gap: 7px; font-size: 10px; color: var(--tw-footer-text-muted); }
+        .tw-footer-check-row  { display: flex; align-items: center; gap: 7px; font-size: 12px; color: var(--tw-footer-text-muted); }
         .tw-footer-play-btn   { display: inline-flex; align-items: center; gap: 8px; padding: 7px 12px; border-radius: 8px; background: rgba(61,220,132,.06); border: 1px solid rgba(61,220,132,.2); text-decoration: none; transition: border-color .15s; }
         .tw-footer-play-btn:hover { border-color: #3ddc84; }
-        .tw-footer-play-pre   { font-size: 8px; color: #3ddc84; opacity: .6; line-height: 1; }
-        .tw-footer-play-name  { font-size: 10px; font-weight: 700; color: #3ddc84; line-height: 1.3; }
-        .tw-footer-col-title  { font-size: 9px; font-weight: 700; color: var(--tw-footer-text-muted); text-transform: uppercase; letter-spacing: .14em; margin-bottom: 12px; }
+        .tw-footer-play-pre   { font-size: 12px; color: #3ddc84; opacity: .6; line-height: 1; }
+        .tw-footer-play-name  { font-size: 12px; font-weight: 700; color: #3ddc84; line-height: 1.3; }
+        .tw-footer-col-title  { font-size: 12px; font-weight: 700; color: var(--tw-footer-text-muted); text-transform: uppercase; letter-spacing: .14em; margin-bottom: 12px; }
         .tw-footer-col-links  { display: flex; flex-direction: column; gap: 8px; }
-        .tw-footer-link       { font-size: 10px; color: var(--tw-footer-text-muted); text-decoration: none; display: flex; align-items: center; gap: 6px; cursor: pointer; transition: color .15s; }
+        .tw-footer-link       { font-size: 12px; color: var(--tw-footer-text-muted); text-decoration: none; display: flex; align-items: center; gap: 6px; cursor: pointer; transition: color .15s; }
         .tw-footer-link--terra{ color: var(--tw-terra); }
-        .tw-footer-law-note   { font-size: 9px; color: var(--tw-footer-text-muted); line-height: 1.5; margin-top: 2px; }
+        .tw-footer-law-note   { font-size: 12px; color: var(--tw-footer-text-muted); line-height: 1.5; margin-top: 2px; }
         .tw-footer-wa-btn     { display: flex; align-items: center; gap: 8px; padding: 9px 11px; border-radius: 8px; background: rgba(37,211,102,.06); border: 1px solid rgba(37,211,102,.18); text-decoration: none; cursor: pointer; transition: border-color .12s; }
         .tw-footer-wa-btn:hover { border-color: rgba(37,211,102,.45); }
-        .tw-footer-wa-num     { font-size: 10px; font-weight: 700; color: #25D366; }
-        .tw-footer-wa-sub     { font-size: 9px; color: var(--tw-footer-text-muted); }
-        .tw-footer-email-link { display: flex; align-items: center; gap: 7px; font-size: 10px; color: var(--tw-footer-text-muted); text-decoration: none; cursor: pointer; padding: 2px 0; transition: color .15s; }
+        .tw-footer-wa-num     { font-size: 12px; font-weight: 700; color: #25D366; }
+        .tw-footer-wa-sub     { font-size: 12px; color: var(--tw-footer-text-muted); }
+        .tw-footer-email-link { display: flex; align-items: center; gap: 7px; font-size: 12px; color: var(--tw-footer-text-muted); text-decoration: none; cursor: pointer; padding: 2px 0; transition: color .15s; }
         .tw-footer-email-link:hover { color: var(--tw-footer-text); }
-        .tw-footer-address    { display: flex; align-items: flex-start; gap: 7px; font-size: 9px; color: var(--tw-footer-text-muted); line-height: 1.5; }
-        .tw-footer-social-label { font-size: 8px; color: var(--tw-footer-text-muted); margin-bottom: 7px; text-transform: uppercase; letter-spacing: .1em; }
+        .tw-footer-address    { display: flex; align-items: flex-start; gap: 7px; font-size: 12px; color: var(--tw-footer-text-muted); line-height: 1.5; }
+        .tw-footer-social-label { font-size: 12px; color: var(--tw-footer-text-muted); margin-bottom: 7px; text-transform: uppercase; letter-spacing: .1em; }
         .tw-footer-social-row   { display: flex; gap: 6px; }
         .tw-footer-social-btn   { width: 28px; height: 28px; border-radius: 6px; background: var(--tw-footer-card); border: 1px solid var(--tw-footer-card-border); display: flex; align-items: center; justify-content: center; cursor: pointer; font-size: 13px; text-decoration: none; transition: border-color .15s; }
         .tw-footer-social-btn:hover { border-color: var(--tw-footer-text-muted); }
 
         /* Bottom bar */
         .tw-footer-bottom       { border-top: 1px solid var(--tw-footer-card-border); padding-top: 14px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; }
-        .tw-footer-bottom-left  { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; font-size: 9px; color: var(--tw-footer-text-muted); }
+        .tw-footer-bottom-left  { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; font-size: 12px; color: var(--tw-footer-text-muted); }
         .tw-footer-bottom-right { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
         .tw-footer-bottom-sep   { color: var(--tw-footer-card-border); }
-        .tw-footer-bottom-link  { font-size: 9px; color: var(--tw-footer-text-muted); text-decoration: none; transition: color .15s; }
+        .tw-footer-bottom-link  { font-size: 12px; color: var(--tw-footer-text-muted); text-decoration: none; transition: color .15s; }
         .tw-footer-bottom-link:hover { color: var(--tw-footer-text); }
-        .tw-footer-badge        { display: flex; align-items: center; gap: 4px; padding: 4px 9px; border-radius: 5px; background: var(--tw-footer-card); border: 1px solid var(--tw-footer-card-border); font-size: 8px; color: var(--tw-footer-text-muted); font-weight: 600; }
+        .tw-footer-badge        { display: flex; align-items: center; gap: 4px; padding: 4px 9px; border-radius: 5px; background: var(--tw-footer-card); border: 1px solid var(--tw-footer-card-border); font-size: 12px; color: var(--tw-footer-text-muted); font-weight: 600; }
 
         /* ── Responsive ──────────────────────────────────────────────── */
         @media (max-width: 1024px) {

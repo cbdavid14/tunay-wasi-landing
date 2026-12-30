@@ -6,9 +6,10 @@
 //     2. hay returnTo válido  → returnTo (si el rol puede verla)
 //     3. si no                → cuenta nueva: /   ·   login: portal según el rol
 // · returnTo se borra cuando el usuario, ya con sesión, llega a una ruta fuera del onboarding.
-import { navigate } from '@/router'
+import { navigate, reemplazar } from '@/router'
 import { esRutaOnboarding } from './onboarding'
 import type { RolONE } from './types'
+import { dejarSaludo } from './publicas/sesion'
 
 const K_RETURN = 'tw_return_to'
 const K_CHECKOUT_MAYORISTA = 'tw_checkout_mayorista'
@@ -47,7 +48,9 @@ export function limpiarRetorno(): void {
  * Si ya estamos dentro del onboarding (/login, /registro…) conserva el retorno original.
  */
 export function irALogin(opciones: { registro?: boolean; rol?: string } = {}): void {
-  guardarRetorno(window.location.pathname + window.location.search)
+  // Las páginas de registro ya cumplieron su papel: quien entra desde ahí va a su portal
+  if (/^\/(para-|cafe-verde-peru)/.test(window.location.pathname)) limpiarRetorno()
+  else guardarRetorno(window.location.pathname + window.location.search)
   const params = new URLSearchParams()
   if (opciones.registro) params.set('registro', '1')
   if (opciones.rol) params.set('rol', opciones.rol)
@@ -64,7 +67,7 @@ export function hayCarrito(): boolean {
   } catch { return false }
 }
 
-function portalDeRol(rol: RolONE | null | undefined): string {
+export function portalDeRol(rol: RolONE | null | undefined): string {
   if (rol === 'seller') return '/inicio'
   if (rol === 'admin') return '/admin'
   if (rol === 'buyer_b2c') return '/consumo/inicio'
@@ -96,8 +99,12 @@ export function destinoTrasAcceso(rol: RolONE | null | undefined, esCuentaNueva:
   return (esCuentaNueva && rol !== 'seller' && rol !== 'buyer_b2b') ? '/' : portalDeRol(rol)
 }
 
-export function irTrasAcceso(rol: RolONE | null | undefined, esCuentaNueva = false): void {
-  navigate(destinoTrasAcceso(rol, esCuentaNueva))
+/** Sale del ingreso. Quien ya tenía cuenta y vuelve a una página pública recibe un saludo corto. */
+export function irTrasAcceso(rol: RolONE | null | undefined, esCuentaNueva = false, nombre?: string): void {
+  if (!esRutaOnboarding(window.location.pathname)) return   // AppONE ya lo llevó
+  const primer = nombre?.trim().split(' ')[0]
+  if (!esCuentaNueva && primer && leerRetorno()) dejarSaludo(`Hola, ${primer}. Ya ingresaste.`)
+  reemplazar(destinoTrasAcceso(rol, esCuentaNueva))
 }
 
 // ── Confirmación "¡Bienvenido/a!" (3.5 · D-15-06 · GAP-F01-18) ─────────────────
@@ -107,11 +114,3 @@ const K_CONFIRMANDO = 'tw_onboarding_confirmando'
 export function marcarConfirmacionPendiente(): void { ss()?.setItem(K_CONFIRMANDO, '1') }
 export function confirmacionPendiente(): boolean { return ss()?.getItem(K_CONFIRMANDO) === '1' }
 export function limpiarConfirmacion(): void { ss()?.removeItem(K_CONFIRMANDO) }
-
-/** Texto del botón de la confirmación según adónde llevará destinoTrasAcceso(). */
-export function textoBotonTrasRegistro(rol: RolONE | null | undefined): string {
-  if (hayCarrito() && rol !== 'seller' && rol !== 'buyer_b2b') return 'Continuar con tu pedido →'
-  const r = leerRetorno()
-  if (r && rutaPermitida(r, rol)) return 'Continuar →'
-  return 'Ver cafés →'
-}

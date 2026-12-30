@@ -7,7 +7,9 @@ import { PROCESO_BADGE, FORMATOS_DETALLE } from './catalogoData'
 import { navigate } from '@/router'
 import { esVerde, kgMinimo } from '../../pages/negocio/_shared/resumenNegocio'
 import CompraVerde, { CajaNegociable, EtiquetaNegociable } from './CompraVerde'
-import { useFeatures } from '../../features'
+import { useEnEspera, useFeatures } from '../../features'
+import { irALogin } from '../../retorno'
+import { AvisarCompra } from './AvisarCompra'
 import { pesosVerde } from '../../pesos'
 import { fetchFicha } from '../../fichas'
 import type { FichaCaficultor } from '../../ficha'
@@ -110,6 +112,7 @@ export const DetalleProductoInline: React.FC<Props> = ({
   }, [producto.caficultorId])
   // Interruptores: cotizaciones (botón cotizar), favoritos (corazón) y b2b (precios mayoristas y registro de negocio).
   const features = useFeatures()
+  const enEspera = useEnEspera() && rolUsuario !== 'admin'
 
   const proc = PROCESO_BADGE[(producto.proceso || '').toLowerCase()] ?? {
     bg: 'var(--tw-card)', color: 'var(--tw-text-muted)', border: 'var(--tw-border)', label: producto.proceso,
@@ -420,16 +423,16 @@ export const DetalleProductoInline: React.FC<Props> = ({
                       🔒 Precio mayorista disponible solo para <strong style={{ color: 'var(--tw-terra)' }}>negocios verificados</strong>
                     </div>
                   )}
-                  {features.b2b && (<>
+                  {enEspera ? <AvisarCompra rol={features.b2b ? 'buyer_b2b' : 'buyer_b2c'} /> : features.b2b && (<>
                   <div style={{ background: 'rgba(143,175,138,.06)', border: '1px solid rgba(143,175,138,.2)', borderRadius: 10, padding: '14px', textAlign: 'center' }}>
                     <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--tw-sage)', marginBottom: 4 }}>¿Eres tostador o cafetería?</div>
                     <div style={{ fontSize: 10, color: 'var(--tw-text-muted)', marginBottom: 12, lineHeight: 1.5 }}>Regístrate como negocio para ver precios mayoristas, ficha técnica completa y comprar por fracción de lote.</div>
                     <button
-                      onClick={onRegistrarNegocio}
+                      onClick={onRegistrarNegocio ?? (() => irALogin({ rol: 'buyer_b2b' }))}
                       style={{ width: '100%', padding: '10px 14px', borderRadius: 9, border: 'none', background: 'var(--tw-sage)', color: '#fff', fontSize: 11, fontWeight: 700, cursor: 'pointer', fontFamily: 'Montserrat, sans-serif' }}
                     >Registrar mi negocio →</button>
                     <div style={{ fontSize: 9, color: 'var(--tw-text-muted)', marginTop: 8 }}>
-                      ¿Ya tienes cuenta? <span style={{ color: 'var(--tw-terra)', fontWeight: 600, cursor: 'pointer' }}>Iniciar sesión</span>
+                      ¿Ya tienes cuenta? <span style={{ color: 'var(--tw-terra)', fontWeight: 600, cursor: 'pointer' }} role="button" tabIndex={0} onClick={() => irALogin()}>Iniciar sesión</span>
                     </div>
                   </div>
                   </>)}
@@ -448,7 +451,7 @@ export const DetalleProductoInline: React.FC<Props> = ({
                   </span>
                 </div>
 
-                <CompraVerde producto={producto} negociable={esNegociable} negocioId={esB2bAprobado ? userUid : null} onAgregar={onAgregar} onOfertar={onSolicitarCotizacion} porCatar={!!faltaCata(muestras ?? [], producto.id)} />
+                {enEspera && !esPropietario ? <AvisarCompra rol="buyer_b2b" /> : <CompraVerde producto={producto} negociable={esNegociable} negocioId={esB2bAprobado ? userUid : null} onAgregar={onAgregar} onOfertar={onSolicitarCotizacion} porCatar={!!faltaCata(muestras ?? [], producto.id)} />}
               </>
             )}
 
@@ -490,6 +493,7 @@ export const DetalleProductoInline: React.FC<Props> = ({
                 </>
 
                 {/* Botón de acción */}
+                {enEspera ? <AvisarCompra /> :
                   <div style={{ display: 'flex', gap: 8 }}>
                     {agregado ? (
                       <button
@@ -518,7 +522,7 @@ export const DetalleProductoInline: React.FC<Props> = ({
                         {esFavorito ? '❤️' : '🤍'}
                       </button>
                     )}
-                  </div>
+                  </div>}
               </div>
             )}
 
@@ -604,7 +608,7 @@ export const DetalleProductoInline: React.FC<Props> = ({
                       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                         <span style={{ fontSize: 14, fontWeight: 800, color: 'var(--tw-terra)' }}>S/ {(p.precioBaseKgCents / 100).toFixed(0)}<span style={{ fontSize: 9, fontWeight: 500, color: 'var(--tw-text-muted)' }}>/kg</span></span>
                         {/* TIPO-01/TIPO-VIS-04: TYPE_A — solo buyer_b2b APPROVED puede agregar al carrito */}
-                        {(esVerde(p) || (p as any).productType === 'TYPE_A')
+                        {enEspera ? <span style={{ fontSize: 12, color: 'var(--tw-terra)', fontWeight: 700 }}>Ver →</span> : (esVerde(p) || (p as any).productType === 'TYPE_A')
                           ? (
                             esB2bAprobado
                               ? <button type="button" onClick={e => { e.stopPropagation(); onAgregar(p, '1kg') }} style={{ padding: '5px 10px', borderRadius: 7, border: '1.5px solid var(--tw-terra)', background: 'transparent', color: 'var(--tw-terra)', fontSize: 11, fontWeight: 700, cursor: 'pointer', fontFamily: 'Montserrat, sans-serif' }}>+ Carrito</button>

@@ -1,60 +1,23 @@
-import PaginaLegal from './PaginaLegal'
+// /contrato · Mockup: tunay-wasi-docs/static/mockups/screens/landing-contrato-comprador.html
+import React from 'react'
+import { ConIndice, Ir, Marco } from '../publicas/Marco'
 
-export default function ContratoCompradorONE() {
-  return (
-    <PaginaLegal
-      titulo="Contrato de Comprador"
-      subtitulo="Condiciones específicas para compradores en Tunay Wasi"
-      fecha="noviembre 2026"
-      sections={[
-        {
-          title: '1. Ámbito',
-          body: 'Este contrato complementa los Términos y Condiciones generales y aplica exclusivamente a los usuarios registrados como compradores (consumidores finales o empresas) en la plataforma Tunay Wasi.',
-        },
-        {
-          title: '2. Obligaciones del comprador',
-          body: [
-            'Proporcionar una dirección de entrega válida y datos de contacto actualizados.',
-            'Estar presente o designar a una persona para recibir el pedido en el domicilio indicado.',
-            'Realizar el pago completo antes de la confirmación del pedido.',
-            'Revisar el producto al momento de la entrega y reportar cualquier disconformidad dentro del plazo establecido.',
-          ],
-        },
-        {
-          title: '3. Compradores empresa (aprobación previa)',
-          body: [
-            'Las cuentas de empresa requieren la presentación de RUC activo y en régimen que permita emitir y recibir facturas electrónicas.',
-            'Tunay Wasi se reserva hasta 2 días hábiles para revisar la solicitud de aprobación.',
-            'Una vez aprobada, la cuenta empresa accede a precios por volumen y facturación electrónica.',
-          ],
-        },
-        {
-          title: '4. Pago protegido y confirmación de entrega',
-          body: [
-            'El importe abonado queda retenido por Tunay Wasi hasta que el comprador confirme la recepción conforme, o hasta que transcurran 7 días calendario desde la entrega registrada por el courier sin reclamación.',
-            'Pasado ese plazo sin reclamación, el pago se libera automáticamente al caficultor.',
-          ],
-        },
-        {
-          title: '5. Cancelaciones',
-          body: [
-            'El comprador puede cancelar el pedido sin cargo dentro de la primera hora desde la confirmación de pago, siempre que el lote no haya sido despachado.',
-            'Tras el despacho no se admiten cancelaciones; aplica el proceso de devolución.',
-          ],
-        },
-        {
-          title: '6. Devoluciones',
-          body: [
-            'Se aceptan devoluciones si el producto presenta: peso inferior al declarado (tolerancia ±3 %), especie o proceso diferente al publicado, o daño visible causado en el transporte.',
-            'El comprador debe enviar fotografías al correo tunaywasi@gmail.com dentro del plazo de reclamación.',
-            'En caso de devolución procedente, Tunay Wasi gestiona la recolección del producto y procesa el reembolso en un plazo máximo de 5 días hábiles.',
-          ],
-        },
-        {
-          title: '7. Facturación',
-          body: 'Los consumidores finales reciben boleta electrónica. Las empresas aprobadas reciben factura electrónica a su RUC. Los comprobantes se envían al correo registrado dentro de las 24 h siguientes al pago.',
-        },
-      ]}
-    />
-  )
-}
+const SECCIONES: [string, string, React.ReactNode][] = [
+  ['partes', '1. Quiénes lo aceptan', <><p>Este contrato es entre <b>ALPASO LIVE COMMERCE S.A.C.</b> («TunayWasi») y quien explora o compra en la plataforma. Al crear una cuenta o comprar, lo aceptas. Complementa los <Ir href="/terminos">Términos y Condiciones</Ir>.</p></>],
+  ['cuentas', '2. Qué puedes hacer', <><div className="rej" style={{ marginTop: '6px' }}><div className="tarj"><h3>👁 Visitante</h3><p>Ves el catálogo, los precios por presentación y los documentos verificados. No necesitas cuenta.</p></div><div className="tarj"><h3>☕ Persona</h3><p>Compras café por presentación a precio fijo.<br /><b>Reclamos: 48 horas.</b></p></div><div className="tarj"><h3>🏪 Empresa</h3><p>Compras por volumen con tu RUC.<br /><b>Reclamos: 72 horas.</b></p></div></div>
+    <div className="aviso"><b>Primera etapa:</b> al registrarte entras a la lista de espera. Puedes ver el catálogo y te avisaremos cuando puedas comprar.</div>
+    <h4>Validación de empresas</h4><p>En tu primer pedido envías tu RUC y la Ficha RUC. El pedido queda por validar hasta que lo revisemos. Con tu empresa aprobada, los siguientes pedidos no se detienen. Las muestras y las negociaciones se habilitan más adelante.</p></>],
+  ['garantia', '3. Qué garantizamos', <><ul><li>Tu pago queda guardado hasta que confirmes la entrega o venza el plazo sin reclamos.</li><li>Los documentos marcados como verificados fueron revisados por nuestro equipo.</li></ul><h4>Qué no garantizamos</h4><p>El sabor del café ni el servicio de las agencias. Las clasificaciones y los análisis de fotos son una orientación y no reemplazan una cata.</p></>],
+  ['cuenta', '4. Tu cuenta', <><ul><li>Debes tener al menos 18 años.</li><li>Entras con Google o WhatsApp, sin contraseña.</li><li>Solo puedes tener una cuenta.</li><li>Cuida tu acceso: eres responsable de lo que se haga con él.</li></ul></>],
+  ['obliga', '5. Tus obligaciones', <><ul><li>Pagar el total dentro de TunayWasi. Los pagos fuera de la plataforma no están protegidos y pueden suspender tu cuenta.</li><li>Dar una dirección correcta.</li><li>Confirmar o reclamar a tiempo.</li><li>Si el paquete llega mojado, roto o abierto, deja constancia en la agencia o tómale foto antes de abrirlo.</li></ul></>],
+  ['precios', '6. Precios y comprobantes', <><ul><li>El precio y el stock se confirman al hacer el pedido.</li><li>El café verde está exonerado de IGV. El tostado o molido lo incluye cuando corresponde.</li><li>Personas: boleta electrónica. Empresas: factura electrónica con RUC validado.</li></ul></>],
+  ['cancela', '7. Cancelaciones y seguro', <><ul><li>Puedes cancelar <b>antes de que el caficultor registre la guía</b>. Te devolvemos todo en 3 a 5 días hábiles.</li><li><b>Personas:</b> no pagan seguro. Si llega dañado y lo reportas en 48 horas con foto o acta, estás cubierto.</li><li><b>Empresas, desde S/ 500:</b> pagan un seguro de carga del 1%. Si la agencia no lo ofrece, te lo devolvemos.</li><li><b>Empresas sin seguro:</b> el transporte corre por tu cuenta si el embalaje fue correcto.</li></ul></>],
+  ['reclamos', '8. Plazos para reclamar', <><div className="tabla"><table><tbody><tr><th>Motivo</th><th>Persona</th><th>Empresa</th><th>Qué enviar</th></tr>
+    <tr><td>Café distinto al publicado</td><td>48 horas</td><td>72 horas</td><td>Fotos del café</td></tr><tr><td>Llegó dañado</td><td>48 horas</td><td>72 horas</td><td>Fotos del paquete y del café</td></tr><tr><td>Pesa menos</td><td>48 horas</td><td>72 horas (más de 5%)</td><td>Foto; empresas, ticket de balanza</td></tr><tr><td>No llegó</td><td>10 días desde el despacho</td><td>10 días desde el despacho</td><td>Reporte en TunayWasi</td></tr><tr><td>No te gustó el sabor</td><td>No procede</td><td>No procede</td><td>—</td></tr></tbody></table></div></>],
+  ['derechos', '9. Tus derechos como consumidor', <><p>Si compras para uso personal, te protegen la Ley 29571, la Ley 32495 y el Decreto Legislativo 1729. No puedes renunciar a esos derechos.</p><ul><li>Información clara antes de comprar.</li><li>Reclamar si el café es distinto o llega dañado.</li><li>Usar el <Ir href="/reclamaciones">Libro de Reclamaciones</Ir> cuando quieras.</li><li>Acudir a INDECOPI.</li></ul></>],
+  ['ley', '10. Ley y contacto', <><p>Se aplican las leyes del Perú y los juzgados de Lima, sin quitarte el derecho de acudir a INDECOPI.</p><p><b>ALPASO LIVE COMMERCE S.A.C.</b> · RUC 20615431631 · Cal. El Greco 223 Dpto. 302, San Borja, Lima · tunaywasi@gmail.com</p></>],
+]
+
+const ContratoCompradorONE: React.FC = () => <Marco volver><ConIndice secciones={SECCIONES} cabecera={<><span className="cupo">🤝 Versión 1.4 · Diciembre 2026</span><h2 role="heading" aria-level={1}>Tu compra, <em>protegida en cada paso.</em></h2><p>Lo que puedes esperar de TunayWasi y lo que te toca a ti al comprar café.</p></>} /></Marco>
+
+export default ContratoCompradorONE

@@ -4,7 +4,7 @@
 // Este archivo no importa nada para poder probarlo con `node --test`.
 
 export interface Invitacion { id?: string; nombre: string; correo: string; celular: string }
-export interface Contacto { email?: string | null; telefono?: string | null }
+export interface Contacto { email?: string | null; telefono?: string | null; /** Correo con el que pidió probar la app Android. */ app?: string | null }
 
 /** Celular peruano en 9 dígitos, o null. Acepta +51, espacios y guiones. */
 export function celularPeru(valor: unknown): string | null {

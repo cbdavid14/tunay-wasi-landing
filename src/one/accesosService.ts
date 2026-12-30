@@ -62,7 +62,7 @@ export async function cambiarIngresoWhatsapp(modo: IngresoWhatsapp): Promise<voi
 /** Celular y correo para poder avisarle. Solo el admin puede leerlos. */
 export async function contactoDe(uid: string): Promise<Contacto> {
   const u = (await getDoc(doc(db, 'one_usuarios', uid))).data()
-  return { email: u?.email ?? null, telefono: u?.telefono ?? null }
+  return { email: u?.email ?? null, telefono: u?.telefono ?? null, app: u?.appAndroid?.correo ?? null }
 }
 
 export function escucharInvitaciones(ok: (l: Invitacion[]) => void, error: (e: Error) => void) {

@@ -312,7 +312,7 @@ export const AdminAccesos: React.FC<Props & { error: boolean }> = ({ accesos, er
               <div key={a.uid} className="aa-fila">
                 <span aria-hidden="true" style={{ fontSize: 20 }}>{ROL[a.rol]?.ico ?? '👤'}</span>
                 <div className="aa-txt"><b>{a.nombre || 'Sin nombre'}{invitado(a) && <span className="aa-tag">Invitado</span>}</b>{ROL[a.rol]?.n ?? a.rol} · entró con {a.via === 'google' ? 'Google' : 'WhatsApp'} · {fecha(a.creadoAt)}
-                  {contacto && <><br />{cel ? `📱 ${cel}` : 'Sin celular'}{contacto.email && ` · ✉️ ${contacto.email}`}</>}</div>
+                  {contacto && <><br />{cel ? `📱 ${cel}` : 'Sin celular'}{contacto.email && ` · ✉️ ${contacto.email}`}{contacto.app && <><br />📲 Pidió la app: <b>{contacto.app}</b></>}</>}</div>
                 <div className="aa-acc">
                   {cel && <a className="aa-btn wa" href={`https://wa.me/51${cel}?text=${saludo(a)}`} target="_blank" rel="noopener noreferrer">WhatsApp</a>}
                   {a.estado === 'PENDIENTE' && <><button type="button" className="aa-btn no" disabled={ocupado} onClick={() => preguntarQuitar(a)}>Rechazar</button>{aprobar}</>}
