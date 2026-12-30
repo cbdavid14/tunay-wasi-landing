@@ -2,8 +2,10 @@
  * OrdenExpiradaB2C — Pantalla de orden cancelada por no subir comprobante en 2h (US-B2C-EXP)
  * Se muestra cuando: pedido.cancelado && pedido.cancellationReason === 'PAYMENT_EXPIRED'
  */
+import { CULQI_CONFIGURADO } from '@/features/checkout/adapters/culqiAdapter'
 import React from 'react'
 import type { PedidoONE } from '../types'
+import { useFeatures } from '../features'
 
 function formatPEN(cents: number) {
   return 'S/ ' + (cents / 100).toFixed(2)
@@ -23,6 +25,7 @@ const OrdenExpiradaB2C: React.FC<{
   onOtroMetodo: () => void
   onVerCompras: () => void
 }> = ({ pedido, onVolverComprar, onOtroMetodo, onVerCompras }) => {
+  const { pagoTarjeta } = useFeatures()
   const item = pedido.items[0]
   const metodoLabel = pedido.metodoPago === 'yape' ? '📱 Yape' : '🏦 BCP'
   const canceladoAt = pedido.canceladoAt ? formatFecha(pedido.canceladoAt) : '—'
@@ -154,7 +157,7 @@ const OrdenExpiradaB2C: React.FC<{
       </div>
 
       {/* Tip Culqi */}
-      <div style={{
+      {CULQI_CONFIGURADO && pagoTarjeta && <div style={{
         background: 'rgba(201,110,75,.05)', border: '1px dashed rgba(201,110,75,.3)',
         borderRadius: 9, padding: '10px 13px', marginBottom: 20,
       }}>
@@ -164,7 +167,7 @@ const OrdenExpiradaB2C: React.FC<{
         <div style={{ fontSize: 9, color: 'var(--tw-text-muted)' }}>
           Con tarjeta (Culqi) no hay plazo de comprobante — el pago se confirma al instante.
         </div>
-      </div>
+      </div>}
 
       {/* CTAs */}
       <button

@@ -5,11 +5,19 @@ import {
   agenciasDe, costoOpcionTxt, costoTxt, envioTrato, NOTA_ENVIO, PLAZOS_DESPACHO, ponerEnvio, type Condiciones, type Entrega,
 } from '../../../negociacion'
 import { CULQI_CONFIGURADO } from '@/features/checkout/adapters/culqiAdapter'
+import { useFeatures } from '../../../features'
 
-export const METODOS_PAGO: { id: MetodoPagoTrato; ico: string; t: string; sub: string; der?: string }[] = [
+const METODOS_PAGO: { id: MetodoPagoTrato; ico: string; t: string; sub: string; der?: string }[] = [
   { id: 'transferencia', ico: '🏦', t: 'Transferencia bancaria', sub: 'BCP / Interbank · hasta 24 h para confirmar' },
-  ...(CULQI_CONFIGURADO ? [{ id: 'culqi' as const, ico: '💳', t: 'Tarjeta / Yape / Billeteras', sub: 'Pago en línea, procesado por Culqi', der: 'Instantáneo' }] : []),
+  { id: 'culqi', ico: '💳', t: 'Tarjeta / Yape / Billeteras', sub: 'Pago en línea, procesado por Culqi', der: 'Instantáneo' },
 ]
+
+/** Métodos que se pueden usar ahora: la tarjeta, solo con Culqi configurado y su interruptor encendido. */
+export function useMetodosPago() {
+  const { pagoTarjeta } = useFeatures()
+  const metodos = METODOS_PAGO.filter(m => m.id !== 'culqi' || (CULQI_CONFIGURADO && pagoTarjeta))
+  return { metodos, valido: (m?: MetodoPagoTrato): MetodoPagoTrato => metodos.some(x => x.id === m) ? m! : 'transferencia' }
+}
 
 /** Opción de una lista de selección única. */
 export const Opcion: React.FC<{
@@ -21,15 +29,16 @@ export const Opcion: React.FC<{
   </button>
 )
 
-export const SelectorMetodo: React.FC<{ valor: MetodoPagoTrato; onCambio: (m: MetodoPagoTrato) => void }> = ({ valor, onCambio }) => (
-  <>
-    {METODOS_PAGO.map(m => (
+export const SelectorMetodo: React.FC<{ valor: MetodoPagoTrato; onCambio: (m: MetodoPagoTrato) => void }> = ({ valor, onCambio }) => {
+  const { metodos } = useMetodosPago()
+  return <>
+    {metodos.map(m => (
       <div key={m.id} className={`nx-env${m.id === valor ? ' on' : ''}`}>
         <Opcion on={m.id === valor} ico={m.ico} t={m.t} sub={m.sub} der={m.der} onClick={() => onCambio(m.id)} />
       </div>
     ))}
   </>
-)
+}
 
 interface Form { kg: string; precio: string; plazo: string; metodo: MetodoPagoTrato; mensaje: string; entrega: Entrega | null }
 
@@ -59,14 +68,16 @@ export function useFormOferta({ usuario, log, listaCents, previa, kgInicial }: {
   kgInicial?: number
 }): FormOferta {
   const direcciones = direccionesDe(usuario)
-  const [form, setForm] = useState<Form>(() => ({
+  const { valido } = useMetodosPago()
+  const [guardado, setForm] = useState<Form>(() => ({
     kg: String(previa?.kgSolicitados ?? kgInicial ?? 30),
     precio: ((previa?.precioOfertadoCents ?? Math.round(listaCents * 0.9 / 50) * 50) / 100).toFixed(2),
     plazo: previa?.plazoEntrega || PLAZOS_DESPACHO[1],
-    metodo: METODOS_PAGO.some(m => m.id === previa?.metodoPago) ? previa!.metodoPago! : 'transferencia',
+    metodo: previa?.metodoPago ?? 'transferencia',
     mensaje: '',
     entrega: previa?.envio ?? null,
   }))
+  const form = { ...guardado, metodo: valido(guardado.metodo) }
   // Hasta que elijan: la primera agencia del caficultor o, si no trabaja con ninguna, la dirección principal.
   const primera = agenciasDe(log)[0]
   const entrega: Entrega = form.entrega ?? (primera

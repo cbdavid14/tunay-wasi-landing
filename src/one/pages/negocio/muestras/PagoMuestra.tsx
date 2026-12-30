@@ -6,7 +6,7 @@ import { subirArchivoPrivado } from '../../../archivosPrivados'
 import { cambiarMetodoPagoMuestra, subirVoucherMuestra } from '../../../service'
 import { soles } from '../../../negociacion'
 import { pagarPedidoConCulqi } from '@/features/checkout/adapters/culqiAdapter'
-import { METODOS_PAGO, SelectorMetodo } from '../ofertas/CamposOferta'
+import { SelectorMetodo, useMetodosPago } from '../ofertas/CamposOferta'
 import { PagoTarjeta, Transferencia } from '../ofertas/PagoOferta'
 import { Ahora } from './piezas'
 
@@ -19,9 +19,10 @@ const PagoMuestra: React.FC<{
   onPagado: () => void
 }> = ({ m, usuario, usuarioId, toast, cancelar, onPagado }) => {
   const rechazado = m.pagoStatus === 'rechazado'
-  const [elegido, setElegido] = useState<MetodoPagoTrato>(METODOS_PAGO.some(x => x.id === m.metodoPago) ? m.metodoPago! : 'transferencia')
+  const [elegido, setElegido] = useState<MetodoPagoTrato | undefined>(m.metodoPago)
+  const { valido } = useMetodosPago()
   // Tras un pago rechazado solo queda enviar otro comprobante: el cobro con tarjeta exige un pago pendiente.
-  const metodo: MetodoPagoTrato = rechazado ? 'transferencia' : elegido
+  const metodo: MetodoPagoTrato = rechazado ? 'transferencia' : valido(elegido)
   const [archivo, setArchivo] = useState<File | null>(null)
   const [enviando, setEnviando] = useState(false)
 

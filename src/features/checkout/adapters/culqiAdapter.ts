@@ -38,6 +38,22 @@ export function setCulqiTokenHandler(fn: CulqiTokenHandler | null) {
   tokenHandler = fn
 }
 
+/** Baja el programa de Culqi la primera vez que alguien elige tarjeta, no al abrir la web. */
+let cargaCulqi: Promise<boolean> | null = null
+function cargarCulqi(): Promise<boolean> {
+  if (typeof window.CulqiCheckout !== 'undefined') return Promise.resolve(true)
+  cargaCulqi ??= new Promise(resolve => {
+    const s = document.createElement('script')
+    s.src = 'https://js.culqi.com/checkout-js'
+    s.onload = () => resolve(typeof window.CulqiCheckout !== 'undefined')
+    s.onerror = () => { s.remove(); cargaCulqi = null; resolve(false) }
+    document.head.appendChild(s)
+  })
+  return cargaCulqi
+}
+// Sube con cada inicio o cierre: si cambian de método mientras carga, el formulario viejo no se abre.
+let turno = 0
+
 function conectarCallback(inst: CulqiInstance) {
   inst.culqi = () => {
     if (inst.token) tokenHandler?.({ ok: true, data: { token: inst.token.id, email: inst.token.email } })
@@ -48,11 +64,14 @@ function conectarCallback(inst: CulqiInstance) {
 /**
  * Inicializa (o reinicializa) el formulario Culqi embebido en #culqi-container.
  * Se llama cuando el usuario selecciona "Tarjeta débito / crédito".
- * Retorna false si CulqiCheckout no está cargado.
+ * Retorna false si no se pudo cargar Culqi.
  */
-export function initCulqiEmbebido(payload: CheckoutPayload): boolean {
+export async function initCulqiEmbebido(payload: CheckoutPayload): Promise<boolean> {
   if (CULQI_FALSO) return montarCulqiFalso(payload)
-  if (typeof window.CulqiCheckout === 'undefined') return false
+  if (!CULQI_CONFIGURADO) return false
+  const mio = ++turno
+  if (!await cargarCulqi()) return mio !== turno
+  if (mio !== turno) return true
 
   const publicKey = import.meta.env.VITE_CULQI_PUBLIC_KEY as string
   if (!publicKey) return false
@@ -129,6 +148,7 @@ function montarCulqiFalso(payload: CheckoutPayload): boolean {
 
 /** Destruye el formulario embebido (al deseleccionar tarjeta o salir del paso). */
 export function destroyCulqiEmbebido() {
+  turno++
   if (culqiInstance) {
     try { culqiInstance.close() } catch { /* ya cerrado */ }
     culqiInstance = null
@@ -175,8 +195,8 @@ export async function pagarPedidoConCulqi(
 export async function culqiAdapter(payload: CheckoutPayload): Promise<CheckoutResult> {
   const pedidoRef = (payload as CheckoutPayload & { pedidoRef?: string }).pedidoRef
   if (!pedidoRef) return { ok: false, error: 'culqi_requiere_pedido' }
+  if (!culqiInstance && !await initCulqiEmbebido(payload)) return { ok: false, error: 'culqi_not_loaded' }
   return new Promise((resolve) => {
-    if (!culqiInstance && !initCulqiEmbebido(payload)) { resolve({ ok: false, error: 'culqi_not_loaded' }); return }
     setCulqiTokenHandler(async (r) => {
       setCulqiTokenHandler(null)
       if (!r.ok) { resolve({ ok: false, error: r.error }); return }

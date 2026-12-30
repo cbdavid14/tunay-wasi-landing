@@ -1001,10 +1001,10 @@ const PasoPago: React.FC<{
 
   // Formulario Culqi embebido: inicializar al seleccionar tarjeta, destruir al deseleccionar
   useEffect(() => {
-    if (pagoMetodo === 'culqi') {
+    if (pagoMetodo === 'culqi' && tarjetaDisponible) {
       // Pequeño delay para que React monte el div#culqi-container antes de inicializar
       const t = setTimeout(() => {
-        initCulqiEmbebido({
+        void initCulqiEmbebido({
           cart: { items: items.map(i => ({ id: i.producto.id, sku: i.producto.id, productoId: i.producto.id, name: i.producto.nombre, weight: i.formato as any, grind: 'entero' as any, unitCents: calcularPrecioFinal(i.producto.precioBaseKgCents, i.formato), qty: i.qty, maxQty: i.qty, caficultor: i.producto.caficultorNombre, finca: '', producerPct: 0, badge: '' })) },
           shipping: { departamento: '', provincia: '', distrito: '', direccion: '', referencia: '', nombre: '', email: '', telefono: '', zone: 'lima' as const, acepta: true, olvaMode: 'domicilio' as const, dni: '', ciudad: '' },
           totals: { subtotalCents: 0, shippingCents: 0, shippingLabel: '', shippingFlat: 0, isFreeShipping: false, remainingForFreeCents: 0, freeThresholdCents: 0, discountCents: 0, taxIncludedCents: 0, totalCents, totalQuantity: items.length, producerShareCents: 0 },
@@ -1014,7 +1014,7 @@ const PasoPago: React.FC<{
     } else {
       destroyCulqiEmbebido()
     }
-  }, [pagoMetodo, culqiIntento]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [pagoMetodo, culqiIntento, tarjetaDisponible]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // Ajustar altura del contenedor al tamaño real del iframe que inyecta Culqi
   useEffect(() => {
@@ -1474,7 +1474,7 @@ const PasoPago: React.FC<{
       <div style={{ ...tarjetaPago, overflow: 'visible' }}>
         <div style={tituloPago}>💳 Método de pago</div>
         <div role="radiogroup" aria-label="Método de pago">
-          {METODOS_PAGO.filter(m => m.id !== 'culqi' || CULQI_CONFIGURADO).map(m => (
+          {METODOS_PAGO.filter(m => m.id !== 'culqi' || tarjetaDisponible).map(m => (
             <button key={m.id} type="button" role="radio" aria-checked={pagoMetodo === m.id} onClick={() => onMetodoChange(m.id)} style={{
               display: 'flex', alignItems: 'center', gap: 10, width: '100%', textAlign: 'left', padding: '10px 12px', borderRadius: 10, marginBottom: 7, cursor: 'pointer',
               border: `1px solid ${pagoMetodo === m.id ? 'var(--tw-terra)' : 'var(--tw-border)'}`, background: pagoMetodo === m.id ? 'rgba(201,110,75,.06)' : 'transparent',

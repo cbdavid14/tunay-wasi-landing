@@ -11,7 +11,7 @@ import { codigoOferta, metodoTxt, soles, ultimaRonda } from '../../../negociacio
 import { esSinPago, estadoPedido } from '../../consumo/_shared/pedidoB2C'
 import { RUTA_PEDIDOS_NEGOCIO, rutaPedidoNegocio } from '../_shared/rutas'
 import { destroyCulqiEmbebido, initCulqiEmbebido, pagarPedidoConCulqi, setCulqiTokenHandler } from '@/features/checkout/adapters/culqiAdapter'
-import { METODOS_PAGO, SelectorMetodo } from './CamposOferta'
+import { SelectorMetodo, useMetodosPago } from './CamposOferta'
 import { CondicionesTrato, Dato, Desglose, loteTxt, Plazo } from './piezas'
 
 /** Formulario de Culqi dentro de la página: tokeniza la tarjeta y cobra un pedido o una muestra que ya existe. */
@@ -32,12 +32,11 @@ export const PagoTarjeta: React.FC<{ totalCents: number; usuario: UsuarioONE | n
         if (msg) { setError(msg); setIntento(n => n + 1) }   // el token es de un solo uso: mostrar el formulario de nuevo
       })
     })
-    const listo = initCulqiEmbebido({
+    void initCulqiEmbebido({
       cart: { items: [] },
       shipping: { departamento: '', provincia: '', distrito: '', direccion: '', referencia: '', nombre: usuario?.nombre ?? '', email: usuario?.email ?? '', telefono: '', zone: 'lima', acepta: true, olvaMode: 'domicilio', dni: '', ciudad: '' },
       totals: { subtotalCents: 0, shippingCents: 0, shippingLabel: '', shippingFlat: 0, isFreeShipping: false, remainingForFreeCents: 0, freeThresholdCents: 0, discountCents: 0, taxIncludedCents: 0, totalCents, totalQuantity: 1, producerShareCents: 0 },
-    })
-    if (!listo) setError('No se pudo cargar el pago con tarjeta. Recarga la página o elige transferencia.')
+    }).then(listo => { if (!listo && vigente) setError('No se pudo cargar el pago con tarjeta. Recarga la página o elige transferencia.') })
     return () => { vigente = false; setCulqiTokenHandler(null); destroyCulqiEmbebido() }
   }, [totalCents, intento]) // eslint-disable-line react-hooks/exhaustive-deps
   return (
@@ -99,9 +98,10 @@ const PagoOferta: React.FC<{
   onPedido: (cambios: Partial<PedidoONE>) => void
 }> = ({ c, pedido, lote, usuario, usuarioId, toast, onPedido }) => {
   const rechazado = pedido.pagoStatus === 'rechazado'
-  const [elegido, setMetodo] = useState<MetodoPagoTrato>(METODOS_PAGO.some(m => m.id === pedido.metodoPago) ? pedido.metodoPago : 'transferencia')
+  const [elegido, setMetodo] = useState<MetodoPagoTrato>(pedido.metodoPago)
+  const { valido } = useMetodosPago()
   // Tras un pago rechazado solo queda enviar otro comprobante: el cobro con tarjeta exige un pedido pendiente.
-  const metodo: MetodoPagoTrato = rechazado ? 'transferencia' : elegido
+  const metodo: MetodoPagoTrato = rechazado ? 'transferencia' : valido(elegido)
   const [quien, setQuien] = useState(() => pedido.quienRecoge ?? quienRecogeInicial(usuario?.empresa?.encargado, usuario?.telefono))
   const [archivo, setArchivo] = useState<File | null>(null)
   const [enviando, setEnviando] = useState(false)
