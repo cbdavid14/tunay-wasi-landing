@@ -91,8 +91,29 @@ const PerfilCaficultor: React.FC<Props> = ({ caficultorId, isDemo = false }) => 
     )
   }
 
+  const esAncha = window.innerWidth > 640
+  // Calificar y la explicación son para quien escanea el QR de una cafetería
+  const vieneDeQr = new URLSearchParams(window.location.search).has('qr')
   const primerNombre = caficultor.nombre.split(' ')[0]
   const verLotesEnCatalogo = () => navigate(`/catalogo-v2?caficultor=${encodeURIComponent(caficultorId)}`)
+
+  const acciones = (
+    <>
+      {productos.length > 0 && (
+          <button onClick={verLotesEnCatalogo} style={{
+            width: '100%', padding: '12px 0', borderRadius: 10, border: 'none',
+            background: 'var(--tw-terra)', color: 'var(--tw-text-inverse)',
+            fontSize: 13, fontWeight: 700, cursor: 'pointer', fontFamily: 'Montserrat, sans-serif',
+          }}>
+            {productos.length === 1 ? `Ver el lote de ${primerNombre} en el catálogo →` : `Ver los ${productos.length} lotes de ${primerNombre} en el catálogo →`}
+          </button>
+      )}
+      <a href={`https://wa.me/51905933391?text=${encodeURIComponent(`Hola, me interesa el café de ${caficultor.nombre}`)}`} target="_blank" rel="noopener noreferrer" style={{
+        display: 'block', textAlign: 'center', padding: '12px 0', borderRadius: 10, textDecoration: 'none',
+        border: '1px solid rgba(37,211,102,.45)', background: 'rgba(37,211,102,.08)', color: '#1a9e4b', fontSize: 13, fontWeight: 700,
+      }}>💬 Contactar por WhatsApp</a>
+    </>
+  )
 
   return (
     <div style={{ minHeight: '100vh', background: 'var(--tw-bg)', fontFamily: 'Montserrat, sans-serif' }}>
@@ -101,17 +122,18 @@ const PerfilCaficultor: React.FC<Props> = ({ caficultorId, isDemo = false }) => 
         .caf-perfil-lotes::-webkit-scrollbar { display: none; }
       `}</style>
 
-      <PortadaFicha ficha={caficultor} alto={260} />
-
-      <div style={{ maxWidth: 680, margin: '0 auto', padding: '24px 5% 80px' }}>
-        <div style={{ marginBottom: 32 }}><PerfilFicha ficha={caficultor} /></div>
+      <div style={{ maxWidth: 1320, margin: '0 auto', padding: '14px 20px 48px' }}>
+        <button onClick={() => navigate('/caficultores')} style={{ background: 'none', border: 'none', padding: '4px 0 10px', cursor: 'pointer', color: 'var(--tw-terra)', fontSize: 12, fontWeight: 700, fontFamily: 'Montserrat, sans-serif' }}>← Todos los caficultores</button>
+        <PortadaFicha ficha={caficultor} alto={esAncha ? 260 : 150} />
+        <div style={{ height: 22 }} />
+        <PerfilFicha ficha={caficultor} acciones={acciones}>
 
         {/* Sus lotes — vista previa liviana; la lista completa vive en el catálogo filtrado */}
-        <section style={{ marginBottom: 40 }}>
+        <div>
           <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', margin: '0 0 12px' }}>
             <h2 style={{
               margin: 0, fontSize: 13, fontWeight: 700,
-              color: 'var(--tw-text-faint)', textTransform: 'uppercase', letterSpacing: '0.1em',
+              color: 'var(--tw-text)',
             }}>
               Sus lotes{productos.length > 0 ? ` · ${productos.length}` : ''}
             </h2>
@@ -133,7 +155,6 @@ const PerfilCaficultor: React.FC<Props> = ({ caficultorId, isDemo = false }) => 
               🌱 {primerNombre} aún no tiene lotes publicados.
             </p>
           ) : (
-            <>
               <div className="caf-perfil-lotes" style={{
                 display: 'flex', gap: 12, overflowX: 'auto', scrollSnapType: 'x mandatory',
                 paddingBottom: 6, marginBottom: 16,
@@ -180,24 +201,14 @@ const PerfilCaficultor: React.FC<Props> = ({ caficultorId, isDemo = false }) => 
                   )
                 })}
               </div>
-              <button onClick={verLotesEnCatalogo} style={{
-                width: '100%', padding: '12px 0', borderRadius: 10, border: 'none',
-                background: 'var(--tw-terra)', color: 'var(--tw-text-inverse)',
-                fontSize: 13, fontWeight: 700, cursor: 'pointer', fontFamily: 'Montserrat, sans-serif',
-              }}>
-                {productos.length === 1 ? `Ver el lote de ${primerNombre} en el catálogo →` : `Ver los ${productos.length} lotes de ${primerNombre} en el catálogo →`}
-              </button>
-            </>
           )}
-        </section>
+        </div>
+        </PerfilFicha>
 
-        <a href={`https://wa.me/51905933391?text=${encodeURIComponent(`Hola, me interesa el café de ${caficultor.nombre}`)}`} target="_blank" rel="noopener noreferrer" style={{
-          display: 'block', textAlign: 'center', padding: '12px 0', borderRadius: 10, marginBottom: 40, textDecoration: 'none',
-          border: '1px solid rgba(37,211,102,.45)', background: 'rgba(37,211,102,.08)', color: '#1a9e4b', fontSize: 13, fontWeight: 700,
-        }}>💬 Contactar por WhatsApp</a>
 
+        {vieneDeQr && <div style={{ maxWidth: 680, margin: '40px auto 0' }}>
         {/* Calificación del cliente final */}
-        <section style={{ marginBottom: 32 }}>
+        <div style={{ marginBottom: 32 }}>
           {enviado ? (
             <div style={{ textAlign: 'center', padding: '20px 0' }}>
               <p style={{ fontSize: 28, marginBottom: 8 }}>★</p>
@@ -287,7 +298,7 @@ const PerfilCaficultor: React.FC<Props> = ({ caficultorId, isDemo = false }) => 
               </div>
             </div>
           )}
-        </section>
+        </div>
 
         {/* Sello de transparencia */}
         <div style={{
@@ -303,6 +314,7 @@ const PerfilCaficultor: React.FC<Props> = ({ caficultorId, isDemo = false }) => 
             sin intermediarios, con precio transparente al productor.
           </p>
         </div>
+        </div>}
 
       </div>
     </div>

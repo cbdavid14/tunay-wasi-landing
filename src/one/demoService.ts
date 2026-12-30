@@ -228,7 +228,7 @@ export function demoGenerarKit(pedidoId: string): Promise<string> {
   const primerItem = pedido.items[0]
   const productoMatch = (seedProductos as unknown as ProductoONE[]).find(p => p.nombre === primerItem?.productoNombre)
   const caficultorId = productoMatch?.caficultorId ?? 'cafemanuel'
-  const qrUrl = `${window.location.origin}/caficultor/${caficultorId}`
+  const qrUrl = `${window.location.origin}/caficultor/${caficultorId}?qr=1`
 
   const nuevoKit: KitIdentidadONE = {
     id: kitId,

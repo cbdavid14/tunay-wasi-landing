@@ -1119,7 +1119,7 @@ export async function generarKit(
   caficultorId?: string
 ): Promise<string> {
   const origin = typeof window !== 'undefined' ? window.location.origin : ''
-  const qrUrl = caficultorId ? `${origin}/caficultor/${caficultorId}` : undefined
+  const qrUrl = caficultorId ? `${origin}/caficultor/${caficultorId}?qr=1` : undefined
 
   const kitData: Omit<KitIdentidadONE, 'id'> = {
     pedidoId,
