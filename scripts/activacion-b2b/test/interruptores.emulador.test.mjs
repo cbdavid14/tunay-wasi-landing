@@ -183,6 +183,8 @@ test('configurations/features: solo el admin, con valores válidos y dejando reg
   await assertSucceeds(cambiar(FEATURES, { muestras: false, piloto: ['muestras'] }, { id: 'uno' }))
   await assertFails(cambiar(FEATURES, { muestras: true }, { registro: false, id: 'uno' }))   // no se reusa un registro
   await assertSucceeds(cambiar(FEATURES, { acceso: 'lista' }))
+  await assertSucceeds(cambiar(FEATURES, { ingresoWhatsapp: 'enviado' }))
+  await assertFails(cambiar(FEATURES, { ingresoWhatsapp: 'gratis' }))
   await interruptores(null)
   await assertSucceeds(cambiar(FEATURES, { compras: false, piloto: [] }))
   await assertFails(updateDoc(doc(admin(), 'one_cambios_config', 'uno'), { texto: 'Otro' }))
@@ -209,4 +211,23 @@ test('medios de pago: solo el admin, con registro y con datos válidos', opcione
     await assertFails(cambiar(PAGOS, malo))
   }
   await assertFails(cambiar(['configurations', 'yapePlin'], { enabled: true }))
+})
+
+test('invitaciones y sesiones de WhatsApp: datos personales, solo el admin o el servidor', opciones, async () => {
+  const buena = { nombre: 'Persona de prueba', correo: 'prueba@ejemplo.pe', celular: '900000000', creadoAt: serverTimestamp() }
+  const ref = (db, id = 'I1') => doc(db, 'one_invitaciones', id)
+  await assertSucceeds(setDoc(ref(admin()), buena))
+  await assertSucceeds(getDocs(collection(admin(), 'one_invitaciones')))
+  for (const db of [como('casa'), env.unauthenticatedContext().firestore()]) {
+    await assertFails(getDoc(ref(db)))
+    await assertFails(getDocs(collection(db, 'one_invitaciones')))
+    await assertFails(setDoc(ref(db, 'I2'), buena))
+    await assertFails(deleteDoc(ref(db)))
+    for (const c of ['one_wa_sesiones', 'one_wa_limites', 'one_wa_telefonos']) {
+      await assertFails(getDoc(doc(db, c, 'x')))
+      await assertFails(setDoc(doc(db, c, 'x'), { estado: 'CONFIRMADO' }))
+    }
+  }
+  for (const malo of [{ celular: '812' }, { nombre: '' }, { correo: '', celular: '' }, { otro: 1 }]) await assertFails(setDoc(ref(admin(), 'I3'), { ...buena, ...malo }))
+  await assertSucceeds(deleteDoc(ref(admin())))
 })

@@ -121,6 +121,9 @@ export function useConfigFeatures(): { config: ConfigFeatures; cargada: boolean 
 /** Caficultores que invita la primera etapa. */
 export const CUPOS_CAFICULTORES = 20
 
+/** Hook: cómo se comprueba el celular al entrar por WhatsApp. */
+export const useIngresoWhatsapp = () => useVivo().config.ingresoWhatsapp
+
 /** Hook: ¿se entra por lista de espera? Las landings invitan a anotarse en vez de comprar o vender ya. */
 export function useEnLista(): boolean {
   const { config, cargada } = useVivo()

@@ -59,11 +59,12 @@
           let d = request.resource.data;
           let antes = resource == null ? {} : resource.data;
           return d.diff(antes).affectedKeys().hasOnly(['compras', 'b2b', 'chatPedido', 'cotizaciones', 'muestras',
-                                                       'piloto', 'acceso', 'cambioId', 'updatedAt']) &&
+                                                       'piloto', 'acceso', 'ingresoWhatsapp', 'cambioId', 'updatedAt']) &&
                  d.get('compras', true) is bool && d.get('b2b', true) is bool && d.get('chatPedido', true) is bool &&
                  d.get('cotizaciones', false) is bool && d.get('muestras', false) is bool &&
                  d.get('piloto', []) is list && d.get('piloto', []).hasOnly(['cotizaciones', 'muestras']) &&
-                 d.get('acceso', 'abierto') in ['lista', 'abierto'];
+                 d.get('acceso', 'abierto') in ['lista', 'abierto'] &&
+                 d.get('ingresoWhatsapp', 'entrante') in ['entrante', 'enviado'];
         }
         // Admin, Medios de pago: qué se enciende por rol y a dónde se paga (src/one/mediosPagoBase.ts).
         function pagosValidos() {
@@ -109,6 +110,19 @@
                          (request.resource.data.piloto == false || request.resource.data.estado == 'APROBADO') &&
                          dejaRegistro();
         allow delete: if false;
+      }
+
+      // Caficultores con cupo reservado (nombre, correo y celular): datos personales, solo el admin.
+      match /one_invitaciones/{id} {
+        allow read, delete: if esAdminVerificado();
+        allow create: if esAdminVerificado() &&
+                         request.resource.data.keys().hasOnly(['nombre', 'correo', 'celular', 'creadoAt']) &&
+                         request.resource.data.nombre is string && request.resource.data.nombre.size() > 0 && request.resource.data.nombre.size() <= 120 &&
+                         request.resource.data.correo is string && request.resource.data.correo.size() <= 120 &&
+                         request.resource.data.celular is string && request.resource.data.celular.matches('^(9[0-9]{8})?$') &&
+                         (request.resource.data.correo != '' || request.resource.data.celular != '') &&
+                         request.resource.data.creadoAt == request.time;
+        allow update: if false;
       }
 
       // Historial de cambios del admin: no se edita ni se borra.

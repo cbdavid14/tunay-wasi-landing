@@ -195,14 +195,16 @@ async function publicarCifras(db, ahora) {
     const refs = ids.slice(i, i + 100).map(id => db.collection('one_usuarios').doc(id));
     for (const u of await db.getAll(...refs)) if (u.exists) regionDe.set(u.id, u.data().caficultor?.region);
   }
-  const [caf, neg] = await Promise.all([
-    db.collection('one_usuarios').where('rol', '==', 'seller').where('estadoKyc', '==', 'ACTIVO').count().get(),
+  const [caf, inv, neg] = await Promise.all([
+    db.collection('one_accesos').where('rol', '==', 'seller').where('estado', '==', 'APROBADO').get(),
+    db.collection('one_invitaciones').get(),
     db.collection('one_usuarios').where('rol', '==', 'buyer_b2b').where('empresa.estadoAprobacion', '==', 'APPROVED').count().get(),
   ]);
+  const aprobados = caf.empty ? [] : (await db.getAll(...caf.docs.map(d => db.collection('one_usuarios').doc(d.id)))).map(u => u.data() ?? {});
   const cifras = R.armarCifras(productos, regionDe, {
-    caficultoresActivos: caf.data().count, negociosAprobados: neg.data().count,
+    caficultores: R.cuposOcupados(aprobados, inv.docs.map(d => d.data())), negociosAprobados: neg.data().count,
   });
-  log(`Cifras de landing: ${cifras.caficultoresEnCatalogo} caficultores en catálogo, ${cifras.regiones.length} regiones, cupos ${cifras.cuposTomadosCaficultores}/${cifras.cuposBeta} caficultores y ${cifras.cuposTomadosNegocios}/${cifras.cuposBeta} negocios`);
+  log(`Cifras de landing: ${cifras.caficultoresEnCatalogo} caficultores en catálogo, ${cifras.regiones.length} regiones, cupos ${cifras.cuposTomadosCaficultores}/${cifras.cuposCaficultores} caficultores y ${cifras.cuposTomadosNegocios}/${cifras.cuposBeta} negocios`);
   if (DRY_RUN) return cifras;
   await db.collection('configurations').doc('landing_cifras').set({ ...cifras, actualizadoAt: ahora.toISOString() });
   return cifras;

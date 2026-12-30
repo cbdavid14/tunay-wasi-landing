@@ -13,13 +13,16 @@ import { completarOnboarding, EVENTO_PERFIL_ACTUALIZADO, useOnboardingTracking, 
 import { irTrasAcceso, limpiarConfirmacion, marcarConfirmacionPendiente } from '../retorno'
 import { claveRuc, errorFormatoRuc, esDocumentoDuplicado, reservarDocumentos } from '../documentos'
 import { consultarRuc } from '../habilitacionTostado'
-import { useFeatures, useEnEspera, featuresCargadas } from '../features'
+import { useFeatures, useEnEspera, useIngresoWhatsapp, featuresCargadas } from '../features'
+import { celularPeru } from '../invitaciones'
+import IngresoWhatsapp, { llamarWa } from './IngresoWhatsapp'
+import type { IngresoListo, SesionEntrante } from './IngresoWhatsapp'
 import ListaEspera from './ListaEspera'
 
 // iter.26: Solo Google y WhatsApp — sin email/contraseña en la UI.
 // 'email_login', 'email_registro', 'reset', 'seleccion_rol', 'seleccion_tipo_cliente' eliminados del tipo (AUTH-01, AUTH-06).
 // 'registro_caficultor_identidad' eliminado del tipo (AUTH-03): KYC se captura al publicar primer lote, no en el alta.
-type Paso = 'inicio' | 'wa_login' | 'wa_otp' | 'wa_rol' | 'wa_verificado' | 'seleccion_rol_registro' | 'cuenta_email' | 'datos_persona' | 'datos_negocio' | 'verifica_correo' | 'cargando' | 'cargando_cuenta' | 'abriendo_google' | 'google_loading'
+type Paso = 'inicio' | 'wa_login' | 'wa_entrante' | 'wa_otp' | 'wa_rol' | 'wa_verificado' | 'seleccion_rol_registro' | 'cuenta_email' | 'datos_persona' | 'datos_negocio' | 'verifica_correo' | 'cargando' | 'cargando_cuenta' | 'abriendo_google' | 'google_loading'
 
 interface Props {
   onSuccess?: () => void
@@ -248,7 +251,7 @@ const AuthScreen: React.FC<Props> = ({ mensajePrevia, pasoInicial = 'inicio', co
   // ── Embudo de onboarding (iter.26) — antes de cualquier return (rules of hooks) ──
   const PASO_ONBOARDING: Partial<Record<Paso, PasoOnboarding>> = {
     inicio: 'bienvenida',
-    wa_login: 'bienvenida', wa_otp: 'cuenta',
+    wa_login: 'bienvenida', wa_otp: 'cuenta', wa_entrante: 'cuenta',
     seleccion_rol_registro: 'quien_eres',
     cuenta_email: 'cuenta', datos_persona: 'identidad', datos_negocio: 'empresa',
     verifica_correo: 'confirmacion',
@@ -279,6 +282,63 @@ const AuthScreen: React.FC<Props> = ({ mensajePrevia, pasoInicial = 'inicio', co
     crypto.getRandomValues(bytes)
     const hex = Array.from(bytes).map(b => b.toString(16).padStart(2, '0')).join('').toUpperCase()
     return `CAFE-${hex}`
+  }
+
+  // ── WhatsApp sin costo: la persona nos envía el código (IngresoWhatsapp) ──
+  const entrante = useIngresoWhatsapp() === 'entrante'
+  const [sesionWa, setSesionWa] = useState<SesionEntrante | null>(null)
+  const [volverWa, setVolverWa] = useState<Paso>('wa_login')
+
+  /** Pide el código. Sirve para entrar y para registrarse: el servidor decide si la cuenta es nueva. */
+  async function pedirCodigoWa(desde: Paso) {
+    const cel = celularPeru(telefono)
+    if (!cel) { setError('El celular debe tener 9 números y empezar con 9.'); return }
+    setError(null)
+    setCargando(true)
+    try {
+      const d = await llamarWa('init-login', { telefono: cel })
+      if (!d.ok) {
+        setSesionWa(null); setPaso(desde)
+        setError(d.error === 'muchos_intentos' ? 'Pediste muchos códigos. Espera 10 minutos o entra con Google.'
+          : d.error === 'whatsapp_no_enviado' ? 'No pudimos enviarte el código por WhatsApp. Intenta de nuevo en unos minutos o entra con Google.'
+          : 'No se pudo iniciar la verificación. Intenta de nuevo.')
+        return
+      }
+      setTelefono(cel)
+      if (d.modo === 'entrante') {
+        setVolverWa(desde)
+        setSesionWa({ codigo: String(d.codigo), secreto: String(d.secreto), expiraEnSeg: Number(d.expiraEnSeg) || 180 })
+        setPaso('wa_entrante')
+      } else {
+        setEsLoginExistente(true)
+        marcarConfirmacionPendiente()
+        setPaso('wa_otp')
+      }
+    } catch (e) {
+      console.error('[AuthScreen] pedirCodigoWa:', e)
+      setSesionWa(null); setPaso(desde)
+      setError('No se pudo iniciar la verificación. Intenta de nuevo.')
+    } finally {
+      setCargando(false)
+    }
+  }
+
+  async function entrarConWhatsapp({ token, rol, esNuevo }: IngresoListo) {
+    const { auth } = await import('@/shared/firebase')
+    const { signInWithCustomToken } = await import('firebase/auth')
+    marcarConfirmacionPendiente()
+    await signInWithCustomToken(auth, token)
+    window.dispatchEvent(new Event(EVENTO_PERFIL_ACTUALIZADO))
+    if (rol && !esNuevo) {
+      setRolRegistro(rol as RolONE)
+      setAnalyticsUser(auth.currentUser?.uid ?? '', rol as RolONE)
+      track('login_exitoso', { rolUsuario: rol as RolONE })
+      limpiarConfirmacion()
+      redirigirSegunRol(rol as RolONE)
+    } else if (volverWa === 'cuenta_email' && rolRegistro !== 'admin') {
+      // Ya escribió su nombre y eligió cómo usará TunayWasi
+      await asignarRolWhatsApp(rolRegistro as RolIntencion)
+    } else setPaso('seleccion_rol_registro')
   }
 
   async function triggerWaOtp(nombreRegistro: string, telefonoRegistro: string, rolOtp: RolONE, extraData?: Record<string, unknown>) {
@@ -669,7 +729,8 @@ const AuthScreen: React.FC<Props> = ({ mensajePrevia, pasoInicial = 'inicio', co
       const extraData: Record<string, unknown> = {
         uid,
         rol,
-        telefonoVerificado: true,
+        ...(nombre.trim() ? { nombre: nombre.trim() } : {}),
+        // El celular ya lo marcó como verificado el servidor
         updatedAt: serverTimestamp(),
         ...(rol === 'buyer_b2b' ? {
           negocio: { nombreLocal: '', distritoLocal: '', etapa: 'planificando', pedidoIds: [] },
@@ -824,7 +885,7 @@ const AuthScreen: React.FC<Props> = ({ mensajePrevia, pasoInicial = 'inicio', co
   }
 
   function getHeroKey(): string {
-    if (paso === 'wa_login' || paso === 'wa_otp') return 'login'
+    if (paso === 'wa_login' || paso === 'wa_otp' || paso === 'wa_entrante') return 'login'
     if (paso === 'seleccion_rol_registro' || paso === 'cuenta_email') return 'quien_eres'
     if (paso === 'datos_persona' || paso === 'datos_negocio') return 'selector_tipo'
     if (paso === 'abriendo_google') return 'abriendo_google'
@@ -1225,6 +1286,7 @@ const AuthScreen: React.FC<Props> = ({ mensajePrevia, pasoInicial = 'inicio', co
                     void completarRegistroB2BGoogle(pendingUid!, pendingNombre, pendingEmail)
                   }
                 } else {
+                  if (entrante) { void pedirCodigoWa('cuenta_email'); return }
                   // WhatsApp OTP — va directo a wa_otp → wa_verificado (sin datos_persona)
                   triggerWaOtp(nombre.trim(), telefono.trim(), rolRegistro,
                     rolRegistro === 'buyer_b2b' ? { empresa: { estadoAprobacion: 'PENDING_APPROVAL' } } : undefined)
@@ -1326,38 +1388,12 @@ const AuthScreen: React.FC<Props> = ({ mensajePrevia, pasoInicial = 'inicio', co
               <div style={{ display: 'flex', alignItems: 'center', gap: 5, padding: '11px 12px', borderRadius: 8, border: '1px solid var(--tw-border)', background: 'var(--tw-card)', fontSize: 13, fontWeight: 600, color: 'var(--tw-text)', whiteSpace: 'nowrap', flexShrink: 0, fontFamily: 'Montserrat, sans-serif' }}>🇵🇪 +51</div>
               <input type="tel" placeholder="987 654 321" maxLength={9} value={telefono} onChange={e => setTelefono(e.target.value)} autoComplete="tel" inputMode="numeric" style={{ ...inputStyle, flex: 1, marginBottom: 0, letterSpacing: '0.05em' }} />
             </div>
-            <div style={{ fontSize: 10, color: 'var(--tw-text-muted)', marginBottom: 20 }}>9 dígitos · recibirás un código por WhatsApp</div>
+            <div style={{ fontSize: 10, color: 'var(--tw-text-muted)', marginBottom: 20 }}>{entrante ? 'Lo confirmarás con un mensaje. No tiene costo para ti.' : '9 dígitos · recibirás un código por WhatsApp'}</div>
             <button
-              onClick={async () => {
-                if (!telefono.trim()) { setError('Ingresa tu número de celular.'); return }
-                setError(null)
-                setCargando(true)
-                try {
-                  const res = await fetch(`${import.meta.env.VITE_LAMBDA_WA_URL}/wa/init-login`, {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ telefono: telefono.trim() }),
-                  })
-                  const data = await res.json()
-                  if (!data.ok) {
-                    setError(data.error === 'whatsapp_no_enviado'
-                      ? 'No pudimos enviarte el código por WhatsApp. Intenta de nuevo en unos minutos o entra con Google.'
-                      : 'No se pudo iniciar la verificación. Intenta de nuevo.')
-                    return
-                  }
-                  setEsLoginExistente(true)
-                  marcarConfirmacionPendiente()
-                  setPaso('wa_otp')
-                } catch (e) {
-                  console.error('[AuthScreen] wa_login error:', e)
-                  setError('No se pudo iniciar la verificación. Intenta de nuevo.')
-                } finally {
-                  setCargando(false)
-                }
-              }}
+              onClick={() => void pedirCodigoWa('wa_login')}
               disabled={cargando}
               style={{ width: '100%', padding: '14px', borderRadius: 10, border: 'none', background: 'var(--tw-terra)', color: '#fff', fontSize: 13, fontWeight: 700, fontFamily: 'Montserrat, sans-serif', cursor: cargando ? 'not-allowed' : 'pointer', opacity: cargando ? 0.6 : 1, marginBottom: 14 }}
-            >{cargando ? 'Verificando...' : 'Enviar código →'}</button>
+            >{cargando ? 'Verificando...' : entrante ? 'Continuar →' : 'Enviar código →'}</button>
             <div style={{ display: 'flex', alignItems: 'center', gap: 10, margin: '4px 0 12px' }}>
               <div style={{ flex: 1, height: 1, background: 'var(--tw-border)' }} />
               <span style={{ fontSize: 10, color: 'var(--tw-text-muted)', fontWeight: 600 }}>O</span>
@@ -1367,6 +1403,11 @@ const AuthScreen: React.FC<Props> = ({ mensajePrevia, pasoInicial = 'inicio', co
               {googleSvg} Continuar con Google
             </button>
           </div>
+        )}
+
+        {paso === 'wa_entrante' && sesionWa && (
+          <IngresoWhatsapp telefono={telefono} sesion={sesionWa} onListo={entrarConWhatsapp}
+            onOtroCodigo={() => pedirCodigoWa(volverWa)} onCambiarNumero={() => { setError(null); setPaso(volverWa) }} onGoogle={handleGoogle} />
         )}
 
         {/* ── WhatsApp OTP — verificación celular (B2C registro / login) ── */}
