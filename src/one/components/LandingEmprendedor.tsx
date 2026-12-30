@@ -191,7 +191,7 @@ const Nav: React.FC<{ onEmpezar: () => void }> = ({ onEmpezar }) => {
 
 // ─── Hero ─────────────────────────────────────────────────────────────────────
 
-const Hero: React.FC<{ onEmpezar: () => void; enLista: boolean }> = ({ onEmpezar, enLista }) => (
+const Hero: React.FC<{ onEmpezar: () => void }> = ({ onEmpezar }) => (
   <section style={{
     position: 'relative',
     minHeight: '82vh',
@@ -245,9 +245,9 @@ const Hero: React.FC<{ onEmpezar: () => void; enLista: boolean }> = ({ onEmpezar
         <CTABtn onClick={() => document.getElementById('seccion-tipos-cafe')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}>
           ☕ Ver qué café hay →
         </CTABtn>
-        {enLista
-          ? <CTABtn onClick={() => navigate('/registro?rol=buyer_b2c')} secondary>🔔 Unirme a la lista</CTABtn>
-          : <CTABtn onClick={onEmpezar} secondary>🎁 Obtener guía gratuita</CTABtn>}
+        <CTABtn onClick={onEmpezar} secondary>
+          🎁 Obtener guía gratuita
+        </CTABtn>
       </div>
 
       <p style={{
@@ -921,7 +921,7 @@ const LandingEmprendedor: React.FC = () => {
     <div style={{ background: 'var(--tw-bg)', minHeight: '100vh' }}>
       <style>{CSS_EMP_GLOBAL}</style>
       <Nav onEmpezar={irAApp} />
-      <Hero onEmpezar={irAFormulario} enLista={enLista} />
+      <Hero onEmpezar={irAFormulario} />
       <SeccionSocialProof />
       <SeccionTiposCafe />
       <SeccionProductores />
