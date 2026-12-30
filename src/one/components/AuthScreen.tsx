@@ -13,7 +13,8 @@ import { completarOnboarding, EVENTO_PERFIL_ACTUALIZADO, useOnboardingTracking, 
 import { irTrasAcceso, limpiarConfirmacion, marcarConfirmacionPendiente } from '../retorno'
 import { claveRuc, errorFormatoRuc, esDocumentoDuplicado, reservarDocumentos } from '../documentos'
 import { consultarRuc } from '../habilitacionTostado'
-import { useFeatures, featuresCargadas } from '../features'
+import { useFeatures, useEnEspera, featuresCargadas } from '../features'
+import ListaEspera from './ListaEspera'
 
 // iter.26: Solo Google y WhatsApp — sin email/contraseña en la UI.
 // 'email_login', 'email_registro', 'reset', 'seleccion_rol', 'seleccion_tipo_cliente' eliminados del tipo (AUTH-01, AUTH-06).
@@ -62,16 +63,23 @@ function limpiarGooglePending() {
 // y tras autenticarse se le asigna caficultor sin pasar por "¿Cómo usarás TunayWasi?".
 const ROL_INTENCION_KEY = 'one_rol_intencion'
 
-function rolIntencionDesdeUrl(): 'seller' | null {
+type RolIntencion = 'seller' | 'buyer_b2c' | 'buyer_b2b'
+
+function rolIntencionDesdeUrl(): RolIntencion | null {
   const r = new URLSearchParams(window.location.search).get('rol')
-  return r === 'productor' || r === 'seller' ? 'seller' : null
+  return r === 'productor' || r === 'seller' ? 'seller'
+    : r === 'negocio' || r === 'buyer_b2b' ? 'buyer_b2b'
+    : r === 'buyer_b2c' ? 'buyer_b2c' : null
 }
 
-function leerRolIntencion(): 'seller' | null {
-  try { return sessionStorage.getItem(ROL_INTENCION_KEY) === 'seller' ? 'seller' : null } catch { return null }
+function leerRolIntencion(): RolIntencion | null {
+  try {
+    const r = sessionStorage.getItem(ROL_INTENCION_KEY)
+    return r === 'seller' || r === 'buyer_b2c' || r === 'buyer_b2b' ? r : null
+  } catch { return null }
 }
 
-function guardarRolIntencion(rol: 'seller') {
+function guardarRolIntencion(rol: RolIntencion) {
   try { sessionStorage.setItem(ROL_INTENCION_KEY, rol) } catch { /* ok */ }
 }
 
@@ -118,9 +126,9 @@ const AuthScreen: React.FC<Props> = ({ mensajePrevia, pasoInicial = 'inicio', co
     : (pasoInicial ?? 'inicio')
 
   const [paso, setPaso] = useState<Paso>(pasoRestaurado)
-  // AUTH-11c: rol que el usuario ya eligió antes de autenticarse (hoy solo caficultor).
+  // AUTH-11c: rol que el usuario ya eligió antes de autenticarse (landings y pie de página).
   // Si entra al login desde cero sin ?rol=, se descarta una intención vieja de la misma pestaña.
-  const [rolIntencion] = useState<'seller' | null>(() => {
+  const [rolIntencion] = useState<RolIntencion | null>(() => {
     const desdeUrl = rolIntencionDesdeUrl()
     if (desdeUrl) { guardarRolIntencion(desdeUrl); return desdeUrl }
     if (pasoRestaurado === 'inicio') { limpiarRolIntencion(); return null }
@@ -687,15 +695,16 @@ const AuthScreen: React.FC<Props> = ({ mensajePrevia, pasoInicial = 'inicio', co
     }
   }
 
-  // AUTH-11c: si ya se sabe que es caficultor, asignar el rol en cuanto se autentica en vez de
+  // AUTH-11c: si ya se sabe el rol, asignar el rol en cuanto se autentica en vez de
   // mostrar "¿Cómo usarás TunayWasi?". Se intenta una sola vez: si falla, queda la pantalla
   // con el error para que elija a mano. No aplica con carrito mayorista (soloRolB2B).
   useEffect(() => {
     if (paso === 'inicio') autoRolIntentado.current = false
-    if (paso !== 'seleccion_rol_registro' || rolIntencion !== 'seller' || soloRolB2B || autoRolIntentado.current) return
+    if (paso !== 'seleccion_rol_registro' || !rolIntencion || (rolIntencion === 'buyer_b2b' && !b2b) || soloRolB2B || autoRolIntentado.current) return
     if (googlePendingTipo && pendingUid) {
       autoRolIntentado.current = true
-      void completarRegistroSellerGoogle(pendingUid, pendingNombre, pendingEmail)
+      const completar = { seller: completarRegistroSellerGoogle, buyer_b2c: completarRegistroB2CGoogle, buyer_b2b: completarRegistroB2BGoogle }[rolIntencion]
+      void completar(pendingUid, pendingNombre, pendingEmail).finally(limpiarRolIntencion)
       return
     }
     let cancelado = false
@@ -707,12 +716,16 @@ const AuthScreen: React.FC<Props> = ({ mensajePrevia, pasoInicial = 'inicio', co
         // Google sin datos pending todavía: el efecto de hidratación los carga y este efecto vuelve a correr.
         if (user.providerData.some(pr => pr.providerId === 'google.com')) return
         autoRolIntentado.current = true
-        void asignarRolWhatsApp('seller')
+        void asignarRolWhatsApp(rolIntencion).finally(limpiarRolIntencion)
       })
     }).catch(() => { /* ok */ })
     return () => { cancelado = true; unsub?.() }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [paso, rolIntencion, soloRolB2B, googlePendingTipo, pendingUid])
+  }, [paso, rolIntencion, b2b, soloRolB2B, googlePendingTipo, pendingUid])
+
+  // Con lista de espera no se promete entrar ya. Al aprobarlo el admin aparece la bienvenida normal.
+  const enEspera = useEnEspera()
+  if (paso === 'wa_verificado' && enEspera) return <ListaEspera rechazado={false} nombre={pendingNombre} rol={rolRegistro} />
 
 
 
@@ -1127,10 +1140,10 @@ const AuthScreen: React.FC<Props> = ({ mensajePrevia, pasoInicial = 'inicio', co
                 <span style={{ fontSize: 24, flexShrink: 0, marginTop: 1 }}>☕</span>
                 <div style={{ flex: 1 }}>
                   <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--tw-text)', marginBottom: 3 }}>Compro café para mí o mi hogar</div>
-                  <div style={{ fontSize: 10, color: 'var(--tw-text-muted)', marginBottom: 6 }}>Verde o tostado fraccionado (1–5 kg). Boleta o factura. Compra inmediata.</div>
+                  <div style={{ fontSize: 10, color: 'var(--tw-text-muted)', marginBottom: 6 }}>Verde o tostado fraccionado (1–5 kg). Boleta o factura.{enEspera ? '' : ' Compra inmediata.'}</div>
                   <div style={{ display: 'flex', gap: 5 }}>
                     <span style={{ padding: '2px 7px', borderRadius: 6, background: 'rgba(201,110,75,.12)', border: '1px solid rgba(201,110,75,.3)', fontSize: 8, fontWeight: 700, color: '#c96e4b' }}>B2C</span>
-                    <span style={{ padding: '2px 7px', borderRadius: 6, background: 'rgba(37,211,102,.08)', border: '1px solid rgba(37,211,102,.25)', fontSize: 8, fontWeight: 600, color: '#25a855' }}>Acceso inmediato</span>
+                    <span style={{ padding: '2px 7px', borderRadius: 6, background: 'rgba(37,211,102,.08)', border: '1px solid rgba(37,211,102,.25)', fontSize: 8, fontWeight: 600, color: '#25a855' }}>{enEspera ? 'Con lista de espera' : 'Acceso inmediato'}</span>
                   </div>
                 </div>
                 <span style={{ fontSize: 18, color: 'var(--tw-terra)', flexShrink: 0 }}>›</span>

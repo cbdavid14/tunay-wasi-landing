@@ -127,6 +127,12 @@ export function useEnLista(): boolean {
   return cargada && config.acceso === 'lista'
 }
 
+/** Hook: ¿quien tiene la sesión debe esperar? Cambia solo cuando el admin lo aprueba. */
+export function useEnEspera(): boolean {
+  const { config, cargada, acceso } = useVivo()
+  return cargada && config.acceso === 'lista' && acceso?.estado !== 'APROBADO'
+}
+
 /** Hook: ¿el admin marcó como piloto a quien tiene la sesión? */
 export const useEsPiloto = (): boolean => !!useVivo().acceso?.piloto
 
