@@ -884,7 +884,11 @@
                          (!('novedades' in request.resource.data) || request.resource.data.novedades is bool) &&
                          request.resource.data.nombre is string && request.resource.data.nombre.size() <= 200;
         allow read: if esAdminVerificado();
-        allow update, delete: if false;
+        // El admin solo marca o desmarca que ya contactó a la persona
+        allow update: if esAdminVerificado() &&
+                         request.resource.data.diff(resource.data).affectedKeys().hasOnly(['contactadoAt']) &&
+                         (request.resource.data.contactadoAt == null || request.resource.data.contactadoAt == request.time);
+        allow delete: if false;
       }
 
       // Solicitud de exportación de datos personales (app Android, derecho ARCO).

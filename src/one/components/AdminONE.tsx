@@ -52,13 +52,16 @@ import { EnlaceArchivo, ImagenArchivo } from './EnlaceArchivo'
 import { AdminKycCaficultores } from './AdminKycCaficultores'
 import AdminLotesRevision from './AdminLotesRevision'
 import { AdminAccesos, AdminFunciones } from './AdminAccesos'
+import { AdminContactos, escucharContactos } from './AdminContactos'
+import { porCotizar } from '../contactos'
+import type { ContactoWeb } from '../contactos'
 import { AdminMediosPago } from './AdminMediosPago'
 import { escucharAccesos } from '../accesosService'
 import type { AccesoONE } from '../accesosService'
 import ChatPedido from './ChatPedido'
 import TabEmbudoOnboarding from './TabEmbudoOnboarding'
 
-type Tab = 'dashboard' | 'pagos' | 'soporte' | 'cuentas_b2b' | 'reviewer' | 'disputas' | 'kyc_caficultores' | 'lotes_revision' | 'embudo' | 'incidentes' | 'funciones' | 'medios_pago' | 'accesos' | 'perfil'
+type Tab = 'dashboard' | 'pagos' | 'soporte' | 'cuentas_b2b' | 'reviewer' | 'disputas' | 'kyc_caficultores' | 'lotes_revision' | 'embudo' | 'incidentes' | 'funciones' | 'medios_pago' | 'accesos' | 'contactos' | 'perfil'
 
 const NAV_ITEMS: { id: Tab; label: string; emoji: string }[] = [
   { id: 'dashboard',        label: 'Dashboard',   emoji: '📊' },
@@ -74,6 +77,7 @@ const NAV_ITEMS: { id: Tab; label: string; emoji: string }[] = [
   { id: 'funciones',        label: 'Funciones',   emoji: '🎛️' },
   { id: 'medios_pago',      label: 'Medios de pago', emoji: '🏦' },
   { id: 'accesos',          label: 'Accesos',     emoji: '🚪' },
+  { id: 'contactos',        label: 'Contactos',   emoji: '📇' },
   { id: 'perfil',           label: 'Perfil',      emoji: '👤' },
 ]
 
@@ -2033,9 +2037,10 @@ const Sidebar: React.FC<{
   pendingDisputas: number
   pendingKyc: number
   pendingAccesos: number
+  pendingContactos: number
   onLogout: () => void
   collapsed: boolean; onToggle: () => void
-}> = ({ tab, onChange, vouchersCount, pendingB2B, pendingReviewer, pendingDisputas, pendingKyc, pendingAccesos, onLogout, collapsed, onToggle }) => (
+}> = ({ tab, onChange, vouchersCount, pendingB2B, pendingReviewer, pendingDisputas, pendingKyc, pendingAccesos, pendingContactos, onLogout, collapsed, onToggle }) => (
   <nav style={{
     position: 'fixed', left: 0, top: 0, bottom: 0, width: collapsed ? 56 : 220,
     background: '#0d0d0d', borderRight: `1px solid ${"var(--tw-border)"}`,
@@ -2102,6 +2107,15 @@ const Sidebar: React.FC<{
               top: collapsed ? 6 : undefined, right: collapsed ? 6 : undefined,
             }}>{pendingAccesos}</span>
           )}
+          {item.id === 'contactos' && pendingContactos > 0 && (
+            <span style={{
+              display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
+              minWidth: 18, height: 18, borderRadius: 9,
+              background: '#e8b84b', color: '#000', fontSize: 10, fontWeight: 700, padding: '0 4px',
+              position: collapsed ? 'absolute' : 'relative',
+              top: collapsed ? 6 : undefined, right: collapsed ? 6 : undefined,
+            }}>{pendingContactos}</span>
+          )}
           {item.id === 'reviewer' && pendingReviewer > 0 && (
             <span style={{
               display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
@@ -2156,6 +2170,8 @@ const AdminONE: React.FC<{ isDemo?: boolean }> = ({ isDemo = false }) => {
   const [pagosRetenidosCount, setPagosRetenidosCount] = useState(0)
   const [accesos, setAccesos] = useState<AccesoONE[] | null>(null)
   const [errorAccesos, setErrorAccesos] = useState(false)
+  const [contactos, setContactos] = useState<ContactoWeb[] | null>(null)
+  const [errorContactos, setErrorContactos] = useState(false)
   const [loading, setLoading] = useState(true)
   const [toasts, setToasts] = useState<ToastMsg[]>([])
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false)
@@ -2200,6 +2216,10 @@ const AdminONE: React.FC<{ isDemo?: boolean }> = ({ isDemo = false }) => {
     if (isDemo) { setAccesos([]); return }
     return escucharAccesos(setAccesos, e => { console.error('[AdminONE] accesos', e); setErrorAccesos(true) })
   }, [isDemo])
+  useEffect(() => {
+    if (isDemo) { setContactos([]); return }
+    return escucharContactos(setContactos, e => { console.error('[AdminONE] contactos', e); setErrorContactos(true) })
+  }, [isDemo])
 
   const vouchersCount = pedidos.filter((p) => p.pagoStatus === 'voucher_subido').length
 
@@ -2235,6 +2255,7 @@ const AdminONE: React.FC<{ isDemo?: boolean }> = ({ isDemo = false }) => {
           pendingDisputas={pendingDisputas}
           pendingKyc={pendingKyc}
           pendingAccesos={accesos?.filter(a => a.estado === 'PENDIENTE').length ?? 0}
+          pendingContactos={porCotizar(contactos ?? [])}
           onLogout={() => logout().then(() => { navigate('/') })}
           collapsed={sidebarCollapsed} onToggle={() => setSidebarCollapsed(prev => !prev)}
         />
@@ -2302,6 +2323,7 @@ const AdminONE: React.FC<{ isDemo?: boolean }> = ({ isDemo = false }) => {
               {tab === 'funciones'        && <AdminFunciones      accesos={accesos} onToast={toast} />}
               {tab === 'medios_pago'      && <AdminMediosPago     onToast={toast} />}
               {tab === 'accesos'          && <AdminAccesos        accesos={accesos} error={errorAccesos} onToast={toast} />}
+              {tab === 'contactos'        && <AdminContactos      contactos={contactos} error={errorContactos} onToast={toast} />}
               {tab === 'perfil'           && <TabPerfil           onLogout={() => logout().then(() => { navigate('/') })} />}
             </>
           )}
