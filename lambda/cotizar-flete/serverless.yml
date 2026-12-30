@@ -1,6 +1,18 @@
 service: tunaywasi-cotizar-flete
 frameworkVersion: '3'
 
+custom:
+  # Fijo por ambiente: en QA los precios se simulan y no se conoce la dirección ni la clave de la API real
+  simulada:
+    qa: '1'
+    prod: '0'
+  logisticaUrl:
+    qa: ''
+    prod: ${env:LOGISTICA_URL, ''}
+  logisticaClave:
+    qa: ''
+    prod: ${env:LOGISTICA_API_KEY, ''}
+
 provider:
   name: aws
   runtime: nodejs20.x
@@ -14,8 +26,9 @@ provider:
     FIRESTORE_DATABASE: ${env:FIRESTORE_DATABASE, '(default)'}
     # Orígenes de la app separados por coma (sin '*')
     ALLOWED_ORIGIN: ${env:ALLOWED_ORIGIN}
-    LOGISTICA_URL: ${env:LOGISTICA_URL}
-    LOGISTICA_API_KEY: ${env:LOGISTICA_API_KEY}
+    LOGISTICA_SIMULADA: ${self:custom.simulada.${sls:stage}}
+    LOGISTICA_URL: ${self:custom.logisticaUrl.${sls:stage}}
+    LOGISTICA_API_KEY: ${self:custom.logisticaClave.${sls:stage}}
     # Lo que se suma al precio de la agencia, en céntimos
     MARGEN_CENTS: ${env:MARGEN_CENTS, '200'}
 
