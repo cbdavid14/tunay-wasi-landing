@@ -1487,7 +1487,7 @@ export const CatalogoPublicoV2: React.FC<CatalogoProps> = ({
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
                   {[
                     ['Lote terminado (Tostado / Molido)', 'Presentaciones de 250 g, 500 g o 1 kg en bolsa con válvula desgasificadora. Listo para despachar.'],
-                    ['Grano verde (Tostadores)', 'Lotes de 5 kg, 10 kg o sacos de 60 kg en empaque al vacío o bolsa hermética de alta barrera. Humedad, rendimiento y malla verificados.'],
+                    ['Grano verde (Tostadores)', 'Desde pocos kilos hasta sacos completos: cada caficultor define los pesos que ofrece. En empaque al vacío o bolsa hermética de alta barrera. Humedad, rendimiento y malla verificados.'],
                   ].map(([t, d]) => (
                     <div key={t} className="ed-model-point">
                       <strong>{t}</strong>
