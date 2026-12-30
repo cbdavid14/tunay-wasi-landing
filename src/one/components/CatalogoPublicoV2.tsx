@@ -131,7 +131,7 @@ const CSS = `
 
   /* Hero band */
   .ed-hero-band {
-    max-width: 1220px; margin: 0 auto;
+    max-width: 1320px; margin: 0 auto;
     padding: 28px 20px 10px;
   }
   .ed-hero-grid {
@@ -174,7 +174,7 @@ const CSS = `
 
   /* Value strip */
   .ed-value-strip {
-    max-width: 1220px; margin: 0 auto;
+    max-width: 1320px; margin: 0 auto;
     padding: 6px 20px 20px;
     display: grid; grid-template-columns: repeat(3,1fr); gap: 12px;
   }
@@ -188,7 +188,7 @@ const CSS = `
 
   /* Marketplace section */
   .ed-market {
-    max-width: 1220px; margin: 0 auto;
+    max-width: 1320px; margin: 0 auto;
     padding: 10px 20px 44px;
   }
   .ed-market-head {
@@ -377,7 +377,7 @@ const CSS = `
     background: var(--ed-forest); color: #f5ede2;
     padding: 48px 0;
   }
-  .ed-editorial-inner { max-width: 1220px; margin: 0 auto; padding: 0 20px; }
+  .ed-editorial-inner { max-width: 1320px; margin: 0 auto; padding: 0 20px; }
   .ed-section-row {
     display: flex; align-items: flex-end; justify-content: space-between;
     gap: 16px; flex-wrap: wrap; margin-bottom: 22px;
@@ -450,11 +450,11 @@ const CSS = `
   }
   @media (max-width: 640px) {
     .ed-hero-grid, .ed-split-grid, .ed-lots-grid { grid-template-columns: 1fr; }
+    .ed-editorial-inner { padding: 0; }
   }
   @media (max-width: 480px) {
     .ed-hero-band { padding: 16px 14px 8px; }
-    .ed-market { padding: 8px 14px 32px; }
-    .ed-editorial-inner { padding: 0 14px; }
+    .ed-market { padding: 8px 20px 32px; }
     .ed-filter-toolbar { padding: 10px 12px; }
     .ed-split-legend { grid-template-columns: 1fr; }
     .ed-lot-media { height: 140px; }
