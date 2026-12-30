@@ -368,7 +368,7 @@ const NegocioInicioPending: React.FC = () => {
         <div style={{ border: '1px solid var(--tw-border)', borderRadius: 11, overflow: 'hidden', marginBottom: 16 }}>
           <div style={{ background: 'var(--tw-card)', padding: '10px 14px', borderBottom: '1px solid var(--tw-border)' }}>
             <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--tw-text)', marginBottom: 2, fontFamily: 'Montserrat, sans-serif' }}>Contrato de Acceso Portal B2B</div>
-            <div style={{ fontSize: 9, color: 'var(--tw-text-muted)', fontFamily: 'Montserrat, sans-serif' }}>TunayWasi S.A.C. · Versión 2.1 · Dic 2026</div>
+            <div style={{ fontSize: 9, color: 'var(--tw-text-muted)', fontFamily: 'Montserrat, sans-serif' }}>ALPASO LIVE COMMERCE S.A.C. · Versión 2.1 · Dic 2026</div>
           </div>
           <div style={{ padding: '12px 14px', maxHeight: 180, overflowY: 'auto' }}>
             <div style={{ fontSize: 10, color: 'var(--tw-text-muted)', lineHeight: 1.75, fontFamily: 'Montserrat, sans-serif' }}>

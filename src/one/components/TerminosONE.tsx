@@ -4,17 +4,17 @@ export default function TerminosONE() {
   return (
     <PaginaLegal
       titulo="Términos y Condiciones"
-      subtitulo="Plataforma Tunay Wasi — AL PASO LIVE S.A.C."
+      subtitulo="Plataforma Tunay Wasi — ALPASO LIVE COMMERCE S.A.C."
       fecha="noviembre 2026"
       sections={[
         {
           title: '1. Objeto',
-          body: 'Tunay Wasi es una plataforma de comercio electrónico operada por AL PASO LIVE S.A.C. (RUC 20615431631) que conecta productores de café de especialidad con compradores en el Perú. Los presentes Términos regulan el acceso y uso de la plataforma disponible en tunay-wasi.com.',
+          body: 'Tunay Wasi es una plataforma de comercio electrónico operada por ALPASO LIVE COMMERCE S.A.C. (RUC 20615431631) que conecta productores de café de especialidad con compradores en el Perú. Los presentes Términos regulan el acceso y uso de la plataforma disponible en tunay-wasi.com.',
         },
         {
           title: '2. Partes',
           body: [
-            'Operador: AL PASO LIVE S.A.C., empresa inscrita en SUNÁT, con domicilio en Cal. El Greco 223 Dpto. 302, San Borja, Lima.',
+            'Operador: ALPASO LIVE COMMERCE S.A.C., empresa inscrita en SUNAT, con domicilio en Cal. El Greco 223 Dpto. 302, San Borja, Lima.',
             'Caficultor: productor de café que publica y vende lotes a través de la plataforma.',
             'Comprador: persona natural o jurídica que adquiere productos publicados en la plataforma.',
           ],
@@ -55,7 +55,7 @@ export default function TerminosONE() {
         },
         {
           title: '8. Propiedad intelectual',
-          body: 'El contenido de la plataforma (marca, diseño, código) es propiedad de AL PASO LIVE S.A.C. Las fotografías e historias de cada caficultor son de su propiedad y se publican con su autorización expresa.',
+          body: 'El contenido de la plataforma (marca, diseño, código) es propiedad de ALPASO LIVE COMMERCE S.A.C. Las fotografías e historias de cada caficultor son de su propiedad y se publican con su autorización expresa.',
         },
         {
           title: '9. Ley aplicable',

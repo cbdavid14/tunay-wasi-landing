@@ -9,7 +9,7 @@ provider:
   timeout: 45
   environment:
     FACTUFLASH_API_KEY:   ${env:FACTUFLASH_API_KEY}
-    # https://<shard>/api/sunat/<RUC de AL PASO LIVE> (la URL que da FactuFlash). Si falta, se arma con RUC + shard.
+    # https://<shard>/api/sunat/<RUC de ALPASO LIVE COMMERCE> (la URL que da FactuFlash). Si falta, se arma con RUC + shard.
     FACTUFLASH_URL:       ${env:FACTUFLASH_URL, ''}
     FACTUFLASH_RUC:       ${env:FACTUFLASH_RUC, ''}
     FACTUFLASH_SHARD_URL: ${env:FACTUFLASH_SHARD_URL, 'https://api.factuflash.pe'}

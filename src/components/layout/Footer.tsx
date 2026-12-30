@@ -125,7 +125,7 @@ export default function Footer() {
             <div>
               <div className="tw-footer-brand-name">Tunay · Wasi</div>
               <div className="tw-footer-brand-sub">
-                Operado por <strong>AL PASO LIVE S.A.C.</strong> · RUC 20615431631
+                Operado por <strong>ALPASO LIVE COMMERCE S.A.C.</strong> · RUC 20615431631
               </div>
               <div className="tw-footer-checks">
                 {[
@@ -233,7 +233,7 @@ export default function Footer() {
           {/* Bottom bar */}
           <div className="tw-footer-bottom">
             <div className="tw-footer-bottom-left">
-              <span>© 2026 AL PASO LIVE S.A.C. · RUC 20615431631</span>
+              <span>© 2026 ALPASO LIVE COMMERCE S.A.C. · RUC 20615431631</span>
               <span className="tw-footer-bottom-sep">|</span>
               <span>tunay-wasi.com</span>
               <span className="tw-footer-bottom-sep">|</span>

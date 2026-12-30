@@ -644,7 +644,7 @@ export const ONE_CONFIG = {
   // Datos de pago
   YAPE_NUMERO: '+51 XXX XXX XXX',   // Completar
   BCP_CCI: 'XXX XXX XXX XXX',       // Completar
-  BCP_TITULAR: 'Tunay Wasi SAC',    // Completar
+  BCP_TITULAR: 'ALPASO LIVE COMMERCE S.A.C.',    // Completar
 
   // WhatsApp admin para notificaciones
   ADMIN_WHATSAPP: '+51 XXX XXX XXX', // Completar

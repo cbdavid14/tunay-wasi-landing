@@ -4,12 +4,12 @@ export default function PrivacidadONE() {
   return (
     <PaginaLegal
       titulo="Política de Privacidad"
-      subtitulo="Tratamiento de datos personales — AL PASO LIVE S.A.C."
+      subtitulo="Tratamiento de datos personales — ALPASO LIVE COMMERCE S.A.C."
       fecha="noviembre 2026"
       sections={[
         {
           title: '1. Responsable del tratamiento',
-          body: 'AL PASO LIVE S.A.C., con RUC 20615431631, domiciliada en Cal. El Greco 223 Dpto. 302, San Borja, Lima, Perú. Correo de contacto para privacidad: tunaywasi@gmail.com.',
+          body: 'ALPASO LIVE COMMERCE S.A.C., con RUC 20615431631, domiciliada en Cal. El Greco 223 Dpto. 302, San Borja, Lima, Perú. Correo de contacto para privacidad: tunaywasi@gmail.com.',
         },
         {
           title: '2. Datos que recopilamos',
