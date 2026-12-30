@@ -1,0 +1,26 @@
+/* Mitad crema con el logo, mitad verde con el mensaje. Mockup: screens/proximamente.html */
+.prox{display:grid;grid-template-columns:1fr 1fr;min-height:100vh;min-height:100dvh;font-family:Montserrat,sans-serif}
+.prox h1,.prox h2,.prox p{margin:0}
+.prox h1,.prox h2{font-family:'Cormorant Garamond',serif;font-weight:700;letter-spacing:normal}
+.prox-marca{display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:56px 40px;background:linear-gradient(120deg,#fdf6ee 35%,#efdcc6);color:#1f3028}
+.prox-marca img{display:block;width:min(340px,70%);height:auto}
+.prox-marca h1{font-size:60px;line-height:1.05;margin:26px 0 10px;color:#1f3028}
+.prox-marca h1 span{color:#a34a2a}
+.prox-marca p{font-size:16px;line-height:1.5;color:#533b22}
+.prox-mensaje{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;padding:56px 64px;background:#1f3028;color:#f4ece1}
+.prox-mensaje h2{font-size:54px;line-height:1.08;max-width:12ch;text-wrap:balance;margin-bottom:16px;color:#f4ece1}
+.prox-mensaje p{font-size:18px;line-height:1.6;margin-bottom:32px;color:#d8cbb4}
+.prox-cta{display:inline-flex;align-items:center;justify-content:center;gap:10px;min-height:54px;padding:12px 26px;border-radius:27px;background:#b85c3a;color:#fff;font-size:15px;font-weight:700;text-align:center;text-decoration:none}
+.prox-cta:hover{background:#a34a2a}
+.prox-cta:focus-visible{outline:2px solid #f4ece1;outline-offset:3px}
+@media (max-width:760px){
+  .prox{grid-template-columns:1fr;grid-template-rows:1fr auto}
+  .prox-marca{padding:36px 20px}
+  .prox-marca img{width:210px}
+  .prox-marca h1{font-size:44px;margin:18px 0 8px}
+  .prox-marca p{font-size:15px}
+  .prox-mensaje{align-items:center;text-align:center;padding:40px 20px max(44px,env(safe-area-inset-bottom))}
+  .prox-mensaje h2{font-size:36px}
+  .prox-mensaje p{font-size:16px;margin-bottom:26px}
+  .prox-cta{width:100%}
+}
