@@ -68,6 +68,12 @@ functions:
       - httpApi:
           path: /wa/verify-login
           method: post
+  estadoLogin:
+    handler: handler.estadoLogin
+    events:
+      - httpApi:
+          path: /wa/estado-login
+          method: post
   checkPhone:
     handler: handler.checkPhone
     events:
