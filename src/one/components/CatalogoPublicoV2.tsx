@@ -1466,7 +1466,7 @@ export const CatalogoPublicoV2: React.FC<CatalogoProps> = ({
                 <h2>¿Cómo se mueve el valor en cada operación?</h2>
               </div>
               <p>
-                Cada caficultor fija su lote y publica sus condiciones. Tunay Wasi custodia el pago de forma segura (Escrow) y lo libera al productor al confirmar la entrega; cobramos comisión únicamente por operación finalizada.
+                Cada caficultor fija su lote y publica sus condiciones. Con el pago seguro, Tunay Wasi retiene el dinero y lo libera al productor al confirmar la entrega; cobramos comisión únicamente por operación finalizada.
               </p>
             </div>
 

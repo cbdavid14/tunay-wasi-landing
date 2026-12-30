@@ -14,7 +14,7 @@ export const COMISIONES_BETA = {
   b2c: [
     { key: 'caficultor', label: 'Caficultor y Finca', detail: 'Valor íntegro del lote, tueste y empaque con válvula desgasificadora.', pct: 85, color: '#c96e4b' },
     { key: 'igv', label: 'IGV (18% incluido)', detail: 'Impuesto incluido en el precio final según régimen del productor.', pct: 15, color: '#533b22' },
-    { key: 'plataforma', label: 'Tunay Wasi (Beta 0%)', detail: 'Custodia Escrow y tecnología sin costo en beta (5% + IGV post-beta).', pct: 0, color: '#1f4d36' },
+    { key: 'plataforma', label: 'Tunay Wasi (Beta 0%)', detail: 'Pago seguro y tecnología sin costo en beta (5% + IGV post-beta).', pct: 0, color: '#1f4d36' },
   ],
   b2b: [
     { key: 'caficultor', label: 'Caficultor y Finca', detail: '100% del valor del lote en grano verde (exonerado de IGV).', pct: 100, color: '#c96e4b' },

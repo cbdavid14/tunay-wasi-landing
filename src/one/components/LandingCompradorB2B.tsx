@@ -540,7 +540,7 @@ const SeccionBeneficios: React.FC = () => (
           { color: 'var(--tw-terra)', titulo: '0% de comisión — beta', texto: 'Los primeros 50 negocios en activar cuenta B2B mantienen la tarifa beta por 12 meses. Después: 5% sobre el valor neto + IGV. Cualquier cambio se comunica con 30 días de anticipación.' },
           { color: 'var(--tw-sage)', titulo: 'Muestra previa coordinada', texto: 'Pide muestra del lote antes de cerrar el volumen completo. Evalúa el perfil en taza antes de comprometerte con un volumen mayor.' },
           { color: '#c4b297', titulo: 'Información y documentación del lote', texto: 'Información proporcionada por el productor y revisada por TunayWasi. La revisión documental no constituye una certificación de calidad.' },
-          { color: 'var(--tw-sage)', titulo: 'Pago retenido hasta la conformidad', texto: 'El pago queda en escrow hasta que confirmas la entrega — o pasan 7 días del despacho. El productor despacha con el pago ya asegurado; tú recibes con la certeza de que puedes reclamar si algo no corresponde.' },
+          { color: 'var(--tw-sage)', titulo: 'Pago retenido hasta la conformidad', texto: 'TunayWasi retiene el pago hasta que confirmas la entrega — o pasan 7 días del despacho. El productor despacha con el pago ya asegurado; tú recibes con la certeza de que puedes reclamar si algo no corresponde.' },
         ].map(({ color, titulo, texto }, i) => (
           <div key={titulo} style={{
             background: 'linear-gradient(180deg, var(--tw-card) 0%, var(--tw-bg) 100%)',
