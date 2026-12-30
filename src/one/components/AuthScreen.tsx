@@ -573,6 +573,30 @@ const AuthScreen: React.FC<Props> = ({ mensajePrevia, pasoInicial = 'inicio', co
     }
   }
 
+  /** Una cuenta a medias (sin bloque `caficultor`) no puede abrir el portal: se crea vacío, como en el alta. */
+  async function entrarAlPortalCaficultor() {
+    if (completarSeller) {
+      try {
+        const { auth, db } = await import('@/shared/firebase')
+        const { doc, setDoc, serverTimestamp } = await import('firebase/firestore')
+        await setDoc(doc(db, 'one_usuarios', auth.currentUser!.uid), {
+          caficultor: { region: '', distrito: '', altitudMsnm: 0, historia: '', foto: '', activo: false },
+          updatedAt: serverTimestamp(),
+        }, { merge: true })
+      } catch (e) {
+        console.error('[AuthScreen] completar caficultor:', e)
+        setError('No pudimos abrir tu portal. Inténtalo de nuevo.')
+        return
+      }
+      // AppONE recarga el perfil y lleva al portal en cuanto lo ve completo
+      limpiarConfirmacion()
+      window.dispatchEvent(new Event(EVENTO_PERFIL_ACTUALIZADO))
+      return
+    }
+    limpiarConfirmacion()
+    irTrasAcceso('seller', true)
+  }
+
   // AUTH-04 iter.26: Registro B2B con Google — sin RUC bloqueante en el alta.
   // RUC se pide al llegar al paso de pago en checkout.
   async function completarRegistroB2BGoogle(uid: string, nombre: string, emailGoogle: string) {
@@ -1557,7 +1581,8 @@ const AuthScreen: React.FC<Props> = ({ mensajePrevia, pasoInicial = 'inicio', co
               )}
               {esSeller ? (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-                  <button onClick={() => { limpiarConfirmacion(); irTrasAcceso('seller', true) }} style={{ width: '100%', padding: '14px', borderRadius: 10, border: 'none', background: 'var(--tw-terra)', color: '#fff', fontSize: 13, fontWeight: 700, fontFamily: 'Montserrat, sans-serif', cursor: 'pointer' }}>Ir a mi portal →</button>
+                  {error && <p role="alert" style={{ color: '#f87171', fontSize: 12, margin: 0 }}>{error}</p>}
+                  <button onClick={entrarAlPortalCaficultor} style={{ width: '100%', padding: '14px', borderRadius: 10, border: 'none', background: 'var(--tw-terra)', color: '#fff', fontSize: 13, fontWeight: 700, fontFamily: 'Montserrat, sans-serif', cursor: 'pointer' }}>Ir a mi portal →</button>
                   <button onClick={() => { limpiarConfirmacion(); navigate('/') }} style={{ width: '100%', padding: '11px', borderRadius: 10, border: '1px solid var(--tw-border)', background: 'transparent', color: 'var(--tw-text-muted)', fontSize: 12, fontWeight: 600, fontFamily: 'Montserrat, sans-serif', cursor: 'pointer' }}>Ver catálogo</button>
                 </div>
               ) : (
