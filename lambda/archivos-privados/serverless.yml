@@ -18,6 +18,11 @@ provider:
     # Orígenes de la web separados por coma (sin '*')
     ALLOWED_ORIGIN: ${env:ALLOWED_ORIGIN}
 
+package:
+  patterns:
+    - '!.env*'
+    - '!test/**'
+
 functions:
   firma:
     handler: handler.firma
