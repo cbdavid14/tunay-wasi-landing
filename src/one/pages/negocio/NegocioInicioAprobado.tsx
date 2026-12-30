@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react'
 import { navigate } from '@/router'
 import { useNegocioContext } from './_shared/NegocioLayout'
-import { estadoPedido, kgLibres, kgMinimo, lotesDestacados, puedePagar, resumirNegocio, totalNegociacionCents } from './_shared/resumenNegocio'
+import { esVerde, estadoPedido, kgLibres, kgMinimo, lotesDestacados, puedePagar, resumirNegocio, totalNegociacionCents } from './_shared/resumenNegocio'
 import type { LoteDestacado } from './_shared/resumenNegocio'
 import { fetchCotizacionesNegocio, fetchProductos, responderCotizacion } from '../../service'
 import { calcularSeguroCarga } from '../../config'
@@ -92,7 +92,7 @@ const LoteCard: React.FC<LoteDestacado> = ({ lote, motivo }) => {
     <div className="nd-card" style={{ padding: 16, borderRadius: 16 }} onClick={abrir}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 12 }}>
         <div style={{ width: 44, height: 44, borderRadius: 10, background: 'rgba(201,110,75,.1)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 20, flexShrink: 0 }}>
-          {lote.tipoCafe === 'verde' ? '🌿' : '☕'}
+          {esVerde(lote) ? '🌿' : '☕'}
         </div>
         <div style={{ flex: 1, minWidth: 0 }}>
           <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--tw-text)', marginBottom: 2 }}>{lote.nombre}</div>

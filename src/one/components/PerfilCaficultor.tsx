@@ -9,6 +9,7 @@ import { demoFetchCaficultor, demoFetchProductosByCaficultor, demoCrearCalificac
 import type { ProductoONE } from '../types'
 import { PROCESO_LABELS, calcularPrecioFinal } from '../config'
 import { miniatura } from '../imagenes'
+import { esCafeVerde } from '@/shared/tributario'
 import { fetchFicha } from '../fichas'
 import { fichaPublica, type FichaCaficultor } from '../ficha'
 import { PerfilFicha, PortadaFicha } from './caficultores/PerfilFicha'
@@ -161,7 +162,7 @@ const PerfilCaficultor: React.FC<Props> = ({ caficultorId, isDemo = false }) => 
               }}>
                 {productos.slice(0, MAX_PREVIEW).map(p => {
                   const img = miniatura(p.foto || p.fotos?.[0], ANCHO_TARJETA)
-                  const verde = p.tipoCafe === 'verde'
+                  const verde = esCafeVerde(p.tipoCafe)
                   const ev = p.evidenciaStatus === 'APPROVED' ? p.evidenciaNivel : undefined
                   return (
                     <button key={p.id} onClick={() => navigate(`/catalogo-v2?detalle=${encodeURIComponent(p.id)}`)} style={{
@@ -194,7 +195,7 @@ const PerfilCaficultor: React.FC<Props> = ({ caficultorId, isDemo = false }) => 
                           {[verde ? 'Verde' : null, PROCESO_LABELS[p.proceso] ?? p.proceso, p.puntajeReferencial ? `~${p.puntajeReferencial} pts` : null].filter(Boolean).join(' · ')}
                         </p>
                         <p style={{ margin: 0, fontSize: 12, fontWeight: 700, color: 'var(--tw-terra)' }}>
-                          desde {formatCents(calcularPrecioFinal(p.precioBaseKgCents, '1kg'))}
+                          {verde ? `${formatCents(p.precioBaseKgCents)} / kg` : `desde ${formatCents(calcularPrecioFinal(p.precioBaseKgCents, '250g'))}`}
                         </p>
                       </div>
                     </button>

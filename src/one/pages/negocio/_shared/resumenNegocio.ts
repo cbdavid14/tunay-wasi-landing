@@ -100,7 +100,7 @@ function dentroDe(iso: string | undefined, dias: number, ahora: number): boolean
   return !isNaN(t) && t <= ahora && ahora - t <= dias * 86_400_000
 }
 
-const pesoMayorista = (p: ProductoONE) => (p.pricingMode === 'NEGOTIABLE' ? 2 : 0) + (p.tipoCafe === 'verde' ? 1 : 0)
+const pesoMayorista = (p: ProductoONE) => (p.pricingMode === 'NEGOTIABLE' ? 2 : 0) + (esVerde(p) ? 1 : 0)
 
 /** Motivos en orden de prioridad. Pendientes de datos en el servidor: calidad-precio y más vendido. */
 const MOTIVOS: { id: MotivoDestacado; cumple: (p: ProductoONE, ahora: number) => boolean; orden: (a: ProductoONE, b: ProductoONE) => number }[] = [

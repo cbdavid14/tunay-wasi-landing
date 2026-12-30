@@ -493,7 +493,7 @@ const FOTOS = {
 }
 
 function fotoParaProducto(p: ProductoONE): string {
-  if (p.tipoCafe === 'verde') return FOTOS.verdeVacuo
+  if (esVerde(p)) return FOTOS.verdeVacuo
   const proc = p.proceso?.toLowerCase() ?? ''
   if (proc === 'natural') return FOTOS.bolsaKraft
   if (proc === 'honey') return FOTOS.granos
@@ -503,7 +503,7 @@ function fotoParaProducto(p: ProductoONE): string {
 export type PackOpt = { key: FormatoONE; label: string; priceCents: number }
 
 export function packsParaProducto(p: ProductoONE): PackOpt[] {
-  if (p.tipoCafe === 'verde') {
+  if (esVerde(p)) {
     return [
       { key: '5kg', label: '5 kg', priceCents: calcularPrecioFinal(p.precioBaseKgCents, '5kg') },
       { key: '10kg', label: '10 kg', priceCents: calcularPrecioFinal(p.precioBaseKgCents, '10kg') },
@@ -538,7 +538,7 @@ export function LotCard({
 }) {
   const packs = packsParaProducto(producto)
   const foto = fotoParaProducto(producto)
-  const isGreen = producto.tipoCafe === 'verde'
+  const isGreen = esVerde(producto)
   const NORM_PROC: Record<string, string> = { 'lavado': 'Lavado', 'natural': 'Natural', 'honey': 'Honey', 'anaerobico': 'Anaeróbico', 'anaeróbico': 'Anaeróbico' }
   const procesoLabel = NORM_PROC[(producto.proceso ?? '').toLowerCase()] ?? (producto.proceso ?? '')
   const notas = (producto.notasSabor?.length ? producto.notasSabor : (producto as any).notasDeCata) as string[] | undefined
@@ -999,7 +999,7 @@ export const CatalogoPublicoV2: React.FC<CatalogoProps> = ({
       if (adv.tipo === 'tostado' && (esVerde(p) || esMolido(p))) return false  // Tostado = en grano (TYPE_B); molido va aparte
       if (adv.tipo === 'molido' && !esMolido(p)) return false
       // Región
-      if (adv.region !== 'all' && caf?.region !== adv.region) return false
+      if (adv.region !== 'all' && (caf?.region ?? p.caficultorRegion) !== adv.region) return false
       // Variedad
       if (adv.variedad !== 'all' && (p.variedad ?? '') !== adv.variedad) return false
       // Proceso (normalizar antes de comparar)
@@ -1025,7 +1025,7 @@ export const CatalogoPublicoV2: React.FC<CatalogoProps> = ({
       // Presentación
       if (adv.presentacion !== 'all') {
         const packs = packsParaProducto(p)
-        if (!packs.some(pk => pk.label.replace(' ', '') === adv.presentacion.replace(' ', ''))) return false
+        if (!packs.some(pk => pk.label === adv.presentacion)) return false
       }
       // Precio/kg
       const precioKg = p.precioBaseKgCents / 100
@@ -1360,7 +1360,7 @@ export const CatalogoPublicoV2: React.FC<CatalogoProps> = ({
                     <div style={{ marginBottom: 12 }}>
                       <span style={EYEBROW}>PRESENTACIÓN / EMPAQUE</span>
                       <div style={row}>
-                        {(['all', '250g', '500g', '1 kg', '5 kg', 'Saco 30 kg', 'Saco 69 kg'] as const).map(v => (
+                        {(['all', '250 g', '500 g', '1 kg', '5 kg', '10 kg', '1 saco (60 kg)'] as const).map(v => (
                           <button key={v} style={chipStyle(adv.presentacion === v)} onClick={() => setAdv(a => ({ ...a, presentacion: v }))}>{v === 'all' ? 'Todas' : v}</button>
                         ))}
                       </div>

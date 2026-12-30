@@ -8,6 +8,10 @@ import { navigate } from '@/router'
 import { esVerde } from '../../pages/negocio/_shared/resumenNegocio'
 import CompraNegociable, { CajaNegociable, EtiquetaNegociable } from './CompraNegociable'
 import { useFeatures } from '../../features'
+import { fetchFicha } from '../../fichas'
+import type { FichaCaficultor } from '../../ficha'
+import { miniatura } from '../../imagenes'
+import { Calificacion } from '../caficultores/TarjetaCaficultor'
 
 interface Props {
   producto: ProductoONE
@@ -36,11 +40,11 @@ interface Props {
 function tipoBadge(tipoCafe: string | undefined, productType: string | undefined) {
   const t = productType ?? tipoCafe
   if (!t) return null
-  if (t === 'TYPE_A' || t === 'verde')
+  if (t === 'TYPE_A' || (t && /verde/.test(t)))
     return { label: '🌿 Grano verde', bg: 'rgba(143,175,138,.15)', color: '#8faf8a', border: 'rgba(143,175,138,.3)' }
-  if (t === 'TYPE_B' || t === 'tostado')
+  if (t === 'TYPE_B' || t === 'tostado' || t === 'tostado_grano')
     return { label: '☕ Tostado en grano', bg: 'rgba(192,128,48,.15)', color: '#d4a800', border: 'rgba(192,128,48,.3)' }
-  if (t === 'TYPE_C' || t === 'molido')
+  if (t === 'TYPE_C' || (t && /molido/.test(t)))
     return { label: '🫘 Tostado y molido', bg: 'rgba(201,110,75,.15)', color: '#c96e4b', border: 'rgba(201,110,75,.3)' }
   return null
 }
@@ -58,9 +62,9 @@ function calidadBadge(calidad: string | undefined, puntaje: number | undefined) 
 // Presentación legible para la tabla de datos
 function presentacionLabel(tipoCafe: string | undefined, productType: string | undefined): string | null {
   const t = productType ?? tipoCafe
-  if (t === 'TYPE_A' || t === 'verde') return '🌿 Grano verde · sin tostar'
-  if (t === 'TYPE_B' || t === 'tostado') return '☕ Tostado en grano'
-  if (t === 'TYPE_C' || t === 'molido') return '🫘 Tostado y molido'
+  if (t === 'TYPE_A' || (t && /verde/.test(t))) return '🌿 Grano verde · sin tostar'
+  if (t === 'TYPE_B' || t === 'tostado' || t === 'tostado_grano') return '☕ Tostado en grano'
+  if (t === 'TYPE_C' || (t && /molido/.test(t))) return '🫘 Tostado y molido'
   return null
 }
 
@@ -96,6 +100,14 @@ export const DetalleProductoInline: React.FC<Props> = ({
     getMuestrasByNegocio(compradorId).then(ms => { if (vigente) setMuestras(ms) }).catch(e => console.error('[Detalle] muestras', e))
     return () => { vigente = false }
   }, [compradorId, producto.id])
+  /** Perfil público del caficultor; null si no lo tiene visible. */
+  const [ficha, setFicha] = useState<FichaCaficultor | null>(null)
+  useEffect(() => {
+    let vigente = true
+    setFicha(null)
+    if (producto.caficultorId) fetchFicha(producto.caficultorId).then(f => { if (vigente) setFicha(f) }).catch(e => console.error('[Detalle] perfil', e))
+    return () => { vigente = false }
+  }, [producto.caficultorId])
   // Interruptores: cotizaciones (botón cotizar), favoritos (corazón) y b2b (precios mayoristas y registro de negocio).
   const features = useFeatures()
 
@@ -125,7 +137,7 @@ export const DetalleProductoInline: React.FC<Props> = ({
 
   // ── Reglas de negocio §7 (PR) + §2 (TIPO-01) ────────────────────────────────
   const esNegociable    = producto.pricingMode === 'NEGOTIABLE' && esVerde(producto)   // PR-04: solo café verde
-  const esTipoA         = (producto as any).tipoCafe === 'verde' ||
+  const esTipoA         = esVerde(producto) ||
                            (producto as any).productType === 'TYPE_A' || esNegociable
   const esB2bAprobado   = rolUsuario === 'buyer_b2b' && estadoAprobacionB2B === 'APPROVED'
   // El caficultor dueño del producto puede ver sus propios datos técnicos
@@ -582,20 +594,19 @@ export const DetalleProductoInline: React.FC<Props> = ({
 
             {/* Vendido por */}
             <div style={{ background: 'var(--tw-card)', border: '1px solid var(--tw-border)', borderRadius: 10, padding: '10px 12px', display: 'flex', alignItems: 'center', gap: 10 }}>
-              <div style={{ width: 40, height: 40, borderRadius: '50%', background: 'var(--tw-terra)', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 15, fontWeight: 700, flexShrink: 0 }}>
-                {(producto.caficultorNombre || '?').charAt(0).toUpperCase()}
-              </div>
+              {ficha?.foto
+                ? <img src={miniatura(ficha.foto, 40)} alt="" style={{ width: 40, height: 40, borderRadius: '50%', objectFit: 'cover', flexShrink: 0 }} />
+                : <div style={{ width: 40, height: 40, borderRadius: '50%', background: 'var(--tw-terra)', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 15, fontWeight: 700, flexShrink: 0 }}>
+                    {(producto.caficultorNombre || '?').charAt(0).toUpperCase()}
+                  </div>}
               <div style={{ flex: 1, minWidth: 0 }}>
                 <div style={{ fontSize: 11, color: 'var(--tw-text-muted)', marginBottom: 1 }}>Vendido por</div>
                 <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--tw-text)' }}>{producto.caficultorNombre}</div>
-                <div style={{ fontSize: 10, color: 'var(--tw-text-muted)' }}>📍 {producto.caficultorRegion ?? 'Perú'}</div>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 3, marginTop: 2 }}>
-                  <span style={{ color: '#fbbf24', fontSize: 10 }}>★★★★★</span>
-                  <span style={{ fontSize: 10, fontWeight: 700, color: 'var(--tw-text)' }}>4.8</span>
-                  <span style={{ fontSize: 9, color: 'var(--tw-text-muted)' }}>(32 reseñas)</span>
-                </div>
+                <div style={{ fontSize: 10, color: 'var(--tw-text-muted)' }}>📍 {(ficha?.region ?? producto.caficultorRegion) || 'Perú'}</div>
+                {ficha && <Calificacion ficha={ficha} />}
               </div>
-              <span style={{ fontSize: 10, color: 'var(--tw-terra)', fontWeight: 700, cursor: 'pointer', whiteSpace: 'nowrap' }}>Ver perfil →</span>
+              {ficha && <a href={`/caficultor/${encodeURIComponent(ficha.uid)}`} onClick={e => { e.preventDefault(); navigate(`/caficultor/${encodeURIComponent(ficha.uid)}`) }}
+                style={{ fontSize: 12, color: 'var(--tw-terra)', fontWeight: 700, whiteSpace: 'nowrap', textDecoration: 'none', padding: '8px 0' }}>Ver perfil →</a>}
             </div>
 
             {/* Envío */}
@@ -663,7 +674,7 @@ export const DetalleProductoInline: React.FC<Props> = ({
                       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                         <span style={{ fontSize: 14, fontWeight: 800, color: 'var(--tw-terra)' }}>S/ {(p.precioBaseKgCents / 100).toFixed(0)}<span style={{ fontSize: 9, fontWeight: 500, color: 'var(--tw-text-muted)' }}>/kg</span></span>
                         {/* TIPO-01/TIPO-VIS-04: TYPE_A — solo buyer_b2b APPROVED puede agregar al carrito */}
-                        {((p as any).tipoCafe === 'verde' || (p as any).productType === 'TYPE_A')
+                        {(esVerde(p) || (p as any).productType === 'TYPE_A')
                           ? (
                             esB2bAprobado
                               ? <button type="button" onClick={e => { e.stopPropagation(); onAgregar(p, '1kg') }} style={{ padding: '5px 10px', borderRadius: 7, border: '1.5px solid var(--tw-terra)', background: 'transparent', color: 'var(--tw-terra)', fontSize: 11, fontWeight: 700, cursor: 'pointer', fontFamily: 'Montserrat, sans-serif' }}>+ Carrito</button>

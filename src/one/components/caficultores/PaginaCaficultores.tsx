@@ -30,8 +30,9 @@ const PaginaCaficultores: React.FC = () => {
 
   const aviso = (t: string) => <p style={{ padding: 30, textAlign: 'center', fontSize: 13, color: 'var(--tw-text-muted)' }}>{t}</p>
   return (
-    <div style={{ minHeight: '70vh', background: 'var(--tw-bg)', color: 'var(--tw-text)', fontFamily: 'Montserrat, sans-serif', padding: '24px 16px 48px', boxSizing: 'border-box' }}>
+    <div style={{ minHeight: '70vh', background: 'var(--tw-bg)', color: 'var(--tw-text)', fontFamily: 'Montserrat, sans-serif', padding: '14px 20px 48px', boxSizing: 'border-box' }}>
       <div style={{ maxWidth: 1280, margin: '0 auto' }}>
+        <button onClick={() => navigate('/')} style={{ background: 'none', border: 'none', padding: '4px 0 10px', cursor: 'pointer', color: 'var(--tw-terra)', fontSize: 12, fontWeight: 700, fontFamily: 'Montserrat, sans-serif' }}>← Volver al catálogo</button>
         <div style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap', marginBottom: 18 }}>
           <div>
             <h1 style={{ margin: 0, fontFamily: 'Cormorant Garamond, serif', fontSize: 30 }}>Caficultores</h1>
