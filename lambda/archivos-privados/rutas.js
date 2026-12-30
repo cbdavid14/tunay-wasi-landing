@@ -18,8 +18,7 @@ const ID = /^[A-Za-z0-9_-]{1,128}$/
 
 /** Como en firestore.rules: correo verificado y de la casa. */
 function esAdmin(token) {
-  const email = token.email || ''
-  return token.email_verified === true && (/^[^@]+@tunaywasi\.pe$/.test(email) || email === 'tunaywasi@gmail.com')
+  return token.email_verified === true && token.email === 'tunaywasi@gmail.com'
 }
 
 /** { error } o { formatos, ruta } para subir un archivo nuevo. `nombre` lo pone el servidor. */

@@ -10,8 +10,7 @@ service firebase.storage {
   match /b/{bucket}/o {
     function esAdminVerificado() {
       return request.auth != null && request.auth.token.email_verified == true &&
-             (request.auth.token.email.matches('.*@tunaywasi\\.pe') ||
-              request.auth.token.email == 'tunaywasi@gmail.com');
+             request.auth.token.email == 'tunaywasi@gmail.com';
     }
     function esDueno(uid) { return request.auth != null && request.auth.uid == uid; }
     function esImagen(maxMb) {

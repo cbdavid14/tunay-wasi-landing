@@ -58,7 +58,7 @@ function huella(txt) {
 
 function esAdminToken(token) {
   if (!token || token.email_verified !== true || typeof token.email !== 'string') return false
-  return /@tunaywasi\.pe$/i.test(token.email) || token.email === 'tunaywasi@gmail.com'
+  return token.email === 'tunaywasi@gmail.com'
 }
 
 /** « Envíalo por Olva Courier, a domicilio.» según lo que eligió el comprador; vacío si no hay agencia. */

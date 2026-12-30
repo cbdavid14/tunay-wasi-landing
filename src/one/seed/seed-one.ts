@@ -150,7 +150,7 @@ async function seedPagos() {
 // Cuentas para probar el flujo completo en emuladores (nunca en QA ni prod): admin verifica el pago,
 // caficultor despacha y ve su cobro.
 const CUENTAS_EMULADOR = [
-  { uid: 'user-admin-001',         email: 'admin@tunaywasi.pe',              displayName: 'Admin Tunay Wasi' },
+  { uid: 'user-admin-001',         email: 'tunaywasi@gmail.com',              displayName: 'Admin Tunay Wasi' },
   // Caficultores verificados (con logística + CCI)
   { uid: 'caficultor-001',         email: 'caficultor1@emulador.test',       displayName: 'Segundo Rojas Herrera' },
   { uid: 'caficultor-002',         email: 'caficultor2@emulador.test',       displayName: 'Nelly Díaz Castillo' },
@@ -222,7 +222,7 @@ async function main() {
   console.log(`  • ${kits.length} kits`)
   if (USE_EMULATOR) {
     console.log('\nCuentas emulador (Continuar con Google):')
-    console.log('  Admin:              admin@tunaywasi.pe')
+    console.log('  Admin:              tunaywasi@gmail.com')
     console.log('  B2B aprobado:       carlos@cafeelorigenmiraflores.pe')
     console.log('  B2B sin verificar:  sofia@cafeandino.pe')
     console.log('  B2C aprobada:       b2c1@emulador.test')

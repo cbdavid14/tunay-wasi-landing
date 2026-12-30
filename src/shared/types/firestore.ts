@@ -419,7 +419,7 @@ export interface YapePlinConfigDoc {
 
   yape: {
     phone: string;          // "+51 917 959 370" — displayed on QR step
-    accountName: string;    // "Tunay Wasi S.A.C."
+    accountName: string;    // "ALPASO LIVE COMMERCE S.A.C."
     // If qrImageUrl is set, show it instead of generating QR from phone.
     // Leave empty to let QRCodeSVG generate from phone number.
     qrImageUrl?: string;    // Firebase Storage URL of official Yape QR

@@ -38,7 +38,7 @@ test('Lambda avisos-pedido en emulador', { skip: !EMU && 'sin emuladores' }, asy
   const comp = await sesion('comp', 'comp@prueba.test')
   const caf1 = await sesion('caf1', 'caf1@prueba.test')
   const otro = await sesion('otro', 'otro@prueba.test')
-  const admin = await sesion('adm', 'admin@tunaywasi.pe')
+  const admin = await sesion('adm', 'tunaywasi@gmail.com')
   const ref = db.collection('one_pedidos').doc('TW-2026-0001')
   await ref.set({ negocioId: 'comp', negocioNombre: 'Café Prueba', pagoStatus: 'pendiente', logisticaStatus: 'preparando',
     items: [{ caficultorId: 'caf1', productoNombre: 'Caturra', qty: 2 }] })

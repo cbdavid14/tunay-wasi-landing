@@ -40,6 +40,9 @@ test('nadie se aprueba, se activa ni se hace admin por su cuenta', opciones, asy
   await assertFails(setDoc(doc(como('d'), 'one_usuarios', 'd'), perfil('d', { estadoKyc: 'ACTIVO' })))
   await assertFails(setDoc(doc(como('e'), 'one_usuarios', 'e'), perfil('e', { caficultor: { activo: true } })))
   await assertFails(setDoc(doc(como('f'), 'one_usuarios', 'f'), { uid: 'f', rol: 'admin' }))
+  // Ningún dominio da permisos de admin, ni con el correo verificado
+  for (const email of ['x@tunaywasi.pe', 'x@tunaywasi.com'])
+    await assertFails(setDoc(doc(como('f', { email, email_verified: true }), 'one_usuarios', 'f'), { uid: 'f', rol: 'admin' }))
   await assertSucceeds(setDoc(doc(admin(), 'one_usuarios', 'jefe'), { uid: 'jefe', rol: 'admin' }))
   await sembrar('g')
   const db = como('g')

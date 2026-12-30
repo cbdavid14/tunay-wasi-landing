@@ -2,11 +2,10 @@
   service cloud.firestore {
     match /databases/{database}/documents {
 
-      // ── Admin con email verificado (SEC-03) — definida primero para reusar en todo el archivo ──
+      // ── Admin: solo correos concretos y verificados, nunca un dominio entero (SEC-03) — definida primero para reusar en todo el archivo ──
       function esAdminVerificado() {
         return request.auth != null && request.auth.token.email_verified == true &&
-               (request.auth.token.email.matches('.*@tunaywasi\\.pe') ||
-                request.auth.token.email == 'tunaywasi@gmail.com');
+               request.auth.token.email == 'tunaywasi@gmail.com';
       }
 
       // ── Interruptores y acceso (configurations/features y one_accesos) ──
