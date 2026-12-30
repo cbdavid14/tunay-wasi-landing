@@ -2,6 +2,7 @@
 // Mockup: tunay-wasi-docs/static/mockups/screens/landing-regalos.html
 import React, { useState } from 'react'
 import { Marco, Ventana } from '../publicas/Marco'
+import { AsistenteCostos } from '../publicas/AsistenteCostos'
 import type { DatosRegalo } from '../publicas/regalos'
 
 const RecursoONE: React.FC<{ regalo: DatosRegalo }> = ({ regalo: r }) => {
@@ -12,7 +13,7 @@ const RecursoONE: React.FC<{ regalo: DatosRegalo }> = ({ regalo: r }) => {
       <header className="cab"><h2 role="heading" aria-level={1}>Tu regalo, <em>listo para usar</em></h2><p>Gratis. Descárgalo o míralo aquí mismo.</p></header>
       <div className="reg-1 txt-l">
         <span className="cupo">{r.para}</span><h3 style={{ fontSize: 36 }}>{r.titulo}</h3><p>{r.detalle}</p>
-        <div className="reg-c"><a className="cta" href={r.archivo} download>Descargar la {r.cosa}</a><span>{r.formato}</span></div>
+        {r.cosa === 'plantilla' ? <AsistenteCostos regalo={r} /> : <div className="reg-c"><a className="cta" href={r.archivo} download>Descargar la {r.cosa}</a><span>{r.formato}</span></div>}
         <div className={`reg-h${r.cosa === 'plantilla' ? ' xl' : ''}`}>
           {r.hojas.map(([src, nombre], i) => <button key={src} type="button" aria-label={`Ampliar: ${nombre}`} onClick={() => setHoja(i)}><img src={src} alt={`${r.titulo}. ${nombre}`} loading="lazy" /></button>)}
         </div>

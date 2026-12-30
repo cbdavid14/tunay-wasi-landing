@@ -157,6 +157,25 @@ button:focus-visible,a:focus-visible,summary:focus-visible{outline:2px solid #c9
 .pan.visor{width:fit-content;max-width:96vw;max-height:96dvh;padding:56px 16px 16px}
 .visor img{display:block;max-width:100%;max-height:76dvh;margin:0 auto;border-radius:10px}
 .visor div{display:flex;gap:10px}
+/* Plantilla de costos: con una IA o a mano */
+.asis{display:grid;grid-template-columns:1.25fr 1fr;gap:18px;margin:26px 0 18px}
+.asis .tarj{display:flex;flex-direction:column;align-items:flex-start}
+.asis h4{font:700 25px/1.15 'Cormorant Garamond',serif;color:var(--l-tx);margin:0 0 8px}
+.asis .tarj ol{flex:1}
+.asis .tarj.uno{border:2px solid var(--l-raya)}
+.asis ol{margin:12px 0 18px;padding:0;list-style:none;counter-reset:a}
+.asis ol li{counter-increment:a;position:relative;padding:3px 0 9px 36px;font-size:14px;line-height:1.5}
+.asis ol li::before{content:counter(a);position:absolute;left:0;top:0;width:25px;height:25px;line-height:25px;text-align:center;border-radius:50%;background:var(--l-suave);color:var(--l-verde);font-size:13px;font-weight:700}
+.asis-b{display:flex;flex-wrap:wrap;gap:10px;width:100%}
+.asis-ok{width:100%;margin-top:16px;padding:14px 16px;border-radius:12px;background:var(--l-suave);color:var(--l-tx);font-size:14px;line-height:1.5}
+.asis-ok a{display:inline-block;padding:10px 14px 4px 0;font-weight:700}
+.asis-x{max-width:100%;border:1px solid var(--l-linea);border-radius:16px;background:var(--l-card);padding:22px 26px;margin-bottom:34px}
+.asis-x>b{display:block;font-size:13.5px;margin-bottom:12px}
+.asis-x p{font-size:14px;line-height:1.55;margin:0 0 9px;padding:11px 15px;border-radius:14px;max-width:80%;width:fit-content;background:var(--l-alt);color:var(--l-tx)}
+.asis-x p.yo{margin-left:auto;background:var(--l-suave)}
+.asis-t{-webkit-user-select:all;user-select:all;white-space:pre-wrap;text-align:left;font:400 14px/1.6 Montserrat,sans-serif;color:var(--l-sub);background:var(--l-alt);border-radius:12px;padding:16px;max-height:46dvh;overflow:auto;margin:14px 0}
+.txt-l .asis-h{font:700 25px 'Cormorant Garamond',serif;margin:0 0 14px}
+@media (max-width:760px){.asis{grid-template-columns:1fr}.asis .cta{width:100%}.asis-x{padding:20px 16px}.asis-x p{max-width:92%}}
 @media (max-width:760px){.reg-1{padding:28px 20px 50px}.reg-h{grid-template-columns:1fr 1fr;gap:12px}.reg-c .cta{width:100%}}
 .x-p{position:absolute;top:10px;right:10px;width:44px;height:44px;border:0;background:none;color:inherit;font-size:17px}
 .cta.goo{background:#fff;color:#1f1a14;border-color:#00000055}
