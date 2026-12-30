@@ -1,11 +1,12 @@
 // Admin: cambia funciones, el modo de entrada y quién puede entrar. Cada cambio deja su registro en
 // one_cambios_config en la misma operación; las reglas no aceptan uno sin el otro.
-import { collection, doc, onSnapshot, orderBy, limit, query, runTransaction, serverTimestamp } from 'firebase/firestore'
+import { addDoc, collection, deleteDoc, doc, getDoc, onSnapshot, orderBy, limit, query, runTransaction, serverTimestamp } from 'firebase/firestore'
 import type { Timestamp, Transaction } from 'firebase/firestore'
 import { auth, db } from '@/shared/firebase'
 import { avisarAcceso } from './avisosPedido'
 import { cambioDeFuncion, estadoFuncion, leerConfigFeatures } from './featuresBase'
-import type { EstadoAcceso, EstadoFuncion, FeatureONE, ModoAcceso } from './featuresBase'
+import type { EstadoAcceso, EstadoFuncion, FeatureONE, IngresoWhatsapp, ModoAcceso } from './featuresBase'
+import type { Contacto, Invitacion } from './invitaciones'
 
 export interface AccesoONE {
   uid: string
@@ -48,6 +49,29 @@ export async function cambiarModoAcceso(modo: ModoAcceso): Promise<void> {
     tx.set(configRef(), { acceso: modo, ...rastro }, { merge: true })
   })
 }
+
+export async function cambiarIngresoWhatsapp(modo: IngresoWhatsapp): Promise<void> {
+  await runTransaction(db, async tx => {
+    const config = leerConfigFeatures((await tx.get(configRef())).data())
+    if (config.ingresoWhatsapp === modo) return
+    const rastro = anotarCambio(tx, modo === 'enviado' ? 'Ingreso por WhatsApp: nosotros enviamos el código' : 'Ingreso por WhatsApp: la persona nos envía el código')
+    tx.set(configRef(), { ingresoWhatsapp: modo, ...rastro }, { merge: true })
+  })
+}
+
+/** Celular y correo para poder avisarle. Solo el admin puede leerlos. */
+export async function contactoDe(uid: string): Promise<Contacto> {
+  const u = (await getDoc(doc(db, 'one_usuarios', uid))).data()
+  return { email: u?.email ?? null, telefono: u?.telefono ?? null, app: u?.appAndroid?.correo ?? null }
+}
+
+export function escucharInvitaciones(ok: (l: Invitacion[]) => void, error: (e: Error) => void) {
+  return onSnapshot(collection(db, 'one_invitaciones'), s => ok(s.docs.map(d => ({ ...(d.data() as Invitacion), id: d.id }))), error)
+}
+export async function invitar(i: Invitacion): Promise<void> {
+  await addDoc(collection(db, 'one_invitaciones'), { nombre: i.nombre.trim(), correo: i.correo.trim().toLowerCase(), celular: i.celular, creadoAt: serverTimestamp() })
+}
+export const quitarInvitacion = (id: string) => deleteDoc(doc(db, 'one_invitaciones', id))
 
 async function cambiarAcceso(uid: string, cambio: (a: AccesoONE) => { texto: string; datos: Partial<AccesoONE> } | null) {
   await runTransaction(db, async tx => {

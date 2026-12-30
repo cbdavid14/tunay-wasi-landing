@@ -6,6 +6,7 @@
 // - El origen y las agencias salen de Firestore, no del navegador. El precio, de tunay-wasi-logistics-api.
 // - Guarda la cotización en one_cotizaciones_flete (solo la escribe el servidor). El pedido la cita y el
 //   admin la compara al verificar el pago (revisarMontosPedido).
+// - En QA los precios son de prueba (LOGISTICA_SIMULADA) y no se llama a la API logística, que es de producción.
 // - La clave de la API (LOGISTICA_API_KEY) nunca sale de aquí.
 const { initializeApp, cert, getApps } = require('firebase-admin/app')
 const { getAuth } = require('firebase-admin/auth')
@@ -47,6 +48,7 @@ async function sesionDe(event) {
 }
 
 async function pedirPrecios(datos) {
+  if (C.esSimulada(process.env)) return C.preciosSimulados(datos)   // QA: no consulta a las agencias
   const res = await fetch(`${(process.env.LOGISTICA_URL || '').replace(/\/$/, '')}/v1/rates/quote`, {
     method: 'POST',
     headers: { 'content-type': 'application/json', 'x-api-key': process.env.LOGISTICA_API_KEY || '' },
@@ -94,7 +96,7 @@ module.exports.cotizarFlete = async (event) => {
     const ahora = Date.now()
     const datos = {
       compradorId: token.uid, caficultorId: p.caficultorId, origenUbigeo: logistica.ubigeo, destinoUbigeo: p.destinoUbigeo,
-      kg: p.kg, ...(p.muestra && { muestraLoteId: ids[0] }), agencias, domicilio, margenCents, logistica: C.reglasDe(logistica),
+      kg: p.kg, ...(p.muestra && { muestraLoteId: ids[0] }), agencias, domicilio, margenCents, ...(C.esSimulada(process.env) && { simulada: true }), logistica: C.reglasDe(logistica),
       creadoAt: new Date(ahora).toISOString(), venceAt: new Date(ahora + HORAS_VIGENCIA * 3_600_000).toISOString(),
       venceMs: ahora + HORAS_VIGENCIA * 3_600_000,   // para compararlo en las reglas de Firestore
     }

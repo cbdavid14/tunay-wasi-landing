@@ -64,9 +64,18 @@ test('cifras de landing: solo lotes en venta, regiones sin repetir y cupos con t
     { caficultorId: 'b', status: 'active' }, { caficultorId: 'c', status: 'pausado' },
   ];
   const regionDe = new Map([['a', 'Junín'], ['b', 'Cajamarca'], ['c', 'Cusco']]);
-  const c = R.armarCifras(productos, regionDe, { caficultoresActivos: 60, negociosAprobados: 3 });
+  const c = R.armarCifras(productos, regionDe, { caficultores: 60, negociosAprobados: 3 });
   assert.equal(c.caficultoresEnCatalogo, 2);
   assert.deepEqual(c.regiones, ['Cajamarca', 'Junín']);
-  assert.equal(c.cuposTomadosCaficultores, 50);
+  assert.equal(c.cuposTomadosCaficultores, 20);
   assert.equal(c.cuposTomadosNegocios, 3);
+});
+
+test('cupos: los invitados ocupan el suyo y nadie cuenta dos veces', () => {
+  const inv = [{ correo: 'A@x.pe', celular: '900000001' }, { correo: 'b@x.pe', celular: '900000002' }, { correo: '', celular: '900000003' }, { correo: 'd@x.pe', celular: '' }];
+  assert.equal(R.cuposOcupados([], inv), 4);
+  assert.equal(R.cuposOcupados([{ email: 'a@x.pe' }], inv), 4);
+  assert.equal(R.cuposOcupados([{ telefono: '+51 900 000 003' }], inv), 4);
+  assert.equal(R.cuposOcupados([{ email: 'nuevo@x.pe', telefono: '911111111' }], inv), 5);
+  assert.equal(R.cuposOcupados([{}, {}], [{ correo: '', celular: '' }]), 3);
 });

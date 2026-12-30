@@ -2,6 +2,7 @@
 //   compras, b2b, chatPedido, cotizaciones, muestras   booleano: encendida para todos
 //   piloto: ['muestras', …]     funciones que solo ven las personas piloto (one_accesos.piloto)
 //   acceso: 'lista' | 'abierto' quién puede entrar
+//   ingresoWhatsapp: 'entrante' (la persona nos envía el código, sin costo) | 'enviado' (se lo enviamos)
 //   versionMinimaAndroid        la lee solo la app; se cambia desde la consola
 // Los medios de pago están aparte, en `configurations/pagos` (mediosPagoBase.ts).
 // Si el documento no existe, aún no cargó o le falta un campo, vale el valor por defecto de aquí.
@@ -13,6 +14,7 @@ export type FeatureONE = 'compras' | 'b2b' | 'chatPedido' | 'cotizaciones' | 'mu
 export type FeaturesONE = Record<FeatureONE, boolean>
 export type EstadoFuncion = 'off' | 'piloto' | 'todos'
 export type ModoAcceso = 'lista' | 'abierto'
+export type IngresoWhatsapp = 'entrante' | 'enviado'
 
 /** Valores al lanzar. */
 export const FEATURES_POR_DEFECTO: Readonly<FeaturesONE> = Object.freeze({
@@ -31,6 +33,7 @@ export interface ConfigFeatures {
   features: FeaturesONE
   piloto: FeatureONE[]
   acceso: ModoAcceso
+  ingresoWhatsapp: IngresoWhatsapp
 }
 
 const objeto = (datos: unknown): Record<string, unknown> =>
@@ -48,11 +51,12 @@ export function combinarFeatures(datos: unknown): FeaturesONE {
 }
 
 export function leerConfigFeatures(datos: unknown): ConfigFeatures {
-  const { piloto, acceso } = objeto(datos)
+  const { piloto, acceso, ingresoWhatsapp } = objeto(datos)
   return {
     features: combinarFeatures(datos),
     piloto: Array.isArray(piloto) ? FEATURES_CON_PILOTO.filter(f => piloto.includes(f)) : [],
     acceso: acceso === 'lista' ? 'lista' : 'abierto',
+    ingresoWhatsapp: ingresoWhatsapp === 'enviado' ? 'enviado' : 'entrante',
   }
 }
 

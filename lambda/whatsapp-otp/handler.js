@@ -4,6 +4,7 @@ const crypto = require('node:crypto')
 const admin = require('firebase-admin')
 const { getFirestore } = require('firebase-admin/firestore')
 const { enviarCodigoWa } = require('./codigoWa')
+const { esSimulado, esDePrueba, leerModo, crearSesion, recibirCodigo, estadoSesion } = require('./entrante')
 
 // ─── Firebase Admin (singleton) ──────────────────────────────────────────────
 
@@ -116,11 +117,19 @@ exports.waCallback = async (event) => {
   // Parsear "CAFE-XXXXXXXX"
   const codigo = texto.split(/\s+/)[0] ?? ''
 
-  if (!codigo.startsWith('CAFE-')) {
+  if (!codigo.toUpperCase().startsWith('CAFE-')) {
     return { statusCode: 200, body: 'OK' }
   }
 
   const db = getDb()
+
+  // Ingreso sin costo: la sesión la confirma el mensaje y la pantalla se entera sola. No se responde.
+  const recibido = await recibirCodigo(db, codigo.toUpperCase(), remitente)
+  if (recibido !== 'desconocido' && recibido !== 'ignorado') {
+    console.log('[entrante]', recibido)
+    return { statusCode: 200, body: 'OK' }
+  }
+  if (await leerModo(db) === 'entrante') return { statusCode: 200, body: 'OK' }
 
   const snap = await db.collection('one_usuarios')
     .where('codigoWa', '==', codigo)
@@ -128,7 +137,7 @@ exports.waCallback = async (event) => {
     .get()
 
   if (snap.empty) {
-    console.log('Código no encontrado:', codigo)
+    console.log('Código no encontrado')
     return { statusCode: 200, body: 'OK' }
   }
 
@@ -162,7 +171,7 @@ exports.waCallback = async (event) => {
     `51${remitenteNorm}` === telefonoRegistrado
 
   if (!coincide) {
-    console.log(`Remitente incorrecto: esperado ${telefonoRegistrado}, recibido ${remitenteNorm}`)
+    console.log('Remitente incorrecto para uid:', uid)
 
     // Responder gratis al remitente (dentro de la ventana de 24h)
     const telefonoFormateado = telefonoRegistrado.replace(/(\d{3})(\d{3})(\d{3})/, '$1 $2 $3')
@@ -187,7 +196,7 @@ exports.waCallback = async (event) => {
     .get()
   const duplicado = dupSnap.docs.find(d => d.id !== uid && d.data().telefonoVerificado === true)
   if (duplicado) {
-    console.log(`Teléfono duplicado: ${userData.telefono} ya pertenece a uid ${duplicado.id}`)
+    console.log('Teléfono duplicado, ya es de uid:', duplicado.id)
     await enviarMensajeWa(remitente,
       `⚠️ Este número de WhatsApp ya tiene una cuenta activa en Tunay Wasi.\n\n` +
       `Para ingresar, ve a la app e inicia sesión con tu número.`)
@@ -235,6 +244,10 @@ exports.sendOtp = async (event) => {
 
   const expira = codigoWaExpira?.toDate?.()
   if (expira && new Date() > expira) return { statusCode: 400, headers: cors, body: JSON.stringify({ error: 'expirado' }) }
+
+  // Los envíos de WhatsApp los paga TunayWasi: solo salen si el admin eligió ese modo
+  if (await leerModo(db) === 'entrante')
+    return { statusCode: 409, headers: { ...cors, 'Content-Type': 'application/json' }, body: JSON.stringify({ ok: false, error: 'modo_entrante' }) }
 
   const para = telefono.replace(/\D/g, '')
   const envio = await enviarCodigoWa(para, codigoWa)
@@ -310,10 +323,18 @@ exports.initLogin = async (event) => {
   let body
   try { body = JSON.parse(event.body || '{}') } catch { return { statusCode: 400, headers: cors, body: 'Bad Request' } }
 
-  const telefonoRaw = (body.telefono ?? '').replace(/\D/g, '')
+  const telefonoRaw = String(body.telefono ?? '').replace(/\D/g, '')
   if (!telefonoRaw) return { statusCode: 400, headers: cors, body: JSON.stringify({ error: 'falta telefono' }) }
 
   const db = getDb()
+
+  if (await leerModo(db) === 'entrante') {
+    if (esSimulado() && !esDePrueba(telefonoRaw))
+      return { statusCode: 400, headers: { ...cors, 'Content-Type': 'application/json' }, body: JSON.stringify({ ok: false, error: 'solo_prueba' }) }
+    const r = await crearSesion(db, telefonoRaw)
+    if (r.ok && esSimulado()) r.simulado = true
+    return { statusCode: r.ok ? 200 : r.error === 'muchos_intentos' ? 429 : 400, headers: { ...cors, 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }, body: JSON.stringify(r) }
+  }
 
   const snap = await db.collection('one_usuarios')
     .where('telefono', '==', telefonoRaw)
@@ -350,7 +371,7 @@ exports.initLogin = async (event) => {
   const envio = await enviarCodigoWa(para, codigo)
   if (!envio.ok) return { statusCode: 502, headers: { ...cors, 'Content-Type': 'application/json' }, body: JSON.stringify({ ok: false, error: 'whatsapp_no_enviado', meta: envio.error.code }) }
 
-  return { statusCode: 200, headers: { ...cors, 'Content-Type': 'application/json' }, body: JSON.stringify({ ok: true }) }
+  return { statusCode: 200, headers: { ...cors, 'Content-Type': 'application/json' }, body: JSON.stringify({ ok: true, modo: 'enviado' }) }
 }
 
 // ─── POST /wa/verify-login ───────────────────────────────────────────────────
@@ -406,6 +427,44 @@ exports.verifyLogin = async (event) => {
 
   console.log('[verifyLogin] Login OK para uid:', uid, 'rol:', rol, 'esNuevo:', esNuevo)
   return { statusCode: 200, headers: { ...cors, 'Content-Type': 'application/json' }, body: JSON.stringify({ ok: true, token: customToken, rol, esNuevo }) }
+}
+
+// ─── POST /wa/estado-login ───────────────────────────────────────────────────
+// La pantalla pregunta si ya llegó el mensaje (modo entrante, ver entrante.js). Sin auth requerida.
+// Body: { codigo, secreto }
+// Responde: { ok: true, estado: 'espera' | 'otro_numero' } | { ok: true, estado: 'listo', token, rol, esNuevo } | { ok: false, error }
+
+exports.estadoLogin = async (event) => {
+  const headers = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'Content-Type', 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }
+  let body
+  try { body = JSON.parse(event.body || '{}') } catch { return { statusCode: 400, headers, body: JSON.stringify({ ok: false, error: 'pedido_invalido' }) } }
+  const db = getDb()
+  const fbAuth = admin.auth(firebaseApp)
+  try {
+    const r = await estadoSesion(db, {
+      crearToken: uid => fbAuth.createCustomToken(uid),
+      // La cuenta puede existir solo en Firestore
+      cerrarSesiones: uid => fbAuth.revokeRefreshTokens(uid).catch(e => { if (e.code !== 'auth/user-not-found') throw e }),
+    }, body)
+    return { statusCode: 200, headers, body: JSON.stringify(r) }
+  } catch (e) {
+    console.error('[estadoLogin]', e?.message ?? e)
+    return { statusCode: 500, headers, body: JSON.stringify({ ok: false, error: 'interno' }) }
+  }
+}
+
+// ─── POST /wa/simular (solo QA) ──────────────────────────────────────────────
+// Hace de Meta: el mensaje con el código «llega» desde ese celular. Body: { codigo, celular }
+
+exports.simular = async (event) => {
+  const headers = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'Content-Type', 'Content-Type': 'application/json' }
+  if (!esSimulado()) return { statusCode: 404, headers, body: JSON.stringify({ ok: false, error: 'no_disponible' }) }
+  let body
+  try { body = JSON.parse(event.body || '{}') } catch { return { statusCode: 400, headers, body: JSON.stringify({ ok: false, error: 'pedido_invalido' }) } }
+  if (!esDePrueba(body.celular)) return { statusCode: 400, headers, body: JSON.stringify({ ok: false, error: 'solo_prueba' }) }
+  const digitos = String(body.celular).replace(/\D/g, '')
+  const resultado = await recibirCodigo(getDb(), String(body.codigo ?? '').toUpperCase(), digitos.length === 9 ? `51${digitos}` : digitos)
+  return { statusCode: 200, headers, body: JSON.stringify({ ok: true, resultado }) }
 }
 
 // ─── GET /wa/check-phone ──────────────────────────────────────────────────────

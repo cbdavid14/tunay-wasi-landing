@@ -6,8 +6,7 @@
  */
 import React, { useState, useEffect } from 'react'
 import { navigate } from '@/router'
-import { GuiaForm } from './GuiaForm'
-import { BetaRegistro } from './BetaRegistro'
+import { BotonRegalo } from '../publicas/Regalo'
 import { useEnLista } from '../features'
 
 // Paleta editorial dark-forest — misma que LandingCaficultores
@@ -297,7 +296,6 @@ const SeccionSocialProof: React.FC = () => (
 // ─── Sección: Llévate algo hoy (fusión Guía + App) ──────────────────────────
 
 const SeccionLlevateAlgo: React.FC = () => {
-  const [tab, setTab] = React.useState<'guia' | 'app'>('guia')
   return (
     <section id="guia-b2c" style={{ background: 'var(--tw-bg-alt)', padding: '100px 36px' }}>
       <div style={{ maxWidth: 1000, margin: '0 auto' }}>
@@ -308,73 +306,19 @@ const SeccionLlevateAlgo: React.FC = () => {
           </H2>
         </div>
 
-        {/* Tabs */}
-        <div style={{ display: 'flex', gap: 8, maxWidth: 440, margin: '0 auto 40px', borderRadius: 14, padding: 4, background: 'var(--tw-card)', border: '1px solid var(--tw-border)' }}>
-          {([
-            { k: 'guia' as const, label: '🎁 Guía de preparación' },
-            { k: 'app' as const, label: '📲 App Android' },
-          ]).map(({ k, label }) => (
-            <button key={k} onClick={() => setTab(k)} style={{
-              flex: 1, padding: '11px 8px', borderRadius: 10,
-              border: 'none',
-              background: tab === k ? 'var(--tw-sage)' : 'transparent',
-              color: tab === k ? 'var(--tw-bg)' : 'var(--tw-text-faint)',
-              fontFamily: 'Montserrat, sans-serif', fontSize: 12, fontWeight: 700,
-              cursor: 'pointer', letterSpacing: '0.04em',
-              transition: 'all .2s',
-            }}>
-              {label}
-            </button>
-          ))}
-        </div>
-
         {/* Panel Guía */}
-        {tab === 'guia' && (
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 400px', gap: 64, alignItems: 'center', maxWidth: 900, margin: '0 auto' }} className="llevate-grid">
             <div>
               <p style={{ fontFamily: 'Montserrat, sans-serif', fontSize: 15, color: 'var(--tw-text-muted)', lineHeight: 1.75, margin: 0 }}>
                 Aprende a preparar café de especialidad en casa. Métodos, temperaturas,
-                tiempos y consejos directos de los productores — en un PDF que te llega en segundos.
+                tiempos y consejos directos de los productores — en un PDF que abres aquí mismo.
               </p>
             </div>
             <div>
-              <GuiaForm
-                segmento="b2c"
-                titulo=""
-                subtitulo="Gratuita — te la enviamos a tu correo."
-                textoBoton="🎁 Enviarme la guía gratis"
-                textoFooter="Gratuita · Sin spam"
-              />
+              <BotonRegalo tipo="b2c">Ver la guía gratis</BotonRegalo>
             </div>
           </div>
-        )}
 
-        {/* Panel App */}
-        {tab === 'app' && (
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 400px', gap: 64, alignItems: 'center', maxWidth: 900, margin: '0 auto' }} className="llevate-grid">
-            <div>
-              <p style={{ fontFamily: 'Montserrat, sans-serif', fontSize: 15, color: 'var(--tw-text-muted)', lineHeight: 1.75, margin: 0 }}>
-                La app de TunayWasi para Android te permite explorar el catálogo,
-                seguir tus pedidos y chatear con el productor desde cualquier lugar.
-                Disponible en beta — te enviamos el link de descarga.
-              </p>
-              <p style={{ fontFamily: 'JetBrains Mono, monospace', fontSize: 10, letterSpacing: '0.16em', textTransform: 'uppercase', color: 'var(--tw-text-faint)', marginTop: 20 }}>
-                Requiere Android 8.0+ · Gratis
-              </p>
-            </div>
-            <div style={{ background: 'var(--tw-card)', borderRadius: 24, border: '1px solid var(--tw-border)', padding: 32 }}>
-              <BetaRegistro
-                rolDefecto="emprendedor"
-                acento="var(--tw-terra)"
-                titulo=""
-                subtitulo="Te enviamos el link de descarga para Android a tu correo."
-                origen="landing-b2c-app"
-                mostrarRol={false}
-                textoBoton="📲 Enviarme el link de descarga"
-              />
-            </div>
-          </div>
-        )}
       </div>
       <style>{`@media (max-width: 780px) { .llevate-grid { grid-template-columns: 1fr !important; gap: 40px !important; } }`}</style>
     </section>

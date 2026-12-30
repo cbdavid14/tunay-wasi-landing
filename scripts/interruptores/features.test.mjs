@@ -10,7 +10,7 @@ const ESPERADOS = { compras: true, b2b: true, chatPedido: true, cotizaciones: fa
 test('sin documento, todo queda en los valores por defecto', () => {
   assert.deepEqual(FEATURES_POR_DEFECTO, ESPERADOS)
   for (const sinDatos of [undefined, null, 'x', 3, []]) {
-    assert.deepEqual(leerConfigFeatures(sinDatos), { features: ESPERADOS, piloto: [], acceso: 'abierto' })
+    assert.deepEqual(leerConfigFeatures(sinDatos), { features: ESPERADOS, piloto: [], acceso: 'abierto', ingresoWhatsapp: 'entrante' })
   }
 })
 
@@ -42,4 +42,6 @@ test('puerta: la lista deja entrar a los aprobados; abierta, a todos menos los r
   assert.deepEqual(['APROBADO', 'PENDIENTE', null, 'RECHAZADO'].map(e => puertaDe('lista', e)), ['entra', 'espera', 'espera', 'rechazado'])
   assert.deepEqual(['APROBADO', 'PENDIENTE', null, 'RECHAZADO'].map(e => puertaDe('abierto', e)), ['entra', 'entra', 'entra', 'rechazado'])
   assert.equal(leerConfigFeatures({ acceso: 'otro' }).acceso, 'abierto')
+  assert.equal(leerConfigFeatures({ ingresoWhatsapp: 'enviado' }).ingresoWhatsapp, 'enviado')
+  assert.equal(leerConfigFeatures({ ingresoWhatsapp: true }).ingresoWhatsapp, 'entrante')
 })

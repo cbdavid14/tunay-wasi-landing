@@ -95,4 +95,27 @@ function reglasDe(logistica) {
   return { ...reglas, ...(precios.length && { agenciasDetalle: Object.fromEntries(precios) }) }
 }
 
-module.exports = { reglasDe, MAX_KG_COBRO, MAX_KG_DOMICILIO, KG, Rechazo, leerPedido, kgMuestra, pesoConEmpaque, tipoCafeDe, courierDe, armarCotizacion }
+/** Solo QA: nunca responde precios inventados si el proyecto no es el de pruebas. */
+const esSimulada = env => env.LOGISTICA_SIMULADA === '1' && env.FIREBASE_PROJECT_ID === 'alpaso-app'
+
+/**
+ * Respuesta de prueba con la forma de /v1/rates/quote. Siempre da lo mismo para la misma ruta y peso.
+ * Loreto (16) no tiene cobertura en Shalom y Ucayali (25) no responde en Olva, para poder ver esos dos casos.
+ */
+function preciosSimulados({ origin, destination, weightKg }) {
+  const [de, a] = [origin.ubigeo.slice(0, 2), destination.ubigeo.slice(0, 2)]
+  const precio = base => (base + (de === a ? 0 : 500) + Math.max(0, Math.ceil(weightKg) - 1) * 150)
+  const agencia = (courier, ubigeo) => ({ name: `${courier} de prueba ${ubigeo}`, address: 'Dirección de prueba 123', ubigeo })
+  const op = (carrier, nombre, serviceType, base) => ({
+    carrier, serviceType, priceCents: precio(base), source: 'LIVE',
+    ...(serviceType === 'AGENCY' && { originAgency: agencia(nombre, origin.ubigeo), destinationAgency: agencia(nombre, destination.ubigeo) }),
+  })
+  const options = [], unavailable = []
+  if (a === '16') unavailable.push({ carrier: 'shalom', code: 'OUT_OF_COVERAGE' })
+  else options.push(op('shalom', 'Shalom', 'AGENCY', 900))
+  if (a === '25') unavailable.push({ carrier: 'olva', code: 'CARRIER_ERROR' })
+  else options.push(op('olva', 'Olva', 'AGENCY', 1100), op('olva', 'Olva', 'HOME', 1600))
+  return { options, unavailable }
+}
+
+module.exports = { esSimulada, preciosSimulados, reglasDe, MAX_KG_COBRO, MAX_KG_DOMICILIO, KG, Rechazo, leerPedido, kgMuestra, pesoConEmpaque, tipoCafeDe, courierDe, armarCotizacion }

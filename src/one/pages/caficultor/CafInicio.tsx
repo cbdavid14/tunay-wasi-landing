@@ -263,11 +263,13 @@ const InicioRevision: React.FC = () => {
   const nombre = caficultor?.nombre?.trim() || 'caficultor'
 
   // Estado real de cada paso, leído del perfil (antes la lista era fija y no cambiaba al completar un paso).
+  const [app, setApp] = useState('')
   const [pasos, setPasos] = useState({ identidad: false, finca: false, envios: false })
   useEffect(() => {
     if (!caficultorId) return
     return onSnapshot(doc(db, 'one_usuarios', caficultorId), snap => {
-      const u = snap.data() as { kycDocs?: { selfie?: string }; caficultor?: { region?: string; altitudMsnm?: number; logistica?: unknown } } | undefined
+      const u = snap.data() as { kycDocs?: { selfie?: string }; caficultor?: { region?: string; altitudMsnm?: number; logistica?: unknown }; appAndroid?: { correo?: string } } | undefined
+      setApp(u?.appAndroid?.correo ?? '')
       setPasos({
         identidad: !!u?.kycDocs?.selfie,
         finca: faltaParaPublicar(leerFinca(u)).length === 0,
@@ -361,6 +363,7 @@ const InicioRevision: React.FC = () => {
       {chkItem('🌾', 'Datos de mi finca', 'Nombre, ubicación, altitud y variedades · Obligatorio para publicar', () => openDrawer(<FormFinca soloFinca onGuardado={closeDrawer} />, '🌾 Datos de mi finca', 'Obligatorio para publicar'), 'Registrar →', true, pasos.finca ? '✓ Listo' : undefined)}
       {chkItem('🚚', 'Configurar envíos', 'Agencia(s) de salida, cobertura y tarifas · Obligatorio para despachar', () => openDrawer(<ConfigEnvioForm compacto onGuardado={closeDrawer} />, '🚚 Configurar envíos', 'Origen, agencias y reglas de envío gratis', 440), 'Configurar →', false, pasos.envios ? '✓ Listo' : undefined)}
       <PasoTostado />
+      {chkItem('📱', 'Probar la app Android', app ? `Pediste la invitación con ${app}` : 'Opcional · Verás la misma finca y los mismos lotes', () => navigate('/probar-app'), 'Quiero probarla →', false, app ? 'Ver los pasos' : undefined)}
 
       {/* Mientras esperas */}
       <div style={{ fontSize: 10, fontWeight: 700, color: 'var(--tw-text-muted)', textTransform: 'uppercase', letterSpacing: '.06em', marginBottom: 12, marginTop: 24 }}>

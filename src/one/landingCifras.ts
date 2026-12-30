@@ -8,6 +8,7 @@ export interface LandingCifras {
   caficultoresEnCatalogo: number
   regiones: string[]
   cuposBeta: number
+  cuposCaficultores: number
   cuposTomadosCaficultores: number
   cuposTomadosNegocios: number
 }
@@ -19,12 +20,16 @@ export function leerCifras(data: Record<string, unknown> | undefined | null): La
   if (!data) return null
   const caf = entero(data.caficultoresEnCatalogo)
   const cupos = entero(data.cuposBeta)
+  const cuposC = entero(data.cuposCaficultores)
   const tomC = entero(data.cuposTomadosCaficultores)
   const tomN = entero(data.cuposTomadosNegocios)
-  if (caf === null || !cupos || tomC === null || tomN === null) return null
+  if (caf === null || !cupos || !cuposC || tomC === null || tomN === null) return null
   const regiones = Array.isArray(data.regiones) ? data.regiones.filter((r): r is string => typeof r === 'string' && r.trim() !== '') : []
-  return { caficultoresEnCatalogo: caf, regiones, cuposBeta: cupos, cuposTomadosCaficultores: Math.min(tomC, cupos), cuposTomadosNegocios: Math.min(tomN, cupos) }
+  return { caficultoresEnCatalogo: caf, regiones, cuposBeta: cupos, cuposCaficultores: cuposC, cuposTomadosCaficultores: Math.min(tomC, cuposC), cuposTomadosNegocios: Math.min(tomN, cupos) }
 }
+
+/** Cupos libres de caficultores, o null si aún no se sabe (no se muestra ningún número). */
+export const cuposLibres = (c: LandingCifras | null) => c && c.cuposCaficultores - c.cuposTomadosCaficultores
 
 let promesa: Promise<LandingCifras | null> | null = null
 

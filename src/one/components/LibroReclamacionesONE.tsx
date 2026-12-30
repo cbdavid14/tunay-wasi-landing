@@ -1,232 +1,74 @@
+// /reclamaciones · Mockup: tunay-wasi-docs/static/mockups/screens/landing-libro-reclamaciones.html
+// Hoja de reclamación (Ley 29571 y Ley 32495). Se guarda en `reclamaciones`; solo la lee el admin.
 import React, { useState } from 'react'
-import { navigate } from '@/router'
-import { collection, addDoc, serverTimestamp } from 'firebase/firestore'
+import { addDoc, collection, serverTimestamp } from 'firebase/firestore'
 import { db } from '@/shared/firebase'
+import { ConIndice, Ir, Marco } from '../publicas/Marco'
+import { enlaceWhatsapp } from '../publicas/sesion'
 
-type Paso = 'formulario' | 'enviado'
+const VACIO = { tipoReclamo: 'reclamo', tipoPersona: 'natural', nombre: '', dni: '', telefono: '', email: '', domicilio: '', pedidoId: '', monto: '', detalle: '', solucion: '' }
+type Campo = keyof typeof VACIO
 
-interface FormData {
-  tipoPersona: 'natural' | 'juridica'
-  nombre: string
-  dni: string
-  email: string
-  telefono: string
-  pedidoId: string
-  tipoReclamo: 'reclamo' | 'queja'
-  detalle: string
-  pedidoFecha: string
-}
-
-const INITIAL: FormData = {
-  tipoPersona: 'natural',
-  nombre: '',
-  dni: '',
-  email: '',
-  telefono: '',
-  pedidoId: '',
-  tipoReclamo: 'reclamo',
-  detalle: '',
-  pedidoFecha: '',
-}
-
-export default function LibroReclamacionesONE() {
-  const [paso, setPaso] = useState<Paso>('formulario')
-  const [form, setForm] = useState<FormData>(INITIAL)
-  const [sending, setSending] = useState(false)
+const Formulario: React.FC = () => {
+  const [f, setF] = useState(VACIO)
+  const [estado, setEstado] = useState<'llenar' | 'enviando'>('llenar')
   const [error, setError] = useState('')
-  const [codigoReclamo, setCodigoReclamo] = useState('')
+  const [codigo, setCodigo] = useState('')
+  const natural = f.tipoPersona === 'natural'
+  const pon = (k: Campo, v: string) => setF(x => ({ ...x, [k]: v }))
 
-  function set(k: keyof FormData, v: string) {
-    setForm(f => ({ ...f, [k]: v }))
-  }
-
-  async function handleSubmit(e: React.FormEvent) {
+  async function enviar(e: React.FormEvent) {
     e.preventDefault()
-    if (!form.nombre || !form.email || !form.detalle) {
-      setError('Completa los campos obligatorios.')
-      return
-    }
-    setError('')
-    setSending(true)
+    const d = Object.fromEntries(Object.entries(f).map(([k, v]) => [k, v.trim()])) as typeof VACIO
+    const falta = !d.nombre ? (natural ? 'Escribe tu nombre completo.' : 'Escribe la razón social.')
+      : natural ? (!/^[0-9A-Za-z]{8,12}$/.test(d.dni) && 'Revisa tu DNI o CE.') : (!/^\d{11}$/.test(d.dni) && 'El RUC debe tener 11 números.')
+    const otra = falta || (!/^\S+@\S+\.\S+$/.test(d.email) ? 'Revisa tu correo.' : !d.domicilio ? 'Escribe tu domicilio.' : !d.detalle ? 'Cuéntanos qué pasó.' : !d.solucion ? 'Escribe qué solución pides.' : '')
+    if (otra) return setError(otra)
+    setError(''); setEstado('enviando')
     try {
-      const ref = await addDoc(collection(db, 'reclamaciones'), {
-        ...form,
-        creadoEn: serverTimestamp(),
-        estado: 'pendiente',
-      })
-      const codigo = 'REC-' + ref.id.slice(0, 8).toUpperCase()
-      setCodigoReclamo(codigo)
-      setPaso('enviado')
-    } catch {
-      setError('Error al enviar. Intenta de nuevo o escríbenos a tunaywasi@gmail.com')
-    } finally {
-      setSending(false)
-    }
+      const ref = await addDoc(collection(db, 'reclamaciones'), { ...d, creadoEn: serverTimestamp(), estado: 'pendiente' })
+      setCodigo('REC-' + ref.id.slice(0, 8).toUpperCase())
+      document.getElementById('registrar')?.scrollIntoView()
+    } catch (err) {
+      console.error('[LibroReclamaciones]', err)
+      setError('No se pudo enviar. Inténtalo de nuevo o escríbenos a tunaywasi@gmail.com.')
+    } finally { setEstado('llenar') }
   }
 
-  const inputStyle: React.CSSProperties = {
-    width: '100%',
-    padding: '10px 12px',
-    borderRadius: 8,
-    border: '1px solid var(--tw-border-dark)',
-    background: 'var(--tw-card)',
-    color: 'var(--tw-text)',
-    fontSize: 13,
-    fontFamily: 'var(--tw-font-body)',
-    outline: 'none',
-    boxSizing: 'border-box',
-  }
-  const labelStyle: React.CSSProperties = {
-    display: 'block',
-    fontSize: 11,
-    fontWeight: 700,
-    textTransform: 'uppercase',
-    letterSpacing: '0.08em',
-    color: 'var(--tw-text-muted)',
-    marginBottom: 5,
-  }
-
+  if (codigo) return (
+    <div className="tarj" role="status"><h3>✅ Recibimos tu {f.tipoReclamo}</h3><p>Tu código es <b>{codigo}</b>. Guárdalo para consultar tu caso.</p>
+      <p style={{ marginTop: 10 }}>Te responderemos a <b>{f.email.trim()}</b> en un máximo de <b>15 días hábiles</b>.</p>
+      <button type="button" className="cta lin" style={{ marginTop: 18 }} onClick={() => { setCodigo(''); setF(VACIO) }}>Registrar otro</button></div>
+  )
+  const par = (k: Campo, ops: [string, string][]) => <div className="fil" role="group">{ops.map(([v, t]) => <button key={v} type="button" aria-pressed={f[k] === v} onClick={() => pon(k, v)}>{t}</button>)}</div>
+  const campo = (k: Campo, t: string, max: number, extra: React.InputHTMLAttributes<HTMLInputElement> = {}) => <><label htmlFor={`l-${k}`}>{t}</label><input id={`l-${k}`} maxLength={max} value={f[k]} onChange={e => pon(k, e.target.value)} {...extra} /></>
+  const texto = (k: Campo, t: string, max: number, filas: number) => <><label htmlFor={`l-${k}`}>{t}</label><textarea id={`l-${k}`} rows={filas} maxLength={max} value={f[k]} onChange={e => pon(k, e.target.value)} /></>
   return (
-    <div style={{ maxWidth: 680, margin: '0 auto', padding: '48px 24px 80px' }}>
-      {/* Cabecera */}
-      <div style={{ marginBottom: 32 }}>
-        <div style={{ fontSize: 11, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.1em', color: 'var(--tw-terra)', marginBottom: 6 }}>
-          Libro de Reclamaciones Digital
-        </div>
-        <h1 style={{ fontFamily: 'var(--tw-font-display)', fontSize: 30, fontWeight: 700, color: 'var(--tw-text)', marginBottom: 8 }}>
-          📋 Registrar reclamo o queja
-        </h1>
-        <p style={{ fontSize: 13, color: 'var(--tw-text-muted)', lineHeight: 1.6 }}>
-          Conforme al D.Leg. 1510, Ley 29571 y Ley 32495. Responderemos en un plazo máximo de <strong>15 días hábiles</strong>.
-          Recibirás el código de seguimiento en tu correo.
-        </p>
-      </div>
-
-      {paso === 'enviado' ? (
-        <div style={{ padding: 28, borderRadius: 14, background: 'var(--tw-card)', border: '1px solid var(--tw-border-dark)', textAlign: 'center' }}>
-          <div style={{ fontSize: 40, marginBottom: 12 }}>✅</div>
-          <h2 style={{ fontSize: 18, fontWeight: 700, color: 'var(--tw-text)', marginBottom: 8 }}>Reclamo registrado</h2>
-          <p style={{ fontSize: 13, color: 'var(--tw-text-muted)', marginBottom: 16, lineHeight: 1.6 }}>
-            Hemos recibido tu {form.tipoReclamo}. Revisaremos tu caso y te responderemos al correo <strong>{form.email}</strong> dentro de 15 días hábiles.
-          </p>
-          <div style={{ display: 'inline-block', padding: '10px 20px', borderRadius: 8, background: 'var(--tw-terra)', color: '#fff', fontWeight: 700, fontSize: 15, letterSpacing: '0.05em' }}>
-            {codigoReclamo}
-          </div>
-          <p style={{ fontSize: 11, color: 'var(--tw-text-faint)', marginTop: 12 }}>Guarda este código para hacer seguimiento de tu caso.</p>
-        </div>
-      ) : (
-        <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
-          {/* Tipo persona */}
-          <div>
-            <label style={labelStyle}>Tipo de persona *</label>
-            <div style={{ display: 'flex', gap: 10 }}>
-              {(['natural', 'juridica'] as const).map(t => (
-                <button key={t} type="button"
-                  onClick={() => set('tipoPersona', t)}
-                  style={{
-                    padding: '8px 16px', borderRadius: 7, fontSize: 12, fontWeight: 600, cursor: 'pointer', border: '1px solid',
-                    borderColor: form.tipoPersona === t ? 'var(--tw-terra)' : 'var(--tw-border-dark)',
-                    background: form.tipoPersona === t ? 'var(--tw-terra-muted)' : 'var(--tw-card)',
-                    color: form.tipoPersona === t ? 'var(--tw-terra)' : 'var(--tw-text-muted)',
-                  }}>
-                  {t === 'natural' ? 'Persona natural' : 'Persona jurídica'}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          {/* Nombre */}
-          <div>
-            <label style={labelStyle}>Nombre completo / Razón social *</label>
-            <input style={inputStyle} value={form.nombre} onChange={e => set('nombre', e.target.value)} placeholder="Tu nombre completo" required />
-          </div>
-
-          {/* DNI / RUC */}
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
-            <div>
-              <label style={labelStyle}>{form.tipoPersona === 'natural' ? 'DNI' : 'RUC'}</label>
-              <input style={inputStyle} value={form.dni} onChange={e => set('dni', e.target.value)} placeholder={form.tipoPersona === 'natural' ? '12345678' : '20XXXXXXXXX'} />
-            </div>
-            <div>
-              <label style={labelStyle}>Teléfono</label>
-              <input style={inputStyle} value={form.telefono} onChange={e => set('telefono', e.target.value)} placeholder="+51 9XX XXX XXX" />
-            </div>
-          </div>
-
-          {/* Email */}
-          <div>
-            <label style={labelStyle}>Correo electrónico *</label>
-            <input style={inputStyle} type="email" value={form.email} onChange={e => set('email', e.target.value)} placeholder="tu@correo.com" required />
-          </div>
-
-          {/* Pedido */}
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
-            <div>
-              <label style={labelStyle}>N.° de pedido (si aplica)</label>
-              <input style={inputStyle} value={form.pedidoId} onChange={e => set('pedidoId', e.target.value)} placeholder="PED-XXXXXXXX" />
-            </div>
-            <div>
-              <label style={labelStyle}>Fecha aproximada del pedido</label>
-              <input style={inputStyle} type="date" value={form.pedidoFecha} onChange={e => set('pedidoFecha', e.target.value)} />
-            </div>
-          </div>
-
-          {/* Tipo reclamo */}
-          <div>
-            <label style={labelStyle}>Tipo *</label>
-            <div style={{ display: 'flex', gap: 10 }}>
-              {(['reclamo', 'queja'] as const).map(t => (
-                <button key={t} type="button"
-                  onClick={() => set('tipoReclamo', t)}
-                  style={{
-                    padding: '8px 16px', borderRadius: 7, fontSize: 12, fontWeight: 600, cursor: 'pointer', border: '1px solid',
-                    borderColor: form.tipoReclamo === t ? 'var(--tw-terra)' : 'var(--tw-border-dark)',
-                    background: form.tipoReclamo === t ? 'var(--tw-terra-muted)' : 'var(--tw-card)',
-                    color: form.tipoReclamo === t ? 'var(--tw-terra)' : 'var(--tw-text-muted)',
-                  }}>
-                  {t === 'reclamo' ? '⚠️ Reclamo (disconformidad)' : '💬 Queja (malestar)'}
-                </button>
-              ))}
-            </div>
-            <p style={{ fontSize: 11, color: 'var(--tw-text-faint)', marginTop: 5 }}>
-              Reclamo: disconformidad con el producto/servicio · Queja: disconformidad con la atención
-            </p>
-          </div>
-
-          {/* Detalle */}
-          <div>
-            <label style={labelStyle}>Descripción del {form.tipoReclamo} *</label>
-            <textarea
-              style={{ ...inputStyle, minHeight: 110, resize: 'vertical' }}
-              value={form.detalle}
-              onChange={e => set('detalle', e.target.value)}
-              placeholder="Describe con detalle lo que ocurrió..."
-              required
-            />
-          </div>
-
-          {error && (
-            <p style={{ fontSize: 12, color: '#e74c3c', padding: '8px 12px', borderRadius: 6, background: 'rgba(231,76,60,.08)', border: '1px solid rgba(231,76,60,.2)' }}>
-              {error}
-            </p>
-          )}
-
-          <button type="submit" disabled={sending}
-            style={{
-              padding: '12px 24px', borderRadius: 9, border: 'none', cursor: sending ? 'not-allowed' : 'pointer',
-              background: 'var(--tw-terra)', color: '#fff', fontSize: 14, fontWeight: 700,
-              fontFamily: 'var(--tw-font-body)', opacity: sending ? 0.6 : 1, transition: 'opacity .15s',
-            }}>
-            {sending ? 'Enviando...' : '📋 Registrar ' + form.tipoReclamo}
-          </button>
-
-          <p style={{ fontSize: 11, color: 'var(--tw-text-faint)', lineHeight: 1.6 }}>
-            Tus datos se tratarán conforme a nuestra{' '}
-            <a href="/privacidad" onClick={(e) => { e.preventDefault(); navigate('/privacidad') }} style={{ color: 'var(--tw-terra)', textDecoration: 'none' }}>Política de Privacidad</a>.
-            Ley 29571 · Ley 32495 · D.Leg. 1729 · Lima, Perú.
-          </p>
-        </form>
-      )}
-    </div>
+    <form className="camp" onSubmit={e => void enviar(e)} noValidate>
+      <h4 style={{ marginTop: 0 }}>¿Qué quieres registrar?</h4>{par('tipoReclamo', [['reclamo', 'Reclamo'], ['queja', 'Queja']])}
+      <p>{f.tipoReclamo === 'reclamo' ? <><b>Reclamo:</b> el producto o el servicio no fue lo que esperabas.</> : <><b>Queja:</b> no te gustó cómo te atendimos.</>}</p>
+      <h4>¿Quién reclama?</h4>{par('tipoPersona', [['natural', 'Una persona'], ['juridica', 'Una empresa']])}
+      {campo('nombre', natural ? 'Nombre completo' : 'Razón social', 200, { autoComplete: natural ? 'name' : 'organization' })}
+      <div className="par"><div>{campo('dni', natural ? 'DNI o CE' : 'RUC', natural ? 12 : 11, { inputMode: natural ? 'text' : 'numeric' })}</div><div>{campo('telefono', 'Celular', 30, { inputMode: 'tel', autoComplete: 'tel' })}</div></div>
+      {campo('email', 'Correo', 200, { type: 'email', autoComplete: 'email' })}{campo('domicilio', 'Domicilio', 300, { autoComplete: 'street-address' })}
+      <div className="par"><div>{campo('pedidoId', 'N.° de pedido (si tienes)', 60)}</div><div>{campo('monto', 'Monto reclamado en S/ (opcional)', 20, { inputMode: 'decimal' })}</div></div>
+      {texto('detalle', '¿Qué pasó?', 5000, 4)}{texto('solucion', '¿Qué solución pides?', 2000, 2)}
+      <p className="err-p" role="alert">{error}</p>
+      <button className="cta" style={{ marginTop: 22 }} disabled={estado === 'enviando'}>{estado === 'enviando' ? 'Enviando…' : `Registrar ${f.tipoReclamo}`}</button>
+      <p style={{ marginTop: 12 }}>Usamos tus datos solo para atender tu caso. <Ir href="/privacidad">Privacidad de datos</Ir></p>
+    </form>
   )
 }
+
+const SECCIONES: [string, string, React.ReactNode][] = [
+  ['cual', '¿Es la opción que necesitas?', <div className="rej dos" style={{ marginTop: 6 }}>
+    <div className="tarj"><h3>📦 Problema con un pedido</h3><p>Café dañado, incompleto o que no llegó. Repórtalo desde tu pedido: es más rápido y guardamos el pago mientras lo resolvemos.</p><p style={{ marginTop: 12 }}><a href={enlaceWhatsapp('Hola, tengo un problema con mi pedido')} target="_blank" rel="noopener noreferrer">Pedir ayuda</a></p></div>
+    <div className="tarj"><h3>📋 Dejar un registro formal</h3><p>Para reclamar contra TunayWasi o si no quedaste conforme con nuestra respuesta. Puedes usarlo en cualquier momento.</p><p style={{ marginTop: 12 }}><a href="#registrar" onClick={e => { e.preventDefault(); document.getElementById('registrar')?.scrollIntoView() }}>Ir al formulario</a></p></div></div>],
+  ['registrar', 'Registrar un reclamo o queja', <Formulario />],
+  ['despues', 'Qué pasa después', <><ol className="guia-p"><li><b>Recibes tu código</b>Aparece al registrar. Guárdalo.</li><li><b>Revisamos tu caso</b>Si falta algo, te escribimos.</li><li><b>Te respondemos</b>En 15 días hábiles como máximo.</li><li><b>¿No estás conforme?</b>Puedes acudir a INDECOPI con tu código. Reclamar aquí no te impide hacerlo antes.</li></ol>
+    <p><b>ALPASO LIVE COMMERCE S.A.C.</b> · RUC 20615431631 · Cal. El Greco 223 Dpto. 302, San Borja, Lima · tunaywasi@gmail.com</p></>],
+]
+
+const LibroReclamacionesONE: React.FC = () => <Marco volver><ConIndice secciones={SECCIONES} cabecera={<><span className="cupo">📋 Ley 32495 · Gratis</span><h2 role="heading" aria-level={1}>Libro de <em>Reclamaciones</em></h2><p>Conforme al Código de Protección y Defensa del Consumidor. No necesitas tener una cuenta. Te respondemos en un máximo de 15 días hábiles.</p></>} /></Marco>
+
+export default LibroReclamacionesONE

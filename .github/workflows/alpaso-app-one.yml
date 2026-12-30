@@ -43,12 +43,11 @@ jobs:
           VITE_FIREBASE_MESSAGING_SENDER_ID: ${{ secrets.VITE_FIREBASE_MESSAGING_SENDER_ID }}
           VITE_FIREBASE_APP_ID: ${{ secrets.VITE_FIREBASE_APP_ID }}
           VITE_FIREBASE_MEASUREMENT_ID: ${{ secrets.VITE_FIREBASE_MEASUREMENT_ID }}
-          VITE_EMAILJS_SERVICE_ID: ${{ secrets.VITE_EMAILJS_SERVICE_ID }}
-          VITE_EMAILJS_TEMPLATE_ID: ${{ secrets.VITE_EMAILJS_TEMPLATE_ID }}
-          VITE_EMAILJS_PUBLIC_KEY: ${{ secrets.VITE_EMAILJS_PUBLIC_KEY }}
           VITE_LAMBDA_WA_URL: https://swvfs3drk7.execute-api.us-east-1.amazonaws.com
           VITE_LAMBDA_CULQI_URL: https://j9ay5sdh2g.execute-api.us-east-1.amazonaws.com
           VITE_LAMBDA_FLETE_URL: https://kgop18zra9.execute-api.us-east-1.amazonaws.com
+          # Correos y WhatsApp de prueba: un flujo de n8n solo de QA que los anota y no envía nada (n8n/qa)
+          VITE_AI_URL: https://n8n.tunaywasi.com/webhook/qa
           VITE_LAMBDA_AVISOS_URL: ${{ vars.LAMBDA_AVISOS_URL }}
           # DNI, comprobantes y documentos (lambda/archivos-privados). Sin ella no se pueden subir.
           VITE_LAMBDA_ARCHIVOS_URL: ${{ vars.LAMBDA_ARCHIVOS_URL }}

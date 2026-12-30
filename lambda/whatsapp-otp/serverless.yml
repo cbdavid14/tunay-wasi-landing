@@ -2,6 +2,11 @@ service: tunaywasi-whatsapp-otp
 
 useDotenv: true
 
+custom:
+  # El número y la configuración de Meta son solo de producción
+  simulado:
+    qa: '1'
+
 provider:
   name: aws
   runtime: nodejs22.x
@@ -29,6 +34,8 @@ provider:
     WHATSAPP_OTP_IDIOMA: ${env:WHATSAPP_OTP_IDIOMA, 'es'}
     # QA (alpaso-app) '(default)'; prod (tunay-wasi) 'default'
     FIRESTORE_DATABASE: ${env:FIRESTORE_DATABASE, '(default)'}
+    # '1' solo en QA: el mensaje de WhatsApp se simula en la pantalla y no se envía nada
+    WA_SIMULADO: ${self:custom.simulado.${sls:stage}, ''}
     GOOGLE_SERVICE_ACCOUNT: ${env:GOOGLE_SERVICE_ACCOUNT}
     FIREBASE_PROJECT_ID: ${env:FIREBASE_PROJECT_ID}
 
@@ -67,6 +74,19 @@ functions:
     events:
       - httpApi:
           path: /wa/verify-login
+          method: post
+  estadoLogin:
+    handler: handler.estadoLogin
+    events:
+      - httpApi:
+          path: /wa/estado-login
+          method: post
+  # Solo responde en QA (WA_SIMULADO); en producción da 404
+  simular:
+    handler: handler.simular
+    events:
+      - httpApi:
+          path: /wa/simular
           method: post
   checkPhone:
     handler: handler.checkPhone

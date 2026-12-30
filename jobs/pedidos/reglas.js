@@ -124,31 +124,48 @@ function vencimientoMuestra(m, ahora) {
 // Cifras públicas de las landings (configurations/landing_cifras). Solo conteos y regiones: nada personal.
 const STATUS_EN_VENTA = ['activo', 'available', 'AVAILABLE', 'active'];
 const CUPOS_BETA = 50;
+const CUPOS_CAFICULTORES = 20;
+
+// Misma comparación que src/one/invitaciones.ts (esInvitado).
+const celularPeru = v => {
+  const d = String(v ?? '').replace(/\D/g, '');
+  const l = d.length === 11 && d.startsWith('51') ? d.slice(2) : d;
+  return /^9\d{8}$/.test(l) ? l : '';
+};
+const correoDe = v => String(v ?? '').trim().toLowerCase();
+
+/** Cupos ocupados: caficultores aprobados más los invitados que aún no se aprueban (sin contar a nadie dos veces). */
+function cuposOcupados(aprobados, invitados) {
+  const correos = new Set(aprobados.map(a => correoDe(a.email)).filter(Boolean));
+  const celulares = new Set(aprobados.map(a => celularPeru(a.telefono)).filter(Boolean));
+  return aprobados.length + invitados.filter(i => !correos.has(correoDe(i.correo)) && !celulares.has(celularPeru(i.celular))).length;
+}
 
 /**
  * @param productos   lotes (con caficultorId y status)
  * @param regionDe    caficultorId → región del caficultor
- * @param conteos     { caficultoresActivos, negociosAprobados }
+ * @param conteos     { caficultores: cupos ocupados (cuposOcupados), negociosAprobados }
  */
-function armarCifras(productos, regionDe, { caficultoresActivos, negociosAprobados }) {
+function armarCifras(productos, regionDe, { caficultores, negociosAprobados }) {
   const enCatalogo = new Set(productos
     .filter(p => STATUS_EN_VENTA.includes(p.status) && p.caficultorId)
     .map(p => p.caficultorId));
   const regiones = [...new Set([...enCatalogo]
     .map(id => String(regionDe.get(id) || '').trim())
     .filter(Boolean))].sort((a, b) => a.localeCompare(b, 'es'));
-  const tope = n => Math.min(Math.max(0, n | 0), CUPOS_BETA);
+  const tope = (n, max) => Math.min(Math.max(0, n | 0), max);
   return {
     caficultoresEnCatalogo: enCatalogo.size,
     regiones,
     cuposBeta: CUPOS_BETA,
-    cuposTomadosCaficultores: tope(caficultoresActivos),
-    cuposTomadosNegocios: tope(negociosAprobados),
+    cuposCaficultores: CUPOS_CAFICULTORES,
+    cuposTomadosCaficultores: tope(caficultores, CUPOS_CAFICULTORES),
+    cuposTomadosNegocios: tope(negociosAprobados, CUPOS_BETA),
   };
 }
 
 module.exports = {
-  STATUS_EN_VENTA, CUPOS_BETA, armarCifras,
+  STATUS_EN_VENTA, CUPOS_BETA, CUPOS_CAFICULTORES, cuposOcupados, armarCifras,
   DIAS_CONFIRMACION_AUTOMATICA, HORAS_RESPUESTA_MUESTRA, debeExpirarMuestra, DIAS_CATA_MUESTRA, debeDescartarMuestra, vencimientoMuestra, kgDeItem, aFecha, debeVencer, kgPorLote, debeLiberarStock,
   caficultoresDe, inicioVentana, debeAutoConfirmar,
 };

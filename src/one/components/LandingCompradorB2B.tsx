@@ -1,9 +1,8 @@
 import React, { useState, useEffect } from 'react'
 import { navigate } from '@/router'
-import { collection, addDoc, serverTimestamp } from 'firebase/firestore'
-import { db } from '@/shared/firebase'
 import { useLandingCifras } from '../landingCifras'
 import { useEnLista } from '../features'
+import { BotonRegalo } from '../publicas/Regalo'
 
 // Paleta editorial dark-forest — misma que LandingEmprendedor (B2C)
 const CSS_B2B_GLOBAL = `
@@ -188,148 +187,17 @@ const Nav: React.FC<{ onActivar: () => void }> = ({ onActivar }) => {
 
 // ─── Hero ─────────────────────────────────────────────────────────────────────
 
-const HeroForm: React.FC<{ onActivar?: () => void }> = () => {
-  const [nombre, setNombre] = useState('')
-  const [empresa, setEmpresa] = useState('')
-  const [email, setEmail] = useState('')
-  const [volumen, setVolumen] = useState('')
-  const [etapa, setEtapa] = useState('')
-  const [enviado, setEnviado] = useState(false)
-  const [loading, setLoading] = useState(false)
-
-  async function handleSubmit(e: React.FormEvent) {
-    e.preventDefault()
-    if (!nombre || !empresa || !email || !volumen || !etapa) return
-    setLoading(true)
-
-    const payload = { nombre, empresa, email, volumenMensual: volumen, etapa, segmento: 'b2b', canal: 'web' }
-
-    // Persistir en Firestore antes de llamar a tunaywasi-ai
-    try {
-      await addDoc(collection(db, 'one_leads'), {
-        ...payload,
-        createdAt: serverTimestamp(),
-        n8nStatus: 'pending',
-      })
-    } catch (err) {
-      console.warn('[LandingB2B] Firestore write failed:', err)
-    }
-
-    // Fire-and-forget a tunaywasi-ai → n8n
-    try {
-      await fetch(`${import.meta.env.VITE_AI_URL ?? 'https://channels.tunaywasi.com'}/api/leads`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload),
-      })
-    } catch {
-      // tunaywasi-ai falló pero el lead ya está en Firestore
-    }
-
-    setEnviado(true)
-    setLoading(false)
-  }
-
-  const inputStyle: React.CSSProperties = {
-    width: '100%', padding: '12px 16px', borderRadius: 10,
-    border: '1px solid var(--tw-border-dark)',
-    background: 'var(--tw-bg-alt)', color: 'var(--tw-text)',
-    fontFamily: 'Montserrat, sans-serif', fontSize: 13,
-    outline: 'none', boxSizing: 'border-box',
-    transition: 'border-color .2s',
-  }
-
-  return (
-    <div style={{
-      background: 'var(--tw-card)',
-      border: '1px solid var(--tw-border)',
-      borderRadius: 20, padding: 32,
-      boxShadow: 'var(--tw-shadow-md)',
-    }}>
-      {!enviado ? (
-        <>
-          <p style={{ fontFamily: 'Cormorant Garamond, serif', fontSize: 22, fontWeight: 700, color: 'var(--tw-text)', margin: '0 0 4px' }}>
-            Plantilla: calcula tu costo de abastecimiento
-          </p>
-          <p style={{ fontFamily: 'Montserrat, sans-serif', fontSize: 12, color: 'var(--tw-text-muted)', margin: '0 0 24px', lineHeight: 1.6 }}>
-            Gratis a tu correo — solo nombre, empresa y correo.
-          </p>
-          <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-            <input
-              style={inputStyle} placeholder="Tu nombre" value={nombre}
-              onChange={e => setNombre(e.target.value)} required
-              onFocus={e => (e.currentTarget.style.borderColor = 'var(--tw-terra)')}
-              onBlur={e => (e.currentTarget.style.borderColor = 'var(--tw-border-dark)')}
-            />
-            <input
-              style={inputStyle} placeholder="Nombre de tu empresa" value={empresa}
-              onChange={e => setEmpresa(e.target.value)} required
-              onFocus={e => (e.currentTarget.style.borderColor = 'var(--tw-terra)')}
-              onBlur={e => (e.currentTarget.style.borderColor = 'var(--tw-border-dark)')}
-            />
-            <input
-              style={inputStyle} type="email" placeholder="Email de empresa" value={email}
-              onChange={e => setEmail(e.target.value)} required
-              onFocus={e => (e.currentTarget.style.borderColor = 'var(--tw-terra)')}
-              onBlur={e => (e.currentTarget.style.borderColor = 'var(--tw-border-dark)')}
-            />
-            <select
-              style={{ ...inputStyle, appearance: 'none', cursor: 'pointer' }}
-              value={volumen} onChange={e => setVolumen(e.target.value)} required
-              onFocus={e => (e.currentTarget.style.borderColor = 'var(--tw-terra)')}
-              onBlur={e => (e.currentTarget.style.borderColor = 'var(--tw-border-dark)')}
-            >
-              <option value="" disabled>¿Cuánto café necesitas al mes?</option>
-              <option value="menos-10kg">Menos de 10 kg</option>
-              <option value="10-50kg">10 – 50 kg</option>
-              <option value="50-200kg">50 – 200 kg</option>
-              <option value="mas-200kg">Más de 200 kg</option>
-            </select>
-            <select
-              style={{ ...inputStyle, appearance: 'none', cursor: 'pointer' }}
-              value={etapa} onChange={e => setEtapa(e.target.value)} required
-              onFocus={e => (e.currentTarget.style.borderColor = 'var(--tw-terra)')}
-              onBlur={e => (e.currentTarget.style.borderColor = 'var(--tw-border-dark)')}
-            >
-              <option value="" disabled>¿En qué etapa estás?</option>
-              <option value="explorando">Explorando opciones</option>
-              <option value="comparando">Comparando proveedores</option>
-              <option value="listo-cotizar">Listo para cotizar esta semana</option>
-            </select>
-            <button type="submit" disabled={loading} style={{
-              width: '100%', padding: '14px',
-              borderRadius: 999, border: '1px solid #f4ece122',
-              background: 'linear-gradient(135deg, var(--tw-terra) 0%, var(--tw-terra-h) 100%)',
-              color: '#f4ece1', fontSize: 13, fontWeight: 700,
-              fontFamily: 'Montserrat, sans-serif', letterSpacing: '0.08em',
-              textTransform: 'uppercase', cursor: loading ? 'wait' : 'pointer',
-              boxShadow: '0 12px 28px -10px #c96e4baa',
-              marginTop: 4, opacity: loading ? 0.7 : 1,
-            }}>
-              {loading ? 'Enviando...' : 'Recibir plantilla →'}
-            </button>
-          </form>
-          <p style={{ fontFamily: 'JetBrains Mono, monospace', fontSize: 9, letterSpacing: '0.15em', textTransform: 'uppercase', color: 'var(--tw-text-faint)', textAlign: 'center', margin: '16px 0 0' }}>
-            Sin contrato · Sin membresía · RUC requerido
-          </p>
-        </>
-      ) : (
-        <div style={{ textAlign: 'center', padding: '20px 0' }}>
-          <div style={{ fontSize: 40, marginBottom: 16 }}>✓</div>
-          <p style={{ fontFamily: 'Cormorant Garamond, serif', fontSize: 22, fontWeight: 700, color: 'var(--tw-text)', margin: '0 0 8px' }}>
-            ¡Listo, {nombre}!
-          </p>
-          <p style={{ fontFamily: 'Montserrat, sans-serif', fontSize: 13, color: 'var(--tw-text-muted)', lineHeight: 1.65, margin: '0 0 20px' }}>
-            Recibimos tus datos. Te enviaremos la plantilla a tu correo.
-          </p>
-          <button onClick={() => navigate('/')} style={{ padding: '12px 28px', borderRadius: 999, border: '1px solid #f4ece122', background: 'linear-gradient(135deg, var(--tw-terra) 0%, var(--tw-terra-h) 100%)', color: '#f4ece1', fontSize: 12, fontWeight: 700, fontFamily: 'Montserrat, sans-serif', cursor: 'pointer' }}>
-            Explorar catálogo →
-          </button>
-        </div>
-      )}
-    </div>
-  )
-}
+const TarjetaPlantilla: React.FC = () => (
+  <div style={{ background: 'var(--tw-card)', border: '1px solid var(--tw-border)', borderRadius: 20, padding: 32, boxShadow: 'var(--tw-shadow-md)' }}>
+    <p style={{ fontFamily: 'Cormorant Garamond, serif', fontSize: 22, fontWeight: 700, color: 'var(--tw-text)', margin: '0 0 4px' }}>
+      Plantilla: calcula tu costo de abastecimiento
+    </p>
+    <p style={{ fontFamily: 'Montserrat, sans-serif', fontSize: 12, color: 'var(--tw-text-muted)', margin: '0 0 24px', lineHeight: 1.6 }}>
+      Gratis. Déjanos tus datos y descárgala aquí mismo.
+    </p>
+    <BotonRegalo tipo="b2b">Ver la plantilla gratis</BotonRegalo>
+  </div>
+)
 
 // FIX 1 — Hero 2 columnas: texto izquierda + formulario derecha
 const Hero: React.FC<{ onActivar: () => void; enLista: boolean }> = ({ onActivar, enLista }) => (
@@ -408,13 +276,13 @@ const Hero: React.FC<{ onActivar: () => void; enLista: boolean }> = ({ onActivar
 
       {/* Columna derecha — formulario */}
       <div className="b2b-hero-form" style={{ boxShadow: '0 16px 64px rgba(0,0,0,0.6)' }}>
-        <HeroForm />
+        <TarjetaPlantilla />
       </div>
     </div>
 
     {/* Formulario mobile (oculto en desktop) */}
     <div id="b2b-form-mobile" className="b2b-form-mobile-wrapper" style={{ position: 'relative', zIndex: 1, padding: '0 20px 48px', maxWidth: 480, margin: '0 auto' }}>
-      <HeroForm />
+      <TarjetaPlantilla />
     </div>
 
     <style>{`
@@ -759,7 +627,7 @@ const SeccionFuncionalidades: React.FC = () => (
 
 // ─── Sección: Plantilla gratuita ─────────────────────────────────────────────
 
-const SeccionPlantilla: React.FC<{ onActivar: () => void }> = ({ onActivar }) => (
+const SeccionPlantilla: React.FC = () => (
   <section id="b2b-plantilla" style={{ background: 'var(--tw-bg)', padding: '100px 36px' }}>
     <div style={{ maxWidth: 1000, margin: '0 auto', display: 'grid', gridTemplateColumns: '1fr 400px', gap: 64, alignItems: 'center' }} className="b2b-plantilla-grid">
       <div>
@@ -767,11 +635,11 @@ const SeccionPlantilla: React.FC<{ onActivar: () => void }> = ({ onActivar }) =>
         <H2>Calcula tu costo<br /><span style={{ fontStyle: 'italic', fontWeight: 500, color: 'var(--tw-sage)' }}>de abastecimiento.</span></H2>
         <p style={{ fontFamily: 'Montserrat, sans-serif', fontSize: 15, color: 'var(--tw-text-muted)', lineHeight: 1.75, margin: '20px 0 0' }}>
           ¿Todavía estás evaluando si TunayWasi encaja con tu operación?
-          Te enviamos gratis la plantilla para comparar costos de abastecimiento
+          Usa gratis la plantilla para comparar costos de abastecimiento
           y decidir con números reales.
         </p>
       </div>
-      <HeroForm onActivar={onActivar} />
+      <TarjetaPlantilla />
     </div>
     <style>{`@media (max-width: 780px) { .b2b-plantilla-grid { grid-template-columns: 1fr !important; gap: 40px !important; } }`}</style>
   </section>
@@ -873,7 +741,7 @@ const LandingCompradorB2B: React.FC = () => {
       <SeccionComoFunciona />
       <SeccionMuestras />
       <SeccionFuncionalidades />
-      <SeccionPlantilla onActivar={irAFormulario} />
+      <SeccionPlantilla />
       <SeccionFAQ />
       <SeccionCTA onActivar={irAFormulario} enLista={enLista} />
     </div>

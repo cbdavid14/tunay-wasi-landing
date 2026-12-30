@@ -4,9 +4,11 @@ import React, { useEffect, useRef, useState } from 'react'
 import type { Timestamp } from 'firebase/firestore'
 import { useConfigFeatures, CUPOS_CAFICULTORES } from '../features'
 import { estadoFuncion, FEATURES_CON_PILOTO } from '../featuresBase'
-import type { EstadoAcceso, EstadoFuncion, FeatureONE, ModoAcceso } from '../featuresBase'
-import { aprobarAcceso, cambiarFuncion, cambiarModoAcceso, escucharCambios, marcarPiloto, NOMBRE_ESTADO, quitarAcceso } from '../accesosService'
+import type { EstadoAcceso, EstadoFuncion, FeatureONE, IngresoWhatsapp, ModoAcceso } from '../featuresBase'
+import { aprobarAcceso, cambiarFuncion, cambiarIngresoWhatsapp, cambiarModoAcceso, contactoDe, escucharCambios, escucharInvitaciones, invitar, marcarPiloto, quitarInvitacion, NOMBRE_ESTADO, quitarAcceso } from '../accesosService'
 import type { AccesoONE, CambioONE } from '../accesosService'
+import { celularPeru, esInvitado } from '../invitaciones'
+import type { Contacto, Invitacion } from '../invitaciones'
 
 export type Toast = (t: string, tipo?: 'ok' | 'error' | 'info') => void
 export interface Pregunta { titulo: string; detalle: string; boton: string; hacer: () => Promise<void> }
@@ -21,7 +23,7 @@ const FUNCIONES: { id: FeatureONE; ico: string; n: string; d: string; off: strin
 const ROL: Record<string, { n: string; ico: string }> = {
   seller: { n: 'Caficultor', ico: '🌱' }, buyer_b2b: { n: 'Empresa', ico: '🏢' }, buyer_b2c: { n: 'Consumidor', ico: '👤' },
 }
-const COLOR: Record<string, string> = { off: '#5d5d5d', lista: '#5d5d5d', piloto: '#a87c08', todos: '#4f7449', abierto: '#4f7449' }
+const COLOR: Record<string, string> = { off: '#5d5d5d', lista: '#5d5d5d', piloto: '#a87c08', todos: '#4f7449', abierto: '#4f7449', entrante: '#4f7449', enviado: '#4f7449' }
 
 export const CSS = `
 .aa{max-width:880px;font-family:Montserrat,sans-serif;color:var(--tw-text)}
@@ -49,6 +51,11 @@ export const CSS = `
 .aa-chips button{padding:7px 13px;border-radius:18px;border:1px solid var(--tw-border);background:transparent;color:var(--tw-text-muted);font-weight:600}
 .aa-chips button[aria-pressed=true]{background:var(--tw-terra);border-color:var(--tw-terra);color:#fff}
 .aa-busca{width:100%;box-sizing:border-box;padding:10px 13px;border:1px solid var(--tw-border);border-radius:9px;background:var(--tw-card);color:var(--tw-text);font:500 13px Montserrat,sans-serif;margin-bottom:10px}
+.aa-tag{display:inline-block;margin-left:6px;padding:2px 8px;border-radius:10px;background:#4f7449;color:#fff;font-size:11px;font-weight:700}
+.aa-btn.wa{display:inline-flex;align-items:center;justify-content:center;text-decoration:none;font-size:12px;border-color:#4f7449}
+.aa-inv{display:grid;grid-template-columns:1fr 1fr 150px auto;gap:8px;padding:14px 16px;border-top:1px solid var(--tw-border)}
+.aa-inv input{min-width:0;padding:9px 11px;border:1px solid var(--tw-border);border-radius:8px;background:var(--tw-bg);color:var(--tw-text);font:500 13px Montserrat,sans-serif}
+@media(max-width:700px){.aa-inv{grid-template-columns:1fr}}
 .aa-vacio{padding:28px;text-align:center;font-size:12px;color:var(--tw-text-muted)}
 .aa-velo{position:fixed;inset:0;background:rgba(0,0,0,.65);display:flex;align-items:center;justify-content:center;padding:20px;z-index:400}
 .aa-modal{background:var(--tw-card);border:1px solid var(--tw-border);border-radius:14px;padding:22px;max-width:400px;width:100%}
@@ -162,12 +169,69 @@ export const AdminFunciones: React.FC<Props> = ({ accesos, onToast }) => {
           )
         })}
       </div>
+      <h3>Ingreso por WhatsApp</h3>
+      <div className="aa-caja"><div className="aa-fila">
+        <span aria-hidden="true" style={{ fontSize: 20 }}>📲</span>
+        <div className="aa-txt"><b>Código para entrar</b>{!cargada ? 'Cargando…' : config.ingresoWhatsapp === 'entrante' ? 'La persona nos envía el código. No tiene costo.' : 'Nosotros enviamos el código. Meta cobra cada mensaje.'}</div>
+        {cargada && <Segmentos<IngresoWhatsapp> nombre="Código para entrar" opciones={[['entrante', 'Nos lo envían'], ['enviado', 'Lo enviamos']]} actual={config.ingresoWhatsapp}
+          onElegir={m => setPregunta({ titulo: m === 'enviado' ? '¿Enviar nosotros el código?' : '¿Que la persona envíe el código?',
+            detalle: m === 'enviado' ? 'Necesitas el plan de pago de WhatsApp y una plantilla aprobada. Sin eso, nadie podrá entrar con WhatsApp.' : 'La persona envía un mensaje a nuestro WhatsApp y entra sola. No tiene costo.', boton: 'Confirmar', hacer: () => cambiarIngresoWhatsapp(m) })} />}
+      </div></div>
       <p className="sub" style={{ margin: '10px 2px 0' }}>Piloto: solo la ven las personas marcadas como piloto en Accesos ({pilotos}).</p>
       <Historial />
       {pregunta && <Confirmar p={pregunta} onCerrar={() => setPregunta(null)} onToast={onToast} />}
     </div>
   )
 }
+
+/** Caficultores con cupo reservado. Al registrarse con el mismo correo o celular aparecen como «Invitado». */
+const Invitados: React.FC<{ lista: Invitacion[]; registrada: (i: Invitacion) => boolean; onToast: Toast; preguntar: (p: Pregunta) => void }> = ({ lista, registrada, onToast, preguntar }) => {
+  const [f, setF] = useState<Invitacion>({ nombre: '', correo: '', celular: '' })
+  const [guardando, setGuardando] = useState(false)
+  async function agregar(e: React.FormEvent) {
+    e.preventDefault()
+    const celular = f.celular.trim() ? celularPeru(f.celular) : ''
+    if (celular === null) return onToast('El celular debe tener 9 números y empezar con 9.', 'error')
+    if (!f.nombre.trim() || (!f.correo.trim() && !celular)) return onToast('Escribe el nombre y su correo o celular.', 'error')
+    setGuardando(true)
+    try { await invitar({ ...f, celular }); setF({ nombre: '', correo: '', celular: '' }); onToast('Cupo reservado. No se envió ningún mensaje.') } catch (err) {
+      console.error('[AdminAccesos] invitar', err)
+      onToast('No se pudo guardar. Inténtalo de nuevo.', 'error')
+    } finally { setGuardando(false) }
+  }
+  const campo = (k: 'nombre' | 'correo' | 'celular', t: string, tipo = 'text') => (
+    <input type={tipo} placeholder={t} aria-label={t} value={f[k]} maxLength={120} onChange={e => setF({ ...f, [k]: e.target.value })} />
+  )
+  return (
+    <>
+      <h3>Cupos reservados ({lista.length})</h3>
+      <div className="aa-caja">
+        {lista.map(i => (
+          <div key={i.id} className="aa-fila">
+            <div className="aa-txt"><b>{i.nombre}</b>{[i.celular && `📱 ${i.celular}`, i.correo && `✉️ ${i.correo}`].filter(Boolean).join(' · ')} · {registrada(i) ? 'ya se registró' : 'aún no se registra'}</div>
+            <button type="button" className="aa-btn no" onClick={() => preguntar({ titulo: `¿Quitar el cupo de ${i.nombre}?`, detalle: 'Su cupo quedará libre para otra persona. Si ya se registró, su cuenta sigue igual.', boton: 'Quitar cupo', hacer: () => quitarInvitacion(i.id!) })}>Quitar</button>
+          </div>
+        ))}
+        <form className="aa-inv" onSubmit={e => void agregar(e)} style={lista.length ? undefined : { borderTop: 0 }}>
+          {campo('nombre', 'Nombre')}{campo('correo', 'Correo', 'email')}{campo('celular', 'Celular', 'tel')}
+          <button type="submit" className="aa-btn ok" disabled={guardando}>Reservar cupo</button>
+        </form>
+      </div>
+    </>
+  )
+}
+
+const APROBADO = {
+  seller: 'Ya puedes completar tu finca y publicar tu primer lote: https://tunaywasi.com/login\n\n¿Tienes Android? También puedes probar nuestra app. Entra y escribe el correo de Google de tu celular: https://tunaywasi.com/probar-app',
+  comprador: 'Ya puedes comprar tu café: https://tunaywasi.com/login',
+}
+const saludo = (a: AccesoONE) => encodeURIComponent(`Hola${a.nombre ? `, ${a.nombre.split(' ')[0]}` : ''}. ${
+  a.estado === 'APROBADO' ? `Aprobamos tu registro en Tunay Wasi. ${a.rol === 'seller' ? APROBADO.seller : APROBADO.comprador}` : a.rol === 'seller' ? 'Recibimos tu registro como caficultor.' : 'Recibimos tu registro. Te avisaremos cuando puedas comprar.'}`)
+
+/** Abre WhatsApp con el mensaje ya escrito; lo envía el admin. */
+const EnlaceWa: React.FC<{ a: AccesoONE; cel: string; children: React.ReactNode }> = ({ a, cel, children }) => (
+  <a className="aa-btn wa" href={`https://wa.me/51${cel}?text=${saludo(a)}`} target="_blank" rel="noopener noreferrer">{children}</a>
+)
 
 const FILTROS: [EstadoAcceso, string][] = [['PENDIENTE', 'Por aprobar'], ['APROBADO', 'Aprobadas'], ['RECHAZADO', 'Rechazadas']]
 
@@ -178,9 +242,35 @@ export const AdminAccesos: React.FC<Props & { error: boolean }> = ({ accesos, er
   const [busca, setBusca] = useState('')
   const [pregunta, setPregunta] = useState<Pregunta | null>(null)
   const [guardando, setGuardando] = useState<string | null>(null)
+  const [aprobada, setAprobada] = useState<AccesoONE | null>(null)
+  const [invitados, setInvitados] = useState<Invitacion[]>([])
+  const [contactos, setContactos] = useState<Record<string, Contacto>>({})
+  const pedidos = useRef(new Set<string>())
+  useEffect(() => escucharInvitaciones(setInvitados, e => console.error('[AdminAccesos] invitaciones', e)), [])
+  useEffect(() => {
+    for (const { uid } of accesos ?? []) {
+      if (pedidos.current.has(uid)) continue
+      pedidos.current.add(uid)
+      contactoDe(uid).then(c => setContactos(x => ({ ...x, [uid]: c }))).catch(e => { pedidos.current.delete(uid); console.error('[AdminAccesos] contacto', e) })
+    }
+  }, [accesos])
+  const celAprobada = aprobada && celularPeru(contactos[aprobada.uid]?.telefono)
   const cuantos = (e: EstadoAcceso) => accesos?.filter(a => a.estado === e).length ?? 0
   const caficultores = accesos?.filter(a => a.rol === 'seller' && a.estado === 'APROBADO').length ?? 0
   const lista = (accesos ?? []).filter(a => a.estado === filtro && (rol === 'todos' || a.rol === rol) && a.nombre.toLowerCase().includes(busca.trim().toLowerCase()))
+
+  // Igual que el job que publica los cupos: aprobados más invitados que aún no se aprueban
+  const aprobadosCaf = (accesos ?? []).filter(a => a.rol === 'seller' && a.estado === 'APROBADO')
+  const reservados = invitados.filter(i => !aprobadosCaf.some(a => esInvitado(contactos[a.uid], i))).length
+  const ocupados = caficultores + reservados
+  const invitado = (a: AccesoONE) => a.rol === 'seller' && invitados.some(i => esInvitado(contactos[a.uid], i))
+
+  function aprobarPersona(a: AccesoONE) {
+    const hacer = async () => { await aprobarAcceso(a.uid); setAprobada({ ...a, estado: 'APROBADO' }) }
+    if (a.rol === 'seller' && !invitado(a) && ocupados >= CUPOS_CAFICULTORES)
+      setPregunta({ titulo: `Los ${CUPOS_CAFICULTORES} cupos ya están ocupados`, detalle: `Si apruebas a ${a.nombre}, serán ${ocupados + 1}. También puedes dejarlo para la segunda etapa.`, boton: 'Aprobar igual', hacer })
+    else void directo(a.uid, hacer, `${a.nombre} ya puede entrar`)
+  }
 
   async function directo(uid: string, hacer: () => Promise<void>, ok: string) {
     setGuardando(uid)
@@ -218,7 +308,12 @@ export const AdminAccesos: React.FC<Props & { error: boolean }> = ({ accesos, er
         {['seller', 'buyer_b2c', 'buyer_b2b'].map(r => <button key={r} type="button" aria-pressed={rol === r} onClick={() => setRol(r)}>
           {ROL[r]?.ico} {ROL[r]?.n ?? r} ({(accesos ?? []).filter(a => a.estado === filtro && a.rol === r).length})</button>)}
       </div>
-      {accesos !== null && <p className="sub" style={{ margin: '0 2px 10px' }}>🌱 Primera etapa: {caficultores} de {CUPOS_CAFICULTORES} caficultores aprobados.</p>}
+      {accesos !== null && <p className="sub" style={{ margin: '0 2px 10px' }}>🌱 Caficultores: {ocupados} de {CUPOS_CAFICULTORES} cupos ocupados ({caficultores} aprobados y {reservados} reservados).</p>}
+      {aprobada && <div className="aa-caja" style={{ marginBottom: 10 }}><div className="aa-fila">
+        <span aria-hidden="true" style={{ fontSize: 20 }}>✅</span>
+        <div className="aa-txt" role="status"><b>Aprobaste a {aprobada.nombre || 'esta persona'}</b>{celAprobada ? 'Avísale por WhatsApp. El mensaje ya está escrito, solo envíalo.' : 'No dejó su celular.'}</div>
+        <div className="aa-acc">{celAprobada && <EnlaceWa a={aprobada} cel={celAprobada}>Avisar por WhatsApp</EnlaceWa>}<button type="button" className="aa-btn" onClick={() => setAprobada(null)}>Cerrar</button></div>
+      </div></div>}
       <input className="aa-busca" type="search" placeholder="Buscar por nombre" aria-label="Buscar por nombre" value={busca} onChange={e => setBusca(e.target.value)} />
       <div className="aa-caja">
         {error ? <div className="aa-vacio">No se pudo cargar la lista.</div>
@@ -226,12 +321,16 @@ export const AdminAccesos: React.FC<Props & { error: boolean }> = ({ accesos, er
           : !lista.length ? <div className="aa-vacio">No hay nadie aquí.</div>
           : lista.map(a => {
             const ocupado = guardando === a.uid
-            const aprobar = <button type="button" className="aa-btn ok" disabled={ocupado} onClick={() => void directo(a.uid, () => aprobarAcceso(a.uid), `${a.nombre} ya puede entrar`)}>Aprobar</button>
+            const contacto = contactos[a.uid]
+            const cel = celularPeru(contacto?.telefono)
+            const aprobar = <button type="button" className="aa-btn ok" disabled={ocupado} onClick={() => aprobarPersona(a)}>Aprobar</button>
             return (
               <div key={a.uid} className="aa-fila">
                 <span aria-hidden="true" style={{ fontSize: 20 }}>{ROL[a.rol]?.ico ?? '👤'}</span>
-                <div className="aa-txt"><b>{a.nombre || 'Sin nombre'}</b>{ROL[a.rol]?.n ?? a.rol} · entró con {a.via === 'google' ? 'Google' : 'WhatsApp'} · {fecha(a.creadoAt)}</div>
+                <div className="aa-txt"><b>{a.nombre || 'Sin nombre'}{invitado(a) && <span className="aa-tag">Invitado</span>}</b>{ROL[a.rol]?.n ?? a.rol} · entró con {a.via === 'google' ? 'Google' : 'WhatsApp'} · {fecha(a.creadoAt)}
+                  {contacto && <><br />{cel ? `📱 ${cel}` : 'Sin celular'}{contacto.email && ` · ✉️ ${contacto.email}`}{contacto.app && <><br />📲 Pidió la app: <b>{contacto.app}</b></>}</>}</div>
                 <div className="aa-acc">
+                  {cel && <EnlaceWa a={a} cel={cel}>WhatsApp</EnlaceWa>}
                   {a.estado === 'PENDIENTE' && <><button type="button" className="aa-btn no" disabled={ocupado} onClick={() => preguntarQuitar(a)}>Rechazar</button>{aprobar}</>}
                   {a.estado === 'APROBADO' && <>
                     <button type="button" className="aa-btn pil" aria-pressed={a.piloto} disabled={ocupado}
@@ -245,6 +344,7 @@ export const AdminAccesos: React.FC<Props & { error: boolean }> = ({ accesos, er
             )
           })}
       </div>
+      <Invitados lista={invitados} registrada={i => (accesos ?? []).some(a => esInvitado(contactos[a.uid], i))} onToast={onToast} preguntar={setPregunta} />
       {pregunta && <Confirmar p={pregunta} onCerrar={() => setPregunta(null)} onToast={onToast} />}
     </div>
   )
