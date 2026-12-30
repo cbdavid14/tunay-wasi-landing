@@ -4,7 +4,7 @@ import { navigate } from '@/router'
 import { CUPOS_CAFICULTORES, useEnLista } from '../features'
 import { cuposLibres, useLandingCifras } from '../landingCifras'
 import { BotonIngreso, Marco, Preguntas, Ventana } from '../publicas/Marco'
-import { enlaceWhatsapp } from '../publicas/sesion'
+import { Regalo } from '../publicas/Regalo'
 
 const ACOPIO = 16 // S/ por kg, promedio 2026 según la Junta Nacional del Café
 const soles = (n: number) => `S/ ${n.toLocaleString('es-PE')}`
@@ -45,6 +45,7 @@ const LandingCaficultores: React.FC = () => {
   // Sin dato publicado no se muestra ningún número
   const quedan = libres === null ? `Primera etapa: ${CUPOS_CAFICULTORES} cupos` : libres === 1 ? `Queda 1 de ${CUPOS_CAFICULTORES} cupos` : `Quedan ${libres} de ${CUPOS_CAFICULTORES} cupos`
   const [finca, setFinca] = useState<number | null>(null)
+  const [regalo, setRegalo] = useState(false)
   const f = finca === null ? null : FINCAS[finca]
   return (
     <Marco accion={[hay ? 'Quiero mi cupo' : 'Anotarme', 'productor']}>
@@ -55,9 +56,9 @@ const LandingCaficultores: React.FC = () => {
         <BotonIngreso rol="productor">{hay ? 'Quiero vender mi café' : 'Anotarme para la segunda etapa'}</BotonIngreso>
         <span className="nota-l">Gratis · Sin comisión en esta etapa · Sin mínimo de stock</span>
       </div>
-      <div className="tarj"><h3>Guía gratis: lleva tu cosecha a concursos</h3><p>Pídela por WhatsApp y te la enviamos.</p>
-        <ul><li>Cómo preparar tu lote para concursos</li><li>Perfiles de taza que buscan los jueces</li><li>Regiones ganadoras y qué las diferencia</li><li>Pasos para inscribirte</li></ul>
-        <a className="cta wa" href={enlaceWhatsapp('Hola, quiero la guía gratuita: De la Cosecha al Concurso')} target="_blank" rel="noopener noreferrer">Pedir la guía por WhatsApp</a></div></header>
+      <div className="tarj"><h3>Guía gratis: lleva tu cosecha a concursos</h3><p>Déjanos tu WhatsApp y ábrela aquí mismo.</p>
+        <ul><li>Cómo preparar tu lote para concursos</li><li>Perfiles de taza que buscan los jueces</li><li>Qué muestra y papeles te van a pedir</li><li>Pasos para inscribirte</li></ul>
+        <button type="button" className="cta" onClick={() => setRegalo(true)}>Ver la guía gratis</button></div></header>
       <div className="datos">
         <div><b>{libres === null ? CUPOS_CAFICULTORES : `${hay ? libres : CUPOS_CAFICULTORES} de ${CUPOS_CAFICULTORES}`}</b><span>{libres === null ? 'cupos en la primera etapa' : hay ? 'cupos libres' : 'cupos completos'}</span></div>
         <div><b>0%</b><span>comisión en esta etapa</span></div>
@@ -94,6 +95,7 @@ const LandingCaficultores: React.FC = () => {
         ['¿Qué pasa si se llenan los cupos?', 'Te registras igual y quedas en la lista de la segunda etapa. Te avisaremos cuando abra.'],
       ]} /></div></section>
       <section className="fin"><h2>Tu finca. Tu precio. Tu comprador.</h2><p>{!hay ? `Los primeros ${CUPOS_CAFICULTORES} cupos están completos. Guarda tu lugar en la siguiente etapa.` : libres === null ? 'Regístrate y te avisamos por WhatsApp.' : `${quedan} en la primera etapa.`}</p><BotonIngreso rol="productor">{hay ? 'Registrar mi finca' : 'Anotarme para la segunda etapa'}</BotonIngreso></section>
+      {regalo && <Regalo tipo="caficultor" onCerrar={() => setRegalo(false)} />}
       {f && <Ventana titulo={f.finca} onCerrar={() => setFinca(null)}>
         <FotoFinca f={f} /><h2>{f.finca}</h2><p><b>{f.nombre}</b></p>
         <dl className="dl-p"><dt>Lugar</dt><dd>{f.lugar}</dd><dt>Variedades</dt><dd>{f.variedades}</dd></dl>

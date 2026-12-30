@@ -48,7 +48,7 @@ const ProbarApp: React.FC = () => {
           <p className="err-p" role="alert">{error}</p>
           <button className="cta" disabled={guardando}>{guardando ? 'Guardando…' : 'Pedir mi invitación'}</button>
         </form>
-        <p className="mini">Es el correo con el que entras a Play Store.</p><p className="mini">¿Tienes iPhone? Usa la web desde tu navegador.</p>{portal}
+        <p className="mini"><b>¿No recuerdas tu correo?</b> Abre Play Store y toca tu foto, arriba a la derecha. Ahí aparece.</p><p className="mini">¿Tienes iPhone? Usa la web desde tu navegador.</p>{portal}
       </>}
     </PantallaIngreso>
   )

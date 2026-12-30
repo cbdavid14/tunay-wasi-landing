@@ -221,8 +221,17 @@ const Invitados: React.FC<{ lista: Invitacion[]; registrada: (i: Invitacion) => 
   )
 }
 
-const saludo = (a: AccesoONE) => encodeURIComponent(`Hola${a.nombre ? ` ${a.nombre.split(' ')[0]}` : ''}, te escribimos de TunayWasi ☕ ${
-  a.estado === 'APROBADO' ? 'Tu acceso ya está aprobado. Entra en https://tunaywasi.com/login' : a.rol === 'seller' ? 'Recibimos tu registro como caficultor.' : 'Recibimos tu registro. Te avisaremos cuando puedas comprar.'}`)
+const APROBADO = {
+  seller: 'Ya puedes completar tu finca y publicar tu primer lote: https://tunaywasi.com/login\n\n¿Tienes Android? También puedes probar nuestra app. Entra y escribe el correo de Google de tu celular: https://tunaywasi.com/probar-app',
+  comprador: 'Ya puedes comprar tu café: https://tunaywasi.com/login',
+}
+const saludo = (a: AccesoONE) => encodeURIComponent(`Hola${a.nombre ? `, ${a.nombre.split(' ')[0]}` : ''}. ${
+  a.estado === 'APROBADO' ? `Aprobamos tu registro en Tunay Wasi. ${a.rol === 'seller' ? APROBADO.seller : APROBADO.comprador}` : a.rol === 'seller' ? 'Recibimos tu registro como caficultor.' : 'Recibimos tu registro. Te avisaremos cuando puedas comprar.'}`)
+
+/** Abre WhatsApp con el mensaje ya escrito; lo envía el admin. */
+const EnlaceWa: React.FC<{ a: AccesoONE; cel: string; children: React.ReactNode }> = ({ a, cel, children }) => (
+  <a className="aa-btn wa" href={`https://wa.me/51${cel}?text=${saludo(a)}`} target="_blank" rel="noopener noreferrer">{children}</a>
+)
 
 const FILTROS: [EstadoAcceso, string][] = [['PENDIENTE', 'Por aprobar'], ['APROBADO', 'Aprobadas'], ['RECHAZADO', 'Rechazadas']]
 
@@ -233,6 +242,7 @@ export const AdminAccesos: React.FC<Props & { error: boolean }> = ({ accesos, er
   const [busca, setBusca] = useState('')
   const [pregunta, setPregunta] = useState<Pregunta | null>(null)
   const [guardando, setGuardando] = useState<string | null>(null)
+  const [aprobada, setAprobada] = useState<AccesoONE | null>(null)
   const [invitados, setInvitados] = useState<Invitacion[]>([])
   const [contactos, setContactos] = useState<Record<string, Contacto>>({})
   const pedidos = useRef(new Set<string>())
@@ -244,6 +254,7 @@ export const AdminAccesos: React.FC<Props & { error: boolean }> = ({ accesos, er
       contactoDe(uid).then(c => setContactos(x => ({ ...x, [uid]: c }))).catch(e => { pedidos.current.delete(uid); console.error('[AdminAccesos] contacto', e) })
     }
   }, [accesos])
+  const celAprobada = aprobada && celularPeru(contactos[aprobada.uid]?.telefono)
   const cuantos = (e: EstadoAcceso) => accesos?.filter(a => a.estado === e).length ?? 0
   const caficultores = accesos?.filter(a => a.rol === 'seller' && a.estado === 'APROBADO').length ?? 0
   const lista = (accesos ?? []).filter(a => a.estado === filtro && (rol === 'todos' || a.rol === rol) && a.nombre.toLowerCase().includes(busca.trim().toLowerCase()))
@@ -255,7 +266,7 @@ export const AdminAccesos: React.FC<Props & { error: boolean }> = ({ accesos, er
   const invitado = (a: AccesoONE) => a.rol === 'seller' && invitados.some(i => esInvitado(contactos[a.uid], i))
 
   function aprobarPersona(a: AccesoONE) {
-    const hacer = () => aprobarAcceso(a.uid)
+    const hacer = async () => { await aprobarAcceso(a.uid); setAprobada({ ...a, estado: 'APROBADO' }) }
     if (a.rol === 'seller' && !invitado(a) && ocupados >= CUPOS_CAFICULTORES)
       setPregunta({ titulo: `Los ${CUPOS_CAFICULTORES} cupos ya están ocupados`, detalle: `Si apruebas a ${a.nombre}, serán ${ocupados + 1}. También puedes dejarlo para la segunda etapa.`, boton: 'Aprobar igual', hacer })
     else void directo(a.uid, hacer, `${a.nombre} ya puede entrar`)
@@ -298,6 +309,11 @@ export const AdminAccesos: React.FC<Props & { error: boolean }> = ({ accesos, er
           {ROL[r]?.ico} {ROL[r]?.n ?? r} ({(accesos ?? []).filter(a => a.estado === filtro && a.rol === r).length})</button>)}
       </div>
       {accesos !== null && <p className="sub" style={{ margin: '0 2px 10px' }}>🌱 Caficultores: {ocupados} de {CUPOS_CAFICULTORES} cupos ocupados ({caficultores} aprobados y {reservados} reservados).</p>}
+      {aprobada && <div className="aa-caja" style={{ marginBottom: 10 }}><div className="aa-fila">
+        <span aria-hidden="true" style={{ fontSize: 20 }}>✅</span>
+        <div className="aa-txt" role="status"><b>Aprobaste a {aprobada.nombre || 'esta persona'}</b>{celAprobada ? 'Avísale por WhatsApp. El mensaje ya está escrito, solo envíalo.' : 'No dejó su celular.'}</div>
+        <div className="aa-acc">{celAprobada && <EnlaceWa a={aprobada} cel={celAprobada}>Avisar por WhatsApp</EnlaceWa>}<button type="button" className="aa-btn" onClick={() => setAprobada(null)}>Cerrar</button></div>
+      </div></div>}
       <input className="aa-busca" type="search" placeholder="Buscar por nombre" aria-label="Buscar por nombre" value={busca} onChange={e => setBusca(e.target.value)} />
       <div className="aa-caja">
         {error ? <div className="aa-vacio">No se pudo cargar la lista.</div>
@@ -314,7 +330,7 @@ export const AdminAccesos: React.FC<Props & { error: boolean }> = ({ accesos, er
                 <div className="aa-txt"><b>{a.nombre || 'Sin nombre'}{invitado(a) && <span className="aa-tag">Invitado</span>}</b>{ROL[a.rol]?.n ?? a.rol} · entró con {a.via === 'google' ? 'Google' : 'WhatsApp'} · {fecha(a.creadoAt)}
                   {contacto && <><br />{cel ? `📱 ${cel}` : 'Sin celular'}{contacto.email && ` · ✉️ ${contacto.email}`}{contacto.app && <><br />📲 Pidió la app: <b>{contacto.app}</b></>}</>}</div>
                 <div className="aa-acc">
-                  {cel && <a className="aa-btn wa" href={`https://wa.me/51${cel}?text=${saludo(a)}`} target="_blank" rel="noopener noreferrer">WhatsApp</a>}
+                  {cel && <EnlaceWa a={a} cel={cel}>WhatsApp</EnlaceWa>}
                   {a.estado === 'PENDIENTE' && <><button type="button" className="aa-btn no" disabled={ocupado} onClick={() => preguntarQuitar(a)}>Rechazar</button>{aprobar}</>}
                   {a.estado === 'APROBADO' && <>
                     <button type="button" className="aa-btn pil" aria-pressed={a.piloto} disabled={ocupado}
