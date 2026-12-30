@@ -871,11 +871,15 @@
         allow create, delete: if esAdminVerificado();
       }
 
-      // Leads B2B de la landing: cualquiera deja sus datos; solo el admin los lee.
+      // Regalos de las landings: cualquiera deja sus datos; solo el admin los lee. El caficultor deja su
+      // celular y los compradores su correo.
       match /one_leads/{id} {
         allow create: if request.resource.data.keys().hasOnly(['nombre', 'empresa', 'email', 'volumenMensual', 'etapa',
-                                                               'segmento', 'canal', 'createdAt', 'n8nStatus']) &&
-                         request.resource.data.email is string && request.resource.data.email.size() <= 200 &&
+                                                               'segmento', 'canal', 'createdAt', 'n8nStatus', 'celular', 'novedades']) &&
+                         request.resource.data.keys().hasAny(['email', 'celular']) &&
+                         (!('email' in request.resource.data) || (request.resource.data.email is string && request.resource.data.email.size() <= 200)) &&
+                         (!('celular' in request.resource.data) || (request.resource.data.celular is string && request.resource.data.celular.matches('9[0-9]{8}'))) &&
+                         (!('novedades' in request.resource.data) || request.resource.data.novedades is bool) &&
                          request.resource.data.nombre is string && request.resource.data.nombre.size() <= 200;
         allow read: if esAdminVerificado();
         allow update, delete: if false;

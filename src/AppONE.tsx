@@ -33,6 +33,7 @@ import { cerrarSesion } from '@/one/authService'
 import type { UsuarioONE, ProductoONE, FormatoONE } from '@/one/types'
 import { calcularPrecioFinal } from '@/one/config'
 import { track, setAnalyticsUser, initAnalytics, setupErrorTracking } from '@/one/analytics'
+import { regaloDeRuta } from '@/one/publicas/regalos'
 import { esRutaOnboarding, EVENTO_PERFIL_ACTUALIZADO, iniciarOnboarding, puertaDeRuta, sellerIncompleto, esRutaInformativa } from '@/one/onboarding'
 import { confirmacionPendiente, destinoTrasAcceso, guardarCheckoutMayorista, guardarRetorno, irALogin, limpiarCheckoutMayorista, limpiarConfirmacion, limpiarRetorno } from '@/one/retorno'
 
@@ -75,6 +76,7 @@ const PaginaCaficultores = lazy(() => import('@/one/components/caficultores/Pagi
 const LandingCaficultores = lazy(() => import('@/one/components/LandingCaficultores'))
 const LandingEmprendedor = lazy(() => import('@/one/components/LandingEmprendedor'))
 const SelectorComprador = lazy(() => import('@/one/components/SelectorComprador'))
+const RecursoONE = lazy(() => import('@/one/components/RecursoONE'))
 const LandingCompradorB2B = lazy(() => import('@/one/components/LandingCompradorB2B'))
 const LandingCafeVerde = lazy(() => import('@/one/components/LandingCafeVerde'))
 const DocsONE = lazy(() => import('@/one/components/DocsONE'))
@@ -1049,7 +1051,7 @@ const AppONE: React.FC = () => {
 
   // Rutas que no muestran el header (fullscreen)
   const sinHeader = ruta === '/login' || ruta.startsWith('/login') || ruta === '/registro' || ruta === '/para-caficultores' || ruta === '/para-compradores' || ruta === '/para-compras-b2c' || ruta === '/para-compras-b2b' || ruta === '/cafe-verde-peru' || ruta === '/soporte' || ruta === '/docs' || ruta.startsWith('/docs/')
-    || ruta === '/terminos' || ruta === '/contrato' || ruta === '/privacidad' || ruta === '/reclamaciones' || ruta === '/probar-app'
+    || ruta === '/terminos' || ruta === '/contrato' || ruta === '/privacidad' || ruta === '/reclamaciones' || ruta === '/probar-app' || ruta === '/guia-caficultor' || ruta.startsWith('/recursos/')
 
   function withHeader(contenido: React.ReactNode) {
     // Las pantallas se bajan al abrirlas (lazy); el header queda visible mientras carga
@@ -1157,6 +1159,18 @@ const AppONE: React.FC = () => {
       <>
         <PageMeta title="¿Cómo compras café? — Tunay Wasi" description="Compra café de especialidad peruano para tu hogar o tu negocio. Elige tu perfil y encuentra lotes con evidencia verificada directamente del productor." canonical={`${BASE_URL}/para-compradores`} breadcrumb={[{ name: 'Inicio', url: BASE_URL }, { name: 'Para compradores', url: `${BASE_URL}/para-compradores` }]} />
         <SelectorComprador />
+      </>
+    )
+  }
+
+  // Los regalos de las landings. /guia-caficultor es el enlace que se envía por WhatsApp
+  if (ruta === '/guia-caficultor' || ruta.startsWith('/recursos/')) {
+    const regalo = regaloDeRuta(ruta)
+    if (!regalo) { reemplazar('/'); return null }
+    return withHeader(
+      <>
+        <PageMeta title={regalo.titulo} description={regalo.detalle} canonical={`${BASE_URL}/recursos/${regalo.id}`} />
+        <RecursoONE regalo={regalo} />
       </>
     )
   }

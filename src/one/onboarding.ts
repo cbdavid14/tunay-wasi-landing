@@ -41,7 +41,7 @@ export function esRutaOnboarding(pathname: string): boolean {
 /** Páginas públicas que se ven aunque la persona siga en la lista de espera. */
 export function esRutaInformativa(pathname: string): boolean {
   return ['/', '/caficultores', '/terminos', '/contrato', '/privacidad', '/reclamaciones', '/soporte', '/docs', '/para-caficultores', '/para-compradores', '/para-compras-b2c', '/para-compras-b2b', '/cafe-verde-peru', '/registro'].includes(pathname)
-    || pathname.startsWith('/docs/') || (pathname.startsWith('/caficultor/') && !pathname.endsWith('/portal'))
+    || pathname === '/guia-caficultor' || pathname.startsWith('/recursos/') || pathname.startsWith('/docs/') || (pathname.startsWith('/caficultor/') && !pathname.endsWith('/portal'))
 }
 
 export function puertaDeRuta(pathname: string, search: string): PuertaOnboarding {

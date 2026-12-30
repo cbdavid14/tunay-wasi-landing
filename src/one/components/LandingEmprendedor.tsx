@@ -6,7 +6,7 @@
  */
 import React, { useState, useEffect } from 'react'
 import { navigate } from '@/router'
-import { GuiaForm } from './GuiaForm'
+import { BotonRegalo } from '../publicas/Regalo'
 import { useEnLista } from '../features'
 
 // Paleta editorial dark-forest — misma que LandingCaficultores
@@ -311,17 +311,11 @@ const SeccionLlevateAlgo: React.FC = () => {
             <div>
               <p style={{ fontFamily: 'Montserrat, sans-serif', fontSize: 15, color: 'var(--tw-text-muted)', lineHeight: 1.75, margin: 0 }}>
                 Aprende a preparar café de especialidad en casa. Métodos, temperaturas,
-                tiempos y consejos directos de los productores — en un PDF que te llega en segundos.
+                tiempos y consejos directos de los productores — en un PDF que abres aquí mismo.
               </p>
             </div>
             <div>
-              <GuiaForm
-                segmento="b2c"
-                titulo=""
-                subtitulo="Gratuita — te la enviamos a tu correo."
-                textoBoton="🎁 Enviarme la guía gratis"
-                textoFooter="Gratuita · Sin spam"
-              />
+              <BotonRegalo tipo="b2c">Ver la guía gratis</BotonRegalo>
             </div>
           </div>
 

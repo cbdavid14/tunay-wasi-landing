@@ -22,7 +22,7 @@ const SelectorComprador: React.FC = () => {
         <p>{negocio ? 'Café verde y tostado por kilo para cafeterías y tostadurías.' : 'Café tostado, molido o verde en los pesos que ofrece cada caficultor.'}</p>
         {negocio ? <ul><li>{lista ? 'Plantilla gratis para calcular tus costos' : 'Pago seguro por transferencia'}</li><li>Validamos tu RUC</li></ul>
           : <ul><li>{lista ? 'Guía gratis para preparar café en casa' : 'Pago seguro con Yape o transferencia'}</li><li>Envío a Lima y provincias</li></ul>}
-        <button type="button" className="ver-b" onClick={() => setRegalo(tipo)}>{negocio ? 'Pedir la plantilla gratis' : 'Pedir la guía gratis'}</button>
+        <button type="button" className="ver-b" onClick={() => setRegalo(tipo)}>{negocio ? 'Ver la plantilla gratis' : 'Ver la guía gratis'}</button>
         <BotonIngreso rol={negocio ? 'negocio' : 'buyer_b2c'} className={(para ?? 'b2c') === tipo ? 'cta' : 'cta lin'}>
           {negocio ? (lista ? 'Unirme como empresa' : 'Comprar para mi negocio') : lista ? 'Unirme a la lista' : 'Comprar para mí'}</BotonIngreso>
       </div>

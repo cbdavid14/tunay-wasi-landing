@@ -152,11 +152,11 @@ export const Marco: React.FC<Props> = ({ accion, volver, corto, children }) => {
 }
 
 /** Ventana de una página pública. Se cierra con Escape, la ✕ o tocando fuera. */
-export const Ventana: React.FC<{ titulo: string; onCerrar: () => void; children: React.ReactNode }> = ({ titulo, onCerrar, children }) => {
+export const Ventana: React.FC<{ titulo: string; onCerrar: () => void; className?: string; children: React.ReactNode }> = ({ titulo, onCerrar, className = '', children }) => {
   const d = useRef<HTMLDialogElement>(null)
   useEffect(() => { const v = d.current; v?.showModal(); return () => v?.close() }, [])
   return (
-    <dialog ref={d} className="pan" aria-label={titulo} onCancel={e => { e.preventDefault(); onCerrar() }} onClick={e => { if (e.target === d.current) onCerrar() }}>
+    <dialog ref={d} className={`pan ${className}`} aria-label={titulo} onCancel={e => { e.preventDefault(); onCerrar() }} onClick={e => { if (e.target === d.current) onCerrar() }}>
       <button type="button" className="x-p" aria-label="Cerrar" onClick={onCerrar}>✕</button>
       {children}
     </dialog>

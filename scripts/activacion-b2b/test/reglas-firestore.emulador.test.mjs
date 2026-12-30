@@ -3,7 +3,7 @@
 import { test, before, after } from 'node:test'
 import { readFileSync } from 'node:fs'
 import { initializeTestEnvironment, assertSucceeds, assertFails } from '@firebase/rules-unit-testing'
-import { doc, setDoc, updateDoc, writeBatch, serverTimestamp, deleteField, collection } from 'firebase/firestore'
+import { addDoc, doc, getDoc, setDoc, updateDoc, writeBatch, serverTimestamp, deleteField, collection } from 'firebase/firestore'
 
 const emulador = process.env.FIRESTORE_EMULATOR_HOST
 const opciones = { skip: !emulador && 'sin emulador' }
@@ -87,4 +87,22 @@ test('nadie más aprueba una empresa', opciones, async () => {
   await sembrar('g')
   await assertSucceeds(decision(admin(), 'g', 'APROBADO', { revisionId: 'rev-g' }))
   await assertFails(updateDoc(doc(admin(), 'one_b2b_revisiones', 'rev-g'), { resultado: 'RECHAZADO' }))
+})
+
+// Regalos de las landings (src/one/publicas/Regalo.tsx): sin sesión, con celular o con correo
+test('one_leads acepta celular o correo válidos y solo los lee el admin', opciones, async () => {
+  const visita = env.unauthenticatedContext().firestore()
+  const dejar = datos => addDoc(collection(visita, 'one_leads'), { nombre: 'Rosa', segmento: 'caficultor', canal: 'web', createdAt: serverTimestamp(), n8nStatus: 'no_aplica', ...datos })
+  const guardado = await assertSucceeds(dejar({ celular: '987654321', novedades: false }))
+  await assertSucceeds(dejar({ email: 'rosa@ejemplo.pe', segmento: 'b2c', novedades: true }))
+  await assertSucceeds(dejar({ email: 'rosa@ejemplo.pe', segmento: 'b2b', empresa: 'Café', volumenMensual: 'menos-10kg', etapa: 'explorando' }))
+  await assertFails(dejar({}))
+  await assertFails(dejar({ celular: '12345' }))
+  await assertFails(dejar({ celular: 987654321 }))
+  await assertFails(dejar({ celular: '987654321', email: 5 }))
+  await assertFails(dejar({ celular: '987654321', novedades: 'sí' }))
+  await assertFails(dejar({ celular: '987654321', rol: 'admin' }))
+  await assertFails(getDoc(doc(visita, 'one_leads', guardado.id)))
+  await assertSucceeds(getDoc(doc(admin(), 'one_leads', guardado.id)))
+  await assertFails(updateDoc(doc(admin(), 'one_leads', guardado.id), { nombre: 'Otra' }))
 })
