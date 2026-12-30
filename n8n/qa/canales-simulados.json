@@ -1,0 +1,141 @@
+{
+  "id": "QaCanalesSimula1",
+  "name": "QA · Canales simulados (no envía nada)",
+  "active": false,
+  "nodes": [
+    {
+      "id": "qa-leads-1",
+      "webhookId": "qa-leads",
+      "name": "Contacto (QA)",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "qa/api/leads",
+        "responseMode": "lastNode",
+        "options": {
+          "allowedOrigins": "https://alpaso-mvp.web.app"
+        }
+      }
+    },
+    {
+      "id": "qa-leads-2",
+      "name": "Anotar Contacto, sin enviar",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        260,
+        0
+      ],
+      "parameters": {
+        "jsCode": "const b = $input.first().json.body || {}\nconst de = { caficultor: ['whatsapp: guía del caficultor', 'correo: bienvenida_caficultor'], b2c: ['correo: bienvenida_b2c', 'correo a los 3 días', 'correo a los 7 días'], b2b: ['correo: captacion_b2b', 'aviso al vendedor o seguimiento, según el nivel'] }\nif (!b.nombre || !b.segmento || (!b.email && !b.celular)) return [{ json: { ok: false, simulado: true, error: 'nombre, segmento y email o celular son requeridos' } }]\nreturn [{ json: { ok: true, simulado: true, leadId: 'qa-' + $execution.id, habriaEnviado: de[b.segmento] || [] } }]"
+      }
+    },
+    {
+      "id": "qa-correo-1",
+      "webhookId": "qa-correo",
+      "name": "Correo (QA)",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        200
+      ],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "qa/api/v1/email/send",
+        "responseMode": "lastNode",
+        "options": {
+          "allowedOrigins": "https://alpaso-mvp.web.app"
+        }
+      }
+    },
+    {
+      "id": "qa-correo-2",
+      "name": "Anotar Correo, sin enviar",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        260,
+        200
+      ],
+      "parameters": {
+        "jsCode": "const b = $input.first().json.body || {}\nif (!b.template || !b.to) return [{ json: { ok: false, simulado: true, error: 'template y to son requeridos' } }]\nreturn [{ json: { ok: true, simulado: true, template: b.template, habriaEnviado: ['correo: ' + b.template] } }]"
+      }
+    },
+    {
+      "id": "qa-whatsapp-1",
+      "webhookId": "qa-whatsapp",
+      "name": "WhatsApp (QA)",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        400
+      ],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "qa/api/v1/notify/whatsapp",
+        "responseMode": "lastNode",
+        "options": {
+          "allowedOrigins": "https://alpaso-mvp.web.app"
+        }
+      }
+    },
+    {
+      "id": "qa-whatsapp-2",
+      "name": "Anotar WhatsApp, sin enviar",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        260,
+        400
+      ],
+      "parameters": {
+        "jsCode": "const b = $input.first().json.body || {}\nif (!b.to || !b.body) return [{ json: { ok: false, simulado: true, error: 'to y body son requeridos' } }]\nreturn [{ json: { ok: true, simulado: true, habriaEnviado: ['whatsapp: ' + String(b.body).slice(0, 80)] } }]"
+      }
+    }
+  ],
+  "connections": {
+    "Contacto (QA)": {
+      "main": [
+        [
+          {
+            "node": "Anotar Contacto, sin enviar",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Correo (QA)": {
+      "main": [
+        [
+          {
+            "node": "Anotar Correo, sin enviar",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "WhatsApp (QA)": {
+      "main": [
+        [
+          {
+            "node": "Anotar WhatsApp, sin enviar",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  }
+}
