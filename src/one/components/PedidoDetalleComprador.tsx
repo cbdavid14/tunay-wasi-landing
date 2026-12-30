@@ -17,7 +17,9 @@ import {
   cancelarPedido, confirmarRecepcion, createReclamo, marcarEnDisputa, subirVoucher, subirVoucherGrupo,
 } from '../service'
 import { demoConfirmarRecepcion, demoSubirVoucher, demoSubirVoucherGrupo } from '../demoService'
-import { ONE_CONFIG } from '../config'
+import { usePagos } from '../mediosPago'
+import { datosParaPagar } from '../mediosPagoBase'
+import { SIN_DATOS } from './MedioPago'
 import { horasRestantes } from '../negociacion'
 import { rutaPagoOferta } from '../pages/negocio/_shared/rutas'
 import ChatPedido from './ChatPedido'
@@ -124,6 +126,7 @@ const PedidoDetalleComprador: React.FC<Props> = ({ pedidoId, pedidos, setPedidos
   const cafis = caficultoresDe(pedido)
   const porCaf = itemsPorCaficultor(pedido.items ?? [])
   const metodo = metodoPagoLabel(pedido.metodoPago)
+  const { pagos } = usePagos()
   const enCamino = pedido.logisticaStatus === 'en_agencia'
   const enDisputa = pedido.logisticaStatus === 'en_disputa' || (Boolean(pedido.disputaId) && !pedido.resolucionDisputa)
   const grupoMultiple = grupo.length > 1
@@ -407,12 +410,7 @@ const PedidoDetalleComprador: React.FC<Props> = ({ pedidoId, pedidos, setPedidos
       )
     }
     if (puedeSubirVoucher(pedido)) {
-      const cuentas = [
-        pedido.metodoPago === 'yape' && ONE_CONFIG.YAPE_NUMERO ? { k: 'Yape', v: ONE_CONFIG.YAPE_NUMERO } : null,
-        pedido.metodoPago === 'transferencia' && ONE_CONFIG.BCP_CUENTA ? { k: 'Cuenta BCP', v: ONE_CONFIG.BCP_CUENTA } : null,
-        pedido.metodoPago === 'transferencia' && ONE_CONFIG.BCP_CCI ? { k: 'CCI', v: ONE_CONFIG.BCP_CCI } : null,
-        ONE_CONFIG.BCP_TITULAR && (ONE_CONFIG.YAPE_NUMERO || ONE_CONFIG.BCP_CUENTA) ? { k: 'Titular', v: ONE_CONFIG.BCP_TITULAR } : null,
-      ].filter(Boolean) as { k: string; v: string }[]
+      const cuentas = datosParaPagar(pagos, pedido.metodoPago)
       return (
         <div className="twp-det">
           <div className="twp-sec">📎 {pedido.pagoStatus === 'rechazado' ? 'Sube un nuevo voucher' : 'Sube tu voucher'}</div>
@@ -423,7 +421,8 @@ const PedidoDetalleComprador: React.FC<Props> = ({ pedidoId, pedidos, setPedidos
             Paga {formatCents(montoVoucher)} por {metodo.label} y sube la captura del pago.
             {grupoMultiple ? ` Este voucher cubre los ${grupo.length} pedidos de tu compra.` : ''}
           </p>
-          {cuentas.map(c => <Kv key={c.k} k={c.k} v={c.v} mono={c.k !== 'Titular'} />)}
+          {!cuentas.length && <p className="twp-p">{SIN_DATOS}</p>}
+          {cuentas.map(c => <Kv key={c.k} k={c.k} v={c.v} mono={!!c.copiar} />)}
           {pedido.expiresAt && pedido.pagoStatus === 'pendiente' && (
             <div className="twp-note warn">⏱ Tienes hasta el {formatFechaHora(pedido.expiresAt)} para subirlo.</div>
           )}

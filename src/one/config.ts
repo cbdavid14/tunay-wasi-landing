@@ -20,12 +20,6 @@ export const ONE_CONFIG = {
   UMBRAL_SEGURO_CARGA_CENTS: 50000, // S/ 500 de productos: desde aquí el seguro B2B es obligatorio
   SEGURO_CARGA_PCT: 1,              // % del valor de los productos
 
-  // Datos de pago — leer de variables de entorno (definir en .env.local o en Firebase Hosting env)
-  YAPE_NUMERO: (import.meta.env.VITE_YAPE_NUMERO as string) || '',
-  BCP_CCI: (import.meta.env.VITE_BCP_CCI as string) || '',
-  BCP_TITULAR: (import.meta.env.VITE_BCP_TITULAR as string) || 'AL PASO LIVE S.A.C.',
-  BCP_CUENTA: (import.meta.env.VITE_BCP_CUENTA as string) || '',
-
   // WhatsApp admin para notificaciones
   ADMIN_WHATSAPP: (import.meta.env.VITE_ADMIN_WHATSAPP as string) || '',
 

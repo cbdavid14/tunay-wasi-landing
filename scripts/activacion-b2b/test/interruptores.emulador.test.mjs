@@ -189,3 +189,24 @@ test('configurations/features: solo el admin, con valores válidos y dejando reg
   await assertFails(getDocs(collection(como('compra'), 'one_cambios_config')))
   await assertSucceeds(getDocs(collection(admin(), 'one_cambios_config')))
 })
+
+test('medios de pago: solo el admin, con registro y con datos válidos', opciones, async () => {
+  const PAGOS = ['configurations', 'pagos']
+  const yape = { b2c: true, numero: '987654321', titular: 'Prueba', topeCents: 50000, qrUrl: '' }
+  await assertSucceeds(cambiar(PAGOS, { yape: { b2b: true } }))   // encender un rol antes de escribir los datos
+  await assertSucceeds(cambiar(PAGOS, { yape }))
+  await assertSucceeds(cambiar(PAGOS, { yape: { topeCents: null, qrUrl: 'https://res.cloudinary.com/x/image/upload/qr.jpg' } }))
+  await assertSucceeds(cambiar(PAGOS, { transferencia: { banco: 'BCP', cuenta: '191-00000000-0-00', cci: '00219100000000000000', titular: 'Prueba' } }))
+  await assertSucceeds(cambiar(PAGOS, { culqi: { b2c: true, piloto: false } }))
+  await assertSucceeds(getDoc(doc(env.unauthenticatedContext().firestore(), ...PAGOS)))   // el comprador ve a dónde pagar
+
+  await assertFails(cambiar(PAGOS, { yape }, { registro: false }))
+  for (const uid of ['casa', 'compra']) await assertFails(cambiar(PAGOS, { yape: { numero: '911111111' } }, { db: como(uid), uid, email: 'x@x.pe' }))
+  await assertFails(cambiar(PAGOS, { yape }, { db: env.authenticatedContext('jefe', { email: 'tunaywasi@gmail.com', email_verified: false }).firestore() }))
+  await assertFails(deleteDoc(doc(admin(), ...PAGOS)))
+  for (const malo of [{ yape: { numero: '812' } }, { yape: { numero: 987654321 } }, { yape: { b2c: 'true' } }, { yape: { topeCents: 0 } }, { yape: { topeCents: 1.5 } }, { yape: { titular: '' } },
+    { yape: { qrUrl: 'https://otro.com/qr.jpg' } }, { yape: { otro: 1 } }, { transferencia: { cci: '123' } }, { transferencia: { cuenta: 'abc' } }, { culqi: { piloto: 'no' } }, { otro: { b2c: true } }]) {
+    await assertFails(cambiar(PAGOS, malo))
+  }
+  await assertFails(cambiar(['configurations', 'yapePlin'], { enabled: true }))
+})

@@ -135,6 +135,16 @@ async function seedFeatures() {
   }
 }
 
+/** Emulador: medios de pago con datos de ejemplo. En QA y producción los escribe el admin. */
+async function seedPagos() {
+  await db.collection('configurations').doc('pagos').set({
+    yape: { b2c: true, b2b: false, numero: '987654321', titular: 'Cuenta de prueba', topeCents: 50000, qrUrl: '' },
+    transferencia: { b2c: true, b2b: true, banco: 'BCP', cuenta: '191-00000000-0-00', cci: '00219100000000000000', titular: 'Cuenta de prueba' },
+    culqi: { b2c: true, b2b: true, piloto: false },
+  })
+  console.log('✅  configurations/pagos: datos de ejemplo')
+}
+
 // ─── Main ─────────────────────────────────────────────────────────────────────
 
 // Cuentas para probar el flujo completo en emuladores (nunca en QA ni prod): admin verifica el pago,
@@ -188,6 +198,7 @@ async function main() {
   if (USE_EMULATOR) await seedColeccion('one_pedidos', pedidosEmulador, 'id')
   if (USE_EMULATOR) await seedColeccion('one_reclamos', reclamosEmulador, 'id')
   await seedFeatures()
+  if (USE_EMULATOR) await seedPagos()
   if (USE_EMULATOR) await seedColeccion('one_usuarios', logisticaEmulador, 'uid')
   // Copia pública del envío (one_logistica), la que leen los compradores
   if (USE_EMULATOR) await seedColeccion(ONE_COLLECTIONS_LOGISTICA, logisticaPublicaDe(logisticaEmulador), 'caficultorId')

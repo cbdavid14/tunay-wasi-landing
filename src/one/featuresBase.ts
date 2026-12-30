@@ -1,14 +1,15 @@
 // Interruptores de funciones y acceso a la app: todo vive en `configurations/features`.
-//   compras, b2b, chatPedido, cotizaciones, muestras, pagoTarjeta   booleano: encendida para todos
+//   compras, b2b, chatPedido, cotizaciones, muestras   booleano: encendida para todos
 //   piloto: ['muestras', …]     funciones que solo ven las personas piloto (one_accesos.piloto)
 //   acceso: 'lista' | 'abierto' quién puede entrar
 //   versionMinimaAndroid        la lee solo la app; se cambia desde la consola
+// Los medios de pago están aparte, en `configurations/pagos` (mediosPagoBase.ts).
 // Si el documento no existe, aún no cargó o le falta un campo, vale el valor por defecto de aquí.
 // Android y firestore.rules usan los mismos valores.
 //
 // Este archivo no importa nada (ni Firebase ni React) para poder probarlo con `node --test`.
 
-export type FeatureONE = 'compras' | 'b2b' | 'chatPedido' | 'cotizaciones' | 'muestras' | 'pagoTarjeta'
+export type FeatureONE = 'compras' | 'b2b' | 'chatPedido' | 'cotizaciones' | 'muestras'
 export type FeaturesONE = Record<FeatureONE, boolean>
 export type EstadoFuncion = 'off' | 'piloto' | 'todos'
 export type ModoAcceso = 'lista' | 'abierto'
@@ -20,12 +21,11 @@ export const FEATURES_POR_DEFECTO: Readonly<FeaturesONE> = Object.freeze({
   chatPedido: true,
   cotizaciones: false,
   muestras: false,
-  pagoTarjeta: false,
 })
 
 export const FEATURES_ONE = Object.keys(FEATURES_POR_DEFECTO) as FeatureONE[]
 /** Las que se pueden abrir primero a un grupo piloto. */
-export const FEATURES_CON_PILOTO: readonly FeatureONE[] = ['cotizaciones', 'muestras', 'pagoTarjeta']
+export const FEATURES_CON_PILOTO: readonly FeatureONE[] = ['cotizaciones', 'muestras']
 
 export interface ConfigFeatures {
   features: FeaturesONE

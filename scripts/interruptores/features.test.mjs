@@ -5,7 +5,7 @@ import assert from 'node:assert/strict'
 import { cambioDeFuncion, combinarFeatures, estadoFuncion, featuresPara, FEATURES_POR_DEFECTO, leerConfigFeatures, puertaDe } from '../../src/one/featuresBase.ts'
 
 // Los mismos valores que la app Android y que firestore.rules
-const ESPERADOS = { compras: true, b2b: true, chatPedido: true, cotizaciones: false, muestras: false, pagoTarjeta: false }
+const ESPERADOS = { compras: true, b2b: true, chatPedido: true, cotizaciones: false, muestras: false }
 
 test('sin documento, todo queda en los valores por defecto', () => {
   assert.deepEqual(FEATURES_POR_DEFECTO, ESPERADOS)
@@ -16,7 +16,7 @@ test('sin documento, todo queda en los valores por defecto', () => {
 
 test('solo valen los booleanos; lo demás y los campos viejos se ignoran', () => {
   assert.deepEqual(combinarFeatures({ muestras: true, b2b: false }), { ...ESPERADOS, muestras: true, b2b: false })
-  assert.deepEqual(combinarFeatures({ pagoTarjeta: 'true', b2b: 0, chatPedido: null, wasi: true, seguroCarga: true }), ESPERADOS)
+  assert.deepEqual(combinarFeatures({ muestras: 'true', pagoTarjeta: true, b2b: 0, chatPedido: null, wasi: true, seguroCarga: true }), ESPERADOS)
 })
 
 test('piloto: solo lo ven los pilotos, y solo en las funciones que lo permiten', () => {

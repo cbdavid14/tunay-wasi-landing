@@ -22,7 +22,7 @@ export const NOMBRE_ESTADO: Record<EstadoFuncion, string> = { off: 'Apagado', pi
 const configRef = () => doc(db, 'configurations', 'features')
 
 /** Anota el cambio y devuelve los campos que lo enlazan con el documento que cambia. */
-function anotar(tx: Transaction, texto: string) {
+export function anotarCambio(tx: Transaction, texto: string) {
   const yo = auth.currentUser
   if (!yo) throw new Error('Tu sesión terminó. Vuelve a entrar.')
   const ref = doc(collection(db, 'one_cambios_config'))
@@ -35,7 +35,7 @@ export async function cambiarFuncion(f: FeatureONE, nombre: string, estado: Esta
     const config = leerConfigFeatures((await tx.get(configRef())).data())
     const antes = estadoFuncion(config, f)
     if (antes === estado) return
-    const rastro = anotar(tx, `${nombre}: ${NOMBRE_ESTADO[antes]} → ${NOMBRE_ESTADO[estado]}`)
+    const rastro = anotarCambio(tx, `${nombre}: ${NOMBRE_ESTADO[antes]} → ${NOMBRE_ESTADO[estado]}`)
     tx.set(configRef(), { ...cambioDeFuncion(config, f, estado), ...rastro }, { merge: true })
   })
 }
@@ -44,7 +44,7 @@ export async function cambiarModoAcceso(modo: ModoAcceso): Promise<void> {
   await runTransaction(db, async tx => {
     const config = leerConfigFeatures((await tx.get(configRef())).data())
     if (config.acceso === modo) return
-    const rastro = anotar(tx, modo === 'abierto' ? 'Entrada: abierta a todos' : 'Entrada: lista de espera')
+    const rastro = anotarCambio(tx, modo === 'abierto' ? 'Entrada: abierta a todos' : 'Entrada: lista de espera')
     tx.set(configRef(), { acceso: modo, ...rastro }, { merge: true })
   })
 }
@@ -55,7 +55,7 @@ async function cambiarAcceso(uid: string, cambio: (a: AccesoONE) => { texto: str
     const snap = await tx.get(ref)
     if (!snap.exists()) throw new Error('Esta persona ya no está en la lista')
     const c = cambio(snap.data() as AccesoONE)
-    if (c) tx.update(ref, { ...c.datos, ...anotar(tx, c.texto) })
+    if (c) tx.update(ref, { ...c.datos, ...anotarCambio(tx, c.texto) })
   })
 }
 

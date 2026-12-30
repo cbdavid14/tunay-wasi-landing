@@ -2,10 +2,9 @@
  * OrdenExpiradaB2C — Pantalla de orden cancelada por no subir comprobante en 2h (US-B2C-EXP)
  * Se muestra cuando: pedido.cancelado && pedido.cancellationReason === 'PAYMENT_EXPIRED'
  */
-import { CULQI_CONFIGURADO } from '@/features/checkout/adapters/culqiAdapter'
 import React from 'react'
 import type { PedidoONE } from '../types'
-import { useFeatures } from '../features'
+import { useMediosPago } from '../mediosPago'
 
 function formatPEN(cents: number) {
   return 'S/ ' + (cents / 100).toFixed(2)
@@ -25,9 +24,9 @@ const OrdenExpiradaB2C: React.FC<{
   onOtroMetodo: () => void
   onVerCompras: () => void
 }> = ({ pedido, onVolverComprar, onOtroMetodo, onVerCompras }) => {
-  const { pagoTarjeta } = useFeatures()
+  const { medios } = useMediosPago('b2c', pedido.totalCents)
   const item = pedido.items[0]
-  const metodoLabel = pedido.metodoPago === 'yape' ? '📱 Yape' : '🏦 BCP'
+  const metodoLabel = pedido.metodoPago === 'yape' ? '📱 Yape' : '🏦 Transferencia'
   const canceladoAt = pedido.canceladoAt ? formatFecha(pedido.canceladoAt) : '—'
 
   // Estimar hora de inicio: 2h antes del canceladoAt
@@ -157,7 +156,7 @@ const OrdenExpiradaB2C: React.FC<{
       </div>
 
       {/* Tip Culqi */}
-      {CULQI_CONFIGURADO && pagoTarjeta && <div style={{
+      {medios.includes('culqi') && <div style={{
         background: 'rgba(201,110,75,.05)', border: '1px dashed rgba(201,110,75,.3)',
         borderRadius: 9, padding: '10px 13px', marginBottom: 20,
       }}>

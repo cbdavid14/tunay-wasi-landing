@@ -52,12 +52,13 @@ import { EnlaceArchivo, ImagenArchivo } from './EnlaceArchivo'
 import { AdminKycCaficultores } from './AdminKycCaficultores'
 import AdminLotesRevision from './AdminLotesRevision'
 import { AdminAccesos, AdminFunciones } from './AdminAccesos'
+import { AdminMediosPago } from './AdminMediosPago'
 import { escucharAccesos } from '../accesosService'
 import type { AccesoONE } from '../accesosService'
 import ChatPedido from './ChatPedido'
 import TabEmbudoOnboarding from './TabEmbudoOnboarding'
 
-type Tab = 'dashboard' | 'pagos' | 'soporte' | 'cuentas_b2b' | 'reviewer' | 'disputas' | 'kyc_caficultores' | 'lotes_revision' | 'embudo' | 'incidentes' | 'funciones' | 'accesos' | 'perfil'
+type Tab = 'dashboard' | 'pagos' | 'soporte' | 'cuentas_b2b' | 'reviewer' | 'disputas' | 'kyc_caficultores' | 'lotes_revision' | 'embudo' | 'incidentes' | 'funciones' | 'medios_pago' | 'accesos' | 'perfil'
 
 const NAV_ITEMS: { id: Tab; label: string; emoji: string }[] = [
   { id: 'dashboard',        label: 'Dashboard',   emoji: '📊' },
@@ -71,6 +72,7 @@ const NAV_ITEMS: { id: Tab; label: string; emoji: string }[] = [
   { id: 'incidentes',       label: 'Incidentes',  emoji: '🚨' },
   { id: 'embudo',           label: 'Embudo registro', emoji: '📉' },
   { id: 'funciones',        label: 'Funciones',   emoji: '🎛️' },
+  { id: 'medios_pago',      label: 'Medios de pago', emoji: '🏦' },
   { id: 'accesos',          label: 'Accesos',     emoji: '🚪' },
   { id: 'perfil',           label: 'Perfil',      emoji: '👤' },
 ]
@@ -2298,6 +2300,7 @@ const AdminONE: React.FC<{ isDemo?: boolean }> = ({ isDemo = false }) => {
               {tab === 'incidentes'       && <TabIncidentes       onToast={toast} />}
               {tab === 'embudo'           && <TabEmbudoOnboarding isDemo={isDemo} onToast={toast} />}
               {tab === 'funciones'        && <AdminFunciones      accesos={accesos} onToast={toast} />}
+              {tab === 'medios_pago'      && <AdminMediosPago     onToast={toast} />}
               {tab === 'accesos'          && <AdminAccesos        accesos={accesos} error={errorAccesos} onToast={toast} />}
               {tab === 'perfil'           && <TabPerfil           onLogout={() => logout().then(() => { navigate('/') })} />}
             </>

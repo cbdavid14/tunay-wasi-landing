@@ -4,20 +4,9 @@ import type { LogisticaCaficultorONE, MetodoPagoTrato, RondaCotizacion, UsuarioO
 import {
   agenciasDe, costoOpcionTxt, costoTxt, envioTrato, NOTA_ENVIO, PLAZOS_DESPACHO, ponerEnvio, type Condiciones, type Entrega,
 } from '../../../negociacion'
-import { CULQI_CONFIGURADO } from '@/features/checkout/adapters/culqiAdapter'
-import { useFeatures } from '../../../features'
-
-const METODOS_PAGO: { id: MetodoPagoTrato; ico: string; t: string; sub: string; der?: string }[] = [
-  { id: 'transferencia', ico: '🏦', t: 'Transferencia bancaria', sub: 'BCP / Interbank · hasta 24 h para confirmar' },
-  { id: 'culqi', ico: '💳', t: 'Tarjeta / Yape / Billeteras', sub: 'Pago en línea, procesado por Culqi', der: 'Instantáneo' },
-]
-
-/** Métodos que se pueden usar ahora: la tarjeta, solo con Culqi configurado y su interruptor encendido. */
-export function useMetodosPago() {
-  const { pagoTarjeta } = useFeatures()
-  const metodos = METODOS_PAGO.filter(m => m.id !== 'culqi' || (CULQI_CONFIGURADO && pagoTarjeta))
-  return { metodos, valido: (m?: MetodoPagoTrato): MetodoPagoTrato => metodos.some(x => x.id === m) ? m! : 'transferencia' }
-}
+import { useMediosPago } from '../../../mediosPago'
+import type { MedioPago } from '../../../mediosPagoBase'
+import { MEDIO_UI, SIN_MEDIOS } from '../../../components/MedioPago'
 
 /** Opción de una lista de selección única. */
 export const Opcion: React.FC<{
@@ -29,14 +18,16 @@ export const Opcion: React.FC<{
   </button>
 )
 
-export const SelectorMetodo: React.FC<{ valor: MetodoPagoTrato; onCambio: (m: MetodoPagoTrato) => void }> = ({ valor, onCambio }) => {
-  const { metodos } = useMetodosPago()
+/** Medios encendidos para empresas. Con `totalCents` se respeta el monto máximo de Yape. */
+export const SelectorMetodo: React.FC<{ valor: MedioPago; onCambio: (m: MedioPago) => void; totalCents?: number }> = ({ valor, onCambio, totalCents }) => {
+  const { medios } = useMediosPago('b2b', totalCents)
+  if (!medios.length) return <p className="nx-s" role="alert">{SIN_MEDIOS}</p>
   return <>
-    {metodos.map(m => (
-      <div key={m.id} className={`nx-env${m.id === valor ? ' on' : ''}`}>
-        <Opcion on={m.id === valor} ico={m.ico} t={m.t} sub={m.sub} der={m.der} onClick={() => onCambio(m.id)} />
+    {medios.map(id => { const m = MEDIO_UI[id]; return (
+      <div key={id} className={`nx-env${id === valor ? ' on' : ''}`}>
+        <Opcion on={id === valor} ico={m.ico} t={m.t} sub={m.sub} der={m.der} onClick={() => { if (id !== valor) onCambio(id) }} />
       </div>
-    ))}
+    ) })}
   </>
 }
 
@@ -68,7 +59,7 @@ export function useFormOferta({ usuario, log, listaCents, previa, kgInicial }: {
   kgInicial?: number
 }): FormOferta {
   const direcciones = direccionesDe(usuario)
-  const { valido } = useMetodosPago()
+  const { valido } = useMediosPago('b2b')
   const [guardado, setForm] = useState<Form>(() => ({
     kg: String(previa?.kgSolicitados ?? kgInicial ?? 30),
     precio: ((previa?.precioOfertadoCents ?? Math.round(listaCents * 0.9 / 50) * 50) / 100).toFixed(2),

@@ -104,7 +104,7 @@ export function agenciasDe(log: LogisticaCaficultorONE | null | undefined): { id
 
 // ─── Textos ──────────────────────────────────────────────────────────────────
 const METODO: Record<MetodoPagoTrato, string> = {
-  transferencia: 'Transferencia bancaria', culqi: 'Tarjeta / Yape / Billeteras', yape: 'Yape',
+  transferencia: 'Transferencia bancaria', culqi: 'Tarjeta', yape: 'Yape',
 }
 export const metodoTxt = (m: MetodoPagoTrato | undefined) => METODO[m ?? 'transferencia']
 

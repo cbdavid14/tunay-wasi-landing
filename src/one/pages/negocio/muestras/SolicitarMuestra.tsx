@@ -1,4 +1,5 @@
 // Solicitar la muestra de un lote: Envío → Pago (MUE-04). Aquí no se cobra nada.
+import { useMediosPago } from '../../../mediosPago'
 import React, { useEffect, useState } from 'react'
 import { navigate } from '@/router'
 import type { EnvioRonda, LogisticaCaficultorONE, MetodoPagoTrato, Muestra, ProductoONE, UsuarioONE } from '../../../types'
@@ -27,7 +28,8 @@ const SolicitarMuestra: React.FC<{
   const agencias = agenciasDe(log)
   const [elegida, setElegida] = useState<Entrega | null>(null)
   const [otra, setOtra] = useState(false)
-  const [metodo, setMetodo] = useState<MetodoPagoTrato>('transferencia')
+  const [elegido, setMetodo] = useState<MetodoPagoTrato>()
+  const metodo = useMediosPago('b2b').valido(elegido)
   const [nota, setNota] = useState('')
   const [paso, setPaso] = useState<1 | 2>(1)
   const [destino, setDestino] = useState<DestinoEnvioONE | undefined>()

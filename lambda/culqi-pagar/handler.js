@@ -104,7 +104,7 @@ class Rechazo extends Error {
 
 // En una transacción: valida el pedido y lo marca con un cobro en curso.
 // Devuelve { yaCobrado: chargeId } si ya tenía cargo, o { totalCents }.
-async function reservarCobro(db, ref, uid, esMuestra) {
+async function reservarCobro(db, ref, uid, esMuestra, tarjetaPara) {
   const cosa = esMuestra ? { este: 'Esta muestra', tuyo: 'tuya' } : { este: 'Este pedido', tuyo: 'tuyo' }
   return db.runTransaction(async (tx) => {
     const snap = await tx.get(ref)
@@ -113,6 +113,7 @@ async function reservarCobro(db, ref, uid, esMuestra) {
 
     if ((esMuestra ? p.buyerId : p.negocioId) !== uid) throw new Rechazo(403, `${cosa.este} no es ${cosa.tuyo}`)
     if (p.culqiChargeId) return { yaCobrado: p.culqiChargeId }
+    if (!tarjetaPara(esMuestra || p.rolComprador === 'buyer_b2b' ? 'b2b' : 'b2c')) throw new Rechazo(403, 'El pago con tarjeta no está disponible por ahora. Elige otro medio de pago.')
     if (p.metodoPago !== 'culqi') throw new Rechazo(409, `${cosa.este} no se paga con tarjeta`)
     // MUE-04: la muestra se cobra solo después de que el caficultor la acepta.
     if (p.pagoStatus !== 'pendiente' || p.cancelado === true || (esMuestra && p.estado !== 'por_pagar')) throw new Rechazo(409, `${cosa.este} ya no está pendiente de pago`)
@@ -133,14 +134,12 @@ async function reservarCobro(db, ref, uid, esMuestra) {
   })
 }
 
-/** Pago con tarjeta: encendido para todos, o en piloto y quien paga es piloto (configurations/features, one_accesos). */
-async function pagoTarjetaActivo(db, uid) {
-  const f = (await db.collection('configurations').doc('features').get()).data() || {}
-  if (f.pagoTarjeta === true) return true
-  if (!Array.isArray(f.piloto) || !f.piloto.includes('pagoTarjeta')) return false
-  const a = (await db.collection('one_accesos').doc(uid).get()).data() || {}
-  return a.estado === 'APROBADO' && a.piloto === true
+/** ¿Puede pagar con tarjeta? Lo decide el admin por rol en configurations/pagos; en piloto, solo si es piloto. */
+function culqiEncendido(pagos, acceso, rol) {
+  const c = pagos?.culqi || {}
+  return c[rol] === true && (c.piloto === false || (acceso?.estado === 'APROBADO' && acceso?.piloto === true))
 }
+module.exports.culqiEncendido = culqiEncendido
 
 // ─── Handler principal ────────────────────────────────────────────────────────
 
@@ -183,20 +182,11 @@ module.exports.procesarPago = async (event) => {
   const db  = dbNombre === '(default)' ? getFirestore(app()) : getFirestore(app(), dbNombre)
   const ref = db.collection(esMuestra ? 'one_muestras' : 'one_pedidos').doc(pedidoRef)
 
-  // Interruptor configurations/features.pagoTarjeta: solo se cobra si está en true (por defecto apagado)
-  try {
-    if (!(await pagoTarjetaActivo(db, uid))) {
-      return respuesta(403, headers, { ok: false, error: 'El pago con tarjeta no está disponible por ahora. Elige pago por transferencia.' })
-    }
-  } catch (err) {
-    console.error('Error leyendo configurations/features:', err.message)
-    return respuesta(500, headers, { ok: false, error: 'No pudimos procesar el pago. Intenta de nuevo.' })
-  }
-
   // 3. Validar y reservar el pedido
   let reserva
   try {
-    reserva = await reservarCobro(db, ref, uid, esMuestra)
+    const [pagos, acceso] = await Promise.all([db.collection('configurations').doc('pagos').get(), db.collection('one_accesos').doc(uid).get()])
+    reserva = await reservarCobro(db, ref, uid, esMuestra, rol => culqiEncendido(pagos.data(), acceso.data(), rol))
   } catch (err) {
     if (err instanceof Rechazo) return respuesta(err.statusCode, headers, { ok: false, error: err.message })
     console.error('Error leyendo pedido:', err)

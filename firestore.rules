@@ -12,7 +12,7 @@
       // ── Interruptores y acceso (configurations/features y one_accesos) ──
       // Sin documento, sin el campo o con un valor que no es booleano vale el valor por defecto, igual
       // que en la web (src/one/featuresBase.ts) y en Android: compras, b2b y chatPedido encendidos;
-      // cotizaciones, muestras y pagoTarjeta apagados. Repetir la lectura del mismo documento no suma.
+      // cotizaciones y muestras apagados. Repetir la lectura del mismo documento no suma.
       // Encendido por defecto se compara con `!= false` y apagado por defecto con `== true`. La configuración
       // y el acceso se pasan como argumento para leerlos una sola vez (límite de 1000 expresiones).
       function configDeLaApp() { return datosDe(/databases/$(database)/documents/configurations/features); }
@@ -59,13 +59,34 @@
           let d = request.resource.data;
           let antes = resource == null ? {} : resource.data;
           return d.diff(antes).affectedKeys().hasOnly(['compras', 'b2b', 'chatPedido', 'cotizaciones', 'muestras',
-                                                       'pagoTarjeta', 'piloto', 'acceso', 'cambioId', 'updatedAt']) &&
+                                                       'piloto', 'acceso', 'cambioId', 'updatedAt']) &&
                  d.get('compras', true) is bool && d.get('b2b', true) is bool && d.get('chatPedido', true) is bool &&
-                 d.get('cotizaciones', false) is bool && d.get('muestras', false) is bool && d.get('pagoTarjeta', false) is bool &&
-                 d.get('piloto', []) is list && d.get('piloto', []).hasOnly(['cotizaciones', 'muestras', 'pagoTarjeta']) &&
+                 d.get('cotizaciones', false) is bool && d.get('muestras', false) is bool &&
+                 d.get('piloto', []) is list && d.get('piloto', []).hasOnly(['cotizaciones', 'muestras']) &&
                  d.get('acceso', 'abierto') in ['lista', 'abierto'];
         }
-        allow create, update: if id == 'features' && esAdminVerificado() && configValida() && dejaRegistro();
+        // Admin, Medios de pago: qué se enciende por rol y a dónde se paga (src/one/mediosPagoBase.ts).
+        function pagosValidos() {
+          let d = request.resource.data;
+          let y = d.get('yape', {});
+          let t = d.get('transferencia', {});
+          let c = d.get('culqi', {});
+          return d.keys().hasOnly(['yape', 'transferencia', 'culqi', 'cambioId', 'updatedAt']) &&
+                 y.keys().hasOnly(['b2c', 'b2b', 'numero', 'titular', 'topeCents', 'qrUrl']) && porRol(y) &&
+                 y.get('numero', '900000000') is string && y.get('numero', '900000000').matches('^9[0-9]{8}$') &&
+                 corto(y.get('titular', 'x'), 100) &&
+                 (y.get('topeCents', null) == null || (y.topeCents is int && y.topeCents > 0)) &&
+                 y.get('qrUrl', '') is string && y.get('qrUrl', '').matches('^(https://res[.]cloudinary[.]com/[^ ]{1,400})?$') &&
+                 t.keys().hasOnly(['b2c', 'b2b', 'banco', 'cuenta', 'cci', 'titular']) && porRol(t) &&
+                 corto(t.get('banco', 'x'), 40) && corto(t.get('titular', 'x'), 100) &&
+                 t.get('cuenta', '00000000') is string && t.get('cuenta', '00000000').matches('^[0-9 -]{8,30}$') &&
+                 t.get('cci', '00000000000000000000') is string && t.get('cci', '00000000000000000000').matches('^[0-9]{20}$') &&
+                 c.keys().hasOnly(['b2c', 'b2b', 'piloto']) && porRol(c) && c.get('piloto', true) is bool;
+        }
+        function porRol(m) { return m.get('b2c', false) is bool && m.get('b2b', false) is bool; }
+        function corto(x, max) { return x is string && x.size() > 0 && x.size() <= max; }
+        allow create, update: if esAdminVerificado() && dejaRegistro() &&
+                                 ((id == 'features' && configValida()) || (id == 'pagos' && pagosValidos()));
         allow delete: if false;
       }
 
@@ -1009,7 +1030,7 @@
                    'region', 'loteId', 'loteNombre', 'variedad', 'proceso', 'puntajeLote', 'pesoGramos', 'costoMuestraCents',
                    'envio', 'totalCents', 'metodoPago', 'pagoStatus', 'notaComprador', 'estado', 'fechaSolicitud', 'createdAt', 'updatedAt']) &&
                  m.estado == 'pendiente' && m.pagoStatus == 'pendiente' &&
-                 m.metodoPago in ['transferencia', 'culqi'] &&
+                 m.metodoPago in ['yape', 'transferencia', 'culqi'] &&
                  textoEntre(m.get('notaComprador', ''), 0, 300) &&
                  m.caficultorId == lote.caficultorId &&
                  m.pesoGramos == int(string(lote.muestras.peso).replace('[^0-9]', '')) &&
@@ -1050,7 +1071,7 @@
                          (!('culqiCobroEnCursoAt' in antes) || request.time > antes.culqiCobroEnCursoAt + duration.value(2, 'm'));
           return (de(['pendiente', 'solicitada', 'por_pagar']) && a('cancelada') && sinPagar && toca(['estado', 'fechaCierre'])) ||
                  (de(['por_pagar']) && a('por_pagar') && sinPagar && toca(['metodoPago']) &&
-                  nuevo.metodoPago in ['transferencia', 'culqi']) ||
+                  nuevo.metodoPago in ['yape', 'transferencia', 'culqi']) ||
                  (de(['por_pagar']) && a('por_pagar') && sinPagar && toca(['voucherUrl', 'pagoStatus']) &&
                   nuevo.pagoStatus == 'voucher_subido' && textoEntre(nuevo.voucherUrl, 10, 2000)) ||
                  (de(['despachada', 'enviada']) && a('recibida') && toca(['estado', 'fechaRecibida'])) ||

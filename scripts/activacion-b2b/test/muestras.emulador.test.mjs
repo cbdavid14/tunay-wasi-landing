@@ -134,6 +134,8 @@ test('el negocio envía su pago pero no lo confirma, y no cancela con el pago en
   await assertFails(mover('b2b', 'm1', { pagoStatus: 'verificado' }))
   await assertFails(mover('b2b', 'm1', { totalCents: 1 }))
   await assertSucceeds(mover('b2b', 'm1', { metodoPago: 'culqi' }))
+  await assertSucceeds(mover('b2b', 'm1', { metodoPago: 'yape' }))
+  await assertFails(mover('b2b', 'm1', { metodoPago: 'efectivo' }))
   await assertSucceeds(mover('b2b', 'm1', { voucherUrl: 'https://x.pe/v.png', pagoStatus: 'voucher_subido' }))
   await assertFails(mover('b2b', 'm1', { estado: 'cancelada' }))
   await poner('m2', { estado: 'por_pagar', culqiCobroEnCursoAt: Timestamp.now() })

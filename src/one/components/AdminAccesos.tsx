@@ -2,15 +2,14 @@
 // Mockup: tunay-wasi-docs/static/mockups/screens/admin-funciones-accesos.html
 import React, { useEffect, useRef, useState } from 'react'
 import type { Timestamp } from 'firebase/firestore'
-import { CULQI_CONFIGURADO } from '@/features/checkout/adapters/culqiAdapter'
 import { useConfigFeatures } from '../features'
 import { estadoFuncion, FEATURES_CON_PILOTO } from '../featuresBase'
 import type { EstadoAcceso, EstadoFuncion, FeatureONE, ModoAcceso } from '../featuresBase'
 import { aprobarAcceso, cambiarFuncion, cambiarModoAcceso, escucharCambios, marcarPiloto, NOMBRE_ESTADO, quitarAcceso } from '../accesosService'
 import type { AccesoONE, CambioONE } from '../accesosService'
 
-type Toast = (t: string, tipo?: 'ok' | 'error' | 'info') => void
-interface Pregunta { titulo: string; detalle: string; boton: string; hacer: () => Promise<void> }
+export type Toast = (t: string, tipo?: 'ok' | 'error' | 'info') => void
+export interface Pregunta { titulo: string; detalle: string; boton: string; hacer: () => Promise<void> }
 
 const FUNCIONES: { id: FeatureONE; ico: string; n: string; d: string; off: string }[] = [
   { id: 'compras', ico: '🛒', n: 'Compras nuevas', d: 'Apágalo para pausar los pedidos nuevos.', off: 'Nadie podrá hacer pedidos nuevos. Los pedidos en curso siguen igual.' },
@@ -18,14 +17,13 @@ const FUNCIONES: { id: FeatureONE; ico: string; n: string; d: string; off: strin
   { id: 'chatPedido', ico: '💬', n: 'Chat del pedido', d: 'Comprador y caficultor conversan en cada pedido.', off: 'Nadie podrá escribir mensajes nuevos.' },
   { id: 'cotizaciones', ico: '🤝', n: 'Negociaciones', d: 'Empresas hacen ofertas por café verde.', off: 'No se podrán hacer ofertas nuevas. Las que están en curso siguen hasta terminar.' },
   { id: 'muestras', ico: '🧪', n: 'Muestras', d: 'Empresas piden muestras antes de comprar.', off: 'No se podrán pedir muestras nuevas. Las que están en curso siguen hasta terminar.' },
-  { id: 'pagoTarjeta', ico: '💳', n: 'Pago con tarjeta', d: 'Pago con Culqi en el checkout.', off: 'Solo se podrá pagar por transferencia.' },
 ]
 const ROL: Record<string, { n: string; ico: string }> = {
   seller: { n: 'Caficultor', ico: '🌱' }, buyer_b2b: { n: 'Empresa', ico: '🏢' }, buyer_b2c: { n: 'Consumidor', ico: '👤' },
 }
 const COLOR: Record<string, string> = { off: '#5d5d5d', lista: '#5d5d5d', piloto: '#a87c08', todos: '#4f7449', abierto: '#4f7449' }
 
-const CSS = `
+export const CSS = `
 .aa{max-width:880px;font-family:Montserrat,sans-serif;color:var(--tw-text)}
 .aa h2{margin:0;font:700 22px 'Cormorant Garamond',serif}
 .aa h3{margin:24px 0 8px;font-size:12px;color:var(--tw-text-muted)}
@@ -54,7 +52,7 @@ const CSS = `
 .aa-vacio{padding:28px;text-align:center;font-size:12px;color:var(--tw-text-muted)}
 .aa-velo{position:fixed;inset:0;background:rgba(0,0,0,.65);display:flex;align-items:center;justify-content:center;padding:20px;z-index:400}
 .aa-modal{background:var(--tw-card);border:1px solid var(--tw-border);border-radius:14px;padding:22px;max-width:400px;width:100%}
-.aa-modal p{font-size:13px;line-height:1.55;color:var(--tw-text-muted);margin:8px 0 18px}
+.aa-modal p{white-space:pre-line;overflow-wrap:anywhere;font-size:13px;line-height:1.55;color:var(--tw-text-muted);margin:8px 0 18px}
 @media(max-width:700px){.aa-fila{flex-wrap:wrap}.aa-seg,.aa-acc{width:100%}.aa-seg button,.aa-acc button{flex:1}}
 `
 
@@ -62,20 +60,20 @@ function fecha(t?: Timestamp | null): string {
   return t ? t.toDate().toLocaleDateString('es-PE', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : 'ahora'
 }
 
-function Segmentos<T extends string>({ nombre, opciones, actual, bloqueado, onElegir }: {
-  nombre: string; opciones: [T, string][]; actual: T; bloqueado?: (v: T) => boolean; onElegir: (v: T) => void
+function Segmentos<T extends string>({ nombre, opciones, actual, onElegir }: {
+  nombre: string; opciones: [T, string][]; actual: T; onElegir: (v: T) => void
 }) {
   return (
     <div className="aa-seg" role="group" aria-label={nombre}>
       {opciones.map(([v, t]) => (
-        <button key={v} type="button" aria-pressed={v === actual} disabled={bloqueado?.(v)}
+        <button key={v} type="button" aria-pressed={v === actual}
           style={v === actual ? { background: COLOR[v] } : undefined} onClick={() => { if (v !== actual) onElegir(v) }}>{t}</button>
       ))}
     </div>
   )
 }
 
-const Confirmar: React.FC<{ p: Pregunta; onCerrar: () => void; onToast: Toast }> = ({ p, onCerrar, onToast }) => {
+export const Confirmar: React.FC<{ p: Pregunta; onCerrar: () => void; onToast: Toast }> = ({ p, onCerrar, onToast }) => {
   const [enviando, setEnviando] = useState(false)
   const no = useRef<HTMLButtonElement>(null)
   useEffect(() => {
@@ -105,15 +103,35 @@ const Confirmar: React.FC<{ p: Pregunta; onCerrar: () => void; onToast: Toast }>
   )
 }
 
+/** Últimos cambios del admin en Funciones, Accesos y Medios de pago. */
+export const Historial: React.FC = () => {
+  const [cambios, setCambios] = useState<CambioONE[] | null>(null)
+  const [error, setError] = useState(false)
+  useEffect(() => escucharCambios(setCambios, e => { console.error('[AdminAccesos] historial', e); setError(true) }), [])
+  return (
+    <>
+      <h3>Historial</h3>
+      <div className="aa-caja">
+        {error ? <div className="aa-vacio">No se pudo cargar el historial.</div>
+          : cambios === null ? <div className="aa-vacio">Cargando…</div>
+          : !cambios.length ? <div className="aa-vacio">Aún no hay cambios.</div>
+          : cambios.map(c => (
+            <div key={c.id} className="aa-fila" style={{ padding: '11px 16px' }}>
+              <div className="aa-txt"><span style={{ color: 'var(--tw-text)' }}>{c.texto}</span> · {c.porEmail}</div>
+              <time style={{ fontSize: 12, color: 'var(--tw-text-muted)', whiteSpace: 'nowrap' }}>{fecha(c.at)}</time>
+            </div>
+          ))}
+      </div>
+    </>
+  )
+}
+
 /** `accesos` es null mientras carga; lo trae AdminONE, que también cuenta los pendientes en el menú. */
 interface Props { accesos: AccesoONE[] | null; onToast: Toast }
 
 export const AdminFunciones: React.FC<Props> = ({ accesos, onToast }) => {
   const { config, cargada } = useConfigFeatures()
-  const [cambios, setCambios] = useState<CambioONE[] | null>(null)
-  const [error, setError] = useState(false)
   const [pregunta, setPregunta] = useState<Pregunta | null>(null)
-  useEffect(() => escucharCambios(setCambios, e => { console.error('[AdminAccesos] historial', e); setError(true) }), [])
   const pilotos = accesos?.filter(a => a.piloto && a.estado === 'APROBADO').length ?? 0
 
   function preguntar(f: typeof FUNCIONES[number], de: EstadoFuncion, a: EstadoFuncion) {
@@ -133,31 +151,19 @@ export const AdminFunciones: React.FC<Props> = ({ accesos, onToast }) => {
       <div className="aa-caja">
         {!cargada ? <div className="aa-vacio">Cargando…</div> : FUNCIONES.map(f => {
           const actual = estadoFuncion(config, f.id)
-          const sinCulqi = f.id === 'pagoTarjeta' && !CULQI_CONFIGURADO
           const opciones: EstadoFuncion[] = FEATURES_CON_PILOTO.includes(f.id) ? ['off', 'piloto', 'todos'] : ['off', 'todos']
           return (
             <div key={f.id} className="aa-fila">
               <span aria-hidden="true" style={{ fontSize: 20 }}>{f.ico}</span>
-              <div className="aa-txt"><b>{f.n}</b>{sinCulqi ? 'Falta configurar Culqi en esta web.' : f.d}</div>
+              <div className="aa-txt"><b>{f.n}</b>{f.d}</div>
               <Segmentos nombre={f.n} opciones={opciones.map(o => [o, NOMBRE_ESTADO[o]])} actual={actual}
-                bloqueado={v => sinCulqi && v !== 'off'} onElegir={a => preguntar(f, actual, a)} />
+                onElegir={a => preguntar(f, actual, a)} />
             </div>
           )
         })}
       </div>
       <p className="sub" style={{ margin: '10px 2px 0' }}>Piloto: solo la ven las personas marcadas como piloto en Accesos ({pilotos}).</p>
-      <h3>Historial</h3>
-      <div className="aa-caja">
-        {error ? <div className="aa-vacio">No se pudo cargar el historial.</div>
-          : cambios === null ? <div className="aa-vacio">Cargando…</div>
-          : !cambios.length ? <div className="aa-vacio">Aún no hay cambios.</div>
-          : cambios.map(c => (
-            <div key={c.id} className="aa-fila" style={{ padding: '11px 16px' }}>
-              <div className="aa-txt"><span style={{ color: 'var(--tw-text)' }}>{c.texto}</span> · {c.porEmail}</div>
-              <time style={{ fontSize: 12, color: 'var(--tw-text-muted)', whiteSpace: 'nowrap' }}>{fecha(c.at)}</time>
-            </div>
-          ))}
-      </div>
+      <Historial />
       {pregunta && <Confirmar p={pregunta} onCerrar={() => setPregunta(null)} onToast={onToast} />}
     </div>
   )

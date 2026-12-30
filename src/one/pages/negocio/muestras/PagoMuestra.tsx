@@ -1,4 +1,4 @@
-// Pago de una muestra aceptada: muestra y envío juntos (MUE-04). Transferencia con comprobante o tarjeta.
+// Pago de una muestra aceptada: muestra y envío juntos (MUE-04). Con comprobante (Yape o transferencia) o tarjeta.
 // Igual que en los pedidos, el pago se confirma en el admin; recién entonces el caficultor la prepara.
 import React, { useState } from 'react'
 import type { MetodoPagoTrato, Muestra, UsuarioONE } from '../../../types'
@@ -6,8 +6,9 @@ import { subirArchivoPrivado } from '../../../archivosPrivados'
 import { cambiarMetodoPagoMuestra, subirVoucherMuestra } from '../../../service'
 import { soles } from '../../../negociacion'
 import { pagarPedidoConCulqi } from '@/features/checkout/adapters/culqiAdapter'
-import { SelectorMetodo, useMetodosPago } from '../ofertas/CamposOferta'
-import { PagoTarjeta, Transferencia } from '../ofertas/PagoOferta'
+import { useMediosPago } from '../../../mediosPago'
+import { SelectorMetodo } from '../ofertas/CamposOferta'
+import { medioParaPagar, PagoManual, PagoTarjeta } from '../ofertas/PagoOferta'
 import { Ahora } from './piezas'
 
 const PagoMuestra: React.FC<{
@@ -20,9 +21,8 @@ const PagoMuestra: React.FC<{
 }> = ({ m, usuario, usuarioId, toast, cancelar, onPagado }) => {
   const rechazado = m.pagoStatus === 'rechazado'
   const [elegido, setElegido] = useState<MetodoPagoTrato | undefined>(m.metodoPago)
-  const { valido } = useMetodosPago()
-  // Tras un pago rechazado solo queda enviar otro comprobante: el cobro con tarjeta exige un pago pendiente.
-  const metodo: MetodoPagoTrato = rechazado ? 'transferencia' : valido(elegido)
+  const { valido, medios } = useMediosPago('b2b', m.totalCents)
+  const metodo: MetodoPagoTrato = medioParaPagar(rechazado, m.metodoPago, valido(elegido), medios)
   const [archivo, setArchivo] = useState<File | null>(null)
   const [enviando, setEnviando] = useState(false)
 
@@ -62,14 +62,14 @@ const PagoMuestra: React.FC<{
     <>
       <Ahora t={rechazado ? 'No pudimos validar tu pago' : `${m.caficultorNombre || 'El caficultor'} aceptó tu solicitud`}
         s={rechazado ? 'Revisa el monto y sube otro comprobante.' : `Paga ${soles(m.totalCents)} para que prepare la muestra.`} botones={cancelar}>
-        {!rechazado && <div style={{ marginTop: 12 }}><SelectorMetodo valor={metodo} onCambio={x => { setElegido(x); setArchivo(null) }} /></div>}
+        {!rechazado && <div style={{ marginTop: 12 }}><SelectorMetodo valor={metodo} totalCents={m.totalCents} onCambio={x => { setElegido(x); setArchivo(null) }} /></div>}
       </Ahora>
       {metodo === 'culqi' ? <PagoTarjeta totalCents={m.totalCents} usuario={usuario} onToken={pagarConTarjeta} /> : (
-        <Transferencia totalCents={m.totalCents} archivo={archivo} onArchivo={setArchivo} toast={toast}>
+        <PagoManual medio={metodo} totalCents={m.totalCents} archivo={archivo} onArchivo={setArchivo} toast={toast}>
           <button type="button" className="nx-btn pri full" disabled={!archivo || enviando} onClick={() => void enviarComprobante()}>
             {enviando ? 'Enviando…' : archivo ? 'Enviar comprobante' : 'Sube tu comprobante para continuar'}
           </button>
-        </Transferencia>
+        </PagoManual>
       )}
     </>
   )

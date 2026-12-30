@@ -2,7 +2,6 @@
 import React, { useEffect, useRef, useState } from 'react'
 import { navigate } from '@/router'
 import type { CotizacionONE, MetodoPagoTrato, PedidoONE, ProductoONE, UsuarioONE } from '../../../types'
-import { ONE_CONFIG } from '../../../config'
 import { subirArchivoPrivado } from '../../../archivosPrivados'
 import { cambiarMetodoPago, guardarQuienRecoge, subirVoucher } from '../../../service'
 import { errorQuienRecoge } from '../../../envio'
@@ -11,7 +10,10 @@ import { codigoOferta, metodoTxt, soles, ultimaRonda } from '../../../negociacio
 import { esSinPago, estadoPedido } from '../../consumo/_shared/pedidoB2C'
 import { RUTA_PEDIDOS_NEGOCIO, rutaPedidoNegocio } from '../_shared/rutas'
 import { destroyCulqiEmbebido, initCulqiEmbebido, pagarPedidoConCulqi, setCulqiTokenHandler } from '@/features/checkout/adapters/culqiAdapter'
-import { SelectorMetodo, useMetodosPago } from './CamposOferta'
+import { SelectorMetodo } from './CamposOferta'
+import { useMediosPago, usePagos } from '../../../mediosPago'
+import { datosParaPagar } from '../../../mediosPagoBase'
+import { SIN_DATOS } from '../../../components/MedioPago'
 import { CondicionesTrato, Dato, Desglose, loteTxt, Plazo } from './piezas'
 
 /** Formulario de Culqi dentro de la página: tokeniza la tarjeta y cobra un pedido o una muestra que ya existe. */
@@ -36,7 +38,7 @@ export const PagoTarjeta: React.FC<{ totalCents: number; usuario: UsuarioONE | n
       cart: { items: [] },
       shipping: { departamento: '', provincia: '', distrito: '', direccion: '', referencia: '', nombre: usuario?.nombre ?? '', email: usuario?.email ?? '', telefono: '', zone: 'lima', acepta: true, olvaMode: 'domicilio', dni: '', ciudad: '' },
       totals: { subtotalCents: 0, shippingCents: 0, shippingLabel: '', shippingFlat: 0, isFreeShipping: false, remainingForFreeCents: 0, freeThresholdCents: 0, discountCents: 0, taxIncludedCents: 0, totalCents, totalQuantity: 1, producerShareCents: 0 },
-    }).then(listo => { if (!listo && vigente) setError('No se pudo cargar el pago con tarjeta. Recarga la página o elige transferencia.') })
+    }).then(listo => { if (!listo && vigente) setError('No se pudo cargar el pago con tarjeta. Recarga la página o elige otro medio de pago.') })
     return () => { vigente = false; setCulqiTokenHandler(null); destroyCulqiEmbebido() }
   }, [totalCents, intento]) // eslint-disable-line react-hooks/exhaustive-deps
   return (
@@ -50,33 +52,30 @@ export const PagoTarjeta: React.FC<{ totalCents: number; usuario: UsuarioONE | n
   )
 }
 
-/** Cuenta de TunayWasi para transferir y comprobante de pago. */
-export const Transferencia: React.FC<{
+/** A dónde pagar por transferencia o Yape, y su comprobante. */
+export const PagoManual: React.FC<{
+  medio: MetodoPagoTrato
   totalCents: number
   archivo: File | null
   onArchivo: (f: File | null) => void
   toast: (t: string, tipo?: 'ok' | 'error' | 'info') => void
   children?: React.ReactNode
-}> = ({ totalCents, archivo, onArchivo, toast, children }) => {
+}> = ({ medio, totalCents, archivo, onArchivo, toast, children }) => {
   const inputRef = useRef<HTMLInputElement>(null)
-  const sinCuenta = !ONE_CONFIG.BCP_CUENTA && !ONE_CONFIG.BCP_CCI
-  const cuentas = [
-    { k: 'Banco', v: ONE_CONFIG.BCP_CUENTA || ONE_CONFIG.BCP_CCI ? 'BCP' : '' },
-    { k: 'Cuenta', v: ONE_CONFIG.BCP_CUENTA, copiar: true },
-    { k: 'CCI', v: ONE_CONFIG.BCP_CCI, copiar: true },
-    { k: 'A nombre de', v: ONE_CONFIG.BCP_TITULAR },
-  ].filter(x => x.v)
+  const { pagos } = usePagos()
+  const cuentas = datosParaPagar(pagos, medio)
   function copiar(v: string) {
     navigator.clipboard?.writeText(v).then(() => toast(`Copiado: ${v}`, 'ok')).catch(() => toast('No se pudo copiar', 'error'))
   }
   return (
     <div className="nx-card">
-      <h3>Transfiere el monto exacto</h3>
-      {sinCuenta && <p className="nx-s nx-rojo">Pronto publicaremos la cuenta. Por ahora escríbenos a soporte antes de pagar.</p>}
-      {!sinCuenta && cuentas.map(x => (
-        <Dato key={x.k} k={x.k}>{x.v}{x.copiar && <button type="button" className="nx-copia" aria-label={`Copiar ${x.k}`} onClick={() => copiar(x.v)}>Copiar</button>}</Dato>
+      <h3>{medio === 'yape' ? 'Yapea' : 'Transfiere'} el monto exacto</h3>
+      {!cuentas.length && <p className="nx-s nx-rojo" role="alert">{SIN_DATOS}</p>}
+      {cuentas.map(x => (
+        <Dato key={x.k} k={x.k}>{x.v}{x.copiar && <button type="button" className="nx-copia" aria-label={`Copiar ${x.k}`} onClick={() => copiar(x.copiar!)}>Copiar</button>}</Dato>
       ))}
       <Dato k="Monto">{soles(totalCents)}</Dato>
+      {medio === 'yape' && cuentas.length > 0 && pagos.yape.qrUrl && <img src={pagos.yape.qrUrl} alt="Código QR para yapear" style={{ display: 'block', width: 180, maxWidth: '100%', margin: '12px auto 0', borderRadius: 9 }} />}
       <h3 style={{ margin: '18px 0 10px' }}>Comprobante de pago</h3>
       <button type="button" className={`nx-subir${archivo ? ' ok' : ''}`} onClick={() => { if (archivo) onArchivo(null); else inputRef.current?.click() }}>
         {archivo ? `✅ ${archivo.name} · Quitar` : '📎 Elegir imagen o PDF'}
@@ -86,6 +85,12 @@ export const Transferencia: React.FC<{
       {children}
     </div>
   )
+}
+
+/** Tras un pago rechazado se envía otro comprobante por donde ya pagó; el cobro con tarjeta exige un pago pendiente. */
+export function medioParaPagar(rechazado: boolean, actual: MetodoPagoTrato | undefined, valido: MetodoPagoTrato, medios: MetodoPagoTrato[]): MetodoPagoTrato {
+  if (!rechazado) return valido
+  return actual && actual !== 'culqi' ? actual : medios.find(m => m !== 'culqi') ?? 'transferencia'
 }
 
 const PagoOferta: React.FC<{
@@ -99,9 +104,8 @@ const PagoOferta: React.FC<{
 }> = ({ c, pedido, lote, usuario, usuarioId, toast, onPedido }) => {
   const rechazado = pedido.pagoStatus === 'rechazado'
   const [elegido, setMetodo] = useState<MetodoPagoTrato>(pedido.metodoPago)
-  const { valido } = useMetodosPago()
-  // Tras un pago rechazado solo queda enviar otro comprobante: el cobro con tarjeta exige un pedido pendiente.
-  const metodo: MetodoPagoTrato = rechazado ? 'transferencia' : valido(elegido)
+  const { valido, medios } = useMediosPago('b2b', pedido.totalCents)
+  const metodo: MetodoPagoTrato = medioParaPagar(rechazado, pedido.metodoPago, valido(elegido), medios)
   const [quien, setQuien] = useState(() => pedido.quienRecoge ?? quienRecogeInicial(usuario?.empresa?.encargado, usuario?.telefono))
   const [archivo, setArchivo] = useState<File | null>(null)
   const [enviando, setEnviando] = useState(false)
@@ -180,11 +184,11 @@ const PagoOferta: React.FC<{
               <QuienRecoge valor={quien} onCambio={setQuien} domicilio={r.envio?.modo === 'domicilio'} />
               {!rechazado && <div className="nx-card">
                 <h3>Método de pago</h3>
-                <SelectorMetodo valor={metodo} onCambio={m => { setMetodo(m); setArchivo(null) }} />
+                <SelectorMetodo valor={metodo} totalCents={pedido.totalCents} onCambio={m => { setMetodo(m); setArchivo(null) }} />
                 <p className="nx-s" style={{ marginTop: 10 }}>Acordaste {metodoTxt(r.metodoPago).toLowerCase()}. Puedes cambiarlo sin afectar el trato.</p>
               </div>}
               {metodo === 'culqi' ? <PagoTarjeta totalCents={pedido.totalCents} usuario={usuario} onToken={pagarConTarjeta} /> : (
-                <Transferencia totalCents={pedido.totalCents} archivo={archivo} onArchivo={setArchivo} toast={toast} />
+                <PagoManual medio={metodo} totalCents={pedido.totalCents} archivo={archivo} onArchivo={setArchivo} toast={toast} />
               )}
               <div className="nx-card">
                 <h3>Datos de facturación</h3>

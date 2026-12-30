@@ -118,6 +118,9 @@ export function useConfigFeatures(): { config: ConfigFeatures; cargada: boolean 
   return { config, cargada }
 }
 
+/** Hook: ¿el admin marcó como piloto a quien tiene la sesión? */
+export const useEsPiloto = (): boolean => !!useVivo().acceso?.piloto
+
 /**
  * Hook: ¿puede entrar? 'cargando' hasta leer la configuración y su acceso. La primera vez que entra alguien
  * con el registro terminado queda anotado como PENDIENTE en one_accesos, para que el admin lo vea.

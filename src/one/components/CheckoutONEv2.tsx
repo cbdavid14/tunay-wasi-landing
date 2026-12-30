@@ -20,10 +20,13 @@ import { errorFormatoRuc } from '../documentos'
 import { ONE_CONFIG, FORMATO_LABELS, calcularPrecioFinal, calcularSeguroCarga } from '../config'
 import { track } from '../analytics'
 import type { ItemCarrito } from '../../AppONE'
-import { initCulqiEmbebido, destroyCulqiEmbebido, setCulqiTokenHandler, pagarPedidoConCulqi, CULQI_CONFIGURADO } from '@/features/checkout/adapters/culqiAdapter'
+import { initCulqiEmbebido, destroyCulqiEmbebido, setCulqiTokenHandler, pagarPedidoConCulqi } from '@/features/checkout/adapters/culqiAdapter'
 import type { CulqiTokenHandler } from '@/features/checkout/adapters/culqiAdapter'
 import { CHECKOUT_STATE_KEY, limpiarCheckoutState } from '../checkoutEstado'
-import { useFeatures, featuresCargadas } from '../features'
+import { useFeatures } from '../features'
+import { useMediosPago } from '../mediosPago'
+import type { MedioPago } from '../mediosPagoBase'
+import { DatosPago, ListaMedios, SIN_MEDIOS, SubirComprobante } from './MedioPago'
 
 // ─── Pasos ────────────────────────────────────────────────────────────────────
 const PASO_CARRITO = 1
@@ -45,7 +48,7 @@ interface CheckoutState {
   activeAddr: string
   destino?: DestinoEnvioONE
   tipoComprobante: 'boleta' | 'factura'
-  pagoMetodo: 'transferencia' | 'culqi'
+  pagoMetodo: MedioPago
   nombreLocal: string
   distritoLocal: string
 }
@@ -53,14 +56,9 @@ interface CheckoutState {
 function leerCheckoutState(): CheckoutState {
   try {
     const raw = localStorage.getItem(CHECKOUT_STATE_KEY)
-    if (raw) {
-      const guardado = JSON.parse(raw) as CheckoutState
-      // Sin Culqi configurado no se puede volver a un checkout que había elegido tarjeta.
-      if (guardado.pagoMetodo === 'culqi' && !CULQI_CONFIGURADO) guardado.pagoMetodo = 'transferencia'
-      return guardado
-    }
+    if (raw) return JSON.parse(raw) as CheckoutState
   } catch { /* ok */ }
-  return { paso: PASO_CARRITO, modalidadPorCaficultor: {}, activeAddr: '', tipoComprobante: 'boleta', pagoMetodo: 'transferencia', nombreLocal: '', distritoLocal: '' }
+  return { paso: PASO_CARRITO, modalidadPorCaficultor: {}, activeAddr: '', tipoComprobante: 'boleta', pagoMetodo: 'yape', nombreLocal: '', distritoLocal: '' }
 }
 
 function guardarCheckoutState(s: CheckoutState) {
@@ -70,19 +68,6 @@ function guardarCheckoutState(s: CheckoutState) {
 export { limpiarCheckoutState }
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
-/** Datos de la cuenta para transferir: salen de VITE_BCP_* (nunca datos de ejemplo). */
-function datosTransferencia(totalCents: number): { ico: string; lbl: string; val: string }[] {
-  const filas = [
-    { ico: '🏦', lbl: 'Banco', val: ONE_CONFIG.BCP_CUENTA || ONE_CONFIG.BCP_CCI ? 'BCP' : '' },
-    { ico: '#', lbl: 'Cuenta', val: ONE_CONFIG.BCP_CUENTA },
-    { ico: '🌐', lbl: 'CCI', val: ONE_CONFIG.BCP_CCI },
-    { ico: '👤', lbl: 'Titular', val: ONE_CONFIG.BCP_TITULAR },
-  ].filter(r => r.val)
-  if (!ONE_CONFIG.BCP_CUENTA && !ONE_CONFIG.BCP_CCI) {
-    filas.unshift({ ico: '⚠️', lbl: 'Cuenta', val: 'Pronto publicaremos la cuenta. Por ahora paga con otro método o escríbenos.' })
-  }
-  return [...filas, { ico: '💰', lbl: 'Monto exacto', val: formatCents(totalCents) }]
-}
 function formatCents(c: number) { const v = c / 100; return `S/ ${Number.isInteger(v) ? v : v.toFixed(2)}` }
 
 /**
@@ -871,17 +856,6 @@ const tarjetaPago: React.CSSProperties = { background: 'var(--tw-card)', border:
 const tituloPago: React.CSSProperties = { fontSize: 13, fontWeight: 700, color: 'var(--tw-text)', fontFamily: 'Montserrat, sans-serif', marginBottom: 10 }
 const lineaPago: React.CSSProperties = { fontSize: 10, color: 'var(--tw-text-muted)', marginTop: 3, fontFamily: 'Montserrat, sans-serif' }
 
-const METODOS_PAGO = [
-  { id: 'transferencia' as const, ico: '🏦', nombre: 'Transferencia bancaria', sub: 'BCP / Interbank · hasta 24h para confirmar', tag: '' },
-  { id: 'culqi' as const, ico: '💳', nombre: 'Tarjeta / Yape / Billeteras', sub: 'Visa · Mastercard · AmEx · Yape · procesado por Culqi', tag: 'Instantáneo' },
-]
-
-const BotonCopiar: React.FC<{ valor: string }> = ({ valor }) => {
-  const [copiado, setCopiado] = useState(false)
-  return <button type="button" onClick={() => { void navigator.clipboard?.writeText(valor).then(() => { setCopiado(true); setTimeout(() => setCopiado(false), 1500) }) }}
-    style={{ padding: '3px 9px', borderRadius: 6, border: '1px solid var(--tw-border)', background: 'transparent', color: 'var(--tw-text-muted)', fontSize: 9, fontWeight: 600, cursor: 'pointer', fontFamily: 'Montserrat, sans-serif' }}>{copiado ? 'Copiado ✓' : 'Copiar'}</button>
-}
-
 /** Los datos de la empresa se llenan solo en su primer pedido; después se muestran en solo lectura. */
 const EmpresaLectura: React.FC<{ empresa?: Partial<EmpresaB2B> | null; ruc: string; razonSocial: string; correo: string }> = ({ empresa, ruc, razonSocial, correo }) => {
   const encargado = empresa?.encargado?.nombre || empresa?.contactoNombre
@@ -913,15 +887,17 @@ const PasoPago: React.FC<{
   b2bAprobado: boolean
   esCaficultor: boolean
   tipoComprobante: 'boleta' | 'factura'
-  pagoMetodo: 'transferencia' | 'culqi'
+  medios: MedioPago[]
+  pagoMetodo: MedioPago
   cargando: boolean
   error: string | null
   isDemo: boolean
   usuarioNombre?: string
   usuarioTelefono?: string
   onTipoComprobanteChange: (v: 'boleta' | 'factura') => void
-  onMetodoChange: (v: 'transferencia' | 'culqi') => void
-  onVoucherSubido: (url: string) => void
+  onMetodoChange: (v: MedioPago) => void
+  voucherSubido: boolean
+  onVoucherSubido: (url: string | null) => void
   onConfirmar: () => void
   onBack: () => void
   onAbrirLogin?: () => void
@@ -933,7 +909,6 @@ const PasoPago: React.FC<{
   ocultarCTA?: boolean
   /** Sube cuando hay que volver a mostrar el formulario de tarjeta (tras un pago fallido). */
   culqiIntento?: number
-  onVoucherSubidoChange?: (v: boolean) => void
   onEmpresaValidaChange?: (v: boolean) => void
   /** Datos del comprador para la boleta (B2C); null mientras falten nombre o documento válido. */
   onIdentidadChange?: (d: CompradorPedidoONE | null) => void
@@ -942,10 +917,9 @@ const PasoPago: React.FC<{
   /** Empresas: lo que ya guardaron, para no volver a pedirlo. */
   empresa?: Partial<EmpresaB2B> | null
   correoEmpresa?: string
-}> = ({ items, totalCents, esVisita, esB2b, b2bAprobado, esCaficultor, tipoComprobante, pagoMetodo, cargando, error, isDemo, usuarioNombre, usuarioTelefono, onTipoComprobanteChange, onMetodoChange, onVoucherSubido, onConfirmar, onBack, onAbrirLogin, rucEmpresa, razonSocialEmpresa, onEmpresaCompletada, ocultarCTA, culqiIntento = 0, onVoucherSubidoChange, onEmpresaValidaChange, onIdentidadChange, fichaRucUrl: fichaRucUrlProp = '', onFichaRucUrlChange, onFacturaChange, empresa, correoEmpresa = '' }) => {
+}> = ({ items, totalCents, esVisita, esB2b, b2bAprobado, esCaficultor, tipoComprobante, medios, pagoMetodo, cargando, error, isDemo, usuarioNombre, usuarioTelefono, onTipoComprobanteChange, onMetodoChange, voucherSubido, onVoucherSubido, onConfirmar, onBack, onAbrirLogin, rucEmpresa, razonSocialEmpresa, onEmpresaCompletada, ocultarCTA, culqiIntento = 0, onEmpresaValidaChange, onIdentidadChange, fichaRucUrl: fichaRucUrlProp = '', onFichaRucUrlChange, onFacturaChange, empresa, correoEmpresa = '' }) => {
   const [subiendoVoucher, setSubiendoVoucher] = useState(false)
   const [errorVoucher, setErrorVoucher] = useState<string | null>(null)
-  const [voucherSubido, setVoucherSubido] = useState(false)
 
   // Identificación visitante / B2C
   const [identNombre, setIdentNombre] = useState(() => usuarioNombre?.split(' ').slice(0, 1).join(' ') ?? '')
@@ -960,9 +934,7 @@ const PasoPago: React.FC<{
   // El documento no se guarda en el perfil: el formulario empieza abierto (nombre ya llenado)
   // para que el comprador escriba su DNI; antes se colapsaba con el documento vacío y no podía pagar.
   const [identGuardado, setIdentGuardado] = useState(false)
-  // Pago con tarjeta (Culqi): solo con Culqi configurado y el interruptor pagoTarjeta encendido.
-  const { pagoTarjeta } = useFeatures()
-  const tarjetaDisponible = CULQI_CONFIGURADO && pagoTarjeta
+  const comprobante = medios.length > 0 && pagoMetodo !== 'culqi' && <SubirComprobante medio={pagoMetodo} subido={voucherSubido} subiendo={subiendoVoucher} error={errorVoucher} onElegir={handleVoucher} />
 
   const [rucLocal, setRucLocal] = useState(rucEmpresa ?? '')
   const [razonLocal, setRazonLocal] = useState(razonSocialEmpresa ?? '')
@@ -1001,7 +973,7 @@ const PasoPago: React.FC<{
 
   // Formulario Culqi embebido: inicializar al seleccionar tarjeta, destruir al deseleccionar
   useEffect(() => {
-    if (pagoMetodo === 'culqi' && tarjetaDisponible) {
+    if (pagoMetodo === 'culqi') {
       // Pequeño delay para que React monte el div#culqi-container antes de inicializar
       const t = setTimeout(() => {
         void initCulqiEmbebido({
@@ -1014,7 +986,7 @@ const PasoPago: React.FC<{
     } else {
       destroyCulqiEmbebido()
     }
-  }, [pagoMetodo, culqiIntento, tarjetaDisponible]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [pagoMetodo, culqiIntento]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // Ajustar altura del contenedor al tamaño real del iframe que inyecta Culqi
   useEffect(() => {
@@ -1065,7 +1037,6 @@ const PasoPago: React.FC<{
   useEffect(() => () => { destroyCulqiEmbebido() }, [])
 
   // Notificar al padre cuando cambian estados de habilitación del CTA
-  useEffect(() => { onVoucherSubidoChange?.(voucherSubido) }, [voucherSubido, onVoucherSubidoChange])
   useEffect(() => { onEmpresaValidaChange?.(empresaCompleta) }, [empresaCompleta, onEmpresaValidaChange])
   // El botón de enviar se habilita con la empresa completa, así que el padre recibe el RUC y la razón social
   // sin esperar a "Guardar cambios" (antes daba "Completa el RUC…" con los campos llenos).
@@ -1089,10 +1060,16 @@ const PasoPago: React.FC<{
     if (!esB2b) onFacturaChange?.(facturaOk ? { ruc: rucLocal.trim(), razonSocial: razonLocal.trim(), correo: correoFactura.trim() || correoEmpresa } : null)
   }, [esB2b, facturaOk, rucLocal, razonLocal, correoFactura, correoEmpresa, onFacturaChange])
 
+  /** El comprobante es del medio con el que se pagó: al cambiarlo hay que subir otro. */
+  function cambiarMedio(m: MedioPago) { onMetodoChange(m); onVoucherSubido(null) }
+  // Al volver a este paso el total pudo cambiar: el comprobante se adjunta otra vez.
+  useEffect(() => { onVoucherSubido(null) }, []) // eslint-disable-line react-hooks/exhaustive-deps
+
   async function handleVoucher(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0]; if (!file) return
+    e.target.value = ''   // para poder elegir el mismo archivo otra vez
     setSubiendoVoucher(true); setErrorVoucher(null)
-    try { const url = await subirComprobante(file, isDemo, 'voucher'); onVoucherSubido(url); setVoucherSubido(true) }
+    try { const url = await subirComprobante(file, isDemo, 'voucher'); onVoucherSubido(url) }
     catch { setErrorVoucher('No se pudo subir el voucher. Revisa tu conexión y vuelve a intentarlo (JPG, PNG o PDF).') } finally { setSubiendoVoucher(false) }
   }
 
@@ -1109,20 +1086,6 @@ const PasoPago: React.FC<{
   if (esVisita) {
     const iStyle: React.CSSProperties = { width: '100%', boxSizing: 'border-box', padding: '9px 10px', borderRadius: 8, border: '1px solid var(--tw-border)', background: 'var(--tw-bg)', color: 'var(--tw-text)', fontSize: 12, fontWeight: 600, fontFamily: 'Montserrat, sans-serif', outline: 'none', marginBottom: 9 }
     const lStyle: React.CSSProperties = { fontSize: 9, fontWeight: 700, color: 'var(--tw-text-muted)', textTransform: 'uppercase', letterSpacing: '.06em', marginBottom: 5, fontFamily: 'Montserrat, sans-serif' }
-    const methodRow = (id: 'transferencia' | 'culqi', ico: string, nombre: string, sub: string, tag: string) => (
-      <div onClick={() => onMetodoChange(id)} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '10px 12px', borderRadius: 10, border: `1px solid ${pagoMetodo === id ? 'var(--tw-terra)' : 'var(--tw-border)'}`, marginBottom: 7, cursor: 'pointer', background: pagoMetodo === id ? 'rgba(201,110,75,.06)' : 'transparent', transition: 'all .15s' }}>
-        <div style={{ width: 16, height: 16, borderRadius: '50%', border: `2px solid ${pagoMetodo === id ? 'var(--tw-terra)' : 'var(--tw-border)'}`, flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', background: pagoMetodo === id ? 'var(--tw-terra)' : 'transparent' }}>
-          {pagoMetodo === id && <div style={{ width: 6, height: 6, borderRadius: '50%', background: '#fff' }} />}
-        </div>
-        <div style={{ width: 30, height: 30, borderRadius: 8, background: 'var(--tw-bg)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 15, flexShrink: 0 }}>{ico}</div>
-        <div style={{ flex: 1 }}>
-          <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--tw-text)', fontFamily: 'Montserrat, sans-serif' }}>{nombre}</div>
-          <div style={{ fontSize: 9, color: 'var(--tw-text-muted)', fontFamily: 'Montserrat, sans-serif' }}>{sub}</div>
-        </div>
-        {tag && <span style={{ fontSize: 8, fontWeight: 700, padding: '2px 6px', borderRadius: 3, background: 'rgba(201,110,75,.12)', color: 'var(--tw-terra)', fontFamily: 'Montserrat, sans-serif' }}>{tag}</span>}
-      </div>
-    )
-
     // Visitante con lote mayorista → debe crear cuenta B2B
     if (hayMayorista) return (
       <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 16, padding: '24px 8px', textAlign: 'center' }}>
@@ -1255,36 +1218,9 @@ const PasoPago: React.FC<{
         {/* Método de pago */}
         <div style={{ background: 'var(--tw-card)', border: '1px solid var(--tw-border)', borderRadius: 12, padding: '14px 16px', marginBottom: 12, overflow: 'visible' }}>
           <div style={{ fontSize: 9, fontWeight: 700, color: 'var(--tw-text-muted)', textTransform: 'uppercase', letterSpacing: '.08em', marginBottom: 10, fontFamily: 'Montserrat, sans-serif' }}>💳 Método de pago</div>
-          {methodRow('transferencia', '🏦', 'Transferencia bancaria', 'BCP / Interbank · hasta 24h para confirmar', '')}
-          {tarjetaDisponible && methodRow('culqi', '💳', 'Tarjeta / Yape / Billeteras', 'Visa · Mastercard · AmEx · Yape · procesado por Culqi', 'Instantáneo')}
-          {pagoMetodo === 'culqi' && <div id="culqi-container" style={{ marginTop: 8, marginLeft: -16, marginRight: -16, minHeight: 800, height: 'auto', width: 'calc(100% + 32px)', overflow: 'visible' }} />}
-          {pagoMetodo === 'transferencia' && (
-            <div style={{ background: 'rgba(100,140,220,.06)', border: '1px solid rgba(100,140,220,.2)', borderRadius: 10, padding: '11px 13px', marginTop: 5 }}>
-              {datosTransferencia(totalCents).map(r => (
-                <div key={r.lbl} style={{ display: 'flex', alignItems: 'center', gap: 7, marginBottom: 7 }}>
-                  <span style={{ fontSize: 14, flexShrink: 0, width: 20, textAlign: 'center' }}>{r.ico}</span>
-                  <span style={{ fontSize: 9, color: 'var(--tw-text-muted)', width: 80, flexShrink: 0, fontFamily: 'Montserrat, sans-serif' }}>{r.lbl}</span>
-                  <span style={{ fontSize: 11, fontWeight: 700, color: r.lbl === 'Monto exacto' ? 'var(--tw-terra)' : 'var(--tw-text)', flex: 1, fontFamily: 'Montserrat, sans-serif' }}>{r.val}</span>
-                </div>
-              ))}
-            </div>
-          )}
-          {/* Upload voucher */}
-          {pagoMetodo !== 'culqi' && (
-            <div style={{ marginTop: 10 }}>
-              <div style={{ fontSize: 9, fontWeight: 700, color: 'var(--tw-text-muted)', marginBottom: 5, fontFamily: 'Montserrat, sans-serif' }}>
-                📎 Comprobante <span style={{ fontWeight: 400 }}>{pagoMetodo === 'transferencia' ? '(requerido)' : '(opcional)'}</span>
-              </div>
-              <label style={{ display: 'block', border: '1.5px dashed var(--tw-border)', borderRadius: 10, padding: 14, textAlign: 'center', cursor: 'pointer', background: voucherSubido ? 'rgba(143,175,138,.08)' : 'var(--tw-bg)' }}>
-                <input type="file" accept="image/*,.pdf" onChange={handleVoucher} style={{ display: 'none' }} />
-                <div style={{ fontSize: 22, marginBottom: 4 }}>📄</div>
-                <span style={{ fontSize: 11, color: voucherSubido ? 'var(--tw-sage)' : 'var(--tw-text-muted)', fontFamily: 'Montserrat, sans-serif' }}>
-                  {subiendoVoucher ? 'Subiendo...' : voucherSubido ? '✓ Voucher adjuntado' : 'Arrastra o selecciona el voucher de pago'}
-                </span>
-                {!voucherSubido && <div style={{ fontSize: 9, color: 'var(--tw-text-muted)', marginTop: 2, fontFamily: 'Montserrat, sans-serif' }}>JPG, PNG, PDF hasta 5MB</div>}
-              </label>
-            </div>
-          )}
+          <ListaMedios medios={medios} valor={pagoMetodo} onCambio={cambiarMedio} />
+          {medios.length > 0 && <DatosPago medio={pagoMetodo} monto={formatCents(totalCents)} />}
+          <div style={{ ...lineaPago, fontSize: 11, marginTop: 8 }}>Inicia sesión para pagar y adjuntar tu comprobante.</div>
         </div>
 
         {!ocultarCTA && (
@@ -1423,26 +1359,7 @@ const PasoPago: React.FC<{
       <div style={{ background: 'var(--tw-card)', border: '1px solid var(--tw-border)', borderRadius: 12, padding: '14px 16px', marginBottom: 12 }}>
         <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--tw-text)', fontFamily: 'Montserrat, sans-serif', marginBottom: 4 }}>💳 Método de pago preferido</div>
         <div style={{ fontSize: 9, color: 'var(--tw-text-muted)', fontFamily: 'Montserrat, sans-serif', marginBottom: 10 }}>Te enviaremos las instrucciones con este método una vez validada tu empresa.</div>
-        {([
-          { id: 'transferencia' as const, ico: '🏦', nombre: 'Transferencia bancaria', sub: 'BCP / Interbank' },
-          { id: 'culqi' as const, ico: '💳', nombre: 'Tarjeta / Yape / Billeteras', sub: 'Visa · Mastercard · AmEx · Yape' },
-        ]).filter(m => m.id !== 'culqi' || tarjetaDisponible).map(m => (
-          <div key={m.id} onClick={() => onMetodoChange(m.id)} style={{
-            display: 'flex', alignItems: 'center', gap: 10, padding: '10px 12px', borderRadius: 10,
-            border: `1px solid ${pagoMetodo === m.id ? 'var(--tw-terra)' : 'var(--tw-border)'}`,
-            marginBottom: 7, cursor: 'pointer',
-            background: pagoMetodo === m.id ? 'rgba(201,110,75,.06)' : 'transparent', transition: 'all .15s',
-          }}>
-            <div style={{ width: 16, height: 16, borderRadius: '50%', border: `2px solid ${pagoMetodo === m.id ? 'var(--tw-terra)' : 'var(--tw-border)'}`, flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', background: pagoMetodo === m.id ? 'var(--tw-terra)' : 'transparent' }}>
-              {pagoMetodo === m.id && <div style={{ width: 6, height: 6, borderRadius: '50%', background: '#fff' }} />}
-            </div>
-            <div style={{ width: 30, height: 30, borderRadius: 8, background: 'rgba(201,110,75,.1)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 15, flexShrink: 0 }}>{m.ico}</div>
-            <div style={{ flex: 1 }}>
-              <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--tw-text)', fontFamily: 'Montserrat, sans-serif' }}>{m.nombre}</div>
-              <div style={{ fontSize: 9, color: 'var(--tw-text-muted)', fontFamily: 'Montserrat, sans-serif' }}>{m.sub}</div>
-            </div>
-          </div>
-        ))}
+        <ListaMedios medios={medios} valor={pagoMetodo} onCambio={cambiarMedio} />
         {/* Sin culqi-container ni datos de transferencia — no se cobra nada ahora */}
       </div>
 
@@ -1473,51 +1390,11 @@ const PasoPago: React.FC<{
 
       <div style={{ ...tarjetaPago, overflow: 'visible' }}>
         <div style={tituloPago}>💳 Método de pago</div>
-        <div role="radiogroup" aria-label="Método de pago">
-          {METODOS_PAGO.filter(m => m.id !== 'culqi' || tarjetaDisponible).map(m => (
-            <button key={m.id} type="button" role="radio" aria-checked={pagoMetodo === m.id} onClick={() => onMetodoChange(m.id)} style={{
-              display: 'flex', alignItems: 'center', gap: 10, width: '100%', textAlign: 'left', padding: '10px 12px', borderRadius: 10, marginBottom: 7, cursor: 'pointer',
-              border: `1px solid ${pagoMetodo === m.id ? 'var(--tw-terra)' : 'var(--tw-border)'}`, background: pagoMetodo === m.id ? 'rgba(201,110,75,.06)' : 'transparent',
-            }}>
-              <span style={{ width: 16, height: 16, borderRadius: '50%', flexShrink: 0, boxSizing: 'border-box', border: pagoMetodo === m.id ? '5px solid var(--tw-terra)' : '2px solid var(--tw-border)' }} />
-              <span style={{ width: 30, height: 30, borderRadius: 8, background: 'rgba(201,110,75,.1)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 15, flexShrink: 0 }}>{m.ico}</span>
-              <span style={{ flex: 1 }}>
-                <span style={{ display: 'block', fontSize: 12, fontWeight: 700, color: 'var(--tw-text)', fontFamily: 'Montserrat, sans-serif' }}>{m.nombre}</span>
-                <span style={{ ...lineaPago, display: 'block', marginTop: 0 }}>{m.sub}</span>
-              </span>
-              {m.tag && <span style={{ fontSize: 8, fontWeight: 700, padding: '2px 6px', borderRadius: 3, background: 'rgba(201,110,75,.12)', color: 'var(--tw-terra)', fontFamily: 'Montserrat, sans-serif' }}>{m.tag}</span>}
-            </button>
-          ))}
-        </div>
+        <ListaMedios medios={medios} valor={pagoMetodo} onCambio={cambiarMedio} />
         {pagoMetodo === 'culqi' && <div id="culqi-container" style={{ marginTop: 8, marginLeft: -16, marginRight: -16, minHeight: 800, width: 'calc(100% + 32px)', overflow: 'visible' }} />}
-        {pagoMetodo === 'transferencia' && (
-          <div style={{ background: 'rgba(201,110,75,.06)', border: '1px solid rgba(201,110,75,.2)', borderRadius: 10, padding: '11px 13px', marginTop: 5 }}>
-            {datosTransferencia(totalCents).map(r => (
-              <div key={r.lbl} style={{ display: 'flex', alignItems: 'center', gap: 7, marginBottom: 7 }}>
-                <span style={{ fontSize: 14, flexShrink: 0, width: 20, textAlign: 'center' }}>{r.ico}</span>
-                <span style={{ ...lineaPago, marginTop: 0, width: 80, flexShrink: 0 }}>{r.lbl}</span>
-                <span style={{ fontSize: r.lbl === 'Monto exacto' ? 15 : 11, fontWeight: 700, color: r.lbl === 'Monto exacto' ? 'var(--tw-terra)' : 'var(--tw-text)', flex: 1, fontFamily: 'Montserrat, sans-serif' }}>{r.val}</span>
-                {(r.lbl === 'CCI' || (r.lbl === 'Cuenta' && r.ico === '#')) && <BotonCopiar valor={r.val} />}
-              </div>
-            ))}
-          </div>
-        )}
+        {medios.length > 0 && <DatosPago medio={pagoMetodo} monto={formatCents(totalCents)} />}
+        {comprobante}
       </div>
-
-      {pagoMetodo === 'transferencia' && (
-        <div style={tarjetaPago}>
-          <div style={tituloPago}>📎 Comprobante de pago</div>
-          <label style={{ display: 'block', border: `1.5px dashed ${voucherSubido ? 'var(--tw-sage)' : 'var(--tw-border)'}`, borderRadius: 10, padding: 14, textAlign: 'center', cursor: subiendoVoucher ? 'wait' : 'pointer', background: voucherSubido ? 'rgba(143,175,138,.08)' : 'var(--tw-bg)' }}>
-            <input type="file" accept="image/*,.pdf" onChange={handleVoucher} style={{ display: 'none' }} />
-            <div style={{ fontSize: 22, marginBottom: 4 }}>{voucherSubido ? '✅' : '📄'}</div>
-            <span style={{ fontSize: 11, color: voucherSubido ? '#6d9767' : 'var(--tw-text-muted)', fontFamily: 'Montserrat, sans-serif' }}>
-              {subiendoVoucher ? 'Subiendo...' : voucherSubido ? 'Voucher adjuntado · toca para cambiar' : 'Selecciona el voucher de pago'}
-            </span>
-            {!voucherSubido && <div style={{ ...lineaPago, marginTop: 2 }}>JPG, PNG, PDF hasta 5MB</div>}
-          </label>
-          {errorVoucher && <div role="alert" style={{ fontSize: 10, color: '#c85046', marginTop: 6, fontFamily: 'Montserrat, sans-serif' }}>{errorVoucher}</div>}
-        </div>
-      )}
 
       <FacturaEmpresa ruc={rucLocal} razonSocial={razonLocal} correo={correoEmpresa} />
       {error && <div role="alert" style={{ marginBottom: 10, fontSize: 11, color: '#e55', fontFamily: 'Montserrat, sans-serif' }}>{error}</div>}
@@ -1666,59 +1543,10 @@ const PasoPago: React.FC<{
 
       {/* Método pago */}
       <div style={{ background: 'var(--tw-card)', border: '1px solid var(--tw-border)', borderRadius: 12, padding: '14px 16px', marginBottom: 12, overflow: 'visible' }}>
-        {([
-          { id: 'transferencia' as const, ico: '🏦', nombre: 'Transferencia bancaria', sub: 'BCP / Interbank · hasta 24h para confirmar', tag: '' },
-          { id: 'culqi' as const, ico: '💳', nombre: 'Tarjeta / Yape / Billeteras', sub: 'Visa · Mastercard · AmEx · Yape · procesado por Culqi', tag: 'Instantáneo' },
-        ]).filter(m => m.id !== 'culqi' || tarjetaDisponible).map(m => (
-          <div key={m.id} onClick={() => onMetodoChange(m.id)} style={{
-            display: 'flex', alignItems: 'center', gap: 10, padding: '10px 12px', borderRadius: 10,
-            border: `1px solid ${pagoMetodo === m.id ? 'var(--tw-terra)' : 'var(--tw-border)'}`,
-            marginBottom: 7, cursor: 'pointer',
-            background: pagoMetodo === m.id ? 'rgba(201,110,75,.06)' : 'transparent', transition: 'all .15s',
-          }}>
-            <div style={{ width: 16, height: 16, borderRadius: '50%', border: `2px solid ${pagoMetodo === m.id ? 'var(--tw-terra)' : 'var(--tw-border)'}`, flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', transition: '.15s', background: pagoMetodo === m.id ? 'var(--tw-terra)' : 'transparent' }}>
-              {pagoMetodo === m.id && <div style={{ width: 6, height: 6, borderRadius: '50%', background: '#fff' }} />}
-            </div>
-            <div style={{ width: 30, height: 30, borderRadius: 8, background: 'var(--tw-bg)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 15, flexShrink: 0 }}>{m.ico}</div>
-            <div style={{ flex: 1 }}>
-              <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--tw-text)', fontFamily: 'Montserrat, sans-serif' }}>{m.nombre}</div>
-              <div style={{ fontSize: 9, color: 'var(--tw-text-muted)', fontFamily: 'Montserrat, sans-serif' }}>{m.sub}</div>
-            </div>
-            {m.tag && <span style={{ fontSize: 8, fontWeight: 700, padding: '2px 6px', borderRadius: 3, background: 'rgba(201,110,75,.12)', color: 'var(--tw-terra)', fontFamily: 'Montserrat, sans-serif' }}>{m.tag}</span>}
-          </div>
-        ))}
-
+        <ListaMedios medios={medios} valor={pagoMetodo} onCambio={cambiarMedio} />
         {pagoMetodo === 'culqi' && <div id="culqi-container" style={{ marginTop: 8, marginLeft: -16, marginRight: -16, minHeight: 800, width: 'calc(100% + 32px)', overflow: 'visible' }} />}
-
-        {/* Instrucciones Transferencia */}
-        {pagoMetodo === 'transferencia' && (
-          <div style={{ background: 'rgba(100,140,220,.06)', border: '1px solid rgba(100,140,220,.2)', borderRadius: 10, padding: '11px 13px', marginTop: 5 }}>
-            {datosTransferencia(totalCents).map(r => (
-              <div key={r.lbl} style={{ display: 'flex', alignItems: 'center', gap: 7, marginBottom: 7 }}>
-                <span style={{ fontSize: 14, flexShrink: 0, width: 20, textAlign: 'center' }}>{r.ico}</span>
-                <span style={{ fontSize: 9, color: 'var(--tw-text-muted)', width: 80, flexShrink: 0, fontFamily: 'Montserrat, sans-serif' }}>{r.lbl}</span>
-                <span style={{ fontSize: 11, fontWeight: 700, color: r.lbl === 'Monto exacto' ? 'var(--tw-terra)' : 'var(--tw-text)', flex: 1, fontFamily: 'Montserrat, sans-serif' }}>{r.val}</span>
-              </div>
-            ))}
-          </div>
-        )}
-
-        {/* Upload voucher — solo Transferencia */}
-        {pagoMetodo !== 'culqi' && (
-        <div style={{ marginTop: 10 }}>
-            <div style={{ fontSize: 9, fontWeight: 700, color: 'var(--tw-text-muted)', marginBottom: 5, fontFamily: 'Montserrat, sans-serif' }}>
-              📎 Comprobante <span style={{ fontWeight: 400 }}>{pagoMetodo === 'transferencia' ? '(requerido)' : '(opcional)'}</span>
-            </div>
-            <label style={{ display: 'block', border: '1.5px dashed var(--tw-border)', borderRadius: 10, padding: 14, textAlign: 'center', cursor: 'pointer', background: voucherSubido ? 'rgba(143,175,138,.08)' : 'var(--tw-bg)' }}>
-              <input type="file" accept="image/*,.pdf" onChange={handleVoucher} style={{ display: 'none' }} />
-              <div style={{ fontSize: 22, marginBottom: 4 }}>📄</div>
-              <span style={{ fontSize: 11, color: voucherSubido ? 'var(--tw-sage)' : 'var(--tw-text-muted)', fontFamily: 'Montserrat, sans-serif' }}>
-                {subiendoVoucher ? 'Subiendo...' : voucherSubido ? '✓ Voucher adjuntado' : 'Arrastra o selecciona el voucher de pago'}
-              </span>
-              {!voucherSubido && <div style={{ fontSize: 9, color: 'var(--tw-text-muted)', marginTop: 2, fontFamily: 'Montserrat, sans-serif' }}>JPG, PNG, PDF hasta 5MB</div>}
-            </label>
-          </div>
-        )}
+        {medios.length > 0 && <DatosPago medio={pagoMetodo} monto={formatCents(totalCents)} />}
+        {comprobante}
       </div>
 
       {/* Garantías */}
@@ -1734,11 +1562,11 @@ const PasoPago: React.FC<{
         <div style={{ display: 'flex', gap: 10 }}>
           <button onClick={onBack} style={{ flex: 1, padding: '11px 0', borderRadius: 9, border: '1px solid var(--tw-border)', background: 'transparent', color: 'var(--tw-text)', fontSize: 11, fontWeight: 600, cursor: 'pointer', fontFamily: 'Montserrat, sans-serif' }}>← Envío</button>
           {pagoMetodo !== 'culqi' && (
-            <button onClick={onConfirmar} disabled={cargando || (pagoMetodo === 'transferencia' && !voucherSubido) || (!esB2b && !identidadValida)} style={{
+            <button onClick={onConfirmar} disabled={cargando || !medios.length || !voucherSubido || (!esB2b && !identidadValida)} style={{
               flex: 2, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8,
               padding: '11px 20px', borderRadius: 11, border: 'none', background: 'var(--tw-terra)',
               color: '#fff', fontSize: 12, fontWeight: 700, cursor: 'pointer', fontFamily: 'Montserrat, sans-serif',
-              opacity: cargando || (pagoMetodo === 'transferencia' && !voucherSubido) || (!esB2b && !identidadValida) ? 0.5 : 1, transition: 'opacity .15s',
+              opacity: cargando || !medios.length || !voucherSubido || (!esB2b && !identidadValida) ? 0.5 : 1, transition: 'opacity .15s',
             }}>
               {cargando ? 'Procesando...' : 'Finalizar Compra →'}
             </button>
@@ -1807,8 +1635,6 @@ const CheckoutONEv2: React.FC<Props> = ({
   const [empresaRazon, setEmpresaRazon] = useState(razonSocialEmpresa ?? '')
   const [empresaExtra, setEmpresaExtra] = useState<DatosEmpresaExtra | null>(null)
   const [quienRecoge, setQuienRecoge] = useState(() => quienRecogeInicial(encargadoEmpresa, usuarioTelefono))
-  // Estado subido desde PasoPago para habilitar/deshabilitar CTA en sticky column
-  const [voucherSubidoPaso3, setVoucherSubidoPaso3] = useState(false)
   const [empresaValidaPaso3, setEmpresaValidaPaso3] = useState(!!(rucEmpresa && rucEmpresa.length >= 11))
   const [identidad, setIdentidad] = useState<CompradorPedidoONE | null>(null)
   const [facturaB2c, setFacturaB2c] = useState<FacturaB2c | null>(null)
@@ -1836,14 +1662,6 @@ const CheckoutONEv2: React.FC<Props> = ({
   }, [items, isDemo])
 
   const features = useFeatures()
-  // Interruptor pagoTarjeta apagado: un checkout guardado con tarjeta vuelve a transferencia
-  // (solo después de leer el interruptor, para no cambiarlo con el valor por defecto).
-  useEffect(() => {
-    if (!features.pagoTarjeta && featuresCargadas() && estado.pagoMetodo === 'culqi') {
-      setEstado(s => ({ ...s, pagoMetodo: 'transferencia' }))
-    }
-  }, [features, estado.pagoMetodo, setEstado])
-
   const productosCents = lineas.reduce((s, l) => s + calcularPrecioFinal(l.producto.precioBaseKgCents, l.formato) * l.qty, 0)
   // Seguro de carga solo B2B desde el umbral (SEG-03); createPedido lo vuelve a calcular con la misma función.
   const seguroCargaCents = calcularSeguroCarga(productosCents, esB2b)
@@ -1898,6 +1716,11 @@ const CheckoutONEv2: React.FC<Props> = ({
   const envioIncompleto = estado.paso === PASO_PAGO && !cotizando && !envioListo(Object.keys(agruparPorCaficultor(lineas)), modalidades, estado.activeAddr, destino, false, quien)
   useEffect(() => { if (envioIncompleto && !cargando) setPaso(PASO_ENVIO) }, [envioIncompleto, cargando]) // eslint-disable-line react-hooks/exhaustive-deps
   const totalCents = productosCents + deliveryCents + seguroCargaCents
+  // Lo que el admin encendió para este rol. Con el comprobante ya adjunto no se le cambia el medio: ya pagó por ahí.
+  const { medios: mediosAhora, valido, cargado: pagosCargados } = useMediosPago(esB2b ? 'b2b' : 'b2c', totalCents)
+  const medios = voucherUrl && !mediosAhora.includes(estado.pagoMetodo) ? [estado.pagoMetodo, ...mediosAhora] : mediosAhora
+  const pagoMetodo = voucherUrl ? estado.pagoMetodo : valido(estado.pagoMetodo)
+  const faltaPago = !medios.length || (pagoMetodo !== 'culqi' && !voucherUrl)
 
   // Datos del pedido tal como se guardan en one_pedidos (transferencia y tarjeta usan los mismos).
   function armarInputPedido(): CreatePedidoInput {
@@ -1910,7 +1733,7 @@ const CheckoutONEv2: React.FC<Props> = ({
       negocioEmail: usuarioEmail,
       negocioTelefono: identidad?.telefono || usuarioTelefono, nombreLocal: estado.nombreLocal, distritoLocal: estado.distritoLocal,
       items: lineas.map(l => ({ productoId: l.producto.id, productoNombre: l.producto.nombre, caficultorId: l.producto.caficultorId, caficultorNombre: l.producto.caficultorNombre, presentacion: l.formato, qty: l.qty, unitCents: calcularPrecioFinal(l.producto.precioBaseKgCents, l.formato) })),
-      metodoPago: estado.pagoMetodo, direccionEntrega: Object.values(modalidades).some(m => m.modo === 'domicilio') ? estado.activeAddr : `Recojo en agencia · ${destino?.texto ?? ''}`, agencia,
+      metodoPago: pagoMetodo, direccionEntrega: Object.values(modalidades).some(m => m.modo === 'domicilio') ? estado.activeAddr : `Recojo en agencia · ${destino?.texto ?? ''}`, agencia,
       // Pedido de un solo caficultor: guardarlo arriba para notificarlo y crear su cobro al verificar
       ...(new Set(lineas.map(l => l.producto.caficultorId).filter(Boolean)).size === 1 && { caficultorId: lineas[0].producto.caficultorId }),
       esKitProveedor: false, isReposicion: false,
@@ -2045,10 +1868,11 @@ const CheckoutONEv2: React.FC<Props> = ({
 
   async function confirmarPedido() {
     if (esB2b && !b2bAprobado) { await enviarPedidoAValidacion(); return }
-    if (estado.pagoMetodo === 'transferencia' && !voucherUrl) return
+    if (!medios.length) { if (pagosCargados) setError(SIN_MEDIOS); return }
+    if (pagoMetodo !== 'culqi' && !voucherUrl) return
     if (faltaIdentidad) { setError(avisoIdentidad); return }
     // Con tarjeta el pedido se confirma desde el formulario de Culqi (pagarConTarjeta).
-    if (estado.pagoMetodo === 'culqi') {
+    if (pagoMetodo === 'culqi') {
       setError('Completa los datos de tu tarjeta en el formulario para pagar.')
       return
     }
@@ -2181,7 +2005,7 @@ const CheckoutONEv2: React.FC<Props> = ({
             )}
             {paso === PASO_PAGO && (
               <PasoPago items={lineas} totalCents={totalCents} esVisita={esVisita} esB2b={esB2b} b2bAprobado={b2bAprobado}
-                esCaficultor={esCaficultor} tipoComprobante={estado.tipoComprobante} pagoMetodo={estado.pagoMetodo}
+                esCaficultor={esCaficultor} tipoComprobante={estado.tipoComprobante} medios={medios} pagoMetodo={pagoMetodo}
                 cargando={cargando || cotizando} error={error} isDemo={isDemo}
                 usuarioNombre={usuarioNombre || undefined}
                 usuarioTelefono={usuarioTelefono || undefined}
@@ -2190,11 +2014,12 @@ const CheckoutONEv2: React.FC<Props> = ({
                 onEmpresaCompletada={(ruc, razon, extra) => { setEmpresaRuc(ruc); setEmpresaRazon(razon); setEmpresaExtra(extra) }}
                 onTipoComprobanteChange={v => setEstado(s => ({ ...s, tipoComprobante: v }))}
                 onMetodoChange={v => { track('add_payment_info', { metodoPago: v, totalCents }); setEstado(s => ({ ...s, pagoMetodo: v })) }}
-                onVoucherSubido={setVoucherUrl} onConfirmar={confirmarPedido}
+                voucherSubido={!!voucherUrl}
+                // Desde que adjunta el comprobante, el medio queda fijo: es por donde pagó
+                onVoucherSubido={url => { setVoucherUrl(url); if (url) setEstado(s => ({ ...s, pagoMetodo })) }} onConfirmar={confirmarPedido}
                 onBack={() => setPaso(PASO_ENVIO)} onAbrirLogin={onAbrirLogin}
                 ocultarCTA={isMobile}
                 culqiIntento={culqiIntento}
-                onVoucherSubidoChange={setVoucherSubidoPaso3}
                 onEmpresaValidaChange={setEmpresaValidaPaso3}
                 onIdentidadChange={setIdentidad} onFacturaChange={setFacturaB2c}
                 fichaRucUrl={fichaRucUrl}
@@ -2313,12 +2138,12 @@ const CheckoutONEv2: React.FC<Props> = ({
                     <>
                       <button
                         onClick={confirmarPedido}
-                        disabled={cargando || cotizando || (estado.pagoMetodo === 'transferencia' && !voucherSubidoPaso3) || faltaIdentidad}
-                        style={{ padding: '11px 20px', borderRadius: 11, border: 'none', background: 'var(--tw-terra)', color: '#fff', fontSize: 12, fontWeight: 700, cursor: (cargando || (estado.pagoMetodo === 'transferencia' && !voucherSubidoPaso3) || faltaIdentidad) ? 'not-allowed' : 'pointer', opacity: (cargando || (estado.pagoMetodo === 'transferencia' && !voucherSubidoPaso3) || faltaIdentidad) ? 0.5 : 1, fontFamily: 'Montserrat, sans-serif', width: '100%', transition: 'opacity .15s', display: estado.pagoMetodo === 'culqi' ? 'none' : undefined }}
+                        disabled={cargando || cotizando || faltaPago || faltaIdentidad}
+                        style={{ padding: '11px 20px', borderRadius: 11, border: 'none', background: 'var(--tw-terra)', color: '#fff', fontSize: 12, fontWeight: 700, cursor: (cargando || faltaPago || faltaIdentidad) ? 'not-allowed' : 'pointer', opacity: (cargando || faltaPago || faltaIdentidad) ? 0.5 : 1, fontFamily: 'Montserrat, sans-serif', width: '100%', transition: 'opacity .15s', display: estado.pagoMetodo === 'culqi' ? 'none' : undefined }}
                       >
                         {cargando ? 'Procesando...' : 'Finalizar Compra →'}
                       </button>
-                      {esB2b && estado.pagoMetodo === 'transferencia' && !voucherSubidoPaso3 && <div style={{ ...lineaPago, marginTop: 0, textAlign: 'center' }}>Adjunta el voucher para finalizar.</div>}
+                      {medios.length > 0 && pagoMetodo !== 'culqi' && !voucherUrl && <div style={{ ...lineaPago, marginTop: 0, textAlign: 'center' }}>Adjunta tu comprobante para finalizar.</div>}
                       <button
                         onClick={() => setPaso(PASO_ENVIO)}
                         style={{ padding: '10px 20px', borderRadius: 9, border: '1px solid var(--tw-border)', background: 'transparent', color: 'var(--tw-text)', fontSize: 11, fontWeight: 600, cursor: 'pointer', fontFamily: 'Montserrat, sans-serif', width: '100%' }}
@@ -2384,8 +2209,8 @@ const CheckoutONEv2: React.FC<Props> = ({
                   <button onClick={confirmarPedido} disabled={cargando || cotizando || !empresaValidaPaso3} style={{ padding: '9px 16px', borderRadius: 9, border: 'none', background: 'var(--tw-terra)', color: '#fff', fontSize: 11, fontWeight: 700, cursor: (cargando || !empresaValidaPaso3) ? 'not-allowed' : 'pointer', opacity: (cargando || !empresaValidaPaso3) ? 0.5 : 1, fontFamily: 'Montserrat, sans-serif', flexShrink: 0 }}>
                     {cargando ? 'Enviando...' : '🤝 Enviar + Validar →'}
                   </button>
-                ) : estado.pagoMetodo !== 'culqi' ? (
-                  <button onClick={confirmarPedido} disabled={cargando || cotizando || (estado.pagoMetodo === 'transferencia' && !voucherSubidoPaso3) || faltaIdentidad} style={{ padding: '9px 16px', borderRadius: 9, border: 'none', background: 'var(--tw-terra)', color: '#fff', fontSize: 11, fontWeight: 700, cursor: (cargando || (estado.pagoMetodo === 'transferencia' && !voucherSubidoPaso3) || faltaIdentidad) ? 'not-allowed' : 'pointer', opacity: (cargando || (estado.pagoMetodo === 'transferencia' && !voucherSubidoPaso3) || faltaIdentidad) ? 0.5 : 1, fontFamily: 'Montserrat, sans-serif', flexShrink: 0 }}>
+                ) : pagoMetodo !== 'culqi' ? (
+                  <button onClick={confirmarPedido} disabled={cargando || cotizando || faltaPago || faltaIdentidad} style={{ padding: '9px 16px', borderRadius: 9, border: 'none', background: 'var(--tw-terra)', color: '#fff', fontSize: 11, fontWeight: 700, cursor: (cargando || faltaPago || faltaIdentidad) ? 'not-allowed' : 'pointer', opacity: (cargando || faltaPago || faltaIdentidad) ? 0.5 : 1, fontFamily: 'Montserrat, sans-serif', flexShrink: 0 }}>
                     {cargando ? 'Procesando...' : 'Finalizar Compra →'}
                   </button>
                 ) : null
