@@ -63,7 +63,7 @@ export const CSS = `
 @media(max-width:700px){.aa-fila{flex-wrap:wrap}.aa-seg,.aa-acc{width:100%}.aa-seg button,.aa-acc button{flex:1}}
 `
 
-function fecha(t?: Timestamp | null): string {
+export function fecha(t?: Timestamp | null): string {
   return t ? t.toDate().toLocaleDateString('es-PE', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : 'ahora'
 }
 

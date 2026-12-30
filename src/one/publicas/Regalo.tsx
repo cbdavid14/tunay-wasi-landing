@@ -31,9 +31,10 @@ export const Regalo: React.FC<{ tipo: TipoRegalo; onCerrar: () => void }> = ({ t
     if (f.nombre.trim().length < 2) return setError('Escribe tu nombre.')
     if (negocio && !f.empresa.trim()) return setError('Escribe el nombre de tu empresa.')
     if (caficultor && !celular) return setError('El número debe tener 9 cifras y empezar con 9.')
+    if (negocio && f.celular.trim() && !celular) return setError('El número debe tener 9 cifras y empezar con 9.')
     if (!caficultor && !/^\S+@\S+\.\S+$/.test(email)) return setError('Revisa tu correo.')
     setError(''); setEstado('enviando')
-    const datos = { nombre: f.nombre.trim(), segmento: tipo, canal: 'web', ...(caficultor ? { celular } : { email }), ...(negocio ? { empresa: f.empresa.trim(), volumenMensual: f.volumenMensual, etapa: f.etapa } : {}) }
+    const datos = { nombre: f.nombre.trim(), segmento: tipo, canal: 'web', ...(caficultor ? { celular } : { email }), ...(negocio ? { empresa: f.empresa.trim(), volumenMensual: f.volumenMensual, etapa: f.etapa, ...(celular ? { celular } : {}) } : {}) }
     // El servicio manda una serie de correos: solo a quien la acepta. Al caficultor no se le escribe
     // primero por WhatsApp, porque Meta cobra esos mensajes
     const conCorreos = novedades && !caficultor
@@ -45,7 +46,8 @@ export const Regalo: React.FC<{ tipo: TipoRegalo; onCerrar: () => void }> = ({ t
       return
     }
     // El contacto ya quedó guardado; si el servicio de correos no responde, se envía después
-    if (conCorreos) fetch(`${API}/api/leads`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(datos) })
+    // El celular del negocio no va: el servicio le escribiría primero por WhatsApp
+    if (conCorreos) fetch(`${API}/api/leads`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...datos, celular: undefined }) })
       .catch(err => console.warn('[Regalo] Queda pendiente de envío', err))
     setEstado('listo')
   }
@@ -68,6 +70,7 @@ export const Regalo: React.FC<{ tipo: TipoRegalo; onCerrar: () => void }> = ({ t
           {caficultor
             ? <><label htmlFor="r-cel">Número de WhatsApp</label><input id="r-cel" type="tel" inputMode="numeric" autoComplete="tel-national" maxLength={20} placeholder="900 000 000" value={f.celular} onChange={pon('celular')} /></>
             : <><label htmlFor="r-cor">Correo</label><input id="r-cor" type="email" autoComplete="email" maxLength={200} placeholder="nombre@ejemplo.pe" value={f.email} onChange={pon('email')} /></>}
+          {negocio && <><label htmlFor="r-cel">WhatsApp (opcional)</label><input id="r-cel" type="tel" inputMode="numeric" autoComplete="tel-national" maxLength={20} placeholder="900 000 000" value={f.celular} onChange={pon('celular')} /></>}
           <label className="acep"><input type="checkbox" checked={novedades} onChange={e => setNovedades(e.target.checked)} />Quiero recibir novedades de Tunay Wasi (opcional)</label>
           <p className="err-p" role="alert">{error}</p>
           <button className="cta" disabled={estado === 'enviando'}>{estado === 'enviando' ? 'Enviando…' : `Ver mi ${cosa}`}</button>

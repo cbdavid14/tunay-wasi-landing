@@ -3,7 +3,7 @@
 import { test, before, after } from 'node:test'
 import { readFileSync } from 'node:fs'
 import { initializeTestEnvironment, assertSucceeds, assertFails } from '@firebase/rules-unit-testing'
-import { addDoc, doc, getDoc, setDoc, updateDoc, writeBatch, serverTimestamp, deleteField, collection } from 'firebase/firestore'
+import { addDoc, deleteDoc, doc, getDoc, setDoc, updateDoc, writeBatch, serverTimestamp, deleteField, collection } from 'firebase/firestore'
 
 const emulador = process.env.FIRESTORE_EMULATOR_HOST
 const opciones = { skip: !emulador && 'sin emulador' }
@@ -105,4 +105,14 @@ test('one_leads acepta celular o correo válidos y solo los lee el admin', opcio
   await assertFails(getDoc(doc(visita, 'one_leads', guardado.id)))
   await assertSucceeds(getDoc(doc(admin(), 'one_leads', guardado.id)))
   await assertFails(updateDoc(doc(admin(), 'one_leads', guardado.id), { nombre: 'Otra' }))
+  // Solo el admin marca que ya lo contactó, con la hora del servidor, y puede deshacerlo
+  const marcar = (db, datos) => updateDoc(doc(db, 'one_leads', guardado.id), datos)
+  await assertFails(marcar(visita, { contactadoAt: serverTimestamp() }))
+  await assertFails(marcar(como('otra', { email: 'otra@ejemplo.pe', email_verified: true }), { contactadoAt: serverTimestamp() }))
+  await assertFails(marcar(admin(), { contactadoAt: 'ayer' }))
+  await assertFails(marcar(admin(), { contactadoAt: serverTimestamp(), email: 'x@ejemplo.pe' }))
+  await assertSucceeds(marcar(admin(), { contactadoAt: serverTimestamp() }))
+  await assertSucceeds(marcar(admin(), { contactadoAt: null }))
+  await assertFails(deleteDoc(doc(admin(), 'one_leads', guardado.id)))
+  await assertFails(dejar({ celular: '987654321', contactadoAt: serverTimestamp() }))
 })
