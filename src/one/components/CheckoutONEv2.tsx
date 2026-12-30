@@ -9,7 +9,7 @@ import { selloEmpresa } from '../selloEmpresa'
 import { createPedido, subirVoucher, fetchLogisticaCaficultor, guardarEmpresaParaValidacion, MAX_ITEMS_PEDIDO } from '../service'
 import { auth } from '../../shared/firebase'
 import { subirArchivoPrivado } from '../archivosPrivados'
-import { subirArchivoCloudinary } from '../pages/consumo/_shared/pedidoB2C'
+import { subirFotoPublica } from '../imagenes'
 import { agenciaAutomatica, agenciaDomicilio, aprox, avisoDomicilio, cafeDe, calcularEnvio, desdeKgTxt, errorQuienRecoge, kgDePresentacion, kgTotal, MAX_KG_COBRO, MAX_KG_DOMICILIO, PLAZO_ENTREGA, solesEnvio, superaDomicilio, textoEnvio, type CotizacionFlete, type EnvioCalculado, type KgCafe } from '../envio'
 import { cotizarFlete } from '../cotizarFlete'
 import { PedidoListo } from './PedidoListo'
@@ -77,7 +77,7 @@ function formatCents(c: number) { const v = c / 100; return `S/ ${Number.isInteg
  */
 async function subirComprobante(file: File, isDemo: boolean, tipo: 'voucher' | 'fichaRuc'): Promise<string> {
   if (isDemo) return demoUploadVoucher(file)
-  if (tipo === 'fichaRuc') return subirArchivoCloudinary(file, 'empresa_docs')
+  if (tipo === 'fichaRuc') return subirFotoPublica(file, 'empresa_docs')
   const uid = auth.currentUser?.uid
   if (!uid) throw new Error('Inicia sesión para adjuntar el comprobante')
   return subirArchivoPrivado(file, 'vouchers', uid)

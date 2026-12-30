@@ -4,10 +4,8 @@
 import React, { useEffect, useRef, useState } from 'react'
 import { fetchMensajesByPedido, sendMensaje } from '../service'
 import { demoFetchMensajesByPedido, demoSendMensaje } from '../demoService'
+import { subirFotoPublica } from '../imagenes'
 import type { AutorMensajeONE, MensajePedidoONE } from '../types'
-
-const CLOUDINARY_URL = `https://api.cloudinary.com/v1_1/${import.meta.env.VITE_CLOUDINARY_CLOUD_NAME}/image/upload`
-const CLOUDINARY_PRESET = import.meta.env.VITE_CLOUDINARY_UPLOAD_PRESET
 
 function formatHora(iso: string): string {
   try { return new Date(iso).toLocaleTimeString('es-PE', { hour: '2-digit', minute: '2-digit' }) }
@@ -80,16 +78,6 @@ const ChatPedido: React.FC<Props> = ({
     setImagenPreview(null)
   }
 
-  async function subirImagen(file: File): Promise<string> {
-    const fd = new FormData()
-    fd.append('file', file)
-    fd.append('upload_preset', CLOUDINARY_PRESET)
-    const res = await fetch(CLOUDINARY_URL, { method: 'POST', body: fd })
-    const data = await res.json()
-    if (!data.secure_url) throw new Error('Error subiendo imagen')
-    return data.secure_url as string
-  }
-
   async function enviar() {
     const t = texto.trim()
     if ((!t && !imagenFile) || enviando) return
@@ -102,7 +90,7 @@ const ChatPedido: React.FC<Props> = ({
       let imageUrl: string | undefined
       if (fileToUpload) {
         setSubiendoImg(true)
-        imageUrl = isDemo ? imagenPreview ?? undefined : await subirImagen(fileToUpload)
+        imageUrl = isDemo ? imagenPreview ?? undefined : await subirFotoPublica(fileToUpload, 'one_chat')
         setSubiendoImg(false)
       }
       const input = {

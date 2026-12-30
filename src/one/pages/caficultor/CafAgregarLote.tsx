@@ -4,6 +4,7 @@ import { navigate } from '@/router'
 import { db } from '@/shared/firebase'
 import { collection, addDoc, serverTimestamp } from 'firebase/firestore'
 import { esCafeProcesado, type ProcesoONE, type StatusProductoONE, type TipoCafeONE } from '../../types'
+import { subirFotoPublica } from '../../imagenes'
 import { HabilitarTostadoDrawer } from './_shared/HabilitarTostadoDrawer'
 import { useFeatures } from '../../features'
 
@@ -215,19 +216,10 @@ const AgregarLoteForm: React.FC = () => {
     setGuardando(true)
     try {
       // Subir fotos a Cloudinary
-      const cloudName = import.meta.env.VITE_CLOUDINARY_CLOUD_NAME as string
-      const uploadPreset = import.meta.env.VITE_CLOUDINARY_UPLOAD_PRESET as string
       const urlsFotos: string[] = []
       for (let i = 0; i < fotos.length; i++) {
         setSubiendo(i + 1)
-        const fd = new FormData()
-        fd.append('file', fotos[i].file)
-        fd.append('upload_preset', uploadPreset)
-        fd.append('folder', `one_productos/${caficultorId}`)
-        const res = await fetch(`https://api.cloudinary.com/v1_1/${cloudName}/image/upload`, { method: 'POST', body: fd })
-        if (!res.ok) throw new Error(`Error subiendo foto ${i + 1}`)
-        const data = await res.json() as { secure_url: string }
-        urlsFotos.push(data.secure_url)
+        urlsFotos.push(await subirFotoPublica(fotos[i].file, `one_productos/${caficultorId}`))
       }
       setSubiendo(0)
 

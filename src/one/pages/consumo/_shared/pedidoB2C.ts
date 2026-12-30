@@ -128,21 +128,6 @@ export function estadoPedido(p: PedidoONE): { label: string; ico: string; tono: 
   return { label: 'Preparando envío', ico: '📦', tono: 'sage' }
 }
 
-/** Sube un archivo a Cloudinary (mismo preset que el portal B2B). */
-export async function subirArchivoCloudinary(file: File, folder: string): Promise<string> {
-  const cloudName = import.meta.env.VITE_CLOUDINARY_CLOUD_NAME
-  const uploadPreset = import.meta.env.VITE_CLOUDINARY_UPLOAD_PRESET
-  if (!cloudName || !uploadPreset) throw new Error('Subida de archivos no configurada')
-  const fd = new FormData()
-  fd.append('file', file)
-  fd.append('upload_preset', uploadPreset)
-  fd.append('folder', folder)
-  const res = await fetch(`https://api.cloudinary.com/v1_1/${cloudName}/image/upload`, { method: 'POST', body: fd })
-  const data = await res.json()
-  if (!res.ok || !data.secure_url) throw new Error(data?.error?.message ?? 'No se pudo subir el archivo')
-  return data.secure_url as string
-}
-
 export function rutaDetallePedido(id: string): string {
   return `/consumo/mis-pedidos/${encodeURIComponent(id)}`
 }
