@@ -100,7 +100,7 @@ export default function Footer({ corto = false }: { corto?: boolean }) {
           <div className="tw-footer-grid4">
             {[
               { svg: LOCK_SVG,  bg: 'rgba(201,110,75,.12)',  border: 'rgba(201,110,75,.25)',  title: 'Pago 100% seguro',           sub: 'Tu dinero queda retenido hasta confirmar la entrega. Nunca va directo al productor.' },
-              { svg: DOC_SVG,   bg: 'rgba(143,175,138,.1)',  border: 'rgba(143,175,138,.25)', title: 'Evidencia documental verificada', sub: 'Cada lote tiene nivel Sin verificar · Verificado · Verificado+ según documentos revisados por nuestro equipo.' },
+              { svg: DOC_SVG,   bg: 'rgba(143,175,138,.1)',  border: 'rgba(143,175,138,.25)', title: 'Lotes revisados', sub: 'Nuestro equipo revisa cada lote antes de que salga a la venta.' },
               { svg: TRUCK_SVG, bg: 'rgba(59,130,246,.1)',   border: 'rgba(59,130,246,.22)',  title: 'Envío rastreado con guía',        sub: 'Despacho en ≤48h. Courier registrado en plataforma. Shalom · Olva · Hub Lima.' },
               { svg: SHIELD_SVG,bg: 'rgba(192,128,48,.1)',   border: 'rgba(192,128,48,.22)',  title: 'Reclamo en 48h · Libro digital',  sub: '72h (negocios) · 48h (persona) desde la entrega. Libro de Reclamaciones digital (Ley 32495).' },
             ].map(({ svg, bg, border, title, sub }) => (

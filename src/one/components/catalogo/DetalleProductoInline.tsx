@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react'
+import { EvidenciasNegocio } from '../EvidenciasLote'
 import type { Muestra, ProductoONE, FormatoONE } from '../../types'
 import { getMuestrasByNegocio } from '../../service'
 import { faltaCata } from '../../muestras'
@@ -34,6 +35,8 @@ interface Props {
   onRegistrarNegocio?: () => void
   /** Empresa aprobada que puede pedir una muestra del lote (MUE-01). */
   negocioMuestras?: string | null
+  /** Quien mira compra para un negocio: aprobado ve las evidencias; pendiente, un aviso. Hogar: null. */
+  negocio?: 'aprobado' | 'pendiente' | null
   esFavorito?: boolean
   onToggleFavorito?: (productoId: string, agregar: boolean) => void
 }
@@ -88,6 +91,7 @@ export const DetalleProductoInline: React.FC<Props> = ({
   onSolicitarCotizacion,
   onRegistrarNegocio,
   negocioMuestras = null,
+  negocio = null,
   esFavorito = false,
   onToggleFavorito,
 }) => {
@@ -147,19 +151,6 @@ export const DetalleProductoInline: React.FC<Props> = ({
   const esPropietario   = !!userUid && userUid === producto.caficultorId
   // Puede ver datos técnicos B2B: buyer_b2b aprobado O el dueño del producto
   const puedeVerDatosTecnicos = esB2bAprobado || esPropietario
-
-  // CAL-02: el badge SCA solo es válido cuando la evidencia de respaldo es N2 o N3 con estado
-  // APPROVED. Si el backend serializa evidenciaNivel/evidenciaStatus los usamos para validación
-  // adicional. Sin esos campos (backend legacy) confiamos en que el backend aplica la regla y
-  // simplemente comprobamos que el dato exista. Esto implementa la defensa frontend de GAP-F04-08.
-  const evidenciaSuficiente = (() => {
-    const nivel  = (producto as any).evidenciaNivel  as string | undefined
-    const estado = (producto as any).evidenciaStatus as string | undefined
-    // Si el backend no proporciona estos campos aún, dejamos pasar (trust-the-backend path)
-    if (!nivel && !estado) return true
-    // Con campos presentes: nivel debe ser N2 o N3 y estado APPROVED
-    return (nivel === 'N2' || nivel === 'N3') && estado === 'APPROVED'
-  })()
 
   const kgMinVerde = kgMinimo(producto) ?? pesosVerde(producto)[0]
 
@@ -308,10 +299,6 @@ export const DetalleProductoInline: React.FC<Props> = ({
                 {calidadBadgeInfo && (
                   <span className="badge-calidad" style={{ background: calidadBadgeInfo.bg, color: calidadBadgeInfo.color, border: `1px solid ${calidadBadgeInfo.border}` }}>{calidadBadgeInfo.label}</span>
                 )}
-                {/* INV-04/CAL-02: SCA solo para buyer_b2b APPROVED o dueño del producto, con evidencia N2/N3 APPROVED */}
-                {puedeVerDatosTecnicos && producto.puntajeReferencial && evidenciaSuficiente && (
-                  <span style={{ background: 'rgba(201,110,75,.12)', color: 'var(--tw-terra)', border: '1px solid rgba(201,110,75,.25)', fontSize: 9, fontWeight: 800, padding: '2px 8px', borderRadius: 4 }}>SCA {producto.puntajeReferencial}</span>
-                )}
               </div>
               {producto.kgDisponibles != null && producto.kgDisponibles > 0 && (
                 <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
@@ -353,33 +340,16 @@ export const DetalleProductoInline: React.FC<Props> = ({
                   </span>
                 </div>
               )}
-              {/* Ficha técnica B2B — INV-04/CAL-02 — solo TYPE_A (café verde) */}
-              {esTipoA && puedeVerDatosTecnicos && (
-                <div style={{ marginTop: 12, paddingTop: 10, borderTop: '1px solid var(--tw-border)' }}>
-                  <div style={{ fontSize: 9, fontWeight: 700, color: 'var(--tw-sage)', textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: 8, display: 'flex', alignItems: 'center', gap: 5 }}>
-                    📋 Ficha técnica
-                    <span style={{ fontSize: 7, color: 'var(--tw-sage)', background: 'rgba(143,175,138,.12)', border: '1px solid rgba(143,175,138,.25)', borderRadius: 3, padding: '1px 5px' }}>Solo para negocios</span>
-                  </div>
-                  {[
-                    // CAL-02: Puntaje SCA solo si evidencia N2/N3 APPROVED (backend debería no serializar si no cumple)
-                    { label: 'Puntaje SCA', value: (producto.puntajeReferencial && evidenciaSuficiente) ? `${producto.puntajeReferencial} pts` : null },
-                    { label: 'Humedad',     value: (producto as any).humedad ? `${String((producto as any).humedad).replace(/%$/, '')}%` : null },
-                    { label: 'Rendimiento', value: (producto as any).rendimiento ? `${(producto as any).rendimiento}%` : null },
-                    { label: 'Criba',       value: (producto as any).criba ?? null },
-                  ].filter(r => r.value).map((r, i, arr) => (
-                    <div key={r.label} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', paddingBottom: i < arr.length - 1 ? 6 : 0, marginBottom: i < arr.length - 1 ? 6 : 0, borderBottom: i < arr.length - 1 ? '1px solid var(--tw-border)' : 'none' }}>
-                      <span style={{ fontSize: 10, color: 'var(--tw-text-muted)' }}>{r.label}</span>
-                      <span style={{ fontSize: 10, fontWeight: 700, color: 'var(--tw-sage)' }}>{r.value}</span>
-                    </div>
-                  ))}
-                </div>
-              )}
-              {esTipoA && !puedeVerDatosTecnicos && (
-                <div style={{ marginTop: 10, fontSize: 9, color: 'var(--tw-text-muted)', fontStyle: 'italic', padding: '6px 8px', background: 'rgba(143,175,138,.06)', border: '1px solid rgba(143,175,138,.15)', borderRadius: 5 }}>
-                  🔒 Ficha técnica disponible para compradores B2B verificados
-                </div>
-              )}
             </div>
+
+            {/* Evidencias: solo negocios (el puntaje, la humedad y la malla salen de documentos verificados) */}
+            {(negocio || esPropietario) && (
+              <div style={{ background: 'var(--tw-card)', border: '1px solid var(--tw-border)', borderRadius: 10, padding: 14 }}>
+                {negocio === 'pendiente'
+                  ? <p style={{ margin: 0, fontSize: 13, lineHeight: 1.5, color: 'var(--tw-text)' }}><b>Evidencias del lote.</b> Las verás cuando aprobemos tu empresa.</p>
+                  : <EvidenciasNegocio producto={producto} />}
+              </div>
+            )}
 
             {/* Notas de cata */}
             {producto.notasSabor && producto.notasSabor.length > 0 && (
@@ -426,7 +396,7 @@ export const DetalleProductoInline: React.FC<Props> = ({
                   {enEspera ? <AvisarCompra rol={features.b2b ? 'buyer_b2b' : 'buyer_b2c'} /> : features.b2b && (<>
                   <div style={{ background: 'rgba(143,175,138,.06)', border: '1px solid rgba(143,175,138,.2)', borderRadius: 10, padding: '14px', textAlign: 'center' }}>
                     <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--tw-sage)', marginBottom: 4 }}>¿Eres tostador o cafetería?</div>
-                    <div style={{ fontSize: 10, color: 'var(--tw-text-muted)', marginBottom: 12, lineHeight: 1.5 }}>Regístrate como negocio para ver precios mayoristas, ficha técnica completa y comprar por fracción de lote.</div>
+                    <div style={{ fontSize: 10, color: 'var(--tw-text-muted)', marginBottom: 12, lineHeight: 1.5 }}>Regístrate como negocio para ver precios mayoristas y evidencias del lote, y comprar por fracción de lote.</div>
                     <button
                       onClick={onRegistrarNegocio ?? (() => irALogin({ rol: 'buyer_b2b' }))}
                       style={{ width: '100%', padding: '10px 14px', borderRadius: 9, border: 'none', background: 'var(--tw-sage)', color: '#fff', fontSize: 11, fontWeight: 700, cursor: 'pointer', fontFamily: 'Montserrat, sans-serif' }}

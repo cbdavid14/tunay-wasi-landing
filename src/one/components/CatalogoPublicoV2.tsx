@@ -12,6 +12,8 @@ import { calcularPrecioFinal } from '../config'
 import { etiquetaPeso, formatoDePeso, pesosVerde } from '../pesos'
 import type { ProductoONE, FormatoONE } from '../types'
 import type { CatalogoProps } from './catalogo/catalogoData'
+import { SelloNivel } from './EvidenciasLote'
+import { nivelDelLote } from '../evidencias'
 import { DetalleProductoInline } from './catalogo/DetalleProductoInline'
 import { BarrasReparto } from './catalogo/BarrasReparto'
 import { navigate } from '@/router'
@@ -551,8 +553,6 @@ export function LotCard({
   const NORM_PROC: Record<string, string> = { 'lavado': 'Lavado', 'natural': 'Natural', 'honey': 'Honey', 'anaerobico': 'Anaeróbico', 'anaeróbico': 'Anaeróbico' }
   const procesoLabel = NORM_PROC[(producto.proceso ?? '').toLowerCase()] ?? (producto.proceso ?? '')
   const notas = (producto.notasSabor?.length ? producto.notasSabor : (producto as any).notasDeCata) as string[] | undefined
-  const humedad = (producto as any).humedad as string | undefined
-  const malla = (producto as any).malla as string | undefined
   const cosecha = (producto as any).cosecha as string | undefined ?? producto.cosecha
   const regionLabel = caf?.region ?? producto.caficultorRegion ?? ''
   const altitudVal = producto.altitudMsnm || caf?.altitudMsnm
@@ -636,6 +636,7 @@ export function LotCard({
         {/* Chips notas / técnicos */}
         {/* rendimiento solo va en ficha técnica B2B (CAL-02) */}
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 5 }}>
+          {puedeComprarVerde && nivelDelLote(producto) !== 'N1' && <SelloNivel nivel={nivelDelLote(producto)} />}
           {producto.pricingMode === 'NEGOTIABLE' && esVerde(producto) && (
             <span style={{ fontFamily: 'Montserrat, sans-serif', fontSize: 10, fontWeight: 700, padding: '2px 8px', borderRadius: 999, background: '#8faf8a22', border: '1px solid #8faf8a66', color: 'var(--ed-sage)' }}>🤝 Negociable</span>
           )}
@@ -644,8 +645,6 @@ export function LotCard({
           )}
           {isGreen ? (
             <>
-              {humedad && <span style={{ fontFamily: 'Montserrat, sans-serif', fontSize: 10, fontWeight: 600, padding: '2px 8px', borderRadius: 999, border: '1px solid var(--ed-sage)', color: 'var(--ed-sage)' }}>💧 {String(humedad).replace(/%$/, '')}%</span>}
-              {(malla ?? (producto as any).malla) && <span style={{ fontFamily: 'Montserrat, sans-serif', fontSize: 10, fontWeight: 600, padding: '2px 8px', borderRadius: 999, border: '1px solid var(--ed-sage)', color: 'var(--ed-sage)' }}>◈ Malla {malla ?? (producto as any).malla}</span>}
               {notas?.[0] && <span style={{ fontFamily: 'Montserrat, sans-serif', fontSize: 10, padding: '2px 8px', borderRadius: 999, background: '#8faf8a22', color: 'var(--ed-sage)' }}>{notas[0]}</span>}
               {producto.kgDisponibles != null && <span style={{ fontFamily: 'Montserrat, sans-serif', fontSize: 10, fontWeight: 600, padding: '2px 8px', borderRadius: 999, border: '1px solid #8faf8a66', color: 'var(--ed-sage)' }}>📦 {producto.kgDisponibles} kg</span>}
             </>
@@ -1065,6 +1064,7 @@ export const CatalogoPublicoV2: React.FC<CatalogoProps> = ({
           onAgregar={(p, fmt, qty) => { onSeleccionar?.(p, fmt, qty); showToast(`Agregado: ${p.nombre.split(' — ')[0]}`) }}
           onVerOtro={p => { setProductoDetalle(p); setDetalleFormato('1kg'); setDetalleCantidad(1); window.scrollTo(0, 0) }}
           negocioMuestras={negocioMuestras}
+          negocio={rolUsuario !== 'buyer_b2b' ? null : puedeComprarVerde ? 'aprobado' : 'pendiente'}
           {...(esVerde(productoDetalle) || productoDetalle.pricingMode === 'NEGOTIABLE' ? { rolUsuario, estadoAprobacionB2B, userUid, onSolicitarCotizacion } : {})}
         />
       </>
@@ -1085,7 +1085,7 @@ export const CatalogoPublicoV2: React.FC<CatalogoProps> = ({
                 <div className="ed-eyebrow">Marketplace de origen · Perú</div>
                 <h1 className="ed-hero-title">Café de especialidad <em>directo del productor.</em></h1>
                 <p className="ed-hero-sub">
-                  Compras exactamente lo que el caficultor cosechó. Cada lote muestra su origen, variedad, proceso y nivel de evidencia verificado — sin mezclas genéricas. Incluye grano verde empacado al vacío para tostadores. Tu pago queda protegido hasta confirmar la entrega.
+                  Compras exactamente lo que el caficultor cosechó. Cada lote muestra su origen, variedad y proceso, sin mezclas genéricas. Incluye grano verde empacado al vacío para tostadores. Tu pago queda protegido hasta confirmar la entrega.
                 </p>
               </div>
               <div className="ed-hero-cta-row">
@@ -1123,7 +1123,7 @@ export const CatalogoPublicoV2: React.FC<CatalogoProps> = ({
         <div className="ed-value-strip">
           {[
             ['☕', 'Listo para envío', 'Lotes ya empacados listos para despachar.'],
-            ['🌿', 'Grano verde para negocios', 'Lotes con humedad y malla para tostadores.'],
+            ['🌿', 'Grano verde para negocios', 'Lotes para tostadores, con los documentos que revisamos.'],
             ['🤝', 'Comisión por operación finalizada', 'El ingreso principal del lote va al caficultor.'],
           ].map(([icon, title, desc]) => (
             <div key={title} className="ed-value-pill">
@@ -1440,7 +1440,7 @@ export const CatalogoPublicoV2: React.FC<CatalogoProps> = ({
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
                   {[
                     ['Lote terminado (Tostado / Molido)', 'Presentaciones de 250 g, 500 g o 1 kg en bolsa con válvula desgasificadora. Listo para despachar.'],
-                    ['Grano verde (Tostadores)', 'Desde pocos kilos hasta sacos completos: cada caficultor define los pesos que ofrece. En empaque al vacío o bolsa hermética de alta barrera. Humedad, rendimiento y malla verificados.'],
+                    ['Grano verde (Tostadores)', 'Desde pocos kilos hasta sacos completos: cada caficultor define los pesos que ofrece. En empaque al vacío o bolsa hermética de alta barrera. Si el lote es Verificado, tu negocio ve los documentos que revisamos.'],
                   ].map(([t, d]) => (
                     <div key={t} className="ed-model-point">
                       <strong>{t}</strong>

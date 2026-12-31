@@ -465,15 +465,23 @@
                  string(request.resource.data.get('status', '')).lower() in
                    ['activo', 'available', 'agotado', 'sold_out', 'rechazado', 'rejected'];
         }
+        // Evidencias: el nivel del lote lo pone solo el admin al aprobar un documento, nunca el dueño.
+        function nivelDelAdmin() {
+          return esAdminVerificado() &&
+                 request.resource.data.diff(resource.data).affectedKeys().hasOnly(['evidenciaNivel', 'evidenciaStatus', 'updatedAt']) &&
+                 request.resource.data.evidenciaNivel in ['N2', 'N3'] && request.resource.data.evidenciaStatus == 'APPROVED';
+        }
         allow read: if true;  // catálogo público
         allow create: if request.auth != null &&
                          request.resource.data.caficultorId == request.auth.uid &&
+                         request.resource.data.get('evidenciaNivel', null) == null && request.resource.data.get('evidenciaStatus', null) == null &&
                          estadoAlCrear() && tostadoPermitido() && kycPermitePublicar();
         allow update: if request.auth != null &&
                          ((resource.data.caficultorId == request.auth.uid &&
                            request.resource.data.caficultorId == request.auth.uid &&
+                           !request.resource.data.diff(resource.data).affectedKeys().hasAny(['evidenciaNivel', 'evidenciaStatus']) &&
                            estadoDelDuenoPermitido() && tostadoPermitido() && kycPermitePublicar()) ||
-                          revisionDelAdmin() ||
+                          revisionDelAdmin() || nivelDelAdmin() ||
                           reservaDeStock() ||
                           stockDeMuestras());
         allow delete: if request.auth != null &&
@@ -832,14 +840,35 @@
         allow update, delete: if esAdminVerificado();
       }
 
-      // Evidencias de calidad (N1–N3): el caficultor sube las de sus lotes; solo el admin las aprueba.
+      // Evidencias de calidad: el caficultor sube las de sus lotes, por pasos; solo el admin las aprueba.
       match /one_evidencias/{id} {
+        // Verificado+ (N3) solo se pide para un lote que ya es Verificado.
+        function esMiLoteYVaEnOrden() {
+          let nuevo = request.resource.data;
+          let lote = get(/databases/$(database)/documents/one_productos/$(nuevo.productoId)).data;
+          return lote.caficultorId == request.auth.uid && nuevo.nivel in ['N1', 'N2', 'N3'] &&
+                 (nuevo.nivel != 'N3' ||
+                  (lote.get('evidenciaStatus', '') == 'APPROVED' && lote.get('evidenciaNivel', '') in ['N2', 'N3']));
+        }
         allow read: if esAdminVerificado() ||
                        (request.auth != null && resource.data.caficultorId == request.auth.uid);
         allow create: if request.auth != null &&
                          request.resource.data.caficultorId == request.auth.uid &&
-                         request.resource.data.estado == 'PENDING_REVIEW';
+                         request.resource.data.estado == 'PENDING_REVIEW' && esMiLoteYVaEnOrden();
         allow update, delete: if esAdminVerificado();
+      }
+
+      // Lo verificado de un lote (documentos y datos que confirman): lo escribe el admin al aprobar.
+      // Lo leen los negocios aprobados y el dueño; quien compra para su hogar, no.
+      match /one_fichas_lote/{productoId} {
+        function esNegocioAprobado() {
+          let u = get(/databases/$(database)/documents/one_usuarios/$(request.auth.uid)).data;
+          return u.rol == 'buyer_b2b' && u.get('empresa', {}).get('estadoAprobacion', '') == 'APPROVED';
+        }
+        allow read: if esAdminVerificado() ||
+                       (request.auth != null && (resource.data.caficultorId == request.auth.uid || esNegocioAprobado()));
+        allow create, update: if esAdminVerificado();
+        allow delete: if false;
       }
 
       // Reposición automática: la arma el comprador; el caficultor la ve; nadie se repone a sí mismo (B2B-09).

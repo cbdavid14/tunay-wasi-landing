@@ -14,7 +14,6 @@ import {
   fetchUbigeos, fetchLogisticaCaficultor, saveLogisticaCaficultor,
   fetchCotizacionesCaficultor, responderCotizacion,
   fetchPagosByCaficultor, fetchReclamosByCaficultor,
-  fetchEvidenciasByProducto, crearEvidencia,
   fetchUsuario,
 } from '../service'
 import { db } from '@/shared/firebase'
@@ -27,7 +26,7 @@ import {
   demoDespacharAgencia,
   demoFetchUbigeos, demoFetchLogisticaCaficultor, demoSaveLogisticaCaficultor,
 } from '../demoService'
-import type { AgenciaONE, PedidoONE, ProductoONE, CaficultorONE, CalificacionCaficultor, UbigeoONE, LogisticaCaficultorONE, AgenciaLogisticaONE, CotizacionONE, PagoCaficultorONE, LogisticaStatusONE, ReclamoONE, EvidenciaONE, NivelEvidencia, UsuarioONE } from '../types'
+import type { AgenciaONE, PedidoONE, ProductoONE, CaficultorONE, CalificacionCaficultor, UbigeoONE, LogisticaCaficultorONE, AgenciaLogisticaONE, CotizacionONE, PagoCaficultorONE, LogisticaStatusONE, ReclamoONE, UsuarioONE } from '../types'
 import ChatPedido from './ChatPedido'
 import { CamposGuia } from './CamposGuia'
 import { ComoEnviar } from './ComoEnviar'
@@ -38,8 +37,6 @@ import { useFeatures } from '../features'
 import { WASI_EN_APP } from '../featuresBase'
 import { type DireccionONE } from './ModalDireccion'
 import NotificacionesCaficultor from './NotificacionesCaficultor'
-import { EnlaceArchivo } from './EnlaceArchivo'
-import { subirArchivoPrivado } from '../archivosPrivados'
 import { subirFotoPublica } from '../imagenes'
 
 
@@ -355,16 +352,6 @@ const PortalCaficultor: React.FC<Props> = ({ usuarioId: _usuarioId, caficultorId
   // Drawer detalle pedido
   const [pedidoDetalle, setPedidoDetalle] = useState<PedidoONE | null>(null)
 
-  // Ficha lote evidencias
-  const [fichaLoteId, setFichaLoteId] = useState<string | null>(null)
-  const [fichaEvidencias, setFichaEvidencias] = useState<EvidenciaONE[]>([])
-  const [fichaEvidenciasLoading, setFichaEvidenciasLoading] = useState(false)
-  // Upload evidencia state
-  const evidenciaInputRef = useRef<HTMLInputElement>(null)
-  const [evidenciaSubiendo, setEvidenciaSubiendo] = useState(false)
-  const [evidenciaNivelSel, setEvidenciaNivelSel] = useState<NivelEvidencia>('N1')
-  const [evidenciaMostrarSelector, setEvidenciaMostrarSelector] = useState(false)
-
   // Modal despacho por agencia
   const [modalDespacho, setModalDespacho] = useState<{ pedidoId: string; agencia: string } | null>(null)
   const [despachoForm, setDespachoForm] = useState<{ guia: GuiaForm; fotoDespacho: string }>({ guia: GUIA_VACIA, fotoDespacho: '' })
@@ -555,16 +542,6 @@ const PortalCaficultor: React.FC<Props> = ({ usuarioId: _usuarioId, caficultorId
     }).catch(() => toast('Error al cargar datos de logística', 'error'))
       .finally(() => setLogisticaCargando(false))
   }, [tab, caficultorId, isDemo, ubigeos.length])
-
-  // Cargar evidencias cuando se abre la ficha de un lote
-  useEffect(() => {
-    if (!fichaLoteId || isDemo) return
-    setFichaEvidenciasLoading(true)
-    fetchEvidenciasByProducto(fichaLoteId)
-      .then(evs => setFichaEvidencias(evs))
-      .catch((e) => { console.error('[PortalCaficultor] No se pudieron cargar evidencias del lote', e); toast('No se pudieron cargar las evidencias del lote', 'error') })
-      .finally(() => setFichaEvidenciasLoading(false))
-  }, [fichaLoteId, isDemo])
 
   // Las muestras tienen su propia página
   useEffect(() => { if (tab === 'muestras') navigate('/mis-muestras') }, [tab])
@@ -3339,228 +3316,6 @@ const PortalCaficultor: React.FC<Props> = ({ usuarioId: _usuarioId, caficultorId
           </div>
         </div>
       )}
-
-      {/* Ficha lote evidencias (US-27) */}
-      {fichaLoteId && (() => {
-        const prod = productos.find(p => p.id === fichaLoteId)
-        if (!prod) return null
-        const rawProd = prod as any
-        const nivel: 1 | 2 | 3 = rawProd.nivelEvidencia ?? 1
-
-        const NIVELES = [
-          { n: 1, label: 'N1 Básico', color: '#6495ED', desc: 'Fotos del lote, declaración de origen' },
-          { n: 2, label: 'N2 Certificados', color: '#6495ED', desc: 'Padrón rural, certificados intermedios' },
-          { n: 3, label: 'N3 Orgánico', color: 'var(--tw-terra)', desc: 'Certificación orgánica, informe SCA' },
-        ]
-
-        const NIVEL_LABELS: Record<NivelEvidencia, string> = {
-          N1: 'N1 — Descripción sensorial / fotos',
-          N2: 'N2 — Informe Q-Grader',
-          N3: 'N3 — Certificado Q-Grader',
-        }
-
-        const ESTADO_COLOR: Record<string, string> = {
-          PENDING_REVIEW: '#f59e0b',
-          APPROVED: 'var(--tw-sage)',
-          REJECTED: '#e74c3c',
-          DISPUTED: '#9b59b6',
-        }
-
-        const ESTADO_LABEL: Record<string, string> = {
-          PENDING_REVIEW: 'En revisión',
-          APPROVED: 'Aprobada',
-          REJECTED: 'Rechazada',
-          DISPUTED: 'En disputa',
-        }
-
-        async function handleEvidenciaFile(file: File) {
-          if (evidenciaSubiendo) return
-          setEvidenciaSubiendo(true)
-          try {
-            const esPdf = file.type === 'application/pdf'
-            // Storage privado (solo el caficultor y el admin): una evidencia en revisión
-            // no puede tener URL pública (EV-PUB-02). Se guarda la ruta priv://.
-            const archivoUrl = await subirArchivoPrivado(file, 'evidencias', caficultorId)
-            const archivoTipo: 'imagen' | 'pdf' = esPdf ? 'pdf' : 'imagen'
-            const caficultorNombre = caficultor?.nombre ?? caficultorId
-            await crearEvidencia({
-              productoId: fichaLoteId!,
-              productoNombre: prod!.nombre,
-              caficultorId,
-              caficultorNombre,
-              nivel: evidenciaNivelSel,
-              titulo: `${NIVEL_LABELS[evidenciaNivelSel]} — ${prod!.nombre}`,
-              archivoUrl,
-              archivoTipo,
-            })
-            // Recargar lista
-            const evs = await fetchEvidenciasByProducto(fichaLoteId!)
-            setFichaEvidencias(evs)
-            setEvidenciaMostrarSelector(false)
-            toast('Evidencia subida — pendiente de revisión', 'ok')
-          } catch (e) {
-            toast('Error al subir evidencia: ' + (e instanceof Error ? e.message : 'intenta de nuevo'), 'error')
-          } finally {
-            setEvidenciaSubiendo(false)
-            if (evidenciaInputRef.current) evidenciaInputRef.current.value = ''
-          }
-        }
-
-        return (
-          <div style={{ position: 'fixed', inset: 0, zIndex: 400, display: 'flex' }} onClick={() => { setFichaLoteId(null); setEvidenciaMostrarSelector(false) }}>
-            <div style={{ flex: 1, background: 'rgba(0,0,0,0.75)' }} />
-            <div
-              style={{ width: 'min(500px, 100vw)', background: 'var(--tw-card)', borderLeft: `1px solid var(--tw-border)`, overflowY: 'auto', display: 'flex', flexDirection: 'column' }}
-              onClick={e => e.stopPropagation()}
-            >
-              {/* Header */}
-              <div style={{ padding: '20px 24px 16px', borderBottom: `1px solid var(--tw-border)`, display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexShrink: 0 }}>
-                <div>
-                  <p style={{ margin: '0 0 2px', fontSize: 10, color: 'var(--tw-text-muted)', textTransform: 'uppercase', letterSpacing: '0.08em' }}>Ficha del lote · Estado evidencias</p>
-                  <h2 style={{ margin: '0 0 2px', fontSize: 20, fontFamily: 'Cormorant Garamond, serif', color: 'var(--tw-text)', fontWeight: 700 }}>{prod.nombre}</h2>
-                  <p style={{ margin: 0, fontSize: 12, color: 'var(--tw-text-muted)' }}>{prod.variedad} · {prod.cosecha || '—'}</p>
-                </div>
-                <button onClick={() => { setFichaLoteId(null); setEvidenciaMostrarSelector(false) }} style={{ background: 'none', border: 'none', color: 'var(--tw-text-muted)', fontSize: 22, cursor: 'pointer', padding: '0 0 0 16px', lineHeight: 1 }}>×</button>
-              </div>
-
-              <div style={{ padding: '20px 24px', flex: 1, display: 'flex', flexDirection: 'column', gap: 20 }}>
-
-                {/* Barra de progreso N1→N2→N3 */}
-                <div>
-                  <p style={{ margin: '0 0 12px', fontSize: 11, color: 'var(--tw-text-muted)', textTransform: 'uppercase', letterSpacing: '0.08em', fontWeight: 700 }}>Nivel de trazabilidad</p>
-                  <div style={{ display: 'flex', gap: 0, borderRadius: 8, overflow: 'hidden', height: 8 }}>
-                    {NIVELES.map(({ n, color }) => (
-                      <div key={n} style={{ flex: 1, background: n <= nivel ? color : 'var(--tw-border)', transition: 'background 0.3s' }} />
-                    ))}
-                  </div>
-                  <div style={{ display: 'flex', gap: 8, marginTop: 10 }}>
-                    {NIVELES.map(({ n, label, color, desc }) => {
-                      const activo = n <= nivel
-                      const actual = n === nivel
-                      return (
-                        <div key={n} style={{ flex: 1, padding: '8px 10px', borderRadius: 8, border: `1px solid ${actual ? color + '88' : 'var(--tw-border)'}`, background: actual ? color + '11' : 'transparent' }}>
-                          <p style={{ margin: '0 0 2px', fontSize: 10, fontWeight: 700, color: activo ? color : 'var(--tw-text-muted)', display: 'flex', alignItems: 'center', gap: 4 }}>
-                            {activo ? '✓' : '○'} {label}
-                          </p>
-                          <p style={{ margin: 0, fontSize: 9, color: 'var(--tw-text-muted)', lineHeight: 1.4 }}>{desc}</p>
-                        </div>
-                      )
-                    })}
-                  </div>
-                </div>
-
-                {/* Tabla de evidencias desde Firestore */}
-                <div>
-                  <p style={{ margin: '0 0 10px', fontSize: 11, color: 'var(--tw-text-muted)', textTransform: 'uppercase', letterSpacing: '0.08em', fontWeight: 700 }}>Documentos adjuntos</p>
-                  {fichaEvidenciasLoading ? (
-                    <div style={{ padding: '20px', textAlign: 'center' }}>
-                      <p style={{ margin: 0, fontSize: 13, color: 'var(--tw-text-muted)' }}>Cargando evidencias...</p>
-                    </div>
-                  ) : fichaEvidencias.length === 0 ? (
-                    <div style={{ padding: '20px', textAlign: 'center', border: `1px dashed var(--tw-border)`, borderRadius: 10 }}>
-                      <p style={{ margin: 0, fontSize: 13, color: 'var(--tw-text-muted)' }}>Aún no hay evidencias adjuntas</p>
-                    </div>
-                  ) : (
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-                      {fichaEvidencias.map((ev) => (
-                        <div key={ev.id} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '10px 12px', borderRadius: 8, background: 'var(--tw-bg)', border: `1px solid var(--tw-border)` }}>
-                          <span style={{ fontSize: 18 }}>{ev.archivoTipo === 'pdf' ? '📄' : '🖼️'}</span>
-                          <div style={{ flex: 1, minWidth: 0 }}>
-                            <p style={{ margin: '0 0 2px', fontSize: 12, fontWeight: 600, color: 'var(--tw-text)', textOverflow: 'ellipsis', overflow: 'hidden', whiteSpace: 'nowrap' }}>{ev.nivel} — {ev.titulo}</p>
-                            <p style={{ margin: 0, fontSize: 10, color: ESTADO_COLOR[ev.estado] ?? 'var(--tw-text-muted)' }}>{ESTADO_LABEL[ev.estado] ?? ev.estado}</p>
-                          </div>
-                          <EnlaceArchivo url={ev.archivoUrl} style={{ fontSize: 11, color: 'var(--tw-terra)', textDecoration: 'none', flexShrink: 0 }}>Ver →</EnlaceArchivo>
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                </div>
-
-                {/* Panel de beneficios del siguiente nivel */}
-                {nivel < 3 && (
-                  <div style={{ padding: '14px 16px', borderRadius: 10, background: 'var(--tw-sage)0A', border: `1px solid var(--tw-sage)33` }}>
-                    <p style={{ margin: '0 0 6px', fontSize: 11, fontWeight: 700, color: 'var(--tw-sage)' }}>
-                      Sube a N{nivel + 1} y desbloqueas:
-                    </p>
-                    <p style={{ margin: 0, fontSize: 11, color: 'var(--tw-text-muted)', lineHeight: 1.6 }}>
-                      {nivel === 1
-                        ? 'Precio negociable y mayor visibilidad en el catálogo B2B.'
-                        : 'Acceso a compradores premium, certificación orgánica y cotizaciones con SCA.'}
-                    </p>
-                  </div>
-                )}
-
-                {/* Selector de nivel + botón agregar evidencia */}
-                {!isDemo && (
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-                    {evidenciaMostrarSelector && (
-                      <div style={{ padding: '14px 16px', borderRadius: 10, border: `1px solid var(--tw-border)`, background: 'var(--tw-bg)', display: 'flex', flexDirection: 'column', gap: 10 }}>
-                        <p style={{ margin: 0, fontSize: 11, color: 'var(--tw-text-muted)', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.08em' }}>Selecciona el nivel de evidencia</p>
-                        <div style={{ display: 'flex', gap: 8 }}>
-                          {(['N1', 'N2', 'N3'] as NivelEvidencia[]).map(n => (
-                            <button
-                              key={n}
-                              onClick={() => setEvidenciaNivelSel(n)}
-                              style={{
-                                flex: 1, padding: '8px 0', borderRadius: 8,
-                                border: `1px solid ${evidenciaNivelSel === n ? 'var(--tw-terra)' : 'var(--tw-border)'}`,
-                                background: evidenciaNivelSel === n ? 'var(--tw-terra)22' : 'transparent',
-                                color: evidenciaNivelSel === n ? 'var(--tw-terra)' : 'var(--tw-text-muted)',
-                                fontSize: 13, fontWeight: 700, cursor: 'pointer', fontFamily: 'Montserrat, sans-serif',
-                                transition: 'all 0.15s',
-                              }}
-                            >{n}</button>
-                          ))}
-                        </div>
-                        <p style={{ margin: 0, fontSize: 10, color: 'var(--tw-text-muted)', lineHeight: 1.5 }}>
-                          {evidenciaNivelSel === 'N1' && 'Foto del lote o descripción sensorial (imagen o PDF).'}
-                          {evidenciaNivelSel === 'N2' && 'Informe de catación Q-Grader (imagen o PDF).'}
-                          {evidenciaNivelSel === 'N3' && 'Certificado oficial Q-Grader (imagen o PDF).'}
-                        </p>
-                        <button
-                          onClick={() => evidenciaInputRef.current?.click()}
-                          disabled={evidenciaSubiendo}
-                          style={{
-                            padding: '10px 0', borderRadius: 8, border: `1px solid var(--tw-terra)`,
-                            background: 'var(--tw-terra)', color: '#fff', fontSize: 12, fontWeight: 700,
-                            cursor: evidenciaSubiendo ? 'wait' : 'pointer', fontFamily: 'Montserrat, sans-serif',
-                            opacity: evidenciaSubiendo ? 0.7 : 1,
-                          }}
-                        >
-                          {evidenciaSubiendo ? 'Subiendo...' : 'Seleccionar archivo (imagen o PDF)'}
-                        </button>
-                        <button
-                          onClick={() => setEvidenciaMostrarSelector(false)}
-                          style={{ padding: '6px 0', borderRadius: 8, border: `1px solid var(--tw-border)`, background: 'none', color: 'var(--tw-text-muted)', fontSize: 11, cursor: 'pointer', fontFamily: 'Montserrat, sans-serif' }}
-                        >Cancelar</button>
-                      </div>
-                    )}
-
-                    {!evidenciaMostrarSelector && (
-                      <button
-                        onClick={() => setEvidenciaMostrarSelector(true)}
-                        style={{ padding: '14px 0', borderRadius: 10, border: `1px solid var(--tw-terra)`, background: 'var(--tw-terra)11', color: 'var(--tw-terra)', fontSize: 13, fontWeight: 700, cursor: 'pointer', fontFamily: 'Montserrat, sans-serif' }}
-                      >
-                        + Agregar evidencia N1 / N2 / N3
-                      </button>
-                    )}
-
-                    {/* Input oculto */}
-                    <input
-                      ref={evidenciaInputRef}
-                      type="file"
-                      accept="image/*,application/pdf"
-                      style={{ display: 'none' }}
-                      onChange={e => { const f = e.target.files?.[0]; if (f) handleEvidenciaFile(f) }}
-                    />
-                  </div>
-                )}
-
-              </div>
-            </div>
-          </div>
-        )
-      })()}
 
       <Toast msgs={toasts} onRemove={id => setToasts(prev => prev.filter(t => t.id !== id))} />
 

@@ -897,7 +897,10 @@ export interface EvidenciaONE {
   productoNombre: string
   caficultorId: string
   caficultorNombre: string
-  nivel: NivelEvidencia              // N1=foto lote, N2=ficha catación, N3=cert laboratorio
+  nivel: NivelEvidencia              // Paso para el que se subió (src/one/evidencias.ts)
+  tipoDocumento?: string             // Código de TIPOS (evidencias.ts); falta en evidencias antiguas
+  emisor?: string                    // Laboratorio, cooperativa, catador…
+  fechaDocumento?: string            // YYYY-MM-DD
   titulo: string                     // Nombre que da el caficultor
   descripcion?: string
   archivoUrl: string                 // URL Firebase Storage
@@ -911,9 +914,23 @@ export interface EvidenciaONE {
   updatedAt: string
 }
 
+/** one_fichas_lote/{productoId}: lo verificado de un lote. Lo escribe el admin; lo leen negocios aprobados y el dueño. */
+export interface FichaLoteONE {
+  productoId: string
+  caficultorId: string
+  nivel: NivelEvidencia
+  documentos: { evidenciaId: string; tipo: string; emisor: string; fecha: string }[]
+  datos: { humedad?: number; criba?: number; rendimiento?: number; puntaje?: number }
+  updatedAt: string
+}
+
 export interface AprobarEvidenciaInput {
   evidenciaId: string
   reviewerUid: string
+  tipo: string
+  emisor: string
+  fecha: string
+  datos: FichaLoteONE['datos']
 }
 
 export interface RechazarEvidenciaInput {

@@ -1,4 +1,5 @@
 // Piezas comunes de las negociaciones B2B: filas, condiciones, desglose, estado y diálogo.
+import { nivelDelLote, NOMBRE_NIVEL } from '../../../evidencias'
 import React, { useEffect, useRef } from 'react'
 import type { CotizacionONE, PedidoONE, ProductoONE } from '../../../types'
 import {
@@ -68,20 +69,14 @@ export const Plazo: React.FC<{ c: CotizacionONE; pedido?: PedidoONE }> = ({ c, p
 }
 
 // ─── Lote ────────────────────────────────────────────────────────────────────
-const EVIDENCIA = { N1: 'Declarado por productor', N2: 'Con documento verificado', N3: 'Con cateo verificado' } as const
-export function evidenciaDe(p: ProductoONE): { nivel: keyof typeof EVIDENCIA; texto: string; verificada: boolean } {
-  const verificada = p.evidenciaStatus === 'APPROVED' && (p.evidenciaNivel === 'N2' || p.evidenciaNivel === 'N3')
-  const nivel = verificada && p.evidenciaNivel ? p.evidenciaNivel : 'N1'
-  return { nivel, texto: EVIDENCIA[nivel], verificada }
-}
 export const Sellos: React.FC<{ p: ProductoONE }> = ({ p }) => {
-  const e = evidenciaDe(p)
-  return <div className="nx-sellos"><span>{e.nivel} · {e.texto}</span></div>
+  const n = nivelDelLote(p)
+  return <div className="nx-sellos"><span>{n === 'N1' ? '' : '✓ '}{NOMBRE_NIVEL[n]}</span></div>
 }
 export const procesoTxt = (p: ProductoONE) => PROCESO_LABELS[p.proceso] ?? p.proceso
 export const caficultorTxt = (nombre: string, p?: ProductoONE) => [nombre, p?.caficultorRegion].filter(Boolean).join(' · ')
 /** Lote de la ficha "Condiciones del trato". */
-export const loteTxt = (c: CotizacionONE, p?: ProductoONE) => p ? `${c.productoNombre} · ${procesoTxt(p)} · ${evidenciaDe(p).texto}` : c.productoNombre
+export const loteTxt = (c: CotizacionONE, p?: ProductoONE) => p ? `${c.productoNombre} · ${procesoTxt(p)} · ${NOMBRE_NIVEL[nivelDelLote(p)]}` : c.productoNombre
 
 // ─── Diálogo ─────────────────────────────────────────────────────────────────
 /** Capa modal: atrapa el foco, cierra con Escape o al tocar fuera y devuelve el foco a quien la abrió. */

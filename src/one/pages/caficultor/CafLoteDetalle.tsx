@@ -5,6 +5,7 @@ import { navigate } from '@/router'
 import { Money } from '@/shared/money'
 import { useLoteAcciones } from './_shared/useLoteAcciones'
 import { useFeatures } from '../../features'
+import { EvidenciasCaficultor } from '../../components/EvidenciasLote'
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -207,7 +208,7 @@ const EstadoPanel: React.FC<{ producto: ProductoONE }> = ({ producto: p }) => {
 // ─── Vista principal ──────────────────────────────────────────────────────────
 
 const DetalleView: React.FC<{ productoId: string }> = ({ productoId }) => {
-  const { productos, pedidos, loading } = useCaficultorContext()
+  const { productos, pedidos, loading, caficultor, caficultorId, isDemo, toast } = useCaficultorContext()
 
   if (loading) {
     return (
@@ -291,6 +292,8 @@ const DetalleView: React.FC<{ productoId: string }> = ({ productoId }) => {
             <KpiBox val={String(pedidosActivos)} label="Pedidos activos" />
             <KpiBox val={Money.formatPEN(ventasCents)} label="Ventas pagadas" />
           </div>
+
+          <EvidenciasCaficultor key={p.id} producto={p} caficultorId={caficultorId} caficultorNombre={caficultor?.nombre ?? p.caficultorNombre} isDemo={isDemo} onAviso={t => toast(t, 'ok')} />
 
           {/* Datos del lote */}
           <div style={{ background: 'var(--tw-card)', border: '1px solid var(--tw-border)', borderRadius: 12, overflow: 'hidden' }}>
