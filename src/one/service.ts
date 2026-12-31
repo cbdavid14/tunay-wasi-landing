@@ -8,7 +8,7 @@ import { esCciValido, guardarConDocumentos, normalizarCci } from './documentos'
 import { calcularFechaPagoB2C, calcularFechaPagoB2B } from './pagos'
 import type { GuiaLista } from './guia'
 import { agenciaLabel } from './pages/consumo/_shared/pedidoB2C'
-import { kgDeFormato } from './pesos'
+import { kgDeFormato, precioDeFormato } from './pesos'
 import { agenciaDomicilio, cafeDe, calcularEnvio, kgDePresentacion, kgTotal, type CotizacionFlete, type KgCafe, type ModoEnvio } from './envio'
 import { codigoMuestra, configMuestra, errorSolicitud, leerMuestra, pagoEnRevision, puedeCancelar } from './muestras'
 import { seRecogeYPaga, estaAbierta, estaVencida, HORAS_PAGO, HORAS_RESPUESTA, MAX_RONDAS, ponerEnvio } from './negociacion'
@@ -33,7 +33,7 @@ import {
   deleteField,
 } from 'firebase/firestore'
 import { db, auth } from '../shared/firebase'
-import { ONE_COLLECTIONS, ONE_CONFIG, CAMPOS_LOGISTICA_PUBLICA, calcularComision, calcularPrecioFinal, calcularSeguroCarga } from './config'
+import { ONE_COLLECTIONS, ONE_CONFIG, CAMPOS_LOGISTICA_PUBLICA, calcularComision, calcularSeguroCarga } from './config'
 import { estadoTrasEditar } from './pages/caficultor/_shared/edicionLote'
 import type {
   CaficultorONE,
@@ -649,7 +649,7 @@ export async function revisarMontosPedido(pedido: PedidoONE): Promise<string[]> 
     if (!lote) { dif.push(`${nombre}: el lote ya no existe en el catálogo`); return }
     if (lote.caficultorId !== it.caficultorId) dif.push(`${nombre}: el lote es de otro caficultor`)
     if (!esCotizacion) {
-      const esperado = calcularPrecioFinal(lote.precioBaseKgCents, it.presentacion as Parameters<typeof calcularPrecioFinal>[1])
+      const esperado = precioDeFormato(lote, it.presentacion)
       if (esperado !== it.unitCents) dif.push(`${nombre}: ${soles(it.unitCents)} en el pedido, ${soles(esperado)} en el catálogo hoy`)
     }
   })

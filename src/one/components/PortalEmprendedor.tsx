@@ -35,8 +35,8 @@ import { cerrarSesion, resetPassword } from '../authService'
 import { auth } from '@/shared/firebase'
 import { subirArchivoPrivado, subirArchivoPedido } from '../archivosPrivados'
 import { EnlaceArchivo, ImagenArchivo } from './EnlaceArchivo'
-import { ONE_CONFIG, calcularPrecioFinal } from '../config'
-import { kgDeFormato } from '../pesos'
+import { ONE_CONFIG } from '../config'
+import { kgDeFormato, precioDeFormato } from '../pesos'
 import type { PedidoONE, UsuarioONE, FormatoONE, CotizacionONE, ReclamoONE, TipoReclamo, DireccionEnvioONE } from '../types'
 import CatalogoPublicoV2 from './CatalogoPublicoV2'
 import ChatPedido from './ChatPedido'
@@ -949,7 +949,7 @@ const PortalEmprendedor: React.FC<Props> = ({ usuarioId, nombreUsuario, isDemo =
 
   function renderCatalogo() {
     const totalCarritoCents = carritoItems.reduce((s, i) => {
-      return s + calcularPrecioFinal(i.producto.precioBaseKgCents, i.formato) * i.qty
+      return s + precioDeFormato(i.producto, i.formato) * i.qty
     }, 0)
     const carritoProductoIds = new Set(carritoItems.map(i => i.producto.id))
     const countPendientePago = pedidos.filter(p => p.pagoStatus === 'pendiente' && p.logisticaStatus !== 'entregado').length

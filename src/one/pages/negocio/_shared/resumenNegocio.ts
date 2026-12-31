@@ -1,5 +1,6 @@
 import { estaAbierta } from '../../../negociacion'
 import { debePagar } from '../../../muestras'
+import { pesosVerde } from '../../../pesos'
 import type { CotizacionONE, Muestra, PedidoONE, ProductoONE } from '../../../types'
 
 /**
@@ -78,9 +79,9 @@ export function kgLibres(p: ProductoONE): number {
 const TIPOS_VERDE: string[] = ['verde', 'verde_grano', 'cafe_verde']
 export const esVerde = (p: ProductoONE) => TIPOS_VERDE.includes(p.tipoCafe ?? '')
 
-/** Volumen mínimo del café verde (PR-05); 5 kg si el lote no lo define, igual que en el detalle del lote. */
+/** Volumen mínimo del café verde (PR-05); si el lote no lo define, el menor de los pesos en que se vende. */
 export function kgMinimo(p: ProductoONE): number | null {
-  return esVerde(p) ? p.kgMinPedido || p.pedidoMin || 5 : null
+  return esVerde(p) ? p.kgMinPedido || p.pedidoMin || pesosVerde(p)[0] : null
 }
 
 /** Lote por el que se puede ofertar ahora. PR-04: solo se negocia café verde. */

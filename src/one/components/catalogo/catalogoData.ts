@@ -92,9 +92,3 @@ export const CALIDAD_BADGE: Record<VisualQuality, { bg: string; color: string }>
   'Excepcional': { bg: 'rgba(143,175,138,.15)', color: '#8faf8a' },
 }
 
-export const FORMATOS_DETALLE = [
-  { key: '250g', label: '250g', kgFactor: 0.25 },
-  { key: '500g', label: '500g', kgFactor: 0.5 },
-  { key: '1kg',  label: '1 kg',  kgFactor: 1 },
-  { key: '5kg',  label: '5 kg',  kgFactor: 5 },
-]

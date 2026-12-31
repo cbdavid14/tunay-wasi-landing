@@ -85,7 +85,7 @@ const LoteCard: React.FC<LoteDestacado> = ({ lote, motivo }) => {
   const abrir = () => navigate(`/?detalle=${encodeURIComponent(lote.id)}`)
   const specs: [string, string][] = [
     ['Variedad', lote.variedad || '—'],
-    ['Proceso', PROCESO_LABEL[lote.proceso] ?? lote.proceso ?? '—'],
+    ['Proceso', PROCESO_LABEL[lote.proceso] || lote.proceso || '—'],
     ['Stock', `${libre.toLocaleString('en-US')} kg`],
   ]
   return (
