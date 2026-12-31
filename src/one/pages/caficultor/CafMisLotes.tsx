@@ -75,6 +75,7 @@ const LoteCard: React.FC<{ producto: ProductoONE }> = ({ producto: p }) => {
 
   return (
     <div
+      className="po-lote"
       onClick={handleCardClick}
       style={{
         display: 'flex', alignItems: 'center', gap: 12,

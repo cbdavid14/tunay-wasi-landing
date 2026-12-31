@@ -16,6 +16,13 @@
   .po-marco { padding: 16px 4px 40px !important; }
   .po-sin-marco { padding: 0 !important; }
   .po-sello { display: inline-block; }
+  /* Tarjeta de lote: nombre y estado arriba, botones en su propia fila */
+  .po-lote { flex-wrap: wrap; }
+  .po-lote > :nth-child(2) { flex: 1 1 0 !important; }
+  .po-lote > :nth-child(3) { order: 1; flex: 1 1 100% !important; }
+  .po-lote > :nth-child(3) button { flex: 1; min-height: 38px; }
+  .po-cab { flex-wrap: wrap; row-gap: 4px !important; }
+  .po-cab > span { white-space: nowrap; }
   .po-kpis { display: grid !important; grid-template-columns: 1fr 1fr; }
   .po-dos { grid-template-columns: minmax(0, 1fr) !important; }
   .po-fila { flex-wrap: wrap; }
