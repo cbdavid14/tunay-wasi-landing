@@ -4,7 +4,7 @@ import React, { useEffect, useId, useState } from 'react'
 import type { EvidenciaONE, FichaLoteONE, NivelEvidencia, ProductoONE } from '../types'
 import { crearEvidencia, fetchEvidenciasByProducto, fetchFichaLote } from '../service'
 import { problemaArchivoPrivado, subirArchivoPrivado } from '../archivosPrivados'
-import { DATOS, fechaCorta, fechaValida, hoyLima, nivelDelLote, NOMBRE_NIVEL, pasoActual, TIPOS, tiposDelNivel, type DatoVerificado } from '../evidencias'
+import { DATOS, fechaCorta, fechaValida, hoyLima, nivelDelLote, NOMBRE_NIVEL, documentosDelPaso, TIPOS, type DatoVerificado } from '../evidencias'
 import { EnlaceArchivo } from './EnlaceArchivo'
 
 const CSS = `
@@ -23,26 +23,25 @@ const CSS = `
 .ev form{display:grid;gap:13px;margin-top:14px;padding-top:14px;border-top:1px solid var(--tw-border)}.ev label{display:grid;gap:5px;font-weight:600}
 .ev-c{width:100%;box-sizing:border-box;min-height:46px;padding:9px 12px;border:1px solid var(--tw-border);border-radius:10px;background:var(--tw-bg);color:var(--tw-text);font:500 16px Montserrat,sans-serif}
 .ev .ev-a{position:relative;place-items:center;padding:16px 12px;border:2px dashed #6d8e68;border-radius:10px;text-align:center;overflow-wrap:anywhere}.ev-a input{position:absolute;inset:0;width:100%;opacity:0;cursor:pointer}.ev-a:focus-within{outline:3px solid #6d8e68;outline-offset:2px}
-.ev-d{margin-top:13px;padding-top:12px;border-top:1px solid var(--tw-border)}.ev-d a{display:inline-flex;align-items:center;min-height:36px;color:var(--tw-terra);font-weight:700}
+.ev-d{margin-top:13px;padding-top:12px;border-top:1px solid var(--tw-border)}.ev-g{margin-top:18px}.ev-g>.ev-f{padding-bottom:2px}.ev details{margin-top:4px}.ev summary{display:inline-flex;align-items:center;min-height:36px;color:var(--tw-terra);font-weight:700;cursor:pointer}.ev details p+p{margin-top:6px}.ev-d a{display:inline-flex;align-items:center;min-height:36px;color:var(--tw-terra);font-weight:700}
 .ev .ev-m{margin-top:8px;padding:9px 12px;border-left:4px solid #a34a2a;border-radius:6px;background:var(--tw-bg);overflow-wrap:anywhere}
 .ev .ev-n{margin-top:14px;padding:10px 12px;border-radius:10px;background:var(--tw-bg);border:1px solid var(--tw-border)}
 .ev dl{margin:8px 0 0}.ev dl>div{display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-top:1px solid var(--tw-border)}.ev dt{color:var(--tw-text-muted)}.ev dd{margin:0;font-weight:700}
 `
 const Estilo = () => <style>{CSS}</style>
-const ESTADO: Record<string, string> = { APPROVED: '✓ Aprobado', REJECTED: 'Rechazado' }
+const ESTADO = { aprobado: ['APPROVED', '✓ Aprobado'], rechazado: ['REJECTED', 'Rechazado'], revision: ['', '⏳ En revisión'] } as const
 
 export const SelloNivel: React.FC<{ nivel: NivelEvidencia }> = ({ nivel }) =>
   <><Estilo /><span className={`ev-sello ${nivel}`}>{nivel === 'N1' ? '' : '✓ '}{NOMBRE_NIVEL[nivel]}</span></>
 
 // ─── Caficultor ──────────────────────────────────────────────────────────────
 
-const FormDocumento: React.FC<{ nivel: NivelEvidencia; onEnviar: (d: { tipo: string; emisor: string; fecha: string; archivo: File }) => Promise<void>; onCancelar: () => void }> = ({ nivel, onEnviar, onCancelar }) => {
-  const tipos = tiposDelNivel(nivel)
-  const [d, setD] = useState({ tipo: tipos[0].codigo, emisor: '', fecha: '' })
+const FormDocumento: React.FC<{ tipo: string; onEnviar: (d: { tipo: string; emisor: string; fecha: string; archivo: File }) => Promise<void>; onCancelar: () => void }> = ({ tipo, onEnviar, onCancelar }) => {
+  const [d, setD] = useState({ emisor: '', fecha: '' })
   const [archivo, setArchivo] = useState<File | null>(null)
   const [error, setError] = useState('')
   const [enviando, setEnviando] = useState(false)
-  const cambia = (k: keyof typeof d) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => setD({ ...d, [k]: e.target.value })
+  const cambia = (k: keyof typeof d) => (e: React.ChangeEvent<HTMLInputElement>) => setD({ ...d, [k]: e.target.value })
 
   async function enviar(e: React.FormEvent) {
     e.preventDefault()
@@ -50,16 +49,15 @@ const FormDocumento: React.FC<{ nivel: NivelEvidencia; onEnviar: (d: { tipo: str
     const problema = emisor.length < 2 ? 'Escribe quién emitió el documento.' : !fechaValida(d.fecha) ? 'Revisa la fecha del documento.' : !archivo ? 'Falta el archivo.' : problemaArchivoPrivado(archivo)
     if (problema || !archivo) { setError(problema ?? ''); return }
     setError(''); setEnviando(true)
-    try { await onEnviar({ ...d, emisor, archivo }) } catch (err) {
+    try { await onEnviar({ tipo, fecha: d.fecha, emisor, archivo }) } catch (err) {
       console.error('[Evidencias] envío', err)
       setError('No pudimos enviar tu documento. Revisa tu conexión y vuelve a intentar.'); setEnviando(false)
     }
   }
   return (
     <form onSubmit={enviar} noValidate>
-      <h3>Documento para {NOMBRE_NIVEL[nivel]}</h3>
-      <label>¿Qué documento es?<select className="ev-c" value={d.tipo} onChange={cambia('tipo')}>{tipos.map(t => <option key={t.codigo} value={t.codigo}>{t.nombre}</option>)}</select></label>
-      <label>¿Quién lo emitió?<input className="ev-c" value={d.emisor} maxLength={80} placeholder="ej. laboratorio o cooperativa" onChange={cambia('emisor')} /></label>
+      <p><b>Revisa que se lea:</b> {TIPOS[tipo].ayuda?.debe}</p>
+      <label>¿Quién te lo dio?<input className="ev-c" value={d.emisor} maxLength={80} placeholder="ej. laboratorio o cooperativa" onChange={cambia('emisor')} /></label>
       <label>Fecha del documento<input className="ev-c" type="date" value={d.fecha} max={hoyLima()} onChange={cambia('fecha')} /></label>
       <label className="ev-a">{archivo ? `✓ ${archivo.name} · Cambiar` : '📎 Toma una foto o elige un PDF'}
         <input type="file" accept="image/*,application/pdf" onChange={e => { const f = e.target.files?.[0]; if (f) { setArchivo(f); setError(problemaArchivoPrivado(f) ?? '') } }} /></label>
@@ -78,7 +76,7 @@ export const EvidenciasCaficultor: React.FC<{ producto: ProductoONE; caficultorI
 ({ producto: p, caficultorId, caficultorNombre, isDemo, onAviso }) => {
   const [lista, setLista] = useState<EvidenciaONE[] | null>(isDemo ? [] : null)
   const [falla, setFalla] = useState(false)
-  const [abierto, setAbierto] = useState(false)
+  const [abierto, setAbierto] = useState('')
   const [vuelta, setVuelta] = useState(0)
   useEffect(() => {
     if (isDemo) return
@@ -91,53 +89,61 @@ export const EvidenciasCaficultor: React.FC<{ producto: ProductoONE; caficultorI
 
   const nivel = nivelDelLote(p)
   const n = Number(nivel[1])
-  const paso = lista && pasoActual(p, lista)
-  const pasos = [
-    ['Sin verificar', 'Tu foto y lo que declaras. Todo lote empieza aquí.'],
-    ['Verificado', 'Informe de humedad, análisis físico o documento de trazabilidad.'],
-    ['Verificado+', n < 2 ? 'Se abre cuando tu lote sea Verificado.' : 'Informe de catación o certificación.'],
-  ]
+  const pasos = [['Sin verificar', 'Tu foto y lo que declaras. Todo lote empieza aquí.'], ['Verificado', 'Basta 1 documento aprobado.'], ['Verificado+', 'Basta 1 documento más.']]
+  const publicado = ['activo', 'pausado', 'agotado'].includes(p.status)
   async function enviar({ tipo, emisor, fecha, archivo }: { tipo: string; emisor: string; fecha: string; archivo: File }) {
-    if (isDemo) { setAbierto(false); onAviso('En la demostración no se envían documentos'); return }
+    if (isDemo) { setAbierto(''); onAviso('En la demostración no se envían documentos'); return }
     const archivoUrl = await subirArchivoPrivado(archivo, 'evidencias', caficultorId)
     await crearEvidencia({
       productoId: p.id, productoNombre: p.nombre, caficultorId, caficultorNombre, nivel: TIPOS[tipo].nivel, tipoDocumento: tipo,
       emisor, fechaDocumento: fecha, titulo: `${TIPOS[tipo].nombre} — ${p.nombre}`, archivoUrl, archivoTipo: archivo.type === 'application/pdf' ? 'pdf' : 'imagen',
     })
-    setAbierto(false); setVuelta(v => v + 1); onAviso('Documento enviado a revisión')
+    setAbierto(''); setVuelta(v => v + 1); onAviso('Documento enviado a revisión')
   }
   return (
     <div className="ev" style={{ background: 'var(--tw-card)', border: '1px solid var(--tw-border)', borderRadius: 12, padding: 14, marginBottom: 16 }}>
       <Estilo />
       <div className="ev-f"><h3>Evidencias del lote</h3><SelloNivel nivel={nivel} /></div>
-      <p className="ev-s" style={{ marginTop: 5 }}>Es opcional y va por pasos. Puedes vender sin documentos; con ellos, los negocios confían más en tu lote.</p>
+      <p className="ev-s" style={{ marginTop: 5 }}>Una evidencia es un papel que prueba lo que dices de tu café. Es opcional: puedes vender sin documentos. Con ellos, los negocios confían más en tu lote.</p>
       <ol className="ev-pasos">{pasos.map(([t, x], i) => (
         <li key={t} className={n > i ? 'ok' : i === n ? 'ya' : ''}><i aria-hidden="true">{n > i ? '✓' : i === n ? i + 1 : '🔒'}</i><b>{t}</b><p className="ev-s">{x}</p></li>
       ))}</ol>
       {falla ? <div className="ev-n" role="alert">No pudimos cargar tus documentos. <button className="ev-b" onClick={() => setVuelta(v => v + 1)}>Reintentar</button></div>
-        : !paso ? <p className="ev-s" style={{ marginTop: 14 }}>Cargando tus documentos…</p>
-        : 'completo' in paso ? <p className="ev-n"><b>Completaste todos los pasos.</b></p>
-        : 'espera' in paso ? <p className="ev-n">{paso.espera === 'documento' ? <><b>Estamos revisando tu documento.</b> Cuando respondamos podrás seguir.</> : 'Podrás subir documentos cuando tu lote esté aprobado.'}</p>
-        : abierto ? <FormDocumento key={paso.sube} nivel={paso.sube} onEnviar={enviar} onCancelar={() => setAbierto(false)} />
-        : <button className="ev-b ll" style={{ marginTop: 14 }} onClick={() => setAbierto(true)}>Subir documento para {NOMBRE_NIVEL[paso.sube]}</button>}
-      {lista?.map(e => (
-        <div key={e.id} className="ev-d">
-          <div className="ev-f"><b>{TIPOS[e.tipoDocumento ?? '']?.nombre ?? e.titulo}</b><span className={`ev-sello ${e.estado}`}>{ESTADO[e.estado] ?? '⏳ En revisión'}</span></div>
-          <p className="ev-s">{[e.emisor, fechaCorta(e.fechaDocumento)].filter(Boolean).join(' · ')}</p>
-          {e.estado === 'REJECTED' && e.motivoRechazo && <p className="ev-m"><b>Motivo:</b> {e.motivoRechazo}</p>}
-          <EnlaceArchivo url={e.archivoUrl}>Ver archivo</EnlaceArchivo>
-        </div>
-      ))}
+        : !lista ? <p className="ev-s" style={{ marginTop: 14 }}>Cargando tus documentos…</p> : <>
+          {!publicado && <p className="ev-n">Podrás subir documentos cuando tu lote esté aprobado. Mientras tanto, mira cuáles puedes conseguir.</p>}
+          {(['N2', 'N3'] as const).map(paso => (
+            <div key={paso} className="ev-g">
+              <h3>Documentos para {NOMBRE_NIVEL[paso]}</h3>
+              <p className="ev-s">{paso === 'N3' && nivel === 'N1' ? '🔒 Se abre cuando tu lote sea Verificado.' : 'Con 1 aprobado subes de nivel. Si tienes el otro, agrégalo cuando quieras.'}</p>
+              {documentosDelPaso(p, paso, lista).map(({ codigo, nombre, ayuda, estado, evidencia: e, puede }) => (
+                <div key={codigo} className="ev-d">
+                  <div className="ev-f"><b>{nombre}</b>{estado !== 'falta' && <span className={`ev-sello ${ESTADO[estado][0]}`}>{ESTADO[estado][1]}</span>}</div>
+                  <p>{ayuda.que}</p>
+                  <details><summary>¿Dónde lo consigo y qué debe decir?</summary><p><b>Quién lo da:</b> {ayuda.quien}</p><p><b>Debe decir:</b> {ayuda.debe}</p></details>
+                  {e && <p className="ev-s">{[e.emisor, fechaCorta(e.fechaDocumento)].filter(Boolean).join(' · ')}</p>}
+                  {estado === 'rechazado' && e?.motivoRechazo && <p className="ev-m"><b>Motivo:</b> {e.motivoRechazo}</p>}
+                  {e && <EnlaceArchivo url={e.archivoUrl}>Ver archivo</EnlaceArchivo>}
+                  {puede && (abierto === codigo
+                    ? <FormDocumento tipo={codigo} onEnviar={enviar} onCancelar={() => setAbierto('')} />
+                    : <div style={{ marginTop: 6 }}><button className="ev-b" aria-label={`${estado === 'rechazado' ? 'Corregir' : 'Agregar'}: ${nombre}`} onClick={() => setAbierto(codigo)}>{estado === 'rechazado' ? 'Subir de nuevo' : '+ Agregar'}</button></div>)}
+                </div>
+              ))}
+            </div>
+          ))}
+        </>}
     </div>
   )
 }
 
 // ─── Negocio aprobado ────────────────────────────────────────────────────────
 
-const RESUMEN: Record<NivelEvidencia, string> = {
-  N1: 'La información la declara el caficultor. Este lote todavía no tiene documentos verificados.',
-  N2: 'TunayWasi revisó un documento externo de este lote.',
-  N3: 'TunayWasi revisó un documento externo y un informe de catación o una certificación de este lote.',
+/** Dice qué se revisó, para que el sello no prometa de más. */
+function resumen(nivel: NivelEvidencia, ficha: FichaLoteONE | null): string {
+  if (nivel === 'N1') return 'La información la declara el caficultor. Este lote todavía no tiene documentos verificados.'
+  const nombres = [...new Set(ficha?.documentos.map(d => (TIPOS[d.tipo]?.nombre ?? 'documento').toLowerCase()))]
+  if (!nombres.length) return 'TunayWasi revisó documentos de este lote.'
+  const soloOrigen = ficha!.documentos.every(d => d.tipo === 'TRACEABILITY_DOCUMENT')
+  return `TunayWasi revisó: ${nombres.join(', ')}.${soloOrigen ? ' Prueba de dónde viene el café, no su calidad.' : ''}`
 }
 /** Lo que ve un negocio aprobado: documentos revisados y solo los datos que esos documentos confirman. */
 export const EvidenciasNegocio: React.FC<{ producto: ProductoONE; sinTitulo?: boolean }> = ({ producto: p, sinTitulo }) => {
@@ -157,7 +163,7 @@ export const EvidenciasNegocio: React.FC<{ producto: ProductoONE; sinTitulo?: bo
     <div role="region" className="ev" aria-labelledby={sinTitulo ? undefined : id}>
       <Estilo />
       <div className="ev-f">{!sinTitulo && <h3 id={id}>Evidencias del lote</h3>}<SelloNivel nivel={nivel} /></div>
-      <p style={{ marginTop: 8 }}>{RESUMEN[nivel]}</p>
+      <p style={{ marginTop: 8 }}>{resumen(nivel, ficha)}</p>
       {falla && <p className="ev-n">No pudimos cargar los documentos. Vuelve a abrir el lote.</p>}
       {!!datos.length && <dl>{datos.map(k => <div key={k}><dt>{DATOS[k].nombre}</dt><dd>{ficha!.datos[k]}{DATOS[k].unidad}</dd></div>)}</dl>}
       {ficha?.documentos.map(d => (

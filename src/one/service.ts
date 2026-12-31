@@ -2064,7 +2064,7 @@ export async function aprobarEvidencia(input: AprobarEvidenciaInput): Promise<Ni
     const lote = await tx.get(loteRef)
     if (!lote.exists()) throw new EvidenciaError('El lote ya no existe. Rechaza el documento.')
     const antes = (await tx.get(fichaRef)).data() as FichaLoteONE | undefined
-    const documentos = [...(antes?.documentos ?? []), { evidenciaId: input.evidenciaId, tipo: input.tipo, emisor: input.emisor, fecha: input.fecha }]
+    const documentos = [...(antes?.documentos ?? []).filter(d => d.tipo !== input.tipo), { evidenciaId: input.evidenciaId, tipo: input.tipo, emisor: input.emisor, fecha: input.fecha }]
     const nivelDoc = TIPOS[input.tipo].nivel
     const nivel = nivelDe(documentos)
     if (nivelDoc === 'N3' && nivel !== 'N3') throw new EvidenciaError('Este lote aún no es Verificado. Primero necesita un documento de ese paso.')

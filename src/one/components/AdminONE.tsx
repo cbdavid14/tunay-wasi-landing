@@ -1364,7 +1364,7 @@ const TabReviewer: React.FC<{ onToast: (t: string, tipo?: 'ok'|'error'|'info') =
                   </fieldset>}
                   <fieldset style={{ margin: 0, padding: 0, border: 0 }}>
                     <legend style={{ padding: 0, fontWeight: 700 }}>Antes de aprobar, comprueba</legend>
-                    {['Se lee completo y corresponde a este lote', 'El emisor existe y es ajeno al caficultor', 'La fecha coincide con la del documento'].map((x, i) => (
+                    {['Se lee completo y corresponde a este lote', 'El emisor existe y es ajeno al caficultor', rev.tipo === 'CERTIFICATION' ? 'La fecha coincide y el certificado sigue vigente' : 'La fecha coincide con la del documento'].map((x, i) => (
                       <label key={x} style={{ display: 'flex', alignItems: 'center', gap: 10, minHeight: 40 }}><input type="checkbox" checked={rev.ok[i]} onChange={() => setRev({ ...rev, ok: rev.ok.map((v, j) => j === i ? !v : v) })} style={{ width: 20, height: 20, flexShrink: 0 }} />{x}</label>
                     ))}
                   </fieldset>
