@@ -4,6 +4,7 @@
  * envío sale de su configuración y lo puede ajustar al contraofertar.
  */
 import React, { useCallback, useEffect, useState } from 'react'
+import { Ayuda } from '../../components/Ayuda'
 import { navigate } from '@/router'
 import { CafLayout, useCaficultorContext } from './_shared/CafLayout'
 import { fetchCotizacionesCaficultor, fetchLogisticaCaficultor, fetchPedidosByCaficultor, responderCotizacion } from '../../service'
@@ -87,7 +88,7 @@ const Tarjeta: React.FC<{
           : <span className="nx-pill espera">Esperando al negocio</span>}
       </div>
       <div className="nx-s">
-        Ronda {n} de {MAX_RONDAS} · {r.autorRol === 'buyer_b2b' ? 'Oferta del negocio' : 'Tu contraoferta'}
+        Ronda {n} de {MAX_RONDAS} · {r.autorRol === 'buyer_b2b' ? 'Oferta del negocio' : 'Tu propuesta'}
         {lista > 0 && <> · Precio de lista <s>{soles(lista)}</s></>}
       </div>
       <h3 style={{ margin: '12px 0 2px' }}>{aceptada ? 'Condiciones acordadas' : 'Condiciones del trato'}</h3>
@@ -101,7 +102,7 @@ const Tarjeta: React.FC<{
           {n >= MAX_RONDAS && <div className="nx-s" style={{ marginTop: 12 }}>Es la última ronda: solo puedes aceptar o rechazar.</div>}
           <div className="nx-acc">
             <button type="button" className="nx-btn no" onClick={() => onAccion('rechazar')}>Rechazar</button>
-            {n < MAX_RONDAS && <button type="button" className="nx-btn" onClick={() => onAccion('contraofertar')}>Contraofertar</button>}
+            {n < MAX_RONDAS && <button type="button" className="nx-btn" onClick={() => onAccion('contraofertar')}>Proponer otro precio</button>}
             <button type="button" className="nx-btn pri" onClick={() => onAccion('aceptar')}>Aceptar condiciones</button>
           </div>
           {urgente && <div className="nx-s nx-rojo" style={{ marginTop: 8 }}>🔴 Si no respondes en {h} h, la oferta expira</div>}
@@ -257,8 +258,9 @@ const OfertasView: React.FC = () => {
       <style>{OFERTAS_CSS}</style>
       {muestra && <button type="button" className="nx-back" onClick={() => navigate(`/mis-muestras/${encodeURIComponent(muestra.id)}`)}>← Volver a la muestra</button>}
       <div className="nx-head"><div>
-        <h2>Ofertas B2B {porResponder.length > 0 && <span className="nx-pill toca" style={{ fontFamily: 'Montserrat, sans-serif', verticalAlign: 'middle' }}>{porResponder.length} por responder</span>}</h2>
+        <h2>Ofertas de negocios {porResponder.length > 0 && <span className="nx-pill toca" style={{ fontFamily: 'Montserrat, sans-serif', verticalAlign: 'middle' }}>{porResponder.length} por responder</span>}</h2>
         <p>Acuerda precio, cantidad y envío con el negocio, en un máximo de {MAX_RONDAS} rondas.</p>
+        <Ayuda k="oferta" />
       </div></div>
       {error ? <div className="nx-vacio">No se pudieron cargar tus ofertas. Recarga la página en un momento.</div>
         : cotizaciones === null ? <div className="nx-vacio" role="status">Cargando ofertas…</div>

@@ -1,4 +1,5 @@
 import React, { useState, useEffect, type ReactNode } from 'react'
+import { Ayuda } from '../../components/Ayuda'
 import { NavIcon } from '@/shared/NavIcon'
 import { CafLayout, useCaficultorContext } from './_shared/CafLayout'
 import { db } from '../../../shared/firebase'
@@ -119,6 +120,7 @@ const TabCobros: React.FC = () => {
             <div style={{ fontSize: 9, color: 'var(--tw-text-muted)', marginTop: 3 }}>
               Cuenta a tu nombre, 20 dígitos.
             </div>
+            <Ayuda k="cci" />
           </div>
 
           <div style={{ marginBottom: 10 }}>
@@ -149,7 +151,7 @@ const TabCobros: React.FC = () => {
             fontSize: 9, color: 'var(--tw-text-muted)',
             marginBottom: 12, lineHeight: 1.6,
           }}>
-            TunayWasi envía los pagos confirmados a tu CCI dentro de las 24h.
+            <Ayuda k="cobro" />
           </div>
         </div>
 
