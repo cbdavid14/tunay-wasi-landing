@@ -2,6 +2,7 @@
  * CatalogoPublicoV2 — diseño editorial (Cormorant Garamond + Montserrat)
  * Inspirado en el mockup tunaywasi-marketplace-editorial.html
  */
+import { miniatura } from '../imagenes'
 import React, { useState, useEffect, useMemo } from 'react'
 import { fetchProductos, fetchProducto } from '../service'
 import { fetchFichas } from '../fichas'
@@ -539,7 +540,13 @@ export function LotCard({
 }) {
   const packs = packsParaProducto(producto)
   const packPrecio = (variant === 'compact' && packs.find(p => p.key === '250g')) || selectedPack
-  const foto = fotoParaProducto(producto)
+  const [fotoRota, setFotoRota] = useState(false)
+  const propia = producto.fotos?.[0] || producto.foto
+  const foto = (!fotoRota && miniatura(propia, 600)) || fotoParaProducto(producto)
+  // Solo lo que declaró el caficultor: nada de empaque ni malla supuestos
+  const empaque = (producto as { empaque?: { valvula?: boolean; vacioVerde?: boolean } }).empaque
+  const tipoLabel = esVerde(producto) ? 'Café verde' : esMolido(producto) ? 'Tostado molido' : 'Tostado en grano'
+  const empaqueLabel = esVerde(producto) ? (empaque?.vacioVerde ? 'Al vacío' : '') : (empaque?.valvula ? 'Bolsa con válvula' : '')
   const isGreen = esVerde(producto)
   const NORM_PROC: Record<string, string> = { 'lavado': 'Lavado', 'natural': 'Natural', 'honey': 'Honey', 'anaerobico': 'Anaeróbico', 'anaeróbico': 'Anaeróbico' }
   const procesoLabel = NORM_PROC[(producto.proceso ?? '').toLowerCase()] ?? (producto.proceso ?? '')
@@ -573,27 +580,27 @@ export function LotCard({
           {procesoLabel}{altitud ? ` · ${altitud}` : ''}
         </span>
         <span style={{ fontFamily: 'Montserrat, sans-serif', fontSize: 9, fontWeight: 700, color: accentColor, letterSpacing: '0.06em' }}>
-          {isGreen ? '🌿 VERDE · AL VACÍO' : '✓ BOLSA VÁLVULA'}
+          {isGreen ? '🌿 VERDE' : 'TOSTADO'}
         </span>
       </div>
 
       {/* Imagen */}
       <div style={{ position: 'relative', height: 160, overflow: 'hidden', background: isGreen ? '#162419' : '#231b17', cursor: 'pointer' }}
         onClick={() => onVerDetalle?.(producto)}>
-        <img src={foto} alt={producto.nombre} loading="lazy"
+        <img src={foto} alt={producto.nombre} loading="lazy" onError={() => setFotoRota(true)}
           style={{ width: '100%', height: '100%', objectFit: 'cover', opacity: 0.85 }} />
         <div style={{ position: 'absolute', inset: 0, background: isGreen ? 'linear-gradient(to top,#0e1f1499,transparent 55%)' : 'linear-gradient(to top,#1a0e0899,transparent 55%)' }} />
         {/* Pack tag chip */}
         <div style={{ position: 'absolute', top: 8, left: 8, background: 'rgba(0,0,0,0.65)', backdropFilter: 'blur(4px)', borderRadius: 6, padding: '4px 8px', display: 'flex', alignItems: 'center', gap: 5 }}>
-          <span style={{ fontSize: 11 }}>{isGreen ? '🔒' : '💨'}</span>
+          <span style={{ fontSize: 11 }}>{isGreen ? '🌿' : '☕'}</span>
           <span style={{ fontFamily: 'Montserrat, sans-serif', fontSize: 9, fontWeight: 700, color: '#fff', letterSpacing: '0.06em' }}>
-            {isGreen ? 'Empaque al vacío · Lote verde' : 'Bolsa con válvula · Tostado'}
+            {[tipoLabel, empaqueLabel].filter(Boolean).join(' · ')}
           </span>
         </div>
         {/* Caption bottom */}
         <div style={{ position: 'absolute', bottom: 0, left: 0, right: 0, padding: '8px 10px', display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end' }}>
           <div style={{ fontFamily: 'Montserrat, sans-serif', fontSize: 9, fontWeight: 700, color: '#fff', lineHeight: 1.3 }}>
-            {isGreen ? (humedad ? `Humedad ${humedad} · Malla 17/18` : 'Grano verde') : [producto.variedad, procesoLabel].filter(Boolean).join(' · ')}
+            {[producto.variedad, procesoLabel].filter(Boolean).join(' · ')}
           </div>
           <div style={{ fontFamily: 'JetBrains Mono, monospace', fontSize: 9, color: '#ffffffbb', textAlign: 'right' }}>
             {[regionLabel, altitud].filter(Boolean).join(' · ')}
@@ -623,9 +630,7 @@ export function LotCard({
 
         {/* Descripción */}
         <div style={{ fontFamily: 'Montserrat, sans-serif', fontSize: 11, color: 'var(--ed-ink-muted)', lineHeight: 1.4 }}>
-          {isGreen
-            ? `${regionLabel} · Malla 17/18`
-            : `${regionLabel} · Bolsa de marca con válvula desgasificadora (Tostado)`}
+          {[regionLabel, tipoLabel].filter(Boolean).join(' · ')}
         </div>
 
         {/* Chips notas / técnicos */}
@@ -639,7 +644,7 @@ export function LotCard({
           )}
           {isGreen ? (
             <>
-              {humedad && <span style={{ fontFamily: 'Montserrat, sans-serif', fontSize: 10, fontWeight: 600, padding: '2px 8px', borderRadius: 999, border: '1px solid var(--ed-sage)', color: 'var(--ed-sage)' }}>💧 {humedad}</span>}
+              {humedad && <span style={{ fontFamily: 'Montserrat, sans-serif', fontSize: 10, fontWeight: 600, padding: '2px 8px', borderRadius: 999, border: '1px solid var(--ed-sage)', color: 'var(--ed-sage)' }}>💧 {String(humedad).replace(/%$/, '')}%</span>}
               {(malla ?? (producto as any).malla) && <span style={{ fontFamily: 'Montserrat, sans-serif', fontSize: 10, fontWeight: 600, padding: '2px 8px', borderRadius: 999, border: '1px solid var(--ed-sage)', color: 'var(--ed-sage)' }}>◈ Malla {malla ?? (producto as any).malla}</span>}
               {notas?.[0] && <span style={{ fontFamily: 'Montserrat, sans-serif', fontSize: 10, padding: '2px 8px', borderRadius: 999, background: '#8faf8a22', color: 'var(--ed-sage)' }}>{notas[0]}</span>}
               {producto.kgDisponibles != null && <span style={{ fontFamily: 'Montserrat, sans-serif', fontSize: 10, fontWeight: 600, padding: '2px 8px', borderRadius: 999, border: '1px solid #8faf8a66', color: 'var(--ed-sage)' }}>📦 {producto.kgDisponibles} kg</span>}
@@ -867,68 +872,7 @@ export const CatalogoPublicoV2: React.FC<CatalogoProps> = ({
           !/\bqa\b|test|e2e|prueba|demo/i.test(p.nombre ?? '') &&
           !/\bqa\b|test|e2e|prueba|demo/i.test((p as any).caficultorNombre ?? '')
         )
-        // Mocks preview lotes verdes — se muestran solo si no hay ningún verde real
-        const hayVerdes = activos.some(esVerde)
-        const mockVerdes: ProductoONE[] = hayVerdes ? [] : [
-          {
-            id: '__mock_verde_1', caficultorId: '__mock_caf_1',
-            caficultorNombre: 'Jorge Quispe Herrera', caficultorRegion: 'Cajamarca',
-            nombre: 'Gesha Lavado Verde — Microlote Jaén',
-            variedad: 'Gesha', proceso: 'lavado' as any, presentacion: 'tostado_grano' as any,
-            tipoCafe: 'verde', nivelTueste: 'medio' as any,
-            altitudMsnm: 1900, cosecha: '05/2025',
-            notasSabor: ['Flor de azahar', 'Melocotón', 'Té verde'],
-            descripcion: 'Microlote Gesha en proceso lavado. Malla 17/18, humedad 10.8%, rendimiento 83%.',
-            notaReferencial: 'Puntaje referencial — certificación independiente próximamente',
-            puntajeReferencial: 88,
-            costos: { costoTuesteKgCents: 0, costoBolsaUndCents: 0, margenPct: 20 },
-            precioBaseKgCents: 3800,
-            kgDisponibles: 69, kgReservados: 0,
-            status: 'activo',
-            fotos: [], foto: '',
-            createdAt: '2025-01-01',
-            humedad: '10.8%', rendimiento: '83%', scaScore: 88,
-          } as any,
-          {
-            id: '__mock_verde_2', caficultorId: '__mock_caf_2',
-            caficultorNombre: 'Ayde Rojas Castro', caficultorRegion: 'Amazonas',
-            nombre: 'Bourbon Natural Verde — Lote Finca El Mirador',
-            variedad: 'Bourbon', proceso: 'natural' as any, presentacion: 'tostado_grano' as any,
-            tipoCafe: 'verde', nivelTueste: 'medio' as any,
-            altitudMsnm: 1750, cosecha: '06/2025',
-            notasSabor: ['Chocolate negro', 'Fresa', 'Panela'],
-            descripcion: 'Bourbon natural en bolsas selladas al vacío. Malla 17/18, humedad 11.2%.',
-            notaReferencial: 'Puntaje referencial — certificación independiente próximamente',
-            puntajeReferencial: 85.5,
-            costos: { costoTuesteKgCents: 0, costoBolsaUndCents: 0, margenPct: 20 },
-            precioBaseKgCents: 2800,
-            kgDisponibles: 150, kgReservados: 0,
-            status: 'activo',
-            fotos: [], foto: '',
-            createdAt: '2025-01-01',
-            humedad: '11.2%', rendimiento: '80%', scaScore: 85.5,
-          } as any,
-          {
-            id: '__mock_verde_3', caficultorId: '__mock_caf_1',
-            caficultorNombre: 'Jorge Quispe Herrera', caficultorRegion: 'Cajamarca',
-            nombre: 'Caturra Anaeróbico Verde — Reserva San Ignacio',
-            variedad: 'Caturra', proceso: 'anaerobico' as any, presentacion: 'tostado_grano' as any,
-            tipoCafe: 'verde', nivelTueste: 'medio' as any,
-            altitudMsnm: 2050, cosecha: '04/2025',
-            notasSabor: ['Maracuyá', 'Canela', 'Durazno'],
-            descripcion: 'Fermentación anaeróbica 72h. Malla 18, humedad 10.5%, rendimiento 85%.',
-            notaReferencial: 'Puntaje referencial — certificación independiente próximamente',
-            puntajeReferencial: 87,
-            costos: { costoTuesteKgCents: 0, costoBolsaUndCents: 0, margenPct: 20 },
-            precioBaseKgCents: 4200,
-            kgDisponibles: 30, kgReservados: 0,
-            status: 'activo',
-            fotos: [], foto: '',
-            createdAt: '2025-01-01',
-            humedad: '10.5%', rendimiento: '85%', scaScore: 87,
-          } as any,
-        ]
-        const todosActivos = [...activos, ...mockVerdes]
+        const todosActivos = activos
         setProductos(todosActivos)
         const cafMap = new Map<string, FichaCaficultor>()
         cafs.forEach(c => {
@@ -1205,7 +1149,7 @@ export const CatalogoPublicoV2: React.FC<CatalogoProps> = ({
               <h2>{negociables ? 'Elige un lote para negociar' : 'Lotes publicados por caficultores'}</h2>
             </div>
             <div className="ed-market-meta">
-              {productosFiltrados.length} lotes visibles
+              {productosFiltrados.length} {productosFiltrados.length === 1 ? 'lote visible' : 'lotes visibles'}
             </div>
           </div>
 
