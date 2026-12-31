@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react'
+import { AvisoRuc, useRucSunat } from '../../useRucSunat'
 import { NegocioLayout, useNegocioContext } from './_shared/NegocioLayout'
 import NegocioInicioAprobado from './NegocioInicioAprobado'
 import {
@@ -147,7 +148,12 @@ const NegocioInicioPending: React.FC = () => {
   // Empresa
   const [empresaRucLocal, setEmpresaRucLocal] = useState(ruc)
   const [empresaRazonLocal, setEmpresaRazonLocal] = useState(razonSocial)
-  const [rucStatus, setRucStatus] = useState<'idle' | 'validando' | 'ok'>('idle')
+  const [empresaDirFiscal, setEmpresaDirFiscal] = useState('')
+  const rucSunat = useRucSunat(empresaRucLocal, {
+    prefijos: ['10', '20'], guardado: razonSocial ? ruc : null,
+    onDatos: d => { setEmpresaRazonLocal(d.razonSocial); setEmpresaDirFiscal(d.direccion) },
+  })
+  const empresaLista = empresaRucLocal.length === 11 && !rucSunat.bloquea && empresaRazonLocal.trim().length >= 3
 
   // Banco
   const [banco, setBanco] = useState(usuario?.empresa?.cuentaBancaria?.banco ?? 'BCP')
@@ -169,22 +175,14 @@ const NegocioInicioPending: React.FC = () => {
   // Contrato
   const [contratoAceptado, setContratoAceptado] = useState(false)
 
-  function handleRucChange(v: string) {
-    const limpio = v.replace(/\D/g, '').slice(0, 11)
-    setEmpresaRucLocal(limpio)
-    if (limpio.length === 11) {
-      setRucStatus('validando')
-      setTimeout(() => setRucStatus('ok'), 900)
-    } else {
-      setRucStatus('idle')
-    }
-  }
-
   async function handleGuardarEmpresa() {
-    if (!uid || empresaRucLocal.length < 11 || empresaRazonLocal.trim().length < 3) return
+    if (!uid || !empresaLista) return
     setGuardando(true); setErrorMsg('')
     try {
-      await guardarEmpresaB2B(uid, empresaRucLocal, empresaRazonLocal.trim())
+      await guardarEmpresaB2B(uid, {
+        ruc: empresaRucLocal, razonSocial: empresaRazonLocal.trim(), dirFiscal: empresaDirFiscal,
+        ...(rucSunat.estado === 'vacio' ? {} : { razonSocialManual: rucSunat.estado === 'manual' }),
+      })
       await recargar()
       setDrawer(null)
       toast('Empresa guardada correctamente', 'ok')
@@ -257,12 +255,11 @@ const NegocioInicioPending: React.FC = () => {
             maxLength={11}
             placeholder="20xxxxxxxxx"
             value={empresaRucLocal}
-            onChange={e => handleRucChange(e.target.value)}
-            style={{ width: '100%', boxSizing: 'border-box', padding: '12px 14px', borderRadius: 9, border: `1px solid ${rucStatus === 'ok' ? 'rgba(37,211,102,.5)' : 'var(--tw-border)'}`, background: 'var(--tw-card)', color: 'var(--tw-text)', fontSize: 16, fontWeight: 700, fontFamily: 'Montserrat, sans-serif' }}
+            inputMode="numeric"
+            onChange={e => setEmpresaRucLocal(e.target.value.replace(/\D/g, '').slice(0, 11))}
+            style={{ width: '100%', boxSizing: 'border-box', padding: '12px 14px', borderRadius: 9, border: `1px solid ${rucSunat.estado === 'ok' ? 'rgba(37,211,102,.5)' : rucSunat.estado === 'error' ? '#c85046' : 'var(--tw-border)'}`, background: 'var(--tw-card)', color: 'var(--tw-text)', fontSize: 16, fontWeight: 700, fontFamily: 'Montserrat, sans-serif' }}
           />
-          <div style={{ fontSize: 10, marginTop: 5, color: rucStatus === 'ok' ? '#25a855' : 'var(--tw-text-muted)', fontFamily: 'Montserrat, sans-serif' }}>
-            {rucStatus === 'ok' ? '✓ RUC activo en SUNAT' : rucStatus === 'validando' ? 'Verificando en SUNAT…' : '11 dígitos · se valida automáticamente'}
-          </div>
+          <AvisoRuc estado={rucSunat.estado} mensaje={rucSunat.mensaje || 'Escribe los 11 dígitos y completamos tus datos con SUNAT'} />
         </div>
         <div style={{ marginBottom: 24 }}>
           <label style={{ display: 'block', fontSize: 10, fontWeight: 700, color: 'var(--tw-text-muted)', textTransform: 'uppercase', letterSpacing: '.08em', marginBottom: 5, fontFamily: 'Montserrat, sans-serif' }}>
@@ -272,6 +269,7 @@ const NegocioInicioPending: React.FC = () => {
             type="text"
             placeholder="Ej. Café Luna S.R.L."
             value={empresaRazonLocal}
+            readOnly={rucSunat.estado === 'ok'}
             onChange={e => setEmpresaRazonLocal(e.target.value)}
             style={{ width: '100%', boxSizing: 'border-box', padding: '12px 14px', borderRadius: 9, border: '1px solid var(--tw-border)', background: 'var(--tw-card)', color: 'var(--tw-text)', fontSize: 16, fontFamily: 'Montserrat, sans-serif' }}
           />
@@ -279,8 +277,8 @@ const NegocioInicioPending: React.FC = () => {
         {errorMsg && <div style={{ fontSize: 11, color: '#e05555', marginBottom: 10, fontFamily: 'Montserrat, sans-serif' }}>{errorMsg}</div>}
         <button
           onClick={handleGuardarEmpresa}
-          disabled={guardando || empresaRucLocal.length < 11 || empresaRazonLocal.trim().length < 3}
-          style={{ width: '100%', padding: '13px 0', borderRadius: 11, border: 'none', background: empresaRucLocal.length < 11 || empresaRazonLocal.trim().length < 3 ? 'var(--tw-border)' : 'var(--tw-terra)', color: '#fff', fontSize: 16, fontWeight: 700, cursor: empresaRucLocal.length < 11 || empresaRazonLocal.trim().length < 3 ? 'default' : 'pointer', fontFamily: 'Montserrat, sans-serif' }}
+          disabled={guardando || !empresaLista}
+          style={{ width: '100%', padding: '13px 0', borderRadius: 11, border: 'none', background: !empresaLista ? 'var(--tw-border)' : 'var(--tw-terra)', color: '#fff', fontSize: 16, fontWeight: 700, cursor: !empresaLista ? 'default' : 'pointer', fontFamily: 'Montserrat, sans-serif' }}
         >
           Guardar y continuar →
         </button>

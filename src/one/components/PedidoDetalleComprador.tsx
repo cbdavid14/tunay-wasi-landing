@@ -520,25 +520,25 @@ const PedidoDetalleComprador: React.FC<Props> = ({ pedidoId, pedidos, setPedidos
             <div style={{ flex: 1, minWidth: 0 }}>
               <div className="twp-statusbar-label">{pedido.cancelado ? 'Pedido cancelado' : est.label}</div>
               <div className="twp-statusbar-sub">{pedidoIdVisible(pedido)} · {nombreCafs} · {formatFechaCorta(pedido.createdAt)}</div>
-              {!pedido.cancelado && (
-                <div className="twp-stepper">
-                  {PASOS.map((s, i) => {
-                    const cls = i < paso ? 'done' : i === paso ? 'cur' : ''
-                    return (
-                      <div key={s.id} className="twp-step">
-                        <div className={`twp-step-line${i < paso ? ' done' : ''}`} />
-                        <div className={`twp-step-dot ${cls}`} />
-                        <div className={`twp-step-lbl ${cls}`}>{s.label}</div>
-                      </div>
-                    )
-                  })}
-                </div>
-              )}
             </div>
             <div className="twp-statusbar-amount">
               <div className="twp-statusbar-monto">{formatCents(pedido.totalCents)}</div>
               <div className="twp-mini">{pedido.pagoStatus === 'verificado' ? 'total pagado' : 'total'}</div>
             </div>
+            {!pedido.cancelado && (
+              <div className="twp-stepper">
+                {PASOS.map((s, i) => {
+                  const cls = i < paso ? 'done' : i === paso ? 'cur' : ''
+                  return (
+                    <div key={s.id} className="twp-step">
+                      <div className={`twp-step-line${i < paso ? ' done' : ''}`} />
+                      <div className={`twp-step-dot ${cls}`} />
+                      <div className={`twp-step-lbl ${cls}`}>{s.label}</div>
+                    </div>
+                  )
+                })}
+              </div>
+            )}
           </div>
 
           {/* Productos */}

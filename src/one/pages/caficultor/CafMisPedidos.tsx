@@ -128,7 +128,7 @@ function stepIndexFor(p: PedidoONE): number {
 const Stepper: React.FC<{ pedido: PedidoONE }> = ({ pedido }) => {
   const idx = stepIndexFor(pedido)
   return (
-    <div style={{ display: 'flex', alignItems: 'center', marginTop: 16 }}>
+    <div style={{ display: 'flex', alignItems: 'flex-start', flex: '1 1 100%', marginTop: 4 }}>
       {STEPS.map((s, i) => {
         const done    = i < idx
         const current = i === idx
@@ -146,7 +146,7 @@ const Stepper: React.FC<{ pedido: PedidoONE }> = ({ pedido }) => {
               boxShadow: current ? '0 0 0 3px rgba(201,110,75,.2)' : undefined,
             }} />
             <div style={{
-              fontSize: 8, marginTop: 5, textAlign: 'center', whiteSpace: 'nowrap',
+              fontSize: 10, marginTop: 5, padding: '0 3px', textAlign: 'center', lineHeight: 1.25,
               color: done ? 'var(--tw-sage)' : current ? 'var(--tw-terra)' : 'var(--tw-text-muted)',
               fontWeight: (done || current) ? 700 : 400,
             }}>
@@ -725,8 +725,8 @@ const DetallePedido: React.FC<DetalleProps> = ({ pedido, caficultorId, onVolver 
       <div className="po-cols" style={{ display: 'flex', gap: 18, alignItems: 'flex-start', flexWrap: 'wrap' }}>
         {/* Columna izquierda */}
         <div style={{ flex: 1, minWidth: 0 }}>
-          <div className="po-fila" style={{
-            display: 'flex', alignItems: 'center', gap: 14, padding: '14px 18px',
+          <div style={{
+            display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 14, padding: '14px 18px',
             background: 'var(--tw-card)', border: '1px solid var(--tw-border)',
             borderRadius: 14, marginBottom: 16,
           }}>
@@ -738,12 +738,12 @@ const DetallePedido: React.FC<DetalleProps> = ({ pedido, caficultorId, onVolver 
               <div style={{ fontSize: 10, color: 'var(--tw-text-muted)', marginTop: 2 }}>
                 {pedido.id} · {pedido.negocioNombre} · {fmtFecha((pedido as unknown as Record<string, unknown>).creadoEn)}
               </div>
-              <Stepper pedido={pedido} />
             </div>
             <div style={{ textAlign: 'right', marginLeft: 'auto' }}>
               <div style={{ fontSize: 20, fontWeight: 800, color: 'var(--tw-sage)' }}>{fmtMonto(neto)}</div>
               <div style={{ fontSize: 9, color: 'var(--tw-text-muted)', marginTop: 1 }}>neto caficultor ({100 - pct}%)</div>
             </div>
+            <Stepper pedido={pedido} />
           </div>
 
           {detCard(<>

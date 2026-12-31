@@ -389,6 +389,7 @@ export interface EncargadoCompraB2B {
 export interface DatosEmpresaExtra {
   dirFiscal: string
   encargado: EncargadoCompraB2B
+  razonSocialManual?: boolean
 }
 
 export interface EmpresaB2B {

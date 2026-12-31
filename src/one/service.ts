@@ -33,6 +33,7 @@ import {
 } from 'firebase/firestore'
 import { db, auth } from '../shared/firebase'
 import { ONE_COLLECTIONS, ONE_CONFIG, CAMPOS_LOGISTICA_PUBLICA, calcularComision, calcularPrecioFinal, calcularSeguroCarga } from './config'
+import { estadoTrasEditar } from './pages/caficultor/_shared/edicionLote'
 import type {
   CaficultorONE,
   ProductoONE,
@@ -1001,6 +1002,51 @@ export async function reponerStockLote(
   return status
 }
 
+/**
+ * Guarda los cambios que el caficultor hizo en su lote. Lee el lote otra vez al guardar: mientras editaba
+ * pudieron reservar kg, pedir una muestra o cambiarle el estado.
+ */
+export async function editarLote(
+  original: ProductoONE,
+  cambios: Record<string, unknown>,
+  destino: 'venta' | 'revision' | 'borrador',
+  isDemo = false,
+): Promise<Partial<ProductoONE>> {
+  const ref = doc(db, ONE_COLLECTIONS.PRODUCTOS, original.id)
+  const noEditable = (m: string) => Object.assign(new Error(m), { name: 'LoteNoEditable' })
+  const calcular = (hoy: ProductoONE): Partial<ProductoONE> => {
+    const status = normalizarStatusLote(hoy.status)
+    if (status !== normalizarStatusLote(original.status) && ['en_revision', 'rechazado'].includes(status))
+      throw noEditable('El estado de tu lote cambió. Vuelve a abrirlo antes de editar.')
+    const kg = Number('kgDisponibles' in cambios ? cambios.kgDisponibles : hoy.kgDisponibles ?? 0)
+    const reservados = hoy.kgReservados ?? 0
+    if ('kgDisponibles' in cambios) {
+      if (hoy.kgDisponibles !== original.kgDisponibles) throw noEditable('El stock cambió mientras editabas. Vuelve a abrir el lote.')
+      if (kg < reservados) throw noEditable(`Tienes ${reservados} kg reservados en pedidos. El stock no puede ser menor.`)
+    }
+    const datos: Record<string, unknown> = { ...cambios }
+    if (cambios.muestras) {
+      const antes = ((original as { muestras?: Record<string, unknown> }).muestras ?? {})
+      const ahora = ((hoy as { muestras?: Record<string, unknown> }).muestras ?? {})
+      const nuevas = { ...(cambios.muestras as Record<string, unknown>) }
+      // Si no tocó la cantidad, vale la de hoy: pudieron pedirle una muestra
+      if (nuevas.stock === antes.stock) delete nuevas.stock
+      datos.muestras = { ...ahora, ...nuevas }
+    }
+    const nuevo = destino === 'borrador' ? 'borrador' : estadoTrasEditar(status, destino === 'revision', kg - reservados)
+    if (nuevo !== status) datos.status = nuevo
+    return datos as Partial<ProductoONE>
+  }
+  if (isDemo) return calcular(original)
+  return runTransaction(db, async tx => {
+    const snap = await tx.get(ref)
+    if (!snap.exists()) throw noEditable('Este lote ya no existe.')
+    const datos = calcular(snap.data() as ProductoONE)
+    tx.update(ref, { ...datos, updatedAt: serverTimestamp() })
+    return datos
+  })
+}
+
 /** Lotes que esperan la revisión del admin (web: en_revision, Android: pending_review). */
 export async function fetchLotesEnRevision(): Promise<ProductoONE[]> {
   const snap = await getDocs(query(
@@ -1454,16 +1500,24 @@ export async function registrarEmpresaB2B(uid: string, empresa: EmpresaB2B): Pro
   })
 }
 
-export async function guardarEmpresaB2B(uid: string, ruc: string, razonSocial: string): Promise<void> {
-  const ahora = new Date().toISOString()
-  await setDoc(doc(db, ONE_COLLECTIONS.USUARIOS, uid), {
-    'empresa.ruc': ruc,
-    'empresa.razonSocial': razonSocial,
-    'empresa.estadoAprobacion': 'PENDING_APPROVAL',
-    'empresa.solicitudAt': ahora,
-    'empresa.dirFiscal': '',
-    'empresa.dirEnvio': '',
-  }, { merge: true })
+/**
+ * Empresa registrada desde Inicio. Con updateDoc: setDoc no interpreta 'empresa.ruc' como ruta y guardaba
+ * un campo suelto con ese nombre. `estadoAprobacion` solo se pone si aún no existe (lo exigen las reglas).
+ */
+export async function guardarEmpresaB2B(
+  uid: string,
+  datos: { ruc: string; razonSocial: string; dirFiscal?: string; razonSocialManual?: boolean },
+): Promise<void> {
+  const ref = doc(db, ONE_COLLECTIONS.USUARIOS, uid)
+  const actual = (await getDoc(ref)).data()?.empresa as Partial<EmpresaB2B> | undefined
+  await updateDoc(ref, {
+    'empresa.ruc': datos.ruc,
+    'empresa.razonSocial': datos.razonSocial,
+    ...(datos.razonSocialManual === undefined ? {} : { 'empresa.razonSocialManual': datos.razonSocialManual }),
+    ...(datos.dirFiscal ? { 'empresa.dirFiscal': datos.dirFiscal } : {}),
+    'empresa.solicitudAt': new Date().toISOString(),
+    ...(actual?.estadoAprobacion ? {} : { 'empresa.estadoAprobacion': 'PENDING_APPROVAL' }),
+  })
 }
 
 /**
@@ -1473,7 +1527,7 @@ export async function guardarEmpresaB2B(uid: string, ruc: string, razonSocial: s
  */
 export async function guardarEmpresaParaValidacion(
   uid: string,
-  datos: { ruc: string; razonSocial: string; fichaRucUrl: string; dirFiscal?: string; encargado?: EncargadoCompraB2B },
+  datos: { ruc: string; razonSocial: string; fichaRucUrl: string; dirFiscal?: string; encargado?: EncargadoCompraB2B; razonSocialManual?: boolean },
 ): Promise<void> {
   const ref = doc(db, ONE_COLLECTIONS.USUARIOS, uid)
   const actual = (await getDoc(ref)).data()?.empresa as Partial<EmpresaB2B> | undefined
@@ -1483,6 +1537,7 @@ export async function guardarEmpresaParaValidacion(
     'empresa.fichaRucUrl': datos.fichaRucUrl,
     ...(datos.dirFiscal ? { 'empresa.dirFiscal': datos.dirFiscal } : {}),
     ...(datos.encargado ? { 'empresa.encargado': datos.encargado } : {}),
+    ...(datos.razonSocialManual === undefined ? {} : { 'empresa.razonSocialManual': datos.razonSocialManual }),
     'empresa.solicitudAt': new Date().toISOString(),
     ...(actual?.estadoAprobacion ? {} : { 'empresa.estadoAprobacion': 'PENDING_APPROVAL' }),
   })

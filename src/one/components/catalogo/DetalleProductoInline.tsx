@@ -114,7 +114,7 @@ export const DetalleProductoInline: React.FC<Props> = ({
   const features = useFeatures()
   const enEspera = useEnEspera() && rolUsuario !== 'admin'
 
-  const proc = PROCESO_BADGE[(producto.proceso || '').toLowerCase()] ?? {
+  const proc = PROCESO_BADGE[(producto.proceso || '').toLowerCase().replace(/^anaer[oó]bico$/, 'anaerobic')] ?? {
     bg: 'var(--tw-card)', color: 'var(--tw-text-muted)', border: 'var(--tw-border)', label: producto.proceso,
   }
   const crossSelling = productos
@@ -363,7 +363,7 @@ export const DetalleProductoInline: React.FC<Props> = ({
                   {[
                     // CAL-02: Puntaje SCA solo si evidencia N2/N3 APPROVED (backend debería no serializar si no cumple)
                     { label: 'Puntaje SCA', value: (producto.puntajeReferencial && evidenciaSuficiente) ? `${producto.puntajeReferencial} pts` : null },
-                    { label: 'Humedad',     value: (producto as any).humedad ? `${(producto as any).humedad}%` : '11–12%' },
+                    { label: 'Humedad',     value: (producto as any).humedad ? `${String((producto as any).humedad).replace(/%$/, '')}%` : null },
                     { label: 'Rendimiento', value: (producto as any).rendimiento ? `${(producto as any).rendimiento}%` : null },
                     { label: 'Criba',       value: (producto as any).criba ?? null },
                   ].filter(r => r.value).map((r, i, arr) => (

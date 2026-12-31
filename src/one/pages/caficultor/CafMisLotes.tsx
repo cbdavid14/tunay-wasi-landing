@@ -144,7 +144,7 @@ const LoteCard: React.FC<{ producto: ProductoONE }> = ({ producto: p }) => {
         )}
         {s === 'rechazado' && (
           <button style={{ ...actBtn, color: '#ef4444', borderColor: 'rgba(239,68,68,.35)' }}
-            onClick={() => navigate('/mis-lotes/nuevo')}>✏️ Editar y corregir →</button>
+            onClick={() => navigate(`/mis-lotes/${p.id}/editar`)}>✏️ Editar y corregir →</button>
         )}
         {s === 'agotado' && (
           <button style={{ ...actBtn, color: 'var(--tw-terra)', borderColor: 'rgba(201,110,75,.35)' }}
@@ -153,8 +153,8 @@ const LoteCard: React.FC<{ producto: ProductoONE }> = ({ producto: p }) => {
         {s === 'borrador' && (
           <>
             <button style={{ ...actBtn, color: 'var(--tw-terra)', borderColor: 'rgba(201,110,75,.35)' }}
-              onClick={() => navigate('/mis-lotes/nuevo')}>📋 Enviar a revisión</button>
-            <button style={actBtn} onClick={() => navigate('/mis-lotes/nuevo')}>✏️ Editar</button>
+              onClick={() => navigate(`/mis-lotes/${p.id}/editar`)}>📋 Enviar a revisión</button>
+            <button style={actBtn} onClick={() => navigate(`/mis-lotes/${p.id}/editar`)}>✏️ Editar</button>
           </>
         )}
       </div>

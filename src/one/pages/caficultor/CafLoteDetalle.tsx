@@ -4,6 +4,7 @@ import type { ProductoONE, StatusProductoONE } from '../../types'
 import { navigate } from '@/router'
 import { Money } from '@/shared/money'
 import { useLoteAcciones } from './_shared/useLoteAcciones'
+import { useFeatures } from '../../features'
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -24,6 +25,12 @@ const STATUS_PILL: Record<StatusProductoONE, React.CSSProperties> = {
   borrador:    { background: 'rgba(120,120,120,.1)',  color: '#888',     border: '1px solid rgba(120,120,120,.2)' },
   agotado:     { background: 'rgba(100,100,100,.1)',  color: '#888',     border: '1px solid rgba(100,100,100,.2)' },
 }
+
+/** Nombres para leer: en la base se guardan claves como `cafe_verde` o `lavado`. */
+const nombreTipoCafe = (t?: string) =>
+  !t ? 'Tostado' : t.includes('verde') ? 'Café verde' : t.includes('molido') ? 'Tostado molido' : t === 'tostado_grano' ? 'Tostado en grano' : 'Tostado'
+const nombreProceso = (p?: string) =>
+  !p ? '—' : /^anaer[oó]bico$/i.test(p) ? 'Anaeróbico' : p.charAt(0).toUpperCase() + p.slice(1).replace(/_/g, ' ')
 
 // ─── Sub-componentes ──────────────────────────────────────────────────────────
 
@@ -51,15 +58,24 @@ const EstadoPanel: React.FC<{ producto: ProductoONE }> = ({ producto: p }) => {
   const [stockInput, setStockInput] = useState('')
   const { cambiarEstado, reponerStock, ocupado } = useLoteAcciones()
   const enCurso = ocupado === p.id
+  const { muestras } = useFeatures()
+  const editar = () => navigate(`/mis-lotes/${p.id}/editar`)
 
   const btn: React.CSSProperties = {
     width: '100%', padding: '11px 14px', borderRadius: 9, fontSize: 12,
     fontWeight: 800, cursor: 'pointer', fontFamily: 'Montserrat, sans-serif',
     letterSpacing: '.03em', marginBottom: 8,
   }
+  const estiloEditar: React.CSSProperties = s === 'activo'
+    ? { background: 'var(--tw-terra)', color: '#fff', border: 'none' }
+    : { background: 'transparent', color: 'var(--tw-terra)', border: '1px solid var(--tw-terra)' }
+  const botonEditar = (
+    <button onClick={editar} style={{ ...btn, ...estiloEditar }}>✏️ Editar lote</button>
+  )
 
   if (s === 'activo') return (
     <div>
+      {botonEditar}
       <button
         disabled={enCurso}
         onClick={() => void cambiarEstado(p, 'pausar')}
@@ -75,16 +91,16 @@ const EstadoPanel: React.FC<{ producto: ProductoONE }> = ({ producto: p }) => {
         </div>
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
           <div style={{ background: 'rgba(143,175,138,.07)', border: '1px solid rgba(143,175,138,.2)', borderRadius: 9, padding: '9px 10px' }}>
-            <div style={{ fontSize: 9, fontWeight: 800, color: '#8faf8a', marginBottom: 5 }}>✓ Sin re-revisión</div>
-            <div style={{ fontSize: 9, color: 'var(--tw-text)', lineHeight: 1.9 }}>Stock · Precio<br />Presentaciones<br />Toggle muestras</div>
+            <div style={{ fontSize: 9, fontWeight: 800, color: '#8faf8a', marginBottom: 5 }}>✓ Al instante</div>
+            <div style={{ fontSize: 9, color: 'var(--tw-text)', lineHeight: 1.9 }}>Stock · Precio<br />Presentaciones{muestras && <><br />Muestras</>}</div>
           </div>
           <div style={{ background: 'rgba(201,110,75,.06)', border: '1px solid rgba(201,110,75,.2)', borderRadius: 9, padding: '9px 10px' }}>
-            <div style={{ fontSize: 9, fontWeight: 800, color: 'var(--tw-terra)', marginBottom: 5 }}>⚠ Re-revisión</div>
-            <div style={{ fontSize: 9, color: 'var(--tw-text)', lineHeight: 1.9 }}>Nombre · Variedad<br />Fotos · Proceso<br />Evidencias · SCA</div>
+            <div style={{ fontSize: 9, fontWeight: 800, color: 'var(--tw-terra)', marginBottom: 5 }}>⚠ Pasa a revisión</div>
+            <div style={{ fontSize: 9, color: 'var(--tw-text)', lineHeight: 1.9 }}>Nombre · Variedad<br />Fotos · Proceso<br />y lo demás</div>
           </div>
         </div>
         <div style={{ marginTop: 8, fontSize: 9, color: 'var(--tw-text-muted)', padding: '7px 9px', background: 'rgba(201,110,75,.05)', border: '1px solid rgba(201,110,75,.15)', borderRadius: 8, lineHeight: 1.5 }}>
-          ⚠ Al guardar un campo marcado verás: <em>"Este cambio retirará temporalmente tu lote del catálogo para revisión"</em>
+          Lo que pasa a revisión retira tu lote del catálogo por 1 a 2 días hábiles. Te avisamos antes de guardar.
         </div>
       </div>
     </div>
@@ -101,11 +117,12 @@ const EstadoPanel: React.FC<{ producto: ProductoONE }> = ({ producto: p }) => {
         onClick={() => void cambiarEstado(p, 'reactivar')}
         style={{ ...btn, background: 'var(--tw-terra)', color: '#fff', border: 'none', opacity: enCurso ? 0.6 : 1 }}
       >
-        {enCurso ? 'Reactivando…' : '▶ Reactivar · sin re-revisión'}
+        {enCurso ? 'Reactivando…' : '▶ Reactivar'}
       </button>
       <div style={{ fontSize: 9, color: 'var(--tw-text-muted)', textAlign: 'center', marginTop: -4, marginBottom: 8 }}>
-        Reactivación directa · stock = {p.kgDisponibles} kg &gt; 0
+        Vuelve al catálogo si tiene stock ({p.kgDisponibles} kg)
       </div>
+      {botonEditar}
     </div>
   )
 
@@ -130,10 +147,9 @@ const EstadoPanel: React.FC<{ producto: ProductoONE }> = ({ producto: p }) => {
             "{p.rejectionReason}"
           </div>
         )}
-        <div style={{ fontSize: 9, color: 'var(--tw-text-muted)' }}>Solo aparece si fraud: false</div>
       </div>
       <button
-        onClick={() => navigate('/mis-lotes/nuevo')}
+        onClick={editar}
         style={{ ...btn, background: 'transparent', color: '#ef4444', border: '1.5px solid #ef4444' }}
       >
         ✏️ Editar y corregir →
@@ -169,15 +185,17 @@ const EstadoPanel: React.FC<{ producto: ProductoONE }> = ({ producto: p }) => {
           {enCurso ? 'Guardando…' : 'Actualizar →'}
         </button>
       </div>
+      <div style={{ height: 10 }} />
+      {botonEditar}
     </div>
   )
 
   if (s === 'borrador') return (
     <div>
-      <button onClick={() => navigate('/mis-lotes/nuevo')} style={{ ...btn, background: 'var(--tw-terra)', color: '#fff', border: 'none' }}>
+      <button onClick={editar} style={{ ...btn, background: 'var(--tw-terra)', color: '#fff', border: 'none' }}>
         📋 Enviar a revisión
       </button>
-      <button onClick={() => navigate('/mis-lotes/nuevo')} style={{ ...btn, background: 'transparent', color: 'var(--tw-text-muted)', border: '1px solid var(--tw-border)' }}>
+      <button onClick={editar} style={{ ...btn, background: 'transparent', color: 'var(--tw-text-muted)', border: '1px solid var(--tw-border)' }}>
         ✏️ Continuar editando
       </button>
     </div>
@@ -254,11 +272,11 @@ const DetalleView: React.FC<{ productoId: string }> = ({ productoId }) => {
                 </span>
               </div>
               <div style={{ fontSize: 11, color: 'var(--tw-text-muted)', marginBottom: 10 }}>
-                {p.variedad} · {p.proceso} · {p.altitudMsnm} msnm
+                {p.variedad} · {nombreProceso(p.proceso)} · {p.altitudMsnm} msnm
               </div>
               <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
                 <span style={{ padding: '3px 9px', borderRadius: 10, fontSize: 10, fontWeight: 700, background: 'rgba(201,110,75,.1)', color: 'var(--tw-terra)', border: '1px solid rgba(201,110,75,.25)' }}>
-                  {p.tipoCafe ?? 'Tostado'}
+                  {nombreTipoCafe(p.tipoCafe)}
                 </span>
                 <span style={{ padding: '3px 9px', borderRadius: 10, fontSize: 10, fontWeight: 700, background: 'var(--tw-card)', color: 'var(--tw-text-muted)', border: '1px solid var(--tw-border)' }}>
                   {p.precioBaseKgCents ? Money.formatPEN(p.precioBaseKgCents) + '/kg' : '—'}
@@ -280,7 +298,7 @@ const DetalleView: React.FC<{ productoId: string }> = ({ productoId }) => {
               Datos del lote
             </div>
             <InfoRow label="Variedad" value={p.variedad} />
-            <InfoRow label="Proceso" value={p.proceso} />
+            <InfoRow label="Proceso" value={nombreProceso(p.proceso)} />
             <InfoRow label="Altitud" value={`${p.altitudMsnm} msnm`} />
             <InfoRow label="Cosecha" value={p.cosecha ?? '—'} />
             <InfoRow label="Stock" value={`${p.kgDisponibles} kg`} />
