@@ -4,6 +4,7 @@
 // lo que el caficultor estaba llenando (por ejemplo, el formulario de Nuevo lote) queda intacto.
 import React, { useEffect, useRef, useState } from 'react'
 import { esDocumentoDuplicado } from '../../../documentos'
+import { Ayuda } from '../../../components/Ayuda'
 import { createPortal } from 'react-dom'
 import { db } from '@/shared/firebase'
 import { useCaficultorContext } from './CafLayout'
@@ -199,13 +200,15 @@ export const HabilitarTostadoDrawer: React.FC<Props> = ({ open, onClose }) => {
               )}
 
               <div style={{ marginBottom: 16 }}>
-                <label style={label} htmlFor="ht-ruc">1. RUC propio (11 dígitos — RUC 10 con negocio o RUC 20)</label>
+                <label style={label} htmlFor="ht-ruc">1. RUC propio (11 dígitos)</label>
                 <input id="ht-ruc" style={input} inputMode="numeric" maxLength={11} value={ruc} placeholder="10XXXXXXXXX o 20XXXXXXXXX"
                   onChange={e => { const v = e.target.value.replace(/\D/g, '').slice(0, 11); setRuc(v); revisarRuc(v) }} />
                 {estadoSunat === 'checking' && <span style={chip('var(--tw-text-muted)')}>Consultando SUNAT…</span>}
                 {estadoSunat === 'ok' && <span style={chip('var(--tw-sage)')}>✓ SUNAT: {sunat?.estado ?? 'ACTIVO'} · {sunat?.condicion ?? 'HABIDO'}</span>}
                 {estadoSunat === 'manual' && <div style={ayuda}>No pudimos consultar SUNAT en este momento. Escribe tu razón social; la verificaremos antes de aprobar.</div>}
                 {errorRuc && <div style={{ ...ayuda, color: '#c95a4b' }}>{errorRuc}</div>}
+                <Ayuda k="tostado" />
+                <Ayuda k="sunat" />
               </div>
 
               <div style={{ marginBottom: 16 }}>
@@ -213,7 +216,7 @@ export const HabilitarTostadoDrawer: React.FC<Props> = ({ open, onClose }) => {
                 <input id="ht-razon" style={{ ...input, ...(estadoSunat === 'ok' ? { opacity: .8 } : {}) }} value={razonSocial}
                   readOnly={estadoSunat === 'ok'} placeholder="Se completa con los datos de SUNAT"
                   onChange={e => setRazonSocial(e.target.value)} />
-                <div style={ayuda}>Autocompletado por SUNAT.</div>
+                <div style={ayuda}>Lo completamos con los datos de SUNAT.</div>
               </div>
 
               <div style={{ marginBottom: 16 }}>

@@ -10,10 +10,10 @@ import { destacados, type FichaCaficultor } from '../ficha'
 import { TarjetaCaficultor } from './caficultores/TarjetaCaficultor'
 import { calcularPrecioFinal } from '../config'
 import { etiquetaPeso, formatoDePeso, pesosVerde } from '../pesos'
-import type { ProductoONE, FormatoONE } from '../types'
+import type { ProductoONE, FormatoONE, NivelEvidencia } from '../types'
 import type { CatalogoProps } from './catalogo/catalogoData'
 import { SelloNivel } from './EvidenciasLote'
-import { nivelDelLote } from '../evidencias'
+import { nivelDelLote, NOMBRE_NIVEL } from '../evidencias'
 import { DetalleProductoInline } from './catalogo/DetalleProductoInline'
 import { BarrasReparto } from './catalogo/BarrasReparto'
 import { navigate } from '@/router'
@@ -475,6 +475,8 @@ const CSS = `
 
 type AdvFilters = {
   tipo: 'all' | 'verde' | 'negociable' | 'tostado' | 'molido'
+  /** Nivel del lote: solo lo ve y lo filtra un negocio aprobado */
+  nivel: 'all' | NivelEvidencia
   region: string
   variedad: string
   proceso: string
@@ -636,7 +638,7 @@ export function LotCard({
         {/* Chips notas / técnicos */}
         {/* rendimiento solo va en ficha técnica B2B (CAL-02) */}
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 5 }}>
-          {puedeComprarVerde && nivelDelLote(producto) !== 'N1' && <SelloNivel nivel={nivelDelLote(producto)} />}
+          {puedeComprarVerde && <SelloNivel nivel={nivelDelLote(producto)} />}
           {producto.pricingMode === 'NEGOTIABLE' && esVerde(producto) && (
             <span style={{ fontFamily: 'Montserrat, sans-serif', fontSize: 10, fontWeight: 700, padding: '2px 8px', borderRadius: 999, background: '#8faf8a22', border: '1px solid #8faf8a66', color: 'var(--ed-sage)' }}>🤝 Negociable</span>
           )}
@@ -798,7 +800,7 @@ export const CatalogoPublicoV2: React.FC<CatalogoProps> = ({
 
   const [filtersOpen, setFiltersOpen] = useState(false)
   const [adv, setAdv] = useState<AdvFilters>(() => ({
-    tipo: urlNegociable() ? 'negociable' : 'all', region: 'all', variedad: 'all', proceso: 'all',
+    tipo: urlNegociable() ? 'negociable' : 'all', nivel: 'all', region: 'all', variedad: 'all', proceso: 'all',
     perfil: 'all', presentacion: 'all', precioMin: '', precioMax: '',
     orden: 'relevancia',
   }))
@@ -944,6 +946,7 @@ export const CatalogoPublicoV2: React.FC<CatalogoProps> = ({
       if (adv.tipo === 'negociable' && (!esNegociable(p) || p.id.startsWith('__mock_'))) return false
       if (adv.tipo === 'tostado' && (esVerde(p) || esMolido(p))) return false  // Tostado = en grano (TYPE_B); molido va aparte
       if (adv.tipo === 'molido' && !esMolido(p)) return false
+      if (puedeComprarVerde && adv.nivel !== 'all' && nivelDelLote(p) !== adv.nivel) return false
       // Región
       if (adv.region !== 'all' && (caf?.region ?? p.caficultorRegion) !== adv.region) return false
       // Variedad
@@ -983,7 +986,7 @@ export const CatalogoPublicoV2: React.FC<CatalogoProps> = ({
     if (adv.orden === 'precio_asc') result = [...result].sort((a, b) => a.precioBaseKgCents - b.precioBaseKgCents)
     if (adv.orden === 'precio_desc') result = [...result].sort((a, b) => b.precioBaseKgCents - a.precioBaseKgCents)
     return result
-  }, [productos, caficultores, adv, filtroCaf])
+  }, [productos, caficultores, adv, filtroCaf, puedeComprarVerde])
 
   const grupos = useMemo(() => {
     const NORM: Record<string, string> = {
@@ -1039,7 +1042,7 @@ export const CatalogoPublicoV2: React.FC<CatalogoProps> = ({
   }
 
   const resetFiltros = () => {
-    setAdv({ tipo: 'all', region: 'all', variedad: 'all', proceso: 'all', perfil: 'all', presentacion: 'all', precioMin: '', precioMax: '', orden: 'relevancia' })
+    setAdv({ tipo: 'all', nivel: 'all', region: 'all', variedad: 'all', proceso: 'all', perfil: 'all', presentacion: 'all', precioMin: '', precioMax: '', orden: 'relevancia' })
   }
 
   // MUE-01: solo una empresa aprobada ve y pide muestras.
@@ -1202,6 +1205,7 @@ export const CatalogoPublicoV2: React.FC<CatalogoProps> = ({
             // filtros activos (excluyendo defaults)
             const activeChips: { label: string; clear: () => void }[] = []
             if (adv.tipo !== 'all') activeChips.push({ label: { verde: '🌿 Verde', negociable: '🤝 Verde negociable', tostado: '☕ Tostado', molido: '🫘 Molido' }[adv.tipo] ?? adv.tipo, clear: () => setAdv(a => ({ ...a, tipo: 'all' })) })
+            if (puedeComprarVerde && adv.nivel !== 'all') activeChips.push({ label: NOMBRE_NIVEL[adv.nivel], clear: () => setAdv(a => ({ ...a, nivel: 'all' })) })
             if (adv.region !== 'all') activeChips.push({ label: adv.region, clear: () => setAdv(a => ({ ...a, region: 'all' })) })
             if (adv.variedad !== 'all') activeChips.push({ label: adv.variedad, clear: () => setAdv(a => ({ ...a, variedad: 'all' })) })
             if (adv.proceso !== 'all') activeChips.push({ label: adv.proceso, clear: () => setAdv(a => ({ ...a, proceso: 'all' })) })
@@ -1267,6 +1271,16 @@ export const CatalogoPublicoV2: React.FC<CatalogoProps> = ({
                         ))}
                       </div>
                     </div>
+
+                    {/* Nivel del lote: solo negocios aprobados */}
+                    {puedeComprarVerde && <div style={{ marginBottom: 12 }}>
+                      <span style={EYEBROW}>NIVEL DEL LOTE</span>
+                      <div style={row}>
+                        {(['all', 'N1', 'N2', 'N3'] as const).map(v => (
+                          <button key={v} style={chipStyle(adv.nivel === v)} onClick={() => setAdv(a => ({ ...a, nivel: v }))}>{v === 'all' ? 'Todos' : NOMBRE_NIVEL[v]}</button>
+                        ))}
+                      </div>
+                    </div>}
 
                     {/* Región */}
                     <div style={{ marginBottom: 12 }}>

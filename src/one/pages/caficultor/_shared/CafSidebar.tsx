@@ -1,4 +1,5 @@
 import React from 'react'
+import { Ayuda } from '../../../components/Ayuda'
 import type { CaficultorONE } from '../../../types'
 import { navigate } from '@/router'
 import { NavIcon } from '@/shared/NavIcon'
@@ -146,6 +147,7 @@ const CafSidebar: React.FC<Props> = ({ tab, caficultor, badgeLotes = 0, badgeVen
           <span style={{ fontSize: 10, fontWeight: 400, color: 'var(--tw-text-muted)' }}>/ qq</span>
         </div>
         <div style={{ fontSize: 9, color: '#8faf8a', marginTop: 2 }}>pergamino húmedo</div>
+        <Ayuda k="precio" />
       </div>
     </aside>
   )

@@ -5,11 +5,11 @@ import type { NivelEvidencia } from './types'
 export const NOMBRE_NIVEL: Record<NivelEvidencia, string> = { N1: 'Sin verificar', N2: 'Verificado', N3: 'Verificado+' }
 
 export type DatoVerificado = 'humedad' | 'criba' | 'rendimiento' | 'puntaje'
-export const DATOS: Record<DatoVerificado, { nombre: string; unidad: string; max: number }> = {
-  puntaje: { nombre: 'Puntaje de catación', unidad: ' pts', max: 100 },
-  humedad: { nombre: 'Humedad', unidad: ' %', max: 100 },
-  rendimiento: { nombre: 'Rendimiento', unidad: ' %', max: 100 },
-  criba: { nombre: 'Malla', unidad: '', max: 30 },
+export const DATOS: Record<DatoVerificado, { nombre: string; corto: string; unidad: string; max: number }> = {
+  puntaje: { nombre: 'Puntaje de catación', corto: 'Puntaje', unidad: ' pts', max: 100 },
+  humedad: { nombre: 'Humedad', corto: 'Humedad', unidad: ' %', max: 100 },
+  rendimiento: { nombre: 'Rendimiento', corto: 'Rendimiento', unidad: ' %', max: 100 },
+  criba: { nombre: 'Malla', corto: 'Malla', unidad: '', max: 30 },
 }
 
 /** Explicación para el caficultor, en palabras simples. */

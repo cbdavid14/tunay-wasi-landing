@@ -4,6 +4,7 @@
  *   /mis-muestras/:id   detalle: responder, registrar el envío y ver la cata
  */
 import React, { useCallback, useEffect, useState } from 'react'
+import { Ayuda } from '../../components/Ayuda'
 import { navigate } from '@/router'
 import { CafLayout, useCaficultorContext } from './_shared/CafLayout'
 import { aceptarMuestra, declinarMuestra, enviarMuestra, fetchCotizacionesCaficultor, getMuestrasByCaficultor, MuestraError } from '../../service'
@@ -150,7 +151,7 @@ const MuestrasView: React.FC<{ muestraId?: string }> = ({ muestraId }) => {
     )
   }
 
-  return <div className="nx mu" style={{ margin: 0 }}><style>{OFERTAS_CSS + MUESTRAS_CSS}</style>{vista()}</div>
+  return <div className="nx mu" style={{ margin: 0 }}><style>{OFERTAS_CSS + MUESTRAS_CSS}</style>{vista()}<Ayuda k="muestra" /></div>
 }
 
 const CafMisMuestras: React.FC<{ caficultorId: string; isDemo?: boolean; muestraId?: string }> = ({ caficultorId, isDemo = false, muestraId }) => (

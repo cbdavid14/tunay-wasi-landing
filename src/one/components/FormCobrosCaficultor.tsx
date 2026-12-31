@@ -1,5 +1,6 @@
 // Portal del caficultor → Cobros. ESC-06: el CCI propio es obligatorio para cobrar (no para el alta).
 import React, { useEffect, useState } from 'react'
+import { Ayuda } from './Ayuda'
 import { fetchUsuario, updateCaficultor } from '../service'
 import { esCciValido, normalizarCci } from '../documentos'
 
@@ -63,6 +64,7 @@ export const FormCobrosCaficultor: React.FC<{
           <label style={fieldLabel} htmlFor="cobro-cci">CCI de tu cuenta <span style={{ color: 'var(--tw-terra)' }}>*</span></label>
           <input id="cobro-cci" style={inputStyle} inputMode="numeric" disabled={!listo} value={datos.cci} onChange={cambiar('cci')} placeholder="00219100XXXXXXXXXX25" />
           <div style={{ fontSize: 9, color: 'var(--tw-text-muted)', marginTop: 4 }}>Cuenta a tu nombre, 20 dígitos.</div>
+          <Ayuda k="cci" />
         </div>
         {!esCooperativa && (
           <div style={campo}>
@@ -81,7 +83,7 @@ export const FormCobrosCaficultor: React.FC<{
           <label style={fieldLabel} htmlFor="cobro-cuenta">Número de cuenta (opcional)</label>
           <input id="cobro-cuenta" style={inputStyle} disabled={!listo} value={datos.numeroCuenta} onChange={cambiar('numeroCuenta')} placeholder="191-XXXXXXXXX-X-XX" />
         </div>
-        <div style={{ fontSize: 9, color: 'var(--tw-text-muted)', marginBottom: 16 }}>TunayWasi envía los pagos confirmados a tu CCI dentro de las 24h.</div>
+        <Ayuda k="cobro" />
       </div>
       <div style={{ padding: '8px 10px', background: 'rgba(143,175,138,.06)', border: '1px solid rgba(143,175,138,.15)', borderRadius: 7, fontSize: 10, color: 'var(--tw-sage)', marginBottom: 20 }}>
         🚚 La configuración de envíos (origen, agencias, tarifas) se gestiona en la pestaña <strong>Envíos</strong>.

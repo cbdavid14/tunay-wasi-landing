@@ -8,6 +8,7 @@ import { esCafeProcesado, type ProductoONE, type ProcesoONE, type StatusProducto
 import { subirFotoPublica } from '../../imagenes'
 import { HabilitarTostadoDrawer } from './_shared/HabilitarTostadoDrawer'
 import { useFeatures } from '../../features'
+import { Ayuda } from '../../components/Ayuda'
 import { editarLote } from '../../service'
 import { cambiosDelLote, camposPorRevisar } from './_shared/edicionLote'
 
@@ -524,6 +525,7 @@ const AgregarLoteForm: React.FC<{ lote?: ProductoONE }> = ({ lote }) => {
                 )}
               </div>
             )}
+            {bloqueoTostado && <Ayuda k="tostado" />}
             <HabilitarTostadoDrawer open={habilitarAbierto} onClose={() => setHabilitarAbierto(false)} />
           </div>
 
@@ -578,6 +580,7 @@ const AgregarLoteForm: React.FC<{ lote?: ProductoONE }> = ({ lote }) => {
                 />
               ))}
             </div>
+            <Ayuda k="proceso" />
           </div>
 
           {/* Banner + especificaciones café verde */}
@@ -590,10 +593,10 @@ const AgregarLoteForm: React.FC<{ lote?: ProductoONE }> = ({ lote }) => {
                 fontSize: 11, color: '#6495ED', fontWeight: 600,
               }}>
                 <span>🫘</span>
-                <span>Café verde requiere especificar humedad, densidad y tamaño de criba</span>
+                <span>Si mediste tu grano, escribe aquí los datos. Si no, déjalos vacíos.</span>
               </div>
               <div style={fs}>
-                <div style={fl}>Especificaciones del grano verde</div>
+                <div style={fl}>Datos del grano verde (opcional)</div>
                 <div className="po-dos" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, marginBottom: 10 }}>
                   <div>
                     <div style={fl}>Humedad (%)</div>
@@ -604,14 +607,15 @@ const AgregarLoteForm: React.FC<{ lote?: ProductoONE }> = ({ lote }) => {
                     <input style={fi} type="number" placeholder="720" value={densidad} onChange={e => setDensidad(e.target.value)} />
                   </div>
                   <div>
-                    <div style={fl}>Criba / Screen</div>
-                    <input style={fi} type="text" placeholder="17 mesh" value={criba} onChange={e => setCriba(e.target.value)} />
+                    <div style={fl}>Tamaño del grano (malla)</div>
+                    <input style={fi} type="text" placeholder="17" value={criba} onChange={e => setCriba(e.target.value)} />
                   </div>
                   <div>
                     <div style={fl}>Pedido mínimo (kg)</div>
                     <input style={fi} type="number" placeholder="30" value={pedidoMin} onChange={e => setPedidoMin(e.target.value)} />
                   </div>
                 </div>
+                <Ayuda k="grano" />
               </div>
             </>
           )}
@@ -662,10 +666,11 @@ const AgregarLoteForm: React.FC<{ lote?: ProductoONE }> = ({ lote }) => {
                 <div style={{ fontSize: 9, fontWeight: 700, color: 'var(--tw-text-muted)', textTransform: 'uppercase', letterSpacing: '.06em', marginBottom: 6 }}>Tipo de saco</div>
                 <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 12 }}>
                   {(['grain-pro', 'yute', 'polipropileno', 'otro'] as const).map(s => (
-                    <Chip key={s} label={s === 'grain-pro' ? 'Grain-pro' : s === 'polipropileno' ? 'Polipropileno' : s.charAt(0).toUpperCase() + s.slice(1)}
+                    <Chip key={s} label={s === 'grain-pro' ? 'GrainPro' : s === 'polipropileno' ? 'Polipropileno' : s.charAt(0).toUpperCase() + s.slice(1)}
                       selected={empaqueSaco === s} onToggle={() => setEmpaqueSaco(s)} sage />
                   ))}
                 </div>
+                <div style={{ margin: '-8px 0 10px' }}><Ayuda k="saco" /></div>
                 <div style={{ fontSize: 9, fontWeight: 700, color: 'var(--tw-text-muted)', textTransform: 'uppercase', letterSpacing: '.06em', marginBottom: 6 }}>¿En qué pesos lo vendes?</div>
                 <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 8 }}>
                   {[...new Set([...PESOS_SUGERIDOS, ...pesosVenta])].sort((a, b) => a - b).map(kg => (
@@ -705,7 +710,7 @@ const AgregarLoteForm: React.FC<{ lote?: ProductoONE }> = ({ lote }) => {
                       <label style={{ display: 'flex', alignItems: 'center', gap: 7, cursor: 'pointer' }}>
                         <input type="checkbox" checked={empaqueValvula} onChange={() => setEmpaqueValvula(v => !v)}
                           style={{ width: 13, height: 13, accentColor: 'var(--tw-terra)' }} />
-                        <span style={{ fontSize: 11, fontWeight: 600, color: 'var(--tw-text)' }}>Válvula desgasificadora</span>
+                        <span style={{ fontSize: 11, fontWeight: 600, color: 'var(--tw-text)' }}>Válvula</span>
                       </label>
                       <label style={{ display: 'flex', alignItems: 'center', gap: 7, cursor: 'pointer' }}>
                         <input type="checkbox" checked={empaqueCierre} onChange={() => setEmpaqueCierre(v => !v)}
@@ -713,6 +718,7 @@ const AgregarLoteForm: React.FC<{ lote?: ProductoONE }> = ({ lote }) => {
                         <span style={{ fontSize: 11, fontWeight: 600, color: 'var(--tw-text)' }}>Cierre hermético</span>
                       </label>
                     </div>
+                    <div style={{ margin: '-8px 0 10px' }}><Ayuda k="valvula" /></div>
                     <div style={{ fontSize: 9, fontWeight: 700, color: 'var(--tw-text-muted)', textTransform: 'uppercase', letterSpacing: '.06em', marginBottom: 6 }}>Vencimiento desde tueste</div>
                     <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 12 }}>
                       {(['1mes', '3meses', '6meses', '12meses'] as const).map(v => (

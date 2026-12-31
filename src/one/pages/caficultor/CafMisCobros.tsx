@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react'
+import { Ayuda } from '../../components/Ayuda'
 import { fetchPagosByCaficultor } from '../../service'
 import { EnlaceArchivo } from '../../components/EnlaceArchivo'
 import type { PagoCaficultorONE } from '../../types'
@@ -279,7 +280,7 @@ const CafMisCobrosInner: React.FC<{ caficultorId: string; isDemo: boolean }> = (
   const chips: { id: Filtro; label: string; count: number }[] = [
     { id: 'todos',     label: 'Todos',       count: pagos.length },
     { id: 'PENDIENTE', label: '🕐 En cola',  count: pendiente },
-    { id: 'RETENIDO',  label: '⏳ Por liberar', count: retenido },
+    { id: 'RETENIDO',  label: '⏳ Por pagarte', count: retenido },
     { id: 'LIBERADO',  label: '✅ Recibidos', count: liberado },
   ]
 
@@ -297,7 +298,7 @@ const CafMisCobrosInner: React.FC<{ caficultorId: string; isDemo: boolean }> = (
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: 10, marginBottom: 18 }}>
         {[
           { label: 'Por recibir', val: fmtMonto(porRecibir), color: 'var(--tw-terra)', sub: `${pendiente + retenido} en proceso` },
-          { label: 'Recibidos',   val: fmtMonto(recibidos),  color: 'var(--tw-sage)',  sub: `${liberado} pagos liberados` },
+          { label: 'Recibidos',   val: fmtMonto(recibidos),  color: 'var(--tw-sage)',  sub: `${liberado} pagos recibidos` },
         ].map(t => (
           <div key={t.label} style={{
             background: 'var(--tw-card)', border: '1px solid var(--tw-border)',
@@ -311,6 +312,8 @@ const CafMisCobrosInner: React.FC<{ caficultorId: string; isDemo: boolean }> = (
           </div>
         ))}
       </div>
+
+      <div style={{ margin: '-8px 0 12px' }}><Ayuda k="cobro" /></div>
 
       {/* Chips */}
       <div style={{ display: 'flex', gap: 7, flexWrap: 'wrap', marginBottom: 16 }}>

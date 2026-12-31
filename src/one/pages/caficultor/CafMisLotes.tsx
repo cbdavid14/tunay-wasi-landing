@@ -3,10 +3,13 @@ import { CafLayout, useCaficultorContext } from './_shared/CafLayout'
 import type { ProductoONE, StatusProductoONE } from '../../types'
 import { navigate } from '@/router'
 import { useLoteAcciones } from './_shared/useLoteAcciones'
+import { claseTipo, FotoLote, TipoCafe } from './_shared/tipoCafe'
+import { SelloNivel } from '../../components/EvidenciasLote'
+import { nivelDelLote } from '../../evidencias'
 
 // ─── Status helpers ───────────────────────────────────────────────────────────
 
-type FiltroLote = 'todos' | 'activos' | 'en_revision' | 'pausados' | 'borradores' | 'agotados'
+type FiltroLote = 'todos' | 'activos' | 'en_revision' | 'pausados' | 'borradores' | 'agotados' | 'rechazados'
 
 const STATUS_LABEL: Record<StatusProductoONE, string> = {
   activo:       '● Activo',
@@ -33,10 +36,12 @@ const FILTROS: { key: FiltroLote; label: string }[] = [
   { key: 'pausados',    label: 'Pausados' },
   { key: 'borradores',  label: 'Borradores' },
   { key: 'agotados',    label: 'Agotados' },
+  { key: 'rechazados',  label: 'Rechazados' },
 ]
 
 function matchFiltro(p: ProductoONE, f: FiltroLote): boolean {
   if (f === 'todos')       return true
+  if (f === 'rechazados')  return p.status === 'rechazado'
   if (f === 'activos')     return p.status === 'activo'
   if (f === 'en_revision') return p.status === 'en_revision'
   if (f === 'pausados')    return p.status === 'pausado'
@@ -75,7 +80,7 @@ const LoteCard: React.FC<{ producto: ProductoONE }> = ({ producto: p }) => {
 
   return (
     <div
-      className="po-lote"
+      className={`po-lote ${claseTipo(p)}`}
       onClick={handleCardClick}
       style={{
         display: 'flex', alignItems: 'center', gap: 12,
@@ -84,14 +89,7 @@ const LoteCard: React.FC<{ producto: ProductoONE }> = ({ producto: p }) => {
         borderRadius: 12, marginBottom: 8, cursor: 'pointer',
       }}
     >
-      {/* Icono */}
-      <div style={{
-        width: 44, height: 44, borderRadius: 10,
-        background: s === 'rechazado' ? 'rgba(239,68,68,.07)' : 'rgba(201,110,75,.08)',
-        display: 'flex', alignItems: 'center', justifyContent: 'center',
-        fontSize: 20, flexShrink: 0,
-        filter: (s === 'agotado' || s === 'pausado') ? 'grayscale(.5)' : undefined,
-      }}>☕</div>
+      <FotoLote producto={p} lado={44} radio={10} />
 
       {/* Info */}
       <div style={{ flex: 1, minWidth: 0 }}>
@@ -110,13 +108,17 @@ const LoteCard: React.FC<{ producto: ProductoONE }> = ({ producto: p }) => {
         {/* PENDING_REVIEW hint */}
         {s === 'en_revision' && (
           <div style={{ fontSize: 10, color: '#ca8a04', marginBottom: 3 }}>
-            Solo lectura · esperando aprobación
+            Lo estamos revisando. Todavía no se puede editar.
           </div>
         )}
 
         <div style={{ fontSize: 11, color: 'var(--tw-text-muted)' }}>
-          {p.kgDisponibles} kg · {precioDisplay(p)}
+          {p.kgDisponibles} kg · <b style={{ color: 'var(--tw-terra)' }}>{precioDisplay(p)}</b>
           {p.caficultorRegion ? ` · ${p.caficultorRegion}` : ''}
+        </div>
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 5, marginTop: 6 }}>
+          <TipoCafe producto={p} />
+          {nivelDelLote(p) !== 'N1' && <SelloNivel nivel={nivelDelLote(p)} />}
         </div>
       </div>
 
@@ -126,15 +128,15 @@ const LoteCard: React.FC<{ producto: ProductoONE }> = ({ producto: p }) => {
           <>
             <button style={{ ...actBtn, opacity: ocupado === p.id ? 0.6 : 1 }} disabled={ocupado === p.id}
               onClick={() => void cambiarEstado(p, 'pausar')}>⏸ Pausar</button>
-            <button style={{ ...actBtn, color: 'var(--tw-terra)', borderColor: 'rgba(201,110,75,.35)' }}
+            <button style={{ ...actBtn, color: 'var(--tw-terra)', borderColor: 'color-mix(in srgb, var(--tw-terra) 40%, transparent)' }}
               onClick={() => navigate(`/mis-lotes/${p.id}`)}>Gestionar →</button>
           </>
         )}
         {s === 'pausado' && (
           <>
             <button style={{ ...actBtn, background: 'var(--tw-terra)', color: '#fff', border: 'none', opacity: ocupado === p.id ? 0.6 : 1 }}
-              disabled={ocupado === p.id} onClick={() => void cambiarEstado(p, 'reactivar')}>▶ Reactivar</button>
-            <button style={{ ...actBtn, color: 'var(--tw-terra)', borderColor: 'rgba(201,110,75,.35)' }}
+              disabled={ocupado === p.id} onClick={() => void cambiarEstado(p, 'reactivar')}>▶ Volver a vender</button>
+            <button style={{ ...actBtn, color: 'var(--tw-terra)', borderColor: 'color-mix(in srgb, var(--tw-terra) 40%, transparent)' }}
               onClick={() => navigate(`/mis-lotes/${p.id}`)}>Gestionar →</button>
           </>
         )}
@@ -147,12 +149,12 @@ const LoteCard: React.FC<{ producto: ProductoONE }> = ({ producto: p }) => {
             onClick={() => navigate(`/mis-lotes/${p.id}/editar`)}>✏️ Editar y corregir →</button>
         )}
         {s === 'agotado' && (
-          <button style={{ ...actBtn, color: 'var(--tw-terra)', borderColor: 'rgba(201,110,75,.35)' }}
-            onClick={() => navigate(`/mis-lotes/${p.id}`)}>📦 Actualizar stock →</button>
+          <button style={{ ...actBtn, color: 'var(--tw-terra)', borderColor: 'color-mix(in srgb, var(--tw-terra) 40%, transparent)' }}
+            onClick={() => navigate(`/mis-lotes/${p.id}`)}>Agregar kilos →</button>
         )}
         {s === 'borrador' && (
           <>
-            <button style={{ ...actBtn, color: 'var(--tw-terra)', borderColor: 'rgba(201,110,75,.35)' }}
+            <button style={{ ...actBtn, color: 'var(--tw-terra)', borderColor: 'color-mix(in srgb, var(--tw-terra) 40%, transparent)' }}
               onClick={() => navigate(`/mis-lotes/${p.id}/editar`)}>📋 Enviar a revisión</button>
             <button style={actBtn} onClick={() => navigate(`/mis-lotes/${p.id}/editar`)}>✏️ Editar</button>
           </>
