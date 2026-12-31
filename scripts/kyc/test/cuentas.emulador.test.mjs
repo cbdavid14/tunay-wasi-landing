@@ -22,7 +22,7 @@ test('crea los tres tipos de cuenta y el KYC responde como se anuncia', { skip: 
   await crearCuentas({ db, auth, tipo: 'cliente-DNI', cantidad: 2, clave, marca: 'otra' })
 
   const b2c = (await db.collection('one_usuarios').where('rol', '==', 'buyer_b2c').get()).docs[0].data()
-  assert.equal((await db.doc(`one_documentos/DNI_B2C_${b2c.consumidor.dni}`).get()).data().uid, b2c.uid)
+  assert.equal((await db.doc(`one_documentos/DNI_${b2c.consumidor.dni}`).get()).data().uid, b2c.uid)
   const b2b = (await db.collection('one_usuarios').where('rol', '==', 'buyer_b2b').get()).docs[0].data()
   assert.equal(b2b.empresa.estadoAprobacion, 'PENDING_APPROVAL')
 

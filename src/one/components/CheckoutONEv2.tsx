@@ -137,6 +137,8 @@ interface Props {
   usuarioNombre: string
   usuarioEmail: string
   usuarioTelefono: string
+  /** DNI que la cuenta ya registró: se muestra llenado. */
+  usuarioDni?: string
   nombreLocalInicial?: string
   distritoLocalInicial?: string
   isDemo?: boolean
@@ -898,6 +900,7 @@ const PasoPago: React.FC<{
   isDemo: boolean
   usuarioNombre?: string
   usuarioTelefono?: string
+  usuarioDni?: string
   onTipoComprobanteChange: (v: 'boleta' | 'factura') => void
   onMetodoChange: (v: MedioPago) => void
   voucherSubido: boolean
@@ -921,7 +924,7 @@ const PasoPago: React.FC<{
   /** Empresas: lo que ya guardaron, para no volver a pedirlo. */
   empresa?: Partial<EmpresaB2B> | null
   correoEmpresa?: string
-}> = ({ items, totalCents, esVisita, esB2b, b2bAprobado, esCaficultor, tipoComprobante, medios, pagoMetodo, cargando, error, isDemo, usuarioNombre, usuarioTelefono, onTipoComprobanteChange, onMetodoChange, voucherSubido, onVoucherSubido, onConfirmar, onBack, onAbrirLogin, rucEmpresa, razonSocialEmpresa, onEmpresaCompletada, ocultarCTA, culqiIntento = 0, onEmpresaValidaChange, onIdentidadChange, fichaRucUrl: fichaRucUrlProp = '', onFichaRucUrlChange, onFacturaChange, empresa, correoEmpresa = '' }) => {
+}> = ({ items, totalCents, esVisita, esB2b, b2bAprobado, esCaficultor, tipoComprobante, medios, pagoMetodo, cargando, error, isDemo, usuarioNombre, usuarioTelefono, usuarioDni, onTipoComprobanteChange, onMetodoChange, voucherSubido, onVoucherSubido, onConfirmar, onBack, onAbrirLogin, rucEmpresa, razonSocialEmpresa, onEmpresaCompletada, ocultarCTA, culqiIntento = 0, onEmpresaValidaChange, onIdentidadChange, fichaRucUrl: fichaRucUrlProp = '', onFichaRucUrlChange, onFacturaChange, empresa, correoEmpresa = '' }) => {
   const [subiendoVoucher, setSubiendoVoucher] = useState(false)
   const [errorVoucher, setErrorVoucher] = useState<string | null>(null)
 
@@ -930,7 +933,7 @@ const PasoPago: React.FC<{
   const [identApellidos, setIdentApellidos] = useState(() => usuarioNombre?.split(' ').slice(1).join(' ') ?? '')
   const [identTel, setIdentTel] = useState(() => usuarioTelefono ?? '')
   const [identTipoDoc, setIdentTipoDoc] = useState<'DNI' | 'CE' | 'Pasaporte'>('DNI')
-  const [identDoc, setIdentDoc] = useState('')
+  const [identDoc, setIdentDoc] = useState(() => usuarioDni ?? '')
   const [identFechaNac, setIdentFechaNac] = useState('')
   const [identGenero, setIdentGenero] = useState('No Especifica')
   const [identMkt, setIdentMkt] = useState(false)
@@ -1589,7 +1592,7 @@ const PasoPago: React.FC<{
 
 // ─── Componente principal ─────────────────────────────────────────────────────
 const CheckoutONEv2: React.FC<Props> = ({
-  items, usuarioId, usuarioNombre, usuarioEmail, usuarioTelefono,
+  items, usuarioId, usuarioNombre, usuarioEmail, usuarioTelefono, usuarioDni,
   nombreLocalInicial = '', distritoLocalInicial = '',
   isDemo = false, rolUsuario = null,
   estadoAprobacionB2B = null, rucEmpresa = null, razonSocialEmpresa = null,
@@ -2019,6 +2022,7 @@ const CheckoutONEv2: React.FC<Props> = ({
                 cargando={cargando || cotizando} error={error} isDemo={isDemo}
                 usuarioNombre={usuarioNombre || undefined}
                 usuarioTelefono={usuarioTelefono || undefined}
+                usuarioDni={usuarioDni}
                 rucEmpresa={empresaRuc || rucEmpresa || null}
                 razonSocialEmpresa={empresaRazon || razonSocialEmpresa || null}
                 onEmpresaCompletada={(ruc, razon, extra) => { setEmpresaRuc(ruc); setEmpresaRazon(razon); setEmpresaExtra(extra) }}

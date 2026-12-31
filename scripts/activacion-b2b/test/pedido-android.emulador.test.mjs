@@ -29,6 +29,7 @@ beforeEach(async () => {
   await env.withSecurityRulesDisabled(async c => {
     const db = c.firestore()
     await setDoc(doc(db, 'one_usuarios', 'casa'), { uid: 'casa', rol: 'buyer_b2c', negocio: { pedidoIds: [] } })
+    await setDoc(doc(db, 'one_documentos', 'DNI_12345678'), { uid: 'casa' })
     await setDoc(doc(db, 'one_usuarios', 'empresa'), {
       uid: 'empresa', rol: 'buyer_b2b', empresa: { estadoAprobacion: 'APPROVED' }, negocio: { pedidoIds: [] },
     })

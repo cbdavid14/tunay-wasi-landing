@@ -100,7 +100,7 @@ export async function ejecutar({ db, analizarFotos, consultarPadron, aplicar = f
       const c = perfil.caficultor ?? {}
       const dueno = async clave => (await db.collection('one_documentos').doc(clave).get()).data()?.uid
       const contexto = {
-        duenoDni: /^\d{8}$/.test(c.dni ?? '') ? await dueno(`DNI_SELLER_${c.dni}`) : undefined,
+        duenoDni: /^\d{8}$/.test(c.dni ?? '') ? await dueno(`DNI_${c.dni}`) : undefined,
         dniRepetido: vecesDni(c.dni) > 1,
         fotoRepetida: vecesFoto(perfil.fotoDniUrl) > 1 || vecesFoto(perfil.fotoSelfieUrl) > 1,
       }

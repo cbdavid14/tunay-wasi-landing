@@ -56,6 +56,7 @@ import { AdminKycCaficultores } from './AdminKycCaficultores'
 import AdminLotesRevision from './AdminLotesRevision'
 import { AdminAccesos, AdminFunciones } from './AdminAccesos'
 import { AdminContactos, escucharContactos } from './AdminContactos'
+import { AvisoDocumento } from './DocumentosAdmin'
 import { porCotizar } from '../contactos'
 import type { ContactoWeb } from '../contactos'
 import { AdminMediosPago } from './AdminMediosPago'
@@ -1114,6 +1115,7 @@ const TabCuentasB2B: React.FC<{ onToast: (t: string, tipo?: 'ok'|'error'|'info')
                 </div>
                 <div style={{ fontSize: 11, color: 'var(--tw-text-muted)', display: 'flex', flexDirection: 'column', gap: 2 }}>
                   <span>RUC: <strong style={{ color: 'var(--tw-text)' }}>{sol.empresa.ruc}</strong></span>
+                  <AvisoDocumento uid={sol.uid} ruc={sol.empresa.ruc} />
                   <span>Contacto: {sol.nombre} · {sol.email}</span>
                   <span>Dir. fiscal: {sol.empresa.dirFiscal || 'sin registrar'}</span>
                   {sol.empresa.encargado && (

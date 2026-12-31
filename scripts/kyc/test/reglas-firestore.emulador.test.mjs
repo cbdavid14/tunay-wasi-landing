@@ -15,6 +15,7 @@ before(async () => {
     projectId: 'demo-kyc-rules',
     firestore: { rules: readFileSync(new URL('../../../firestore.rules', import.meta.url), 'utf8') },
   })
+  await env.clearFirestore()   // los ids fijos de las revisiones no sirven dos veces
 })
 after(async () => { await env?.cleanup() })
 
@@ -27,7 +28,12 @@ async function sembrar(uid, datos = perfil(uid)) {
 
 test('el dueño crea su perfil en revisión y completa sus datos', opciones, async () => {
   const db = como('a')
-  await assertSucceeds(setDoc(doc(db, 'one_usuarios', 'a'), perfil('a')))
+  // El DNI se reserva en la misma operación (REG-01)
+  await assertFails(setDoc(doc(db, 'one_usuarios', 'a'), perfil('a')))
+  const alta = writeBatch(db)
+  alta.set(doc(db, 'one_documentos', 'DNI_11111111'), { uid: 'a', rol: 'seller', tipo: 'DNI', createdAt: serverTimestamp() })
+  alta.set(doc(db, 'one_usuarios', 'a'), perfil('a'))
+  await assertSucceeds(alta.commit())
   await assertSucceeds(updateDoc(doc(db, 'one_usuarios', 'a'), { 'caficultor.numeroYape': '987654321', onboarding: { estado: 'completo' } }))
   await assertSucceeds(setDoc(doc(db, 'one_usuarios', 'a'), { caficultor: { activo: false, region: 'Cusco' } }, { merge: true }))
   // Altas sin KYC (login, Android, personas)

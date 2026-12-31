@@ -1352,7 +1352,7 @@ const AppONE: React.FC = () => {
       usuarioId={user?.uid ?? DEMO_USER.uid}
       usuarioNombre={usuarioONE?.nombre ?? user?.displayName ?? 'Visitante'}
       usuarioEmail={user?.email ?? ''}
-      usuarioTelefono={usuarioONE?.telefono ?? ''}
+      usuarioTelefono={usuarioONE?.telefono ?? ''} usuarioDni={usuarioONE?.consumidor?.dni}
       nombreLocalInicial={usuarioONE?.negocio?.nombreLocal ?? ''}
       distritoLocalInicial={usuarioONE?.negocio?.distritoLocal ?? ''}
       isDemo={isDemo}
@@ -1412,7 +1412,7 @@ const AppONE: React.FC = () => {
           usuarioId={user?.uid ?? DEMO_USER.uid}
           usuarioNombre={usuarioONE?.nombre ?? user?.displayName ?? 'Visitante'}
           usuarioEmail={user?.email ?? ''}
-          usuarioTelefono={usuarioONE?.telefono ?? ''}
+          usuarioTelefono={usuarioONE?.telefono ?? ''} usuarioDni={usuarioONE?.consumidor?.dni}
           nombreLocalInicial={usuarioONE?.negocio?.nombreLocal ?? ''}
           distritoLocalInicial={usuarioONE?.negocio?.distritoLocal ?? ''}
           isDemo={isDemo}

@@ -8,6 +8,7 @@ import type { EstadoAcceso, EstadoFuncion, FeatureONE, IngresoWhatsapp, ModoAcce
 import { aprobarAcceso, cambiarFuncion, cambiarIngresoWhatsapp, cambiarModoAcceso, contactoDe, escucharCambios, escucharInvitaciones, invitar, marcarPiloto, quitarInvitacion, NOMBRE_ESTADO, quitarAcceso } from '../accesosService'
 import type { AccesoONE, CambioONE } from '../accesosService'
 import { celularPeru, esInvitado } from '../invitaciones'
+import { BuscarDocumento } from './DocumentosAdmin'
 import type { Contacto, Invitacion } from '../invitaciones'
 
 export type Toast = (t: string, tipo?: 'ok' | 'error' | 'info') => void
@@ -345,6 +346,7 @@ export const AdminAccesos: React.FC<Props & { error: boolean }> = ({ accesos, er
           })}
       </div>
       <Invitados lista={invitados} registrada={i => (accesos ?? []).some(a => esInvitado(contactos[a.uid], i))} onToast={onToast} preguntar={setPregunta} />
+      <BuscarDocumento onToast={onToast} onPregunta={setPregunta} />
       {pregunta && <Confirmar p={pregunta} onCerrar={() => setPregunta(null)} onToast={onToast} />}
     </div>
   )

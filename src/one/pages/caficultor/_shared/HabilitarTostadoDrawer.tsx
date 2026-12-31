@@ -3,6 +3,7 @@
 // En pantallas angostas se muestra como hoja inferior. Se pinta en un portal encima de la página, así que
 // lo que el caficultor estaba llenando (por ejemplo, el formulario de Nuevo lote) queda intacto.
 import React, { useEffect, useRef, useState } from 'react'
+import { esDocumentoDuplicado } from '../../../documentos'
 import { Ayuda } from '../../../components/Ayuda'
 import { createPortal } from 'react-dom'
 import { db } from '@/shared/firebase'
@@ -134,7 +135,7 @@ export const HabilitarTostadoDrawer: React.FC<Props> = ({ open, onClose }) => {
       onClose()
     } catch (e) {
       console.error(e)
-      toast(e instanceof Error && e.message.includes('5 MB') ? e.message : 'No se pudo enviar. Inténtalo de nuevo.', 'error')
+      toast(e instanceof Error && (esDocumentoDuplicado(e) || /5 MB|ya fue enviada/.test(e.message)) ? e.message : 'No se pudo enviar. Inténtalo de nuevo.', 'error')
     } finally {
       setEnviando(false)
     }

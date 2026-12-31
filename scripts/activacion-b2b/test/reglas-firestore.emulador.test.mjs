@@ -15,6 +15,7 @@ before(async () => {
     projectId: 'demo-b2b-rules',
     firestore: { rules: readFileSync(new URL('../../../firestore.rules', import.meta.url), 'utf8') },
   })
+  await env.clearFirestore()   // los ids fijos de las revisiones no sirven dos veces
 })
 after(async () => { await env?.cleanup() })
 

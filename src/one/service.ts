@@ -4,7 +4,7 @@ import { nivelDe, NOMBRE_NIVEL, TIPOS } from './evidencias'
 import { subirArchivoPrivado } from './archivosPrivados'
 import { avisarPedido } from './avisosPedido'
 import { obtenerComisionPct } from './comision'
-import { esCciValido, normalizarCci } from './documentos'
+import { esCciValido, guardarConDocumentos, normalizarCci } from './documentos'
 import { calcularFechaPagoB2C, calcularFechaPagoB2B } from './pagos'
 import type { GuiaLista } from './guia'
 import { agenciaLabel } from './pages/consumo/_shared/pedidoB2C'
@@ -258,9 +258,21 @@ function caficultorIdsDeItems(items: { caficultorId?: string }[]): string[] {
   return [...new Set(items.map(i => i.caficultorId).filter((c): c is string => !!c))]
 }
 
+async function registrarDniConsumidor(uid: string, dni: string): Promise<void> {
+  const guardado = ((await getDoc(doc(db, ONE_COLLECTIONS.USUARIOS, uid))).data() as UsuarioONE | undefined)?.consumidor?.dni
+  if (guardado && guardado !== dni) {
+    throw new Error('Tu cuenta ya tiene otro DNI registrado. Compra con ese DNI o escríbenos por WhatsApp para corregirlo.')
+  }
+  await guardarConDocumentos(uid, { dni }, { 'consumidor.dni': dni, updatedAt: serverTimestamp() })
+}
+
 export async function createPedido(input: CreatePedidoInput): Promise<string> {
   if (input.items.length > MAX_ITEMS_PEDIDO) {
     throw new Error(`Un pedido puede tener hasta ${MAX_ITEMS_PEDIDO} productos distintos. Divide tu compra en dos pedidos.`)
+  }
+  // REG-01: el DNI del consumidor queda en su cuenta; si es de otra, no se crea el pedido.
+  if (input.rolComprador !== 'buyer_b2b' && input.comprador?.tipoDocumento === 'DNI') {
+    await registrarDniConsumidor(input.negocioId, input.comprador.documento)
   }
   const pedidoId = generarIdPedido()
 
@@ -1513,7 +1525,7 @@ export async function guardarEmpresaB2B(
 ): Promise<void> {
   const ref = doc(db, ONE_COLLECTIONS.USUARIOS, uid)
   const actual = (await getDoc(ref)).data()?.empresa as Partial<EmpresaB2B> | undefined
-  await updateDoc(ref, {
+  await guardarConDocumentos(uid, { ruc: datos.ruc }, {
     'empresa.ruc': datos.ruc,
     'empresa.razonSocial': datos.razonSocial,
     ...(datos.razonSocialManual === undefined ? {} : { 'empresa.razonSocialManual': datos.razonSocialManual }),
@@ -1534,7 +1546,7 @@ export async function guardarEmpresaParaValidacion(
 ): Promise<void> {
   const ref = doc(db, ONE_COLLECTIONS.USUARIOS, uid)
   const actual = (await getDoc(ref)).data()?.empresa as Partial<EmpresaB2B> | undefined
-  await updateDoc(ref, {
+  await guardarConDocumentos(uid, { ruc: datos.ruc }, {
     'empresa.ruc': datos.ruc,
     'empresa.razonSocial': datos.razonSocial,
     'empresa.fichaRucUrl': datos.fichaRucUrl,
