@@ -24,6 +24,7 @@ const { getFirestore } = require('firebase-admin/firestore')
 const A = require('./avisos')
 const P = require('./puntaje')
 const Push = require('./push')
+const Inv = require('./invitarApp')
 
 function app() {
   if (getApps().length) return getApps()[0]
@@ -118,6 +119,33 @@ module.exports.tokenPush = async (event) => {
   } catch (err) {
     console.error('Error guardando token:', err)
     return respuesta(500, headers, { ok: false, error: 'No se pudo guardar el token' })
+  }
+}
+
+// Lambda invitarApp: el caficultor aprobado pide la app Android para el correo de su celular (ver invitarApp.js).
+// Body: { correo }. Responde { ok, correo, enlace } o { ok: false, error }.
+module.exports.invitarApp = async (event) => {
+  const headers = corsHeaders(event.headers?.origin || event.headers?.Origin || '')
+  const method = event.requestContext?.http?.method || event.httpMethod || ''
+  if (method === 'OPTIONS') return { statusCode: 204, headers, body: '' }
+
+  const token = await sesionDe(event)
+  if (!token) return respuesta(401, headers, { ok: false, error: 'sin_sesion' })
+  let body
+  try { body = JSON.parse(event.body || '{}') } catch { return respuesta(400, headers, { ok: false, error: 'pedido_invalido' }) }
+  const appId = process.env.FIREBASE_ANDROID_APP_ID
+  if (!appId) return respuesta(503, headers, { ok: false, error: 'no_disponible' })
+
+  try {
+    const r = await Inv.invitar({
+      db: base(), uid: token.uid, correo: body?.correo,
+      enviar: async correo => Inv.invitarEnFirebase({ appId, correo, accessToken: (await app().options.credential.getAccessToken()).access_token }),
+    })
+    return respuesta(200, headers, { ok: true, ...r })
+  } catch (err) {
+    if (err instanceof Inv.Rechazo) return respuesta(err.statusCode, headers, { ok: false, error: err.codigo })
+    console.error('Invitación a la app no enviada:', token.uid, err.message)
+    return respuesta(502, headers, { ok: false, error: 'no_enviada' })
   }
 }
 

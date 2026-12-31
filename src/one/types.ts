@@ -417,8 +417,8 @@ export interface UsuarioONE {
   nombre: string
   email?: string
   telefono?: string
-  /** Correo de Google con el que pidió probar la app Android. */
-  appAndroid?: { correo: string }
+  /** Correo de Google con el que pidió probar la app Android. Lo escribe la Lambda invitarApp; `enviadaAt`: la invitación salió. */
+  appAndroid?: { correo: string; enviadaAt?: unknown }
 
   // Solo para buyer_b2c (consumidor final)
   consumidor?: ConsumidorB2C
