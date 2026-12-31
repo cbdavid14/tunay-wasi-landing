@@ -6,7 +6,7 @@ import { db } from '@/shared/firebase'
 import { subirArchivoPrivado } from '../../archivosPrivados'
 import { doc, updateDoc, serverTimestamp, onSnapshot } from 'firebase/firestore'
 import { esDocumentoDuplicado, guardarConDocumentos } from '../../documentos'
-import { pasosCaficultor, type PasosCaficultor } from '../../estadoCuenta'
+import { borradoresPorEnviar, pasosCaficultor, textoBorradores, type PasosCaficultor } from '../../estadoCuenta'
 import { NavIcon } from '@/shared/NavIcon'
 import { KYC_CONSENTIMIENTO_TEXTO, registroConsentimientoKyc } from '../../kycConsentimiento'
 import { HabilitarTostadoDrawer, ctaHabilitarTostado } from './_shared/HabilitarTostadoDrawer'
@@ -402,6 +402,7 @@ const InicioActivo: React.FC = () => {
   const lotesPublicados = productos.filter(p => p.status === 'activo').length
   const ventasPagadas = pedidos.filter(p => p.pagoStatus === 'verificado').length
   const nombre = caficultor?.nombre?.split(' ')[0] ?? 'Caficultor'
+  const borradores = borradoresPorEnviar(productos, perfilFiscal?.tostadoValidationStatus === 'APPROVED')
 
   return (
     <div style={{ maxWidth: 720 }}>
@@ -414,6 +415,21 @@ const InicioActivo: React.FC = () => {
           Bienvenido a tu portal de ventas · {caficultor?.region ?? ''}
         </div>
       </div>
+
+      {/* Lo que preparó mientras esperaba no se publica solo */}
+      {borradores.length > 0 && (
+        <div style={{ display: 'flex', gap: 14, alignItems: 'center', flexWrap: 'wrap', padding: '16px 18px', borderRadius: 14, background: 'rgba(37,168,85,.07)', border: '1px solid rgba(37,168,85,.3)', marginBottom: 24 }}>
+          <div style={{ fontSize: 28, lineHeight: 1, flexShrink: 0 }}>✅</div>
+          <div style={{ flex: 1, minWidth: 200 }}>
+            <div style={{ fontSize: 14, fontWeight: 700, color: '#25a855', marginBottom: 4 }}>Tu cuenta está aprobada</div>
+            <div style={{ fontSize: 12, color: 'var(--tw-text-muted)', lineHeight: 1.5 }}>{textoBorradores(borradores.length)}</div>
+          </div>
+          <button
+            onClick={() => navigate(borradores.length === 1 ? `/mis-lotes/${borradores[0].id}/editar` : '/mis-lotes')}
+            style={{ padding: '11px 18px', borderRadius: 11, border: 'none', background: 'var(--tw-terra)', color: '#fff', fontSize: 12, fontWeight: 700, cursor: 'pointer', fontFamily: 'Montserrat, sans-serif', whiteSpace: 'nowrap' }}
+          >{borradores.length === 1 ? 'Abrir mi lote →' : 'Ver mis lotes →'}</button>
+        </div>
+      )}
 
       {/* Tarjetas resumen */}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 12, marginBottom: 24 }}>
