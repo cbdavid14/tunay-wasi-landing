@@ -1626,6 +1626,9 @@ const AppONE: React.FC = () => {
       return withHeader(<CafAgregarLote caficultorId={caficultorId} isDemo={isDemo} />)
 
     if (ruta.startsWith('/mis-lotes/') && ruta !== '/mis-lotes/nuevo') {
+      const editar = ruta.match(/^\/mis-lotes\/([^/]+)\/editar$/)
+      if (editar)
+        return withHeader(<CafAgregarLote caficultorId={caficultorId} productoId={editar[1]} isDemo={isDemo} />)
       const productoId = ruta.replace('/mis-lotes/', '')
       return withHeader(<CafLoteDetalle caficultorId={caficultorId} productoId={productoId} isDemo={isDemo} />)
     }
