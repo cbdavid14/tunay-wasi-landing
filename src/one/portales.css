@@ -3,6 +3,10 @@
    En computadora no cambian nada. */
 
 
+/* Lote de café verde: precios y botones en verde. El tostado o molido queda en terracota. */
+.po-verde { --tw-terra: #3b5c37; }
+[data-theme="dark"] .po-verde { --tw-terra: #6d8e68; }
+
 @media (max-width: 860px) {
   /* Formulario + tarjeta lateral: una debajo de la otra, a todo el ancho */
   .po-cols { display: flex !important; flex-direction: column !important; align-items: stretch !important; }

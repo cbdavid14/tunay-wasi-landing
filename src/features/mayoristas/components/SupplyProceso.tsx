@@ -17,7 +17,7 @@ const pasos = [
   {
     n: '03', titulo: 'Recibes y confirmas',
     sub: 'Entrega + liberación de pago',
-    desc: 'Al recibir el lote, confirmas la entrega en la app. TunayWasi libera el pago al caficultor. Los lotes con evidencia N3 incluyen informe de catación verificado.',
+    desc: 'Al recibir el lote, confirmas la entrega en la app. TunayWasi libera el pago al caficultor. Los lotes Verificado+ tienen un informe de catación o una certificación que revisamos.',
     meta: 'Día 5 — 10',
   },
 ] as const;

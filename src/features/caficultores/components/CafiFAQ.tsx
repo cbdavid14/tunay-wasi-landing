@@ -53,7 +53,7 @@ const FAQS: { q: string; a: ReactNode }[] = [
   },
   {
     q: '¿Cómo muestro la calidad de mi café?',
-    a: <p style={ans}>Puedes subir evidencias de calidad en 3 niveles: N1 (fotos de finca y proceso), N2 (análisis físico o granos), N3 (informe de catación verificado por un reviewer). A mayor nivel, más visible tu lote para compradores B2B que buscan garantías de calidad.</p>,
+    a: <p style={ans}>Es opcional y va por pasos. Tu lote empieza Sin verificar. Con un análisis del grano o una constancia de origen de tu cooperativa pasa a Verificado; después, con un informe de catación o una certificación, a Verificado+. Basta 1 documento por paso y los negocios ven cuáles revisamos.</p>,
   },
 ];
 

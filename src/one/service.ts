@@ -1,5 +1,6 @@
 // TunayWasi ONE — operaciones Firestore
 // Noviembre 2026 — alineado al esquema Android
+import { nivelDe, NOMBRE_NIVEL, TIPOS } from './evidencias'
 import { subirArchivoPrivado } from './archivosPrivados'
 import { avisarPedido } from './avisosPedido'
 import { obtenerComisionPct } from './comision'
@@ -67,6 +68,8 @@ import type {
   ResponderCotizacionInput,
   PagoCaficultorONE,
   EvidenciaONE,
+  FichaLoteONE,
+  NivelEvidencia,
   AprobarEvidenciaInput,
   RechazarEvidenciaInput,
   ReclamoONE,
@@ -2018,11 +2021,13 @@ export async function fetchEvidenciasPendientes(): Promise<EvidenciaONE[]> {
     .sort((a, b) => ((a as any).createdAt ?? '').localeCompare((b as any).createdAt ?? ''))
 }
 
-export async function fetchEvidenciasByProducto(productoId: string): Promise<EvidenciaONE[]> {
+/** Las del dueño: las reglas exigen filtrar por caficultorId. */
+export async function fetchEvidenciasByProducto(productoId: string, caficultorId: string): Promise<EvidenciaONE[]> {
   const snap = await getDocs(
     query(
       collection(db, ONE_COLLECTIONS.EVIDENCIAS),
       where('productoId', '==', productoId),
+      where('caficultorId', '==', caficultorId),
     )
   )
   return snap.docs
@@ -2030,53 +2035,64 @@ export async function fetchEvidenciasByProducto(productoId: string): Promise<Evi
     .sort((a, b) => ((b as any).createdAt ?? '').localeCompare((a as any).createdAt ?? ''))
 }
 
-export async function aprobarEvidencia(input: AprobarEvidenciaInput): Promise<void> {
-  const ref = doc(db, ONE_COLLECTIONS.EVIDENCIAS, input.evidenciaId)
-  const snap = await getDoc(ref)
-  await updateDoc(ref, {
-    estado: 'APPROVED',
-    revisadoPor: input.reviewerUid,
-    revisadoAt: new Date().toISOString(),
-    updatedAt: new Date().toISOString(),
+/** Lo verificado de un lote. Solo la leen negocios aprobados, el dueño y el admin. */
+export async function fetchFichaLote(productoId: string): Promise<FichaLoteONE | null> {
+  const snap = await getDoc(doc(db, ONE_COLLECTIONS.FICHAS_LOTE, productoId))
+  return snap.exists() ? snap.data() as FichaLoteONE : null
+}
+
+/** Motivo que se le puede mostrar al admin tal cual. */
+export class EvidenciaError extends Error {}
+
+/** WhatsApp al caficultor con la respuesta (si falla, la revisión igual queda guardada). */
+async function avisarEvidencia(caficultorId: string, body: string): Promise<void> {
+  const caf = (await getDoc(doc(db, ONE_COLLECTIONS.USUARIOS, caficultorId))).data() as UsuarioONE | undefined
+  if (!caf?.telefono) return
+  await fetch(`${import.meta.env.VITE_AI_URL ?? 'https://channels.tunaywasi.com'}/api/v1/notify/whatsapp`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ to: caf.telefono, body }),
   })
-  // Notificar al caficultor (best-effort)
-  if (snap.exists()) {
-    const ev = snap.data() as EvidenciaONE
-    const cafSnap = await getDoc(doc(db, ONE_COLLECTIONS.USUARIOS, ev.caficultorId)).catch(() => null)
-    if (cafSnap?.exists()) {
-      const caf = cafSnap.data() as UsuarioONE
-      const _ch = import.meta.env.VITE_AI_URL ?? 'https://channels.tunaywasi.com'
-      if (caf.telefono) {
-        fetch(`${_ch}/api/v1/notify/whatsapp`, { method: 'POST', headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ to: caf.telefono, body: `✅ Tu evidencia "${ev.titulo}" (${ev.nivel}) fue aprobada en TunayWasi.` }) }).catch(() => {})
-      }
+}
+
+/** Aprueba el documento y sube el nivel del lote en una sola operación. Va por pasos: no se salta de N1 a N3. */
+export async function aprobarEvidencia(input: AprobarEvidenciaInput): Promise<NivelEvidencia> {
+  const ref = doc(db, ONE_COLLECTIONS.EVIDENCIAS, input.evidenciaId)
+  const { ev, nivel } = await runTransaction(db, async tx => {
+    const ev = (await tx.get(ref)).data() as EvidenciaONE | undefined
+    if (!ev || !['PENDING_REVIEW', 'DISPUTED'].includes(ev.estado)) throw new EvidenciaError('Este documento ya fue revisado.')
+    const fichaRef = doc(db, ONE_COLLECTIONS.FICHAS_LOTE, ev.productoId)
+    const loteRef = doc(db, ONE_COLLECTIONS.PRODUCTOS, ev.productoId)
+    const lote = await tx.get(loteRef)
+    if (!lote.exists()) throw new EvidenciaError('El lote ya no existe. Rechaza el documento.')
+    const antes = (await tx.get(fichaRef)).data() as FichaLoteONE | undefined
+    const documentos = [...(antes?.documentos ?? []).filter(d => d.tipo !== input.tipo), { evidenciaId: input.evidenciaId, tipo: input.tipo, emisor: input.emisor, fecha: input.fecha }]
+    const nivelDoc = TIPOS[input.tipo].nivel
+    const nivel = nivelDe(documentos)
+    if (nivelDoc === 'N3' && nivel !== 'N3') throw new EvidenciaError('Este lote aún no es Verificado. Primero necesita un documento de ese paso.')
+    const now = new Date().toISOString()
+    tx.update(ref, {
+      estado: 'APPROVED', nivel: nivelDoc, tipoDocumento: input.tipo, emisor: input.emisor, fechaDocumento: input.fecha,
+      revisadoPor: input.reviewerUid, revisadoAt: now, updatedAt: now,
+    })
+    if (nivelDoc !== 'N1') {
+      tx.set(fichaRef, { productoId: ev.productoId, caficultorId: ev.caficultorId, nivel, documentos, datos: { ...antes?.datos, ...input.datos }, updatedAt: now })
+      tx.update(loteRef, { evidenciaNivel: nivel, evidenciaStatus: 'APPROVED', updatedAt: serverTimestamp() })
     }
-  }
+    return { ev, nivel }
+  })
+  void avisarEvidencia(ev.caficultorId, `✅ Aprobamos tu documento de «${ev.productoNombre}».${nivel === 'N1' ? '' : ` Tu lote es ${NOMBRE_NIVEL[nivel]}.`}`).catch(() => {})
+  return nivel
 }
 
 export async function rechazarEvidencia(input: RechazarEvidenciaInput): Promise<void> {
   const ref = doc(db, ONE_COLLECTIONS.EVIDENCIAS, input.evidenciaId)
-  const snap = await getDoc(ref)
-  await updateDoc(ref, {
-    estado: 'REJECTED',
-    revisadoPor: input.reviewerUid,
-    revisadoAt: new Date().toISOString(),
-    motivoRechazo: input.motivo,
-    updatedAt: new Date().toISOString(),
+  const ev = await runTransaction(db, async tx => {
+    const ev = (await tx.get(ref)).data() as EvidenciaONE | undefined
+    if (!ev || !['PENDING_REVIEW', 'DISPUTED'].includes(ev.estado)) throw new EvidenciaError('Este documento ya fue revisado.')
+    const now = new Date().toISOString()
+    tx.update(ref, { estado: 'REJECTED', revisadoPor: input.reviewerUid, revisadoAt: now, motivoRechazo: input.motivo, updatedAt: now })
+    return ev
   })
-  // Notificar al caficultor (best-effort)
-  if (snap.exists()) {
-    const ev = snap.data() as EvidenciaONE
-    const cafSnap = await getDoc(doc(db, ONE_COLLECTIONS.USUARIOS, ev.caficultorId)).catch(() => null)
-    if (cafSnap?.exists()) {
-      const caf = cafSnap.data() as UsuarioONE
-      const _ch = import.meta.env.VITE_AI_URL ?? 'https://channels.tunaywasi.com'
-      if (caf.telefono) {
-        fetch(`${_ch}/api/v1/notify/whatsapp`, { method: 'POST', headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ to: caf.telefono, body: `Tu evidencia "${ev.titulo}" (${ev.nivel}) fue rechazada. Motivo: ${input.motivo}` }) }).catch(() => {})
-      }
-    }
-  }
+  void avisarEvidencia(ev.caficultorId, `Tu documento de «${ev.productoNombre}» necesita una corrección. Motivo: ${input.motivo}`).catch(() => {})
 }
 
 export async function crearEvidencia(input: {
@@ -2084,7 +2100,10 @@ export async function crearEvidencia(input: {
   productoNombre: string
   caficultorId: string
   caficultorNombre: string
-  nivel: 'N1' | 'N2' | 'N3'
+  nivel: NivelEvidencia
+  tipoDocumento: string
+  emisor: string
+  fechaDocumento: string
   titulo: string
   archivoUrl: string
   archivoTipo: 'imagen' | 'pdf'
@@ -2600,6 +2619,8 @@ export async function solicitarMuestra(data: SolicitarMuestraInput): Promise<str
   const mias = await getMuestrasByNegocio(data.buyerId)
   const ref = doc(collection(db, ONE_COLLECTIONS.MUESTRAS))
   const loteRef = doc(db, ONE_COLLECTIONS.PRODUCTOS, data.loteId)
+  // Solo el puntaje que confirmó un documento aprobado, no el que declara el caficultor.
+  const puntajeVerificado = (await fetchFichaLote(data.loteId).catch(() => null))?.datos.puntaje
   await runTransaction(db, async tx => {
     const snap = await tx.get(loteRef)
     const crudo = snap.data()
@@ -2609,7 +2630,6 @@ export async function solicitarMuestra(data: SolicitarMuestraInput): Promise<str
     const config = configMuestra(lote)!
     const now = ahoraISO()
     tx.update(loteRef, { 'muestras.stock': config.stock - 1, 'muestras.ultimaMuestraId': ref.id, updatedAt: serverTimestamp() })
-    const verificado = lote!.evidenciaStatus === 'APPROVED' && (lote!.evidenciaNivel === 'N2' || lote!.evidenciaNivel === 'N3')
     tx.set(ref, {
       buyerId: data.buyerId,
       empresaId: data.buyerId,
@@ -2622,7 +2642,7 @@ export async function solicitarMuestra(data: SolicitarMuestraInput): Promise<str
       loteNombre: lote!.nombre,
       ...(lote!.variedad ? { variedad: lote!.variedad } : {}),
       ...(lote!.proceso ? { proceso: lote!.proceso } : {}),
-      ...(verificado && lote!.puntajeReferencial ? { puntajeLote: lote!.puntajeReferencial } : {}),
+      ...(puntajeVerificado ? { puntajeLote: puntajeVerificado } : {}),
       pesoGramos: config.pesoGramos,
       costoMuestraCents: config.costoCents,
       envio: data.envio,

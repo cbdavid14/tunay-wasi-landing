@@ -1,4 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react'
+import { Ayuda } from '../../components/Ayuda'
 import { CafLayout, useCaficultorContext, useDrawer } from './_shared/CafLayout'
 import { navigate } from '@/router'
 import { db } from '@/shared/firebase'
@@ -156,6 +157,7 @@ const DrawerIdentidad: React.FC<{ onDone: () => void; caficultorId: string }> = 
     <div>
       <div style={{ fontSize: 11, color: 'var(--tw-text-muted)', marginBottom: 16, lineHeight: 1.6 }}>
         Necesitamos verificar tu identidad para activar tu cuenta. Las fotos se revisan en menos de 24 horas.
+        <Ayuda k="identidad" />
       </div>
       <div style={dRow}>
         <label style={dFl}>Número de DNI</label>
@@ -165,14 +167,14 @@ const DrawerIdentidad: React.FC<{ onDone: () => void; caficultorId: string }> = 
         />
       </div>
       <FotoSlot
-        label="Foto DNI — anverso"
+        label="Foto de tu DNI, por delante"
         icon="📷" hint="JPG o PNG · máx 5 MB"
         file={anverso}
         onSelect={f => { clearSlot(anverso); setAnverso(makeSlot(f)) }}
         onRemove={() => { clearSlot(anverso); setAnverso(null) }}
       />
       <FotoSlot
-        label="Foto DNI — reverso"
+        label="Foto de tu DNI, por detrás"
         icon="📷" hint="JPG o PNG · máx 5 MB"
         file={reverso}
         onSelect={f => { clearSlot(reverso); setReverso(makeSlot(f)) }}

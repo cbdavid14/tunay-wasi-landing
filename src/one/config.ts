@@ -57,6 +57,7 @@ export const ONE_COLLECTIONS = {
   COTIZACIONES: 'one_cotizaciones',
   PAGOS_CAFICULTOR: 'one_pagos_caficultor',
   EVIDENCIAS: 'one_evidencias',
+  FICHAS_LOTE: 'one_fichas_lote',
   RECLAMOS: 'one_reclamos',
   REPOSICIONES: 'one_reposiciones',
   INCIDENTES: 'one_incidentes',

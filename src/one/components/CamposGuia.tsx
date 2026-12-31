@@ -1,4 +1,5 @@
 import React, { useEffect, useId, useState } from 'react'
+import { Ayuda } from './Ayuda'
 import { agenciaDeGuia, pideClave, type GuiaForm } from '../guia'
 import { fetchLogisticaCaficultor } from '../service'
 import type { AgenciaONE } from '../types'
@@ -82,6 +83,8 @@ export const CamposGuia: React.FC<Props> = ({ agencia, fija, recojo, caficultorI
         )}
         {nota('Los dos datos están en tu comprobante de Olva.')}
       </>) : campo('numero', 'Código de seguimiento', 'Ej. 2026112800345')}
+
+      {agencia !== 'otra' && <div style={{ margin: '-6px 0 12px' }}><Ayuda k="guia" /></div>}
 
       {pideClave(agencia, recojo) && (<>
         {campo('clave', 'Clave de recojo (opcional)', 'Ej. 7291', agencia === 'shalom' ? { maxLength: 4, inputMode: 'numeric' } : { maxLength: 8 })}

@@ -63,7 +63,7 @@ const FAQ_B2B = [
 
 const FUNCIONALIDADES_B2B = [
   { icono: '🔍', titulo: 'Catálogo con filtros B2B', texto: 'Explora lotes por proceso y región. Precios por kilo y escalas de volumen exclusivos para cuentas empresa.' },
-  { icono: '📄', titulo: 'Información y documentación del lote', texto: 'Cada lote presenta información sobre su origen, proceso, humedad y documentación proporcionada por el productor y revisada por TunayWasi. La revisión documental no constituye una certificación de calidad.' },
+  { icono: '📄', titulo: 'Información y documentación del lote', texto: 'Cada lote muestra su origen y proceso. Si el productor sube documentos, ves los que TunayWasi revisó y el lote pasa a Verificado o Verificado+. La revisión documental no constituye una certificación de calidad.' },
   { icono: '🧪', titulo: 'Muestra previa coordinada', texto: 'Pide muestra del lote antes de cerrar el volumen completo. Sujeto a coordinación y envío.' },
   { icono: '⚙️', titulo: 'Gestión de pedidos y pagos', texto: 'Realiza el pago mediante Yape o transferencia. Las condiciones de despacho y conformidad se informan antes de confirmar la operación.' },
   { icono: '💬', titulo: 'Chat directo con el productor', texto: 'Cada pedido tiene su propio hilo en tiempo real con el productor para coordinar el despacho.' },
@@ -454,7 +454,7 @@ const SeccionProductores: React.FC = () => (
         <div style={{ marginTop: 32, display: 'flex', flexDirection: 'column', gap: 14 }}>
           {[
             { icono: '🗺️', texto: 'Lotes de Cajamarca, Junín, San Martín, Amazonas y más' },
-            { icono: '📋', texto: 'Fichas de lote con proceso, variedad, altitud y humedad' },
+            { icono: '📋', texto: 'Fichas de lote con proceso, variedad y altitud' },
             { icono: '🤝', texto: 'Chat directo con el productor al hacer tu pedido' },
             { icono: '⭐', texto: 'Geisha Honey · 88 SCA · Finca Bello Horizonte · comprada por HELEN COFFEE' },
           ].map(({ icono, texto }) => (

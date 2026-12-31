@@ -5,6 +5,8 @@ import { navigate } from '@/router'
 import { Money } from '@/shared/money'
 import { useLoteAcciones } from './_shared/useLoteAcciones'
 import { useFeatures } from '../../features'
+import { claseTipo, FotoLote, TipoCafe } from './_shared/tipoCafe'
+import { EvidenciasCaficultor } from '../../components/EvidenciasLote'
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -26,9 +28,7 @@ const STATUS_PILL: Record<StatusProductoONE, React.CSSProperties> = {
   agotado:     { background: 'rgba(100,100,100,.1)',  color: '#888',     border: '1px solid rgba(100,100,100,.2)' },
 }
 
-/** Nombres para leer: en la base se guardan claves como `cafe_verde` o `lavado`. */
-const nombreTipoCafe = (t?: string) =>
-  !t ? 'Tostado' : t.includes('verde') ? 'Café verde' : t.includes('molido') ? 'Tostado molido' : t === 'tostado_grano' ? 'Tostado en grano' : 'Tostado'
+/** En la base se guarda en minúscula: `lavado`, `anaerobico`. */
 const nombreProceso = (p?: string) =>
   !p ? '—' : /^anaer[oó]bico$/i.test(p) ? 'Anaeróbico' : p.charAt(0).toUpperCase() + p.slice(1).replace(/_/g, ' ')
 
@@ -92,7 +92,7 @@ const EstadoPanel: React.FC<{ producto: ProductoONE }> = ({ producto: p }) => {
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
           <div style={{ background: 'rgba(143,175,138,.07)', border: '1px solid rgba(143,175,138,.2)', borderRadius: 9, padding: '9px 10px' }}>
             <div style={{ fontSize: 9, fontWeight: 800, color: '#8faf8a', marginBottom: 5 }}>✓ Al instante</div>
-            <div style={{ fontSize: 9, color: 'var(--tw-text)', lineHeight: 1.9 }}>Stock · Precio<br />Presentaciones{muestras && <><br />Muestras</>}</div>
+            <div style={{ fontSize: 9, color: 'var(--tw-text)', lineHeight: 1.9 }}>Kilos · Precio<br />Presentaciones{muestras && <><br />Muestras</>}</div>
           </div>
           <div style={{ background: 'rgba(201,110,75,.06)', border: '1px solid rgba(201,110,75,.2)', borderRadius: 9, padding: '9px 10px' }}>
             <div style={{ fontSize: 9, fontWeight: 800, color: 'var(--tw-terra)', marginBottom: 5 }}>⚠ Pasa a revisión</div>
@@ -109,18 +109,18 @@ const EstadoPanel: React.FC<{ producto: ProductoONE }> = ({ producto: p }) => {
   if (s === 'pausado') return (
     <div>
       <div style={{ background: 'rgba(201,110,75,.06)', border: '1px solid rgba(201,110,75,.2)', borderRadius: 10, padding: '11px 13px', marginBottom: 10 }}>
-        <div style={{ fontSize: 10, fontWeight: 800, color: 'var(--tw-terra)', marginBottom: 3 }}>⏸ Oculto en búsquedas</div>
-        <div style={{ fontSize: 10, color: 'var(--tw-text-muted)', lineHeight: 1.5 }}>La ficha sigue accesible por URL directa. Los pedidos en curso no se cancelan.</div>
+        <div style={{ fontSize: 10, fontWeight: 800, color: 'var(--tw-terra)', marginBottom: 3 }}>⏸ Lote pausado</div>
+        <div style={{ fontSize: 10, color: 'var(--tw-text-muted)', lineHeight: 1.5 }}>Nadie lo ve en el catálogo. Tus pedidos en curso siguen.</div>
       </div>
       <button
         disabled={enCurso}
         onClick={() => void cambiarEstado(p, 'reactivar')}
         style={{ ...btn, background: 'var(--tw-terra)', color: '#fff', border: 'none', opacity: enCurso ? 0.6 : 1 }}
       >
-        {enCurso ? 'Reactivando…' : '▶ Reactivar'}
+        {enCurso ? 'Reactivando…' : '▶ Volver a vender'}
       </button>
       <div style={{ fontSize: 9, color: 'var(--tw-text-muted)', textAlign: 'center', marginTop: -4, marginBottom: 8 }}>
-        Vuelve al catálogo si tiene stock ({p.kgDisponibles} kg)
+        Vuelve al catálogo si le quedan kilos ({p.kgDisponibles} kg)
       </div>
       {botonEditar}
     </div>
@@ -128,12 +128,12 @@ const EstadoPanel: React.FC<{ producto: ProductoONE }> = ({ producto: p }) => {
 
   if (s === 'en_revision') return (
     <div style={{ background: 'rgba(255,183,77,.07)', border: '1px solid rgba(255,183,77,.3)', borderRadius: 10, padding: '12px 13px' }}>
-      <div style={{ fontSize: 11, fontWeight: 800, color: '#ca8a04', marginBottom: 4 }}>⏳ Solo lectura · En revisión</div>
+      <div style={{ fontSize: 11, fontWeight: 800, color: '#ca8a04', marginBottom: 4 }}>⏳ En revisión</div>
       <div style={{ fontSize: 10, color: 'var(--tw-text)', lineHeight: 1.5, marginBottom: 6 }}>
-        El equipo TunayWasi revisa tu lote · resultado en 1–2 días hábiles.
+        Lo revisamos en 1 a 2 días hábiles y te avisamos. Mientras tanto no se puede editar.
       </div>
       <div style={{ fontSize: 9, color: 'var(--tw-text-muted)', padding: '5px 8px', background: 'rgba(255,183,77,.07)', borderRadius: 6 }}>
-        Las cotizaciones existentes continúan · no se pueden crear nuevas hasta volver a Activo.
+        Las ofertas que ya tenías siguen. No llegan ofertas nuevas hasta que lo aprobemos.
       </div>
     </div>
   )
@@ -160,8 +160,8 @@ const EstadoPanel: React.FC<{ producto: ProductoONE }> = ({ producto: p }) => {
   if (s === 'agotado') return (
     <div>
       <div style={{ background: 'rgba(100,100,100,.08)', border: '1px solid rgba(100,100,100,.2)', borderRadius: 10, padding: '11px 13px', marginBottom: 10 }}>
-        <div style={{ fontSize: 11, fontWeight: 800, color: 'var(--tw-text-muted)', marginBottom: 3 }}>⬛ Stock = 0 kg</div>
-        <div style={{ fontSize: 10, color: 'var(--tw-text-muted)', lineHeight: 1.5 }}>Al ingresar stock &gt; 0, el lote vuelve a Activo automáticamente (INV-20).</div>
+        <div style={{ fontSize: 11, fontWeight: 800, color: 'var(--tw-text-muted)', marginBottom: 3 }}>Ya no te quedan kilos</div>
+        <div style={{ fontSize: 10, color: 'var(--tw-text-muted)', lineHeight: 1.5 }}>Agrega kilos y tu lote vuelve a venderse.</div>
       </div>
       <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
         <input
@@ -182,7 +182,7 @@ const EstadoPanel: React.FC<{ producto: ProductoONE }> = ({ producto: p }) => {
           onClick={() => void reponerStock(p, stockInput)}
           style={{ padding: '9px 14px', borderRadius: 8, border: 'none', background: 'var(--tw-terra)', color: '#fff', fontSize: 11, fontWeight: 700, cursor: 'pointer', fontFamily: 'Montserrat, sans-serif', whiteSpace: 'nowrap', opacity: enCurso ? 0.6 : 1 }}
         >
-          {enCurso ? 'Guardando…' : 'Actualizar →'}
+          {enCurso ? 'Guardando…' : 'Agregar kilos'}
         </button>
       </div>
       <div style={{ height: 10 }} />
@@ -207,7 +207,7 @@ const EstadoPanel: React.FC<{ producto: ProductoONE }> = ({ producto: p }) => {
 // ─── Vista principal ──────────────────────────────────────────────────────────
 
 const DetalleView: React.FC<{ productoId: string }> = ({ productoId }) => {
-  const { productos, pedidos, loading } = useCaficultorContext()
+  const { productos, pedidos, loading, caficultor, caficultorId, isDemo, toast } = useCaficultorContext()
 
   if (loading) {
     return (
@@ -240,7 +240,7 @@ const DetalleView: React.FC<{ productoId: string }> = ({ productoId }) => {
     .reduce((t, x) => t + lineasDelLote(x).reduce((n, i) => n + i.subtotalCents, 0), 0)
 
   return (
-    <div className="po-sin-marco" style={{ maxWidth: 900, padding: '20px 16px' }}>
+    <div className={`po-sin-marco ${claseTipo(p)}`} style={{ maxWidth: 900, padding: '20px 16px' }}>
 
       {/* Breadcrumb */}
       <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 16, fontFamily: 'Montserrat, sans-serif', fontSize: 11 }}>
@@ -258,12 +258,7 @@ const DetalleView: React.FC<{ productoId: string }> = ({ productoId }) => {
         <div>
           {/* Hero */}
           <div style={{ display: 'flex', gap: 16, marginBottom: 16 }}>
-            <div style={{
-              width: 120, height: 120, borderRadius: 11, flexShrink: 0,
-              background: 'var(--tw-card)', border: '1px solid var(--tw-border)',
-              display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 44,
-              filter: (s === 'agotado' || s === 'pausado') ? 'grayscale(.5)' : undefined,
-            }}>☕</div>
+            <FotoLote producto={p} lado={120} radio={11} />
             <div style={{ flex: 1 }}>
               <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8, marginBottom: 6 }}>
                 <div style={{ fontSize: 18, fontWeight: 800, color: 'var(--tw-text)', fontFamily: 'Cormorant Garamond, serif' }}>{p.nombre}</div>
@@ -275,9 +270,7 @@ const DetalleView: React.FC<{ productoId: string }> = ({ productoId }) => {
                 {p.variedad} · {nombreProceso(p.proceso)} · {p.altitudMsnm} msnm
               </div>
               <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-                <span style={{ padding: '3px 9px', borderRadius: 10, fontSize: 10, fontWeight: 700, background: 'rgba(201,110,75,.1)', color: 'var(--tw-terra)', border: '1px solid rgba(201,110,75,.25)' }}>
-                  {nombreTipoCafe(p.tipoCafe)}
-                </span>
+                <TipoCafe producto={p} />
                 <span style={{ padding: '3px 9px', borderRadius: 10, fontSize: 10, fontWeight: 700, background: 'var(--tw-card)', color: 'var(--tw-text-muted)', border: '1px solid var(--tw-border)' }}>
                   {p.precioBaseKgCents ? Money.formatPEN(p.precioBaseKgCents) + '/kg' : '—'}
                 </span>
@@ -287,10 +280,12 @@ const DetalleView: React.FC<{ productoId: string }> = ({ productoId }) => {
 
           {/* KPIs */}
           <div className="po-kpis" style={{ display: 'flex', gap: 8, marginBottom: 16 }}>
-            <KpiBox val={s === 'agotado' ? '0' : String(stock)} label="Stock kg" />
+            <KpiBox val={s === 'agotado' ? '0' : String(stock)} label="Kilos disponibles" />
             <KpiBox val={String(pedidosActivos)} label="Pedidos activos" />
             <KpiBox val={Money.formatPEN(ventasCents)} label="Ventas pagadas" />
           </div>
+
+          <EvidenciasCaficultor key={p.id} producto={p} caficultorId={caficultorId} caficultorNombre={caficultor?.nombre ?? p.caficultorNombre} isDemo={isDemo} onAviso={t => toast(t, 'ok')} />
 
           {/* Datos del lote */}
           <div style={{ background: 'var(--tw-card)', border: '1px solid var(--tw-border)', borderRadius: 12, overflow: 'hidden' }}>
@@ -301,8 +296,8 @@ const DetalleView: React.FC<{ productoId: string }> = ({ productoId }) => {
             <InfoRow label="Proceso" value={nombreProceso(p.proceso)} />
             <InfoRow label="Altitud" value={`${p.altitudMsnm} msnm`} />
             <InfoRow label="Cosecha" value={p.cosecha ?? '—'} />
-            <InfoRow label="Stock" value={`${p.kgDisponibles} kg`} />
-            <InfoRow label="Precio base" value={p.precioBaseKgCents ? Money.formatPEN(p.precioBaseKgCents) + '/kg' : '—'} />
+            <InfoRow label="Kilos disponibles" value={`${p.kgDisponibles} kg`} />
+            <InfoRow label="Precio por kilo" value={p.precioBaseKgCents ? Money.formatPEN(p.precioBaseKgCents) + '/kg' : '—'} />
           </div>
         </div>
 

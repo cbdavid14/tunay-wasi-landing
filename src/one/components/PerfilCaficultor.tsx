@@ -163,7 +163,6 @@ const PerfilCaficultor: React.FC<Props> = ({ caficultorId, isDemo = false }) => 
                 {productos.slice(0, MAX_PREVIEW).map(p => {
                   const img = miniatura(p.foto || p.fotos?.[0], ANCHO_TARJETA)
                   const verde = esCafeVerde(p.tipoCafe)
-                  const ev = p.evidenciaStatus === 'APPROVED' ? p.evidenciaNivel : undefined
                   return (
                     <button key={p.id} onClick={() => navigate(`/catalogo-v2?detalle=${encodeURIComponent(p.id)}`)} style={{
                       flex: `0 0 ${ANCHO_TARJETA}px`, scrollSnapAlign: 'start', textAlign: 'left',
@@ -177,12 +176,6 @@ const PerfilCaficultor: React.FC<Props> = ({ caficultorId, isDemo = false }) => 
                             onError={e => { e.currentTarget.style.display = 'none' }}
                             style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
                         )}
-                        {ev && (
-                          <span style={{
-                            position: 'absolute', top: 6, left: 6, padding: '2px 6px', borderRadius: 6,
-                            background: 'rgba(0,0,0,.65)', color: '#fff', fontSize: 9, fontWeight: 700,
-                          }}>{ev}</span>
-                        )}
                       </div>
                       <div style={{ padding: '8px 10px 10px' }}>
                         <p style={{
@@ -192,7 +185,7 @@ const PerfilCaficultor: React.FC<Props> = ({ caficultorId, isDemo = false }) => 
                           {p.nombre}
                         </p>
                         <p style={{ margin: '0 0 5px', fontSize: 10, color: 'var(--tw-text-faint)' }}>
-                          {[verde ? 'Verde' : null, PROCESO_LABELS[p.proceso] ?? p.proceso, p.puntajeReferencial ? `~${p.puntajeReferencial} pts` : null].filter(Boolean).join(' · ')}
+                          {[verde ? 'Verde' : null, PROCESO_LABELS[p.proceso] ?? p.proceso].filter(Boolean).join(' · ')}
                         </p>
                         <p style={{ margin: 0, fontSize: 12, fontWeight: 700, color: 'var(--tw-terra)' }}>
                           {verde ? `${formatCents(p.precioBaseKgCents)} / kg` : `desde ${formatCents(calcularPrecioFinal(p.precioBaseKgCents, '250g'))}`}

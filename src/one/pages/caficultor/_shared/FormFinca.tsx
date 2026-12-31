@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react'
+import { Ayuda } from '../../../components/Ayuda'
 import { db } from '../../../../shared/firebase'
 import { doc, getDoc, updateDoc } from 'firebase/firestore'
 import { useCaficultorContext } from './CafLayout'
@@ -186,6 +187,7 @@ export const FormFinca: React.FC<Props> = ({ onCambio }) => {
           <Campo label="Altitud (msnm) *" id="finca-altitudMsnm">{numero('altitudMsnm', 'Ej: 1850', 1)}</Campo>
           <Campo label="Área cultivada (ha)" id="finca-hectareas">{numero('hectareas', 'Ej: 4.5', 0.1)}</Campo>
         </div>
+        <Ayuda k="altitud" />
         <Campo label="¿Desde qué año cultivas café?" id="finca-cultivaDesde" nota="Con esto calculamos tus años de experiencia.">{numero('cultivaDesde', 'Ej: 2010', 1)}</Campo>
         <Campo label="Variedades que cultivas *">{chips('variedades', VARIEDADES_FINCA)}</Campo>
         <Campo label="Procesos que trabajas">{chips('procesos', PROCESOS_FINCA)}</Campo>
@@ -262,7 +264,7 @@ export const FormFinca: React.FC<Props> = ({ onCambio }) => {
             </div>
           </Campo>
         )}
-        <div className="fin-nota" style={{ marginBottom: 12 }}>El puntaje SCA no se pone aquí: es de cada lote y sale de su evidencia.</div>
+        <div className="fin-nota" style={{ marginBottom: 12 }}>El puntaje de tu café no se pone aquí: es de cada lote y sale de su informe de catación.</div>
       </>}
 
       <div className={`fin-aviso${falta.length ? ' mal' : ''}`}>

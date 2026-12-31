@@ -24,6 +24,7 @@ import {
   MOTIVO_RECHAZO_B2B_MINIMO,
   fetchEvidenciasPendientes,
   aprobarEvidencia,
+  EvidenciaError,
   rechazarEvidencia,
   fetchReclamosAdmin,
   resolverDisputa,
@@ -49,6 +50,8 @@ import { calcularComision } from '../config'
 import { obtenerComisionPct } from '../comision'
 import { subirArchivoPrivado } from '../archivosPrivados'
 import { EnlaceArchivo, ImagenArchivo } from './EnlaceArchivo'
+import { SelloNivel } from './EvidenciasLote'
+import { DATOS, fechaCorta, fechaValida, hoyLima, leerDatos, NOMBRE_NIVEL, TIPOS, tiposDelNivel, type DatoVerificado } from '../evidencias'
 import { AdminKycCaficultores } from './AdminKycCaficultores'
 import AdminLotesRevision from './AdminLotesRevision'
 import { AdminAccesos, AdminFunciones } from './AdminAccesos'
@@ -70,7 +73,7 @@ const NAV_ITEMS: { id: Tab; label: string; emoji: string }[] = [
   { id: 'cuentas_b2b',      label: 'Cuentas B2B', emoji: '🏢' },
   { id: 'kyc_caficultores', label: 'KYC Sellers', emoji: '🪪' },
   { id: 'lotes_revision',   label: 'Lotes',       emoji: '☕' },
-  { id: 'reviewer',         label: 'Reviewer',    emoji: '🔍' },
+  { id: 'reviewer',         label: 'Evidencias',  emoji: '🔍' },
   { id: 'disputas',         label: 'Disputas',    emoji: '⚠' },
   { id: 'incidentes',       label: 'Incidentes',  emoji: '🚨' },
   { id: 'embudo',           label: 'Embudo registro', emoji: '📉' },
@@ -1209,33 +1212,32 @@ const TabReviewer: React.FC<{ onToast: (t: string, tipo?: 'ok'|'error'|'info') =
 
   useEffect(() => { cargar() }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
+  const VACIO = { tipo: '', emisor: '', fecha: '', datos: {} as Partial<Record<DatoVerificado, string>>, ok: [false, false, false] }
+  const [rev, setRev] = useState(VACIO)
+  const abrirAprobar = (ev: EvidenciaONE) => {
+    setModalEv(ev); setAccion('aprobar')
+    setRev({ ...VACIO, tipo: ev.tipoDocumento && TIPOS[ev.tipoDocumento] ? ev.tipoDocumento : tiposDelNivel(ev.nivel, true)[0].codigo, emisor: ev.emisor ?? '', fecha: ev.fechaDocumento ?? '' })
+  }
+
   async function handleAccion() {
     if (!modalEv || !accion) return
     if (accion === 'rechazar' && !motivo.trim()) { onToast('Ingresa el motivo de rechazo', 'error'); return }
     setEnviando(true)
     try {
       if (accion === 'aprobar') {
-        await aprobarEvidencia({ evidenciaId: modalEv.id, reviewerUid: adminUid })
-        onToast('Evidencia aprobada', 'ok')
+        const datos = leerDatos(rev.tipo, rev.datos)
+        if (rev.emisor.trim().length < 2 || !fechaValida(rev.fecha)) { onToast('Completa quién lo emitió y la fecha del documento', 'error'); return }
+        if (!datos) { onToast('Revisa los datos del documento: deben ser números', 'error'); return }
+        const nivel = await aprobarEvidencia({ evidenciaId: modalEv.id, reviewerUid: adminUid, tipo: rev.tipo, emisor: rev.emisor.trim(), fecha: rev.fecha, datos })
+        onToast(`Documento aprobado. El lote es ${NOMBRE_NIVEL[nivel]}`, 'ok')
       } else {
         await rechazarEvidencia({ evidenciaId: modalEv.id, reviewerUid: adminUid, motivo: motivo.trim() })
-        onToast('Evidencia rechazada', 'info')
+        onToast('Documento rechazado', 'info')
       }
       setModalEv(null); setAccion(null); setMotivo('')
       await cargar()
-    } catch { onToast('Error al procesar', 'error') }
+    } catch (e) { console.error('[Admin] evidencia', e); onToast(e instanceof EvidenciaError ? e.message : 'No se pudo guardar. Vuelve a intentar', 'error') }
     finally { setEnviando(false) }
-  }
-
-  const nivelColor: Record<string, string> = {
-    N1: 'var(--tw-sage)',
-    N2: '#4a90c4',
-    N3: '#9b59b6',
-  }
-  const nivelLabel: Record<string, string> = {
-    N1: 'N1 · Foto lote',
-    N2: 'N2 · Ficha catación',
-    N3: 'N3 · Cert. laboratorio',
   }
 
   const filtradas = filtro === 'todas' ? evidencias : evidencias.filter(e => e.nivel === filtro)
@@ -1250,8 +1252,8 @@ const TabReviewer: React.FC<{ onToast: (t: string, tipo?: 'ok'|'error'|'info') =
     <div style={{ padding: '0 0 40px' }}>
       {/* Header */}
       <div style={{ marginBottom: 20 }}>
-        <h2 style={{ margin: '0 0 4px', fontFamily: 'Cormorant Garamond, serif', fontSize: 24, fontWeight: 700, color: 'var(--tw-text)' }}>Panel Reviewer</h2>
-        <p style={{ margin: 0, fontSize: 12, color: 'var(--tw-text-muted)' }}>Cola de evidencias de calidad pendientes de revisión</p>
+        <h2 style={{ margin: '0 0 4px', fontFamily: 'Cormorant Garamond, serif', fontSize: 24, fontWeight: 700, color: 'var(--tw-text)' }}>Evidencias de lotes</h2>
+        <p style={{ margin: 0, fontSize: 12, color: 'var(--tw-text-muted)' }}>Documentos que subieron los caficultores y esperan tu respuesta</p>
       </div>
 
       {/* KPI tiles */}
@@ -1272,7 +1274,7 @@ const TabReviewer: React.FC<{ onToast: (t: string, tipo?: 'ok'|'error'|'info') =
       <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 16 }}>
         {(['todas', 'N1', 'N2', 'N3'] as const).map(f => (
           <button key={f} onClick={() => setFiltro(f)} style={{ padding: '5px 13px', borderRadius: 20, border: `1px solid ${filtro === f ? 'var(--tw-terra)' : 'var(--tw-border)'}`, background: filtro === f ? 'rgba(201,110,75,.12)' : 'none', color: filtro === f ? 'var(--tw-terra)' : 'var(--tw-text-muted)', fontSize: 11, fontWeight: filtro === f ? 700 : 500, cursor: 'pointer', fontFamily: 'Montserrat, sans-serif' }}>
-            {f === 'todas' ? 'Todas' : nivelLabel[f]}
+            {f === 'todas' ? 'Todas' : NOMBRE_NIVEL[f]}
           </button>
         ))}
       </div>
@@ -1292,11 +1294,11 @@ const TabReviewer: React.FC<{ onToast: (t: string, tipo?: 'ok'|'error'|'info') =
                 <div style={{ flex: 1 }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 3, flexWrap: 'wrap' }}>
                     <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--tw-text)' }}>{ev.productoNombre}</span>
-                    <span style={{ fontSize: 9, fontWeight: 700, color: nivelColor[ev.nivel], padding: '1px 7px', borderRadius: 20, background: `${nivelColor[ev.nivel]}18`, border: `1px solid ${nivelColor[ev.nivel]}40` }}>{nivelLabel[ev.nivel]}</span>
+                    <span style={{ fontSize: 12, color: 'var(--tw-text)' }}>Para: <SelloNivel nivel={ev.nivel} /></span>
                     {ev.estado === 'DISPUTED' && <span style={{ fontSize: 9, fontWeight: 700, color: 'var(--tw-terra)', padding: '1px 7px', borderRadius: 20, background: 'rgba(201,110,75,.12)' }}>⚠ Disputada</span>}
                   </div>
                   <div style={{ fontSize: 10, color: 'var(--tw-text-muted)', marginBottom: 2 }}>{ev.caficultorNombre}</div>
-                  {ev.titulo && <div style={{ fontSize: 10, color: 'var(--tw-text-muted)' }}>{ev.titulo}</div>}
+                  <div style={{ fontSize: 12, color: 'var(--tw-text)' }}>{[TIPOS[ev.tipoDocumento ?? '']?.nombre ?? ev.titulo, ev.emisor, fechaCorta(ev.fechaDocumento)].filter(Boolean).join(' · ')}</div>
                   {ev.descripcion && <div style={{ fontSize: 10, color: 'var(--tw-text-muted)', marginTop: 2, fontStyle: 'italic' }}>"{ev.descripcion}"</div>}
                 </div>
                 <div style={{ fontSize: 9, color: 'var(--tw-text-muted)', whiteSpace: 'nowrap' }}>{new Date(ev.createdAt).toLocaleDateString('es-PE', { day: '2-digit', month: 'short' })}</div>
@@ -1321,7 +1323,7 @@ const TabReviewer: React.FC<{ onToast: (t: string, tipo?: 'ok'|'error'|'info') =
               )}
 
               <div style={{ display: 'flex', gap: 8 }}>
-                <button onClick={() => { setModalEv(ev); setAccion('aprobar') }}
+                <button onClick={() => abrirAprobar(ev)}
                   style={{ padding: '7px 16px', borderRadius: 8, border: 'none', background: 'var(--tw-sage)', color: '#fff', fontSize: 11, fontWeight: 700, cursor: 'pointer', fontFamily: 'Montserrat, sans-serif' }}>
                   ✓ Aprobar
                 </button>
@@ -1338,23 +1340,49 @@ const TabReviewer: React.FC<{ onToast: (t: string, tipo?: 'ok'|'error'|'info') =
       {/* Modal confirmación */}
       {modalEv && accion && (
         <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,.7)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 999, padding: 16 }}>
-          <div style={{ background: 'var(--tw-card)', borderRadius: 16, padding: 24, width: '100%', maxWidth: 400, border: '1px solid var(--tw-border)' }}>
+          <div style={{ background: 'var(--tw-card)', borderRadius: 16, padding: 20, width: '100%', maxWidth: 440, maxHeight: '92dvh', overflowY: 'auto', boxSizing: 'border-box', border: '1px solid var(--tw-border)' }}>
             <h3 style={{ margin: '0 0 8px', fontFamily: 'Cormorant Garamond, serif', fontSize: 20, color: 'var(--tw-text)' }}>
-              {accion === 'aprobar' ? '✓ Aprobar evidencia' : '✕ Rechazar evidencia'}
+              {accion === 'aprobar' ? 'Aprobar documento' : 'Rechazar documento'}
             </h3>
             <p style={{ fontSize: 11, color: 'var(--tw-text-muted)', marginBottom: 16 }}>{modalEv.productoNombre} · {modalEv.caficultorNombre}</p>
 
+            {accion === 'aprobar' && (() => {
+              const campo: React.CSSProperties = { width: '100%', boxSizing: 'border-box', minHeight: 42, marginTop: 4, padding: '8px 10px', borderRadius: 8, border: '1px solid var(--tw-border)', background: 'var(--tw-bg)', color: 'var(--tw-text)', fontSize: 14, fontFamily: 'Montserrat, sans-serif' }
+              const datos = TIPOS[rev.tipo]?.datos ?? []
+              return (
+                <div style={{ display: 'grid', gap: 12, marginBottom: 16, fontSize: 13, color: 'var(--tw-text)' }}>
+                  <EnlaceArchivo url={modalEv.archivoUrl} style={{ color: 'var(--tw-terra)', fontWeight: 700 }}>Abrir el documento</EnlaceArchivo>
+                  <label>Tipo<select style={campo} value={rev.tipo} onChange={e => setRev({ ...rev, tipo: e.target.value })}>{tiposDelNivel(modalEv.nivel, true).map(x => <option key={x.codigo} value={x.codigo}>{x.nombre}</option>)}</select></label>
+                  <label>Quién lo emitió<input style={campo} maxLength={80} value={rev.emisor} onChange={e => setRev({ ...rev, emisor: e.target.value })} /></label>
+                  <label>Fecha del documento<input type="date" style={campo} max={hoyLima()} value={rev.fecha} onChange={e => setRev({ ...rev, fecha: e.target.value })} /></label>
+                  {datos.length > 0 && <fieldset style={{ margin: 0, padding: 0, border: 0 }}>
+                    <legend style={{ padding: 0, fontWeight: 700 }}>Datos que confirma el documento</legend>
+                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, marginTop: 6 }}>{datos.map(k => (
+                      <label key={k}>{DATOS[k].nombre}{DATOS[k].unidad && ` (${DATOS[k].unidad.trim()})`}<input inputMode="decimal" style={campo} value={rev.datos[k] ?? ''} onChange={e => setRev({ ...rev, datos: { ...rev.datos, [k]: e.target.value } })} /></label>
+                    ))}</div>
+                    <p style={{ margin: '6px 0 0', fontSize: 12, color: 'var(--tw-text-muted)' }}>Deja vacío lo que no diga. Solo los ven negocios aprobados.</p>
+                  </fieldset>}
+                  <fieldset style={{ margin: 0, padding: 0, border: 0 }}>
+                    <legend style={{ padding: 0, fontWeight: 700 }}>Antes de aprobar, comprueba</legend>
+                    {['Se lee completo y corresponde a este lote', 'El emisor existe y es ajeno al caficultor', rev.tipo === 'CERTIFICATION' ? 'La fecha coincide y el certificado sigue vigente' : 'La fecha coincide con la del documento'].map((x, i) => (
+                      <label key={x} style={{ display: 'flex', alignItems: 'center', gap: 10, minHeight: 40 }}><input type="checkbox" checked={rev.ok[i]} onChange={() => setRev({ ...rev, ok: rev.ok.map((v, j) => j === i ? !v : v) })} style={{ width: 20, height: 20, flexShrink: 0 }} />{x}</label>
+                    ))}
+                  </fieldset>
+                </div>
+              )
+            })()}
+
             {accion === 'rechazar' && (
               <div style={{ marginBottom: 16 }}>
-                <label style={{ fontSize: 11, color: 'var(--tw-text-muted)', display: 'block', marginBottom: 6 }}>Motivo del rechazo *</label>
-                <textarea rows={3} value={motivo} onChange={e => setMotivo(e.target.value)} placeholder="Ej: La imagen no muestra claramente el lote. Se requiere foto con iluminación adecuada y número de lote visible."
+                <label style={{ fontSize: 11, color: 'var(--tw-text-muted)', display: 'block', marginBottom: 6 }}>¿Qué debe corregir? El caficultor verá este motivo</label>
+                <textarea rows={3} value={motivo} onChange={e => setMotivo(e.target.value)} placeholder="ej. No se lee completo. Vuelve a subirlo con la fecha visible."
                   style={{ width: '100%', boxSizing: 'border-box', padding: '8px 10px', borderRadius: 8, border: '1px solid var(--tw-border)', background: 'var(--tw-bg)', color: 'var(--tw-text)', fontSize: 12, fontFamily: 'Montserrat, sans-serif', resize: 'vertical' }} />
               </div>
             )}
 
             <div style={{ display: 'flex', gap: 8 }}>
-              <button onClick={handleAccion} disabled={enviando}
-                style={{ flex: 1, padding: '10px 0', borderRadius: 8, border: 'none', background: accion === 'aprobar' ? 'var(--tw-sage)' : 'var(--tw-terra)', color: '#fff', fontSize: 13, fontWeight: 700, cursor: enviando ? 'default' : 'pointer', opacity: enviando ? 0.6 : 1, fontFamily: 'Montserrat, sans-serif' }}>
+              <button onClick={handleAccion} disabled={enviando || (accion === 'aprobar' && rev.ok.includes(false))}
+                style={{ flex: 1, padding: '10px 0', borderRadius: 8, border: 'none', background: accion === 'aprobar' ? 'var(--tw-sage)' : 'var(--tw-terra)', color: '#fff', fontSize: 13, fontWeight: 700, cursor: enviando ? 'default' : 'pointer', opacity: enviando || (accion === 'aprobar' && rev.ok.includes(false)) ? 0.6 : 1, fontFamily: 'Montserrat, sans-serif' }}>
                 {enviando ? 'Procesando...' : accion === 'aprobar' ? 'Confirmar aprobación' : 'Confirmar rechazo'}
               </button>
               <button onClick={() => { setModalEv(null); setAccion(null); setMotivo('') }}

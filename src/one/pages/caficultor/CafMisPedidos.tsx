@@ -1,4 +1,5 @@
 import React, { useEffect, useState, type ReactNode } from 'react'
+import { Ayuda } from '../../components/Ayuda'
 import { NavIcon } from '@/shared/NavIcon'
 import { CafLayout, useCaficultorContext } from './_shared/CafLayout'
 import type { AgenciaONE, PedidoONE, LogisticaStatusONE, PagoCaficultorONE, ReclamoONE, TipoReclamo, EstadoReclamo } from '../../types'
@@ -362,7 +363,7 @@ const DetallePedido: React.FC<DetalleProps> = ({ pedido, caficultorId, onVolver 
   async function onEnviarRespuesta() {
     if (!reclamo || !pedido.disputaId) return
     if (respDesc.trim().length < 20) { setRespError('Cuéntanos un poco más (mínimo 20 caracteres).'); return }
-    if (respFotos.length === 0) { setRespError('Adjunta al menos una foto como evidencia.'); return }
+    if (respFotos.length === 0) { setRespError('Agrega al menos una foto que lo muestre.'); return }
     setEnviandoResp(true); setRespError('')
     try {
       await responderReclamo(pedido.disputaId, { descripcion: respDesc.trim(), fotosUrls: respFotos }, caficultorId)
@@ -586,6 +587,7 @@ const DetallePedido: React.FC<DetalleProps> = ({ pedido, caficultorId, onVolver 
                     </label>
                   )}
                 </div>
+                <Ayuda k="reclamo" />
                 {respError && <div style={{ fontSize: 10, color: '#ef4444', marginBottom: 6 }}>{respError}</div>}
                 <button style={{ ...btnPrimary, opacity: (enviandoResp || subiendoFoto) ? .6 : 1 }} disabled={enviandoResp || subiendoFoto} onClick={onEnviarRespuesta}>
                   {enviandoResp ? 'Enviando…' : 'Enviar mi versión'}
