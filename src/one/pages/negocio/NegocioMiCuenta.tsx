@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react'
+import { filaContrato, filaDocumentos, pasosEmpresa } from '../../estadoCuenta'
 import { navigate } from '@/router'
 import { NegocioLayout, useNegocioContext } from './_shared/NegocioLayout'
 import { updateUsuario } from '../../service'
@@ -64,6 +65,8 @@ const NegocioMiCuentaContent: React.FC<{ currentPath: string }> = ({ currentPath
   const sello = selloEmpresa({ ...(usuario as any)?.empresa, ruc: empRuc })
   const selloInfo = SELLO_EMPRESA[sello]
   const rucInfo = textoRucEmpresa(sello, empRuc)
+  const contrato = filaContrato(usuario?.empresa), docs = filaDocumentos(usuario?.empresa)
+  const cuenta = usuario?.empresa?.cuentaBancaria
   const selloBadge = <span className="po-sello" style={{ fontSize: 9, fontWeight: 700, padding: '3px 10px', borderRadius: 10, background: selloInfo.fondo, color: selloInfo.color, border: `1px solid ${selloInfo.borde}` }}>{selloInfo.ico} {selloInfo.etiqueta}</span>
   async function guardarDatosEmpresa() {
     setEmpGuardando(true)
@@ -93,7 +96,6 @@ const NegocioMiCuentaContent: React.FC<{ currentPath: string }> = ({ currentPath
 
   if (currentPath === '/negocio/mi-cuenta') {
     const initials = ((empNombre.charAt(0)) + (empApellido.charAt(0))).toUpperCase() || (emp.nombreLocal ?? '?').charAt(0).toUpperCase()
-    const estadoEmpresa = (usuario as any)?.empresa?.estadoAprobacion
     return (
       <div>
         <div style={{ fontFamily: 'Cormorant Garamond, serif', fontSize: 20, fontWeight: 700, color: 'var(--tw-text)', marginBottom: 20 }}>👤 Mi Cuenta</div>
@@ -129,7 +131,7 @@ const NegocioMiCuentaContent: React.FC<{ currentPath: string }> = ({ currentPath
               <div style={{ fontFamily: 'Cormorant Garamond, serif', fontSize: 13, fontWeight: 700, color: 'var(--tw-text)', marginBottom: 14 }}>🏢 Mi Empresa</div>
               {[
                 { ico: rucInfo.ico, t: empRazonSocial || emp.nombreLocal || '—', s: rucInfo.texto },
-                { ico: estadoEmpresa === 'APPROVED' ? '✅' : estadoEmpresa === 'REJECTED' || estadoEmpresa === 'SUSPENDED' ? '❌' : estadoEmpresa === 'PENDING_APPROVAL' ? '⏳' : '⚠️', t: 'Contrato B2B', s: estadoEmpresa === 'APPROVED' ? 'Firmado digitalmente' : estadoEmpresa === 'REJECTED' ? 'Solicitud rechazada' : estadoEmpresa === 'SUSPENDED' ? 'Cuenta suspendida' : estadoEmpresa === 'PENDING_APPROVAL' ? 'Pendiente de validar' : 'Completa tus datos' },
+                { ico: contrato.ico, t: 'Contrato de comprador', s: contrato.texto },
                 { ico: emp?.fotoLocal ? '✅' : '⚠️', t: emp?.fotoLocal ? 'Logo registrado' : 'Logo pendiente', s: emp?.fotoLocal ? 'Tu logo está visible' : 'Sube el logo de empresa' },
               ].map((r, i) => (
                 <div key={i} style={{ display: 'flex', alignItems: 'flex-start', gap: 8, marginBottom: 10 }}>
@@ -147,8 +149,7 @@ const NegocioMiCuentaContent: React.FC<{ currentPath: string }> = ({ currentPath
     )
   }
 
-  const estadoEmpresa = (usuario as any)?.empresa?.estadoAprobacion
-  const checks = [!!empRuc, estadoEmpresa !== 'PENDING_APPROVAL', !!(emp as any)?.banco, !!emp?.fotoLocal]
+  const checks = [!!empRuc, ...Object.values(pasosEmpresa(usuario?.empresa)).slice(1), !!emp?.fotoLocal]
   const pct = Math.round(checks.filter(Boolean).length / checks.length * 100)
 
   return (
@@ -201,8 +202,9 @@ const NegocioMiCuentaContent: React.FC<{ currentPath: string }> = ({ currentPath
             <div style={{ fontFamily: 'Cormorant Garamond, serif', fontSize: 13, fontWeight: 700, color: 'var(--tw-text)', marginBottom: 14 }}>🏢 Estado empresa</div>
             {[
               { ico: rucInfo.ico, t: 'RUC', s: !empRuc ? 'Se pide en tu primer pedido' : sello === 'VERIFICADA' ? 'Verificado · SUNAT · Contribuyente activo' : sello === 'EN_VALIDACION' ? 'En validación' : 'Sin verificar' },
-              { ico: estadoEmpresa === 'APPROVED' ? '✅' : estadoEmpresa === 'REJECTED' || estadoEmpresa === 'SUSPENDED' ? '❌' : estadoEmpresa === 'PENDING_APPROVAL' ? '⏳' : '⚠️', t: 'Documentación legal', s: estadoEmpresa === 'APPROVED' ? 'Contrato B2B firmado' : estadoEmpresa === 'REJECTED' ? 'Solicitud rechazada' : estadoEmpresa === 'SUSPENDED' ? 'Cuenta suspendida' : estadoEmpresa === 'PENDING_APPROVAL' ? 'En revisión' : 'Completa tus datos' },
-              { ico: (emp as any)?.banco ? '✅' : '⚠️', t: 'Datos bancarios', s: (emp as any)?.banco ? `${(emp as any).banco} · Cuenta registrada` : 'Pendiente de registro' },
+              { ico: docs.ico, t: 'Documentación legal', s: docs.texto },
+              { ico: contrato.ico, t: 'Contrato de comprador', s: contrato.texto },
+              { ico: cuenta ? '✅' : '📝', t: 'Datos bancarios', s: cuenta ? `${cuenta.banco} · Cuenta registrada` : 'Falta registrar' },
               { ico: emp?.fotoLocal ? '✅' : '⚠️', t: 'Logo empresa', s: emp?.fotoLocal ? 'Logo registrado' : 'Sube el logo para tu perfil' },
             ].map((r, i) => (
               <div key={i} style={{ display: 'flex', alignItems: 'flex-start', gap: 8, marginBottom: 10 }}>

@@ -1,5 +1,6 @@
 // TunayWasi ONE — operaciones Firestore
 // Noviembre 2026 — alineado al esquema Android
+import { CONTRATO_VERSION, type FirmanteContrato } from './contratoComprador'
 import { nivelDe, NOMBRE_NIVEL, TIPOS } from './evidencias'
 import { subirArchivoPrivado } from './archivosPrivados'
 import { avisarPedido } from './avisosPedido'
@@ -1584,9 +1585,13 @@ export async function marcarDocsEnviadosB2B(uid: string): Promise<void> {
   })
 }
 
-export async function firmarContratoB2B(uid: string): Promise<void> {
+/** La empresa acepta el contrato de comprador vigente. Las reglas exigen la hora del servidor y no dejan cambiar la firma. */
+export async function firmarContratoB2B(uid: string, empresa: Pick<EmpresaB2B, 'ruc' | 'razonSocial'>, f: FirmanteContrato): Promise<void> {
   await updateDoc(doc(db, ONE_COLLECTIONS.USUARIOS, uid), {
-    'empresa.contratoFirmadoAt': new Date().toISOString(),
+    'empresa.contrato': {
+      version: CONTRATO_VERSION, nombre: f.nombre.trim().replace(/\s+/g, ' '), dni: f.dni, cargo: f.cargo,
+      ruc: empresa.ruc, razonSocial: empresa.razonSocial, firmadoAt: serverTimestamp(),
+    },
   })
 }
 

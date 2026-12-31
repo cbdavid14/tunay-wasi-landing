@@ -103,7 +103,7 @@ const AgregarLoteForm: React.FC<{ lote?: ProductoONE }> = ({ lote }) => {
   const l = lote as LoteGuardado | undefined
   const emp = l?.empaque
   const opciones = useOpcionesLote()
-  const { caficultor, caficultorId, estadoKyc, perfilFiscal, loading: _loading, toast, isDemo, setProductos } = useCaficultorContext()
+  const { caficultor, caficultorId, estadoKyc, estadoCuenta, perfilFiscal, loading: _loading, toast, isDemo, setProductos } = useCaficultorContext()
   const enRevision = estadoKyc !== 'ACTIVO'
 
   // Campos principales
@@ -1045,7 +1045,9 @@ const AgregarLoteForm: React.FC<{ lote?: ProductoONE }> = ({ lote }) => {
                 <span style={{ fontSize: 16, flexShrink: 0 }}>⚠️</span>
                 <div style={{ fontSize: 11, color: '#ca8a04', lineHeight: 1.5 }}>
                   {enRevision
-                    ? 'Tu cuenta aún está en revisión. Puedes guardar tu lote como borrador y se publicará apenas validemos tu identidad.'
+                    ? estadoCuenta === 'EN_REVISION'
+                      ? 'Tu cuenta está en revisión. Puedes guardar tu lote como borrador y publicarlo cuando la aprobemos.'
+                      : 'Te faltan datos. Puedes guardar tu lote como borrador; para publicarlo, completa los 3 pasos de Inicio y espera la aprobación.'
                     : 'Puedes guardar este lote como borrador. Podrás enviarlo a revisión cuando aprobemos tu RUC y Registro Sanitario DIGESA.'}
                 </div>
               </div>
@@ -1063,7 +1065,7 @@ const AgregarLoteForm: React.FC<{ lote?: ProductoONE }> = ({ lote }) => {
               >
                 {guardando ? (subiendo > 0 ? `Subiendo foto ${subiendo}/${fotosCount}...` : 'Guardando...') : '💾 Guardar lote en borrador'}
               </button>
-              <div style={{ fontSize: 10, color: 'var(--tw-text-muted)', textAlign: 'center' }}>{enRevision ? 'Se publicará automáticamente al aprobar tu cuenta' : 'Lo encontrarás en Mis lotes como borrador'}</div>
+              <div style={{ fontSize: 10, color: 'var(--tw-text-muted)', textAlign: 'center' }}>{enRevision ? 'Lo encontrarás en Mis lotes como borrador' : 'Lo encontrarás en Mis lotes como borrador'}</div>
             </div>
           ) : (
             <div>

@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react'
+import { pasosCaficultor } from '../../estadoCuenta'
 import { NavIcon } from '@/shared/NavIcon'
 import { CafLayout, useCaficultorContext } from './_shared/CafLayout'
 import { db } from '../../../shared/firebase'
@@ -61,10 +62,11 @@ const Badge: React.FC<{ tono: Tono; children: React.ReactNode }> = ({ tono, chil
 )
 
 /** Etiqueta del DNI según la verificación de identidad (KYC web: estadoKyc 'ACTIVO' / 'RECHAZADO'). */
-const BadgeDni: React.FC<{ estadoKyc?: string | null }> = ({ estadoKyc }) =>
+const BadgeDni: React.FC<{ estadoKyc?: string | null; enviado: boolean }> = ({ estadoKyc, enviado }) =>
   estadoKyc === 'ACTIVO' ? <Badge tono="ok">✅ Verificado</Badge>
     : estadoKyc === 'RECHAZADO' ? <Badge tono="err">✕ Observado</Badge>
-    : <Badge tono="rev">🟡 En revisión</Badge>
+    : enviado ? <Badge tono="rev">⏳ En revisión</Badge>
+    : <Badge tono="rev">📝 Falta enviar</Badge>
 
 const LabelConBadge: React.FC<{ texto: string; badge?: React.ReactNode }> = ({ texto, badge }) => (
   <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6, marginBottom: 4 }}>
@@ -124,6 +126,7 @@ const CuentaView: React.FC = () => {
   const tostadoStatus     = perfilFiscal?.tostadoValidationStatus ?? null
   const habilitacion      = perfilFiscal?.habilitacionTostado ?? null
   const rucTostado        = habilitacion?.ruc || rucAntiguo
+  const identidadEnviada  = pasosCaficultor(usuario).identidad
   const kycActivo         = estadoKyc === 'ACTIVO'
   const telefonoVerificado = Boolean(usuario?.telefono)
   const finca             = caficultor?.nombre || ''
@@ -134,7 +137,7 @@ const CuentaView: React.FC = () => {
     ...(!kycActivo ? [{ ok: telefonoVerificado, ico: telefonoVerificado ? '✅' : '⚠️', titulo: 'Cuenta WhatsApp creada', sub: telefonoVerificado ? `${usuario?.telefono} verificado` : 'Falta verificar tu número' }] : []),
     kycActivo
       ? { ok: true, ico: '✅', titulo: 'Identidad verificada', sub: 'DNI y selfie validados por TunayWasi' }
-      : { ok: false, ico: estadoKyc === 'RECHAZADO' ? '⚠️' : '🟡', titulo: estadoKyc === 'RECHAZADO' ? 'Identidad (DNI + Selfie) observada' : 'Identidad (DNI + Selfie) en revisión', sub: estadoKyc === 'RECHAZADO' ? 'Revisa el motivo en Inicio y vuelve a enviar' : 'Validación en curso por el equipo' },
+      : { ok: false, ico: estadoKyc === 'RECHAZADO' ? '⚠️' : identidadEnviada ? '⏳' : '📝', titulo: estadoKyc === 'RECHAZADO' ? 'Identidad (DNI + Selfie) observada' : identidadEnviada ? 'Identidad (DNI + Selfie) en revisión' : 'Identidad (DNI + Selfie) pendiente', sub: estadoKyc === 'RECHAZADO' ? 'Revisa el motivo en Inicio y vuelve a enviar' : identidadEnviada ? 'Validación en curso por el equipo' : 'Envía tus fotos desde Inicio' },
     caficultor?.region
       ? { ok: true, ico: '✅', titulo: finca ? `Finca registrada: ${finca}` : 'Finca registrada', sub: ubicacion || 'Ubicación registrada' }
       : { ok: false, ico: '⚠️', titulo: 'Finca pendiente', sub: 'Registra tu finca en Mi Finca' },
@@ -263,7 +266,7 @@ const CuentaView: React.FC = () => {
               {[usuario?.telefono, ubicacion].filter(Boolean).join(' · ')}
             </div>
             <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 6 }}>
-              <BadgeDni estadoKyc={estadoKyc} />
+              <BadgeDni estadoKyc={estadoKyc} enviado={identidadEnviada} />
               {tostadoStatus === 'APPROVED' && <Badge tono="ok">✓ RUC {rucTostado} Aprobado</Badge>}
               {finca && <span style={{ fontSize: 10, fontWeight: 600, padding: '2px 8px', borderRadius: 10, background: 'var(--tw-bg)', border: '1px solid var(--tw-border)', color: 'var(--tw-text-muted)' }}>🌾 {finca}</span>}
             </div>
@@ -280,7 +283,7 @@ const CuentaView: React.FC = () => {
               <input style={inpStyle} value={fNombre} onChange={e => setFNombre(e.target.value)} placeholder="Tu nombre" />
             </div>
             <div>
-              <LabelConBadge texto="DNI" badge={<BadgeDni estadoKyc={estadoKyc} />} />
+              <LabelConBadge texto="DNI" badge={<BadgeDni estadoKyc={estadoKyc} enviado={identidadEnviada} />} />
               <input style={inpReadonly} value={dni} readOnly tabIndex={-1} />
             </div>
           </div>

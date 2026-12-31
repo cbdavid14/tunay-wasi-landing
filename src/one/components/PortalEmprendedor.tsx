@@ -2,6 +2,7 @@
  * PortalEmprendedor.tsx — Dashboard del emprendedor (cafetería)
  * Dark mode Netflix-style con sidebar navigation y CRUD completo
  */
+import { avisoEmpresa } from '../estadoCuenta'
 import { claveRecojo, modalidadPedido, textoEnvioPedido } from '../envio'
 import React, { useEffect, useState } from 'react'
 import { navigate } from '@/router'
@@ -878,6 +879,8 @@ const PortalEmprendedor: React.FC<Props> = ({ usuarioId, nombreUsuario, isDemo =
   // ─── Contenido por tab ───────────────────────────────────────────────────────
 
   // GAP-B2C-02: Dashboard de bienvenida B2C
+  const avisoEmp = usuario?.rol === 'buyer_b2b' ? avisoEmpresa(usuario.empresa) : null
+
   function renderInicio() {
     const nombre = usuario?.nombre?.split(' ')[0] ?? 'bienvenido'
     return (
@@ -958,19 +961,19 @@ const PortalEmprendedor: React.FC<Props> = ({ usuarioId, nombreUsuario, isDemo =
     return (
       <>
         {/* Banner PENDING_APPROVAL B2B — GAP-05: visible también en catálogo (B2B-02b: banner persistente siempre) */}
-        {usuario?.empresa?.estadoAprobacion === 'PENDING_APPROVAL' && (
+        {avisoEmp && (
           <div style={{
             background: 'rgba(232,184,75,0.12)', border: '1px solid rgba(232,184,75,0.35)',
             borderRadius: 10, padding: '10px 16px', margin: '0 16px 16px',
             display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap',
           }}>
-            <span style={{ fontSize: 16 }}>⏳</span>
+            <span style={{ fontSize: 16 }}>{avisoEmp.ico}</span>
             <div style={{ flex: 1, minWidth: 200 }}>
               <div style={{ fontSize: 12, fontWeight: 700, color: '#e8b84b', fontFamily: 'Montserrat, sans-serif' }}>
-                Completa tu información para comprar al por mayor
+                {avisoEmp.titulo}
               </div>
               <div style={{ fontSize: 11, color: 'var(--tw-text-muted)', fontFamily: 'Montserrat, sans-serif', marginTop: 2 }}>
-                Puedes explorar el catálogo mayorista ahora. Para confirmar tu primer pedido necesitarás RUC y documentación en el checkout.
+                {avisoEmp.texto}
               </div>
             </div>
           </div>
@@ -4262,19 +4265,19 @@ const PortalEmprendedor: React.FC<Props> = ({ usuarioId, nombreUsuario, isDemo =
           </div>
 
           {/* Banner PENDING_APPROVAL B2B — US-10 */}
-          {usuario?.empresa?.estadoAprobacion === 'PENDING_APPROVAL' && (
+          {avisoEmp && (
             <div style={{
               background: 'rgba(232,184,75,0.12)', border: '1px solid rgba(232,184,75,0.35)',
               borderRadius: 10, padding: '10px 16px', marginBottom: 20,
               display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap',
             }}>
-              <span style={{ fontSize: 16 }}>⏳</span>
+              <span style={{ fontSize: 16 }}>{avisoEmp.ico}</span>
               <div style={{ flex: 1, minWidth: 200 }}>
                 <div style={{ fontSize: 12, fontWeight: 700, color: '#e8b84b', fontFamily: 'Montserrat, sans-serif' }}>
-                  Completa tu información para comprar al por mayor
+                  {avisoEmp.titulo}
                 </div>
                 <div style={{ fontSize: 11, color: 'var(--tw-text-muted)', fontFamily: 'Montserrat, sans-serif', marginTop: 2 }}>
-                  Puedes explorar el catálogo mayorista ahora. Para confirmar tu primer pedido necesitarás RUC y documentación en el checkout.
+                  {avisoEmp.texto}
                 </div>
               </div>
             </div>

@@ -7,6 +7,8 @@
  * Tab 3 — Soporte: pedidos por día con filtros
  * Tab 4 — Perfil: identidad + detección de pagos + cerrar sesión
  */
+import { pasosEmpresa } from '../estadoCuenta'
+import { fechaFirma } from '../pages/negocio/_shared/PanelContrato'
 import AdminMuestrasPago from './AdminMuestrasPago'
 import React, { useState, useEffect, useCallback } from 'react'
 import { navigate } from '@/router'
@@ -1130,6 +1132,9 @@ const TabCuentasB2B: React.FC<{ onToast: (t: string, tipo?: 'ok'|'error'|'info')
                       {sol.empresa.docs?.contratoEscaneadoUrl && <>{' · '}<EnlaceArchivo url={sol.empresa.docs.contratoEscaneadoUrl} style={{ color: 'var(--tw-terra)' }}>contrato</EnlaceArchivo></>}
                     </span>
                   )}
+                  <span>Contrato: {pasosEmpresa(sol.empresa).contrato && sol.empresa.contrato
+                    ? `firmado por ${sol.empresa.contrato.nombre} · DNI ${sol.empresa.contrato.dni} · ${sol.empresa.contrato.cargo} · ${fechaFirma(sol.empresa)} · versión ${sol.empresa.contrato.version}`
+                    : 'sin firmar'}</span>
                   {sol.empresa.estadoAprobacion === 'REJECTED' && sol.empresa.motivoRechazo && (
                     <span style={{ color: '#ef4444' }}>Motivo: {sol.empresa.motivoRechazo}</span>
                   )}

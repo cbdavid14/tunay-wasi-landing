@@ -1,4 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react'
+import { filaContrato } from '../../../estadoCuenta'
 import { navigate } from '@/router'
 import { db } from '../../../../shared/firebase'
 import { doc, getDoc, updateDoc } from 'firebase/firestore'
@@ -78,7 +79,7 @@ const NegocioCuentaDropdown: React.FC<Props> = ({ usuarioId, inicial, avatarBadg
   const emp = (usuario as any)?.empresa ?? {}
   const empRazonSocial: string = emp?.razonSocial ?? neg?.razonSocial ?? neg?.nombreLocal ?? '—'
   const empRuc: string         = emp?.ruc ?? neg?.ruc ?? ''
-  const estadoEmp              = emp?.estadoAprobacion
+  const contrato               = filaContrato(emp)
   // B2B-05b: "verificada" solo con empresa.estadoAprobacion === 'APPROVED'
   const sello                  = selloEmpresa({ ...emp, ruc: empRuc })
   const selloInfo              = SELLO_EMPRESA[sello]
@@ -180,15 +181,7 @@ const NegocioCuentaDropdown: React.FC<Props> = ({ usuarioId, inicial, avatarBadg
                   <div style={{ background: 'var(--tw-card)', border: '1px solid var(--tw-border)', borderRadius: 12, padding: 12 }}>
                     <div style={{ fontFamily: 'Cormorant Garamond, serif', fontSize: 12, fontWeight: 700, color: 'var(--tw-text)', marginBottom: 10 }}>🏢 Mi Empresa</div>
                     {miniRow(rucInfo.ico, empRazonSocial, rucInfo.texto)}
-                    {miniRow(
-                      estadoEmp === 'APPROVED' ? '✅' : estadoEmp === 'REJECTED' || estadoEmp === 'SUSPENDED' ? '❌' : '⏳',
-                      'Contrato B2B',
-                      estadoEmp === 'APPROVED' ? 'Firmado digitalmente'
-                        : estadoEmp === 'REJECTED' ? 'Solicitud rechazada'
-                        : estadoEmp === 'SUSPENDED' ? 'Cuenta suspendida'
-                        : estadoEmp === 'PENDING_APPROVAL' ? 'Pendiente de validar'
-                        : 'Completa tus datos de empresa'
-                    )}
+                    {miniRow(contrato.ico, 'Contrato de comprador', contrato.texto)}
                     {miniRow(neg?.fotoLocal ? '✅' : '⚠️', neg?.fotoLocal ? 'Logo registrado' : 'Logo pendiente', neg?.fotoLocal ? 'Tu logo está visible' : 'Sube el logo de empresa')}
                     <div style={{ marginTop: 10, paddingTop: 8, borderTop: '1px solid var(--tw-border)' }}>
                       <button onClick={() => { setAbierto(false); navigate('/negocio/mi-empresa') }} style={{ width: '100%', padding: '6px', borderRadius: 8, border: '1px solid var(--tw-border)', background: 'transparent', color: 'var(--tw-text)', fontSize: 10, fontWeight: 600, cursor: 'pointer', fontFamily: 'Montserrat, sans-serif' }}>🏢 Ver Mi Empresa →</button>
