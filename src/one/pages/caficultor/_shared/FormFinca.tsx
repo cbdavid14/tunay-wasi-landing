@@ -7,8 +7,8 @@ import { publicarFicha } from '../../../fichas'
 import { GEO_FINCA } from '../../../geoFinca'
 import { camposFinca, CERTS_FINCA, faltaParaPublicar, leerFinca, MAX_FINCA, PROCESOS_FINCA, VARIEDADES_FINCA, type DatosFinca } from '../../../ficha'
 
-// Formulario «Mi Finca», con los mismos campos que Android (WasiCafScreen). Lo usan la página /mi-finca y,
-// solo con la pestaña Finca, el drawer del paso «Datos de mi finca» en Inicio.
+// Formulario «Mi Finca», con los mismos campos que Android (WasiCafScreen). Lo usan la página /mi-finca y
+// el drawer del paso «Datos de mi finca» en Inicio, con las mismas pestañas.
 
 const ANIO = new Date().getFullYear()
 const MAX_FOTO = 10 * 1024 * 1024
@@ -67,15 +67,11 @@ const Archivo: React.FC<{ className: string; acepta?: string; disabled?: boolean
 )
 
 interface Props {
-  /** Solo la pestaña Finca, sin las demás (drawer de Inicio). */
-  soloFinca?: boolean
-  /** Se llama después de guardar bien. */
-  onGuardado?: () => void
   /** Cada cambio, para la vista previa. */
   onCambio?: (d: DatosFinca, certsVerificadas: string[]) => void
 }
 
-export const FormFinca: React.FC<Props> = ({ soloFinca = false, onGuardado, onCambio }) => {
+export const FormFinca: React.FC<Props> = ({ onCambio }) => {
   const { caficultor, setCaficultor, caficultorId, toast, isDemo } = useCaficultorContext()
   const [d, setD] = useState<DatosFinca | null>(null)
   const [verificadas, setVerificadas] = useState<string[]>([])
@@ -134,7 +130,6 @@ export const FormFinca: React.FC<Props> = ({ soloFinca = false, onGuardado, onCa
         hectareas: d.hectareas, variedades: d.variedades.join(', '), historia: d.historia.trim(), foto: d.foto || p.foto,
       } : p)
       toast('Mi Finca guardada', 'ok')
-      onGuardado?.()
     } catch (e) {
       console.error('guardarFinca', e)
       toast('No se pudieron guardar los datos de la finca', 'error')
@@ -170,13 +165,11 @@ export const FormFinca: React.FC<Props> = ({ soloFinca = false, onGuardado, onCa
   return (
     <div className="fin">
       <style>{CSS}</style>
-      {!soloFinca && (
-        <div className="fin-tabs" role="tablist">
-          {SECCIONES.map(([id, t]) => (
-            <button key={id} type="button" role="tab" aria-selected={seccion === id} className={`fin-chip${seccion === id ? ' on' : ''}`} onClick={() => setSeccion(id)}>{t}</button>
-          ))}
-        </div>
-      )}
+      <div className="fin-tabs" role="tablist">
+        {SECCIONES.map(([id, t]) => (
+          <button key={id} type="button" role="tab" aria-selected={seccion === id} className={`fin-chip${seccion === id ? ' on' : ''}`} onClick={() => setSeccion(id)}>{t}</button>
+        ))}
+      </div>
 
       {seccion === 'finca' && <>
         <Campo label="Nombre de la finca *" id="finca-nombre">

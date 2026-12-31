@@ -16,6 +16,8 @@ provider:
     ALLOWED_ORIGIN: ${env:ALLOWED_ORIGIN}
     # Push (FCM) a los tokens que la app guarda en one_usuarios.fcmTokens. 'false' lo apaga.
     PUSH_ACTIVO: ${env:PUSH_ACTIVO, 'true'}
+    # App Android que se reparte por App Distribution (com.tunaywasi.one). Vacío: no se invita a nadie.
+    FIREBASE_ANDROID_APP_ID: ${env:FIREBASE_ANDROID_APP_ID, ''}
 
 functions:
   avisarPedido:
@@ -35,4 +37,13 @@ functions:
           method: POST
       - httpApi:
           path: /avisos/token
+          method: OPTIONS
+  invitarApp:
+    handler: handler.invitarApp
+    events:
+      - httpApi:
+          path: /avisos/app
+          method: POST
+      - httpApi:
+          path: /avisos/app
           method: OPTIONS

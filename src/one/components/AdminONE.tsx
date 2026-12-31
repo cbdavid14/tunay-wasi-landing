@@ -105,7 +105,7 @@ const Toast: React.FC<{ msgs: ToastMsg[]; onRemove: (id: number) => void }> = ({
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
 const FilterBar: React.FC<{ children: React.ReactNode }> = ({ children }) => (
-  <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginBottom: 18, padding: '14px 16px', background: '#0d0d0d', borderRadius: 12, border: `1px solid ${"var(--tw-border)"}`, alignItems: 'center' }}>
+  <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginBottom: 18, padding: '14px 16px', background: 'var(--tw-bg)', borderRadius: 12, border: `1px solid ${"var(--tw-border)"}`, alignItems: 'center' }}>
     {children}
   </div>
 )
@@ -502,7 +502,7 @@ const TabPagos: React.FC<{
               ]
               const allOk = checks.every(c => c.ok)
               return (
-                <div style={{ marginBottom: 12, padding: '10px 12px', background: '#0d0d0d', borderRadius: 8, border: `1px solid ${allOk ? 'var(--tw-sage)' + '44' : 'var(--tw-warning)' + '44'}` }}>
+                <div style={{ marginBottom: 12, padding: '10px 12px', background: 'var(--tw-bg)', borderRadius: 8, border: `1px solid ${allOk ? 'var(--tw-sage)' + '44' : 'var(--tw-warning)' + '44'}` }}>
                   <p style={{ margin: '0 0 7px', fontSize: 9, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.08em', color: allOk ? 'var(--tw-sage)' : 'var(--tw-warning)', fontFamily: 'Montserrat, sans-serif' }}>
                     Checklist de validación {allOk ? '✓' : '⚠'}
                   </p>
@@ -773,7 +773,7 @@ const TabSoporte: React.FC<{ pedidos: PedidoONE[] }> = ({ pedidos }) => {
       </div>
 
       {/* Paginación por día */}
-      <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 18, padding: '10px 14px', background: '#0d0d0d', borderRadius: 10, border: `1px solid ${"var(--tw-border)"}`, width: 'fit-content' }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 18, padding: '10px 14px', background: 'var(--tw-bg)', borderRadius: 10, border: `1px solid ${"var(--tw-border)"}`, width: 'fit-content' }}>
         <button
           onClick={() => setDia(d => sumarDias(d, -1))}
           style={{ background: 'none', border: `1px solid ${"var(--tw-border)"}`, color: 'var(--tw-text-muted)', borderRadius: 6, padding: '4px 10px', cursor: 'pointer', fontSize: 16 }}
@@ -1730,11 +1730,11 @@ const TabDisputas: React.FC<{ onToast: (t: string, tipo?: 'ok' | 'error' | 'info
 
               {/* Info partes */}
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
-                <div style={{ background: '#0d0d0d', borderRadius: 8, padding: '8px 10px' }}>
+                <div style={{ background: 'var(--tw-bg)', borderRadius: 8, padding: '8px 10px' }}>
                   <div style={{ fontSize: 9, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.07em', color: '#4a90c4', marginBottom: 4 }}>Comprador</div>
                   <div style={{ fontSize: 11, fontWeight: 600, color: 'var(--tw-text)' }}>{rec.negocioNombre}</div>
                 </div>
-                <div style={{ background: '#0d0d0d', borderRadius: 8, padding: '8px 10px' }}>
+                <div style={{ background: 'var(--tw-bg)', borderRadius: 8, padding: '8px 10px' }}>
                   <div style={{ fontSize: 9, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.07em', color: 'var(--tw-terra)', marginBottom: 4 }}>Caficultor</div>
                   <div style={{ fontSize: 11, fontWeight: 600, color: 'var(--tw-text)' }}>{rec.caficultorNombre}</div>
                 </div>
@@ -1742,7 +1742,7 @@ const TabDisputas: React.FC<{ onToast: (t: string, tipo?: 'ok' | 'error' | 'info
 
               {/* Descripción del reclamo */}
               {rec.descripcion && (
-                <div style={{ background: '#0d0d0d', borderRadius: 8, padding: '8px 10px', fontSize: 11, color: 'var(--tw-text-muted)', lineHeight: 1.6, fontStyle: 'italic' }}>
+                <div style={{ background: 'var(--tw-bg)', borderRadius: 8, padding: '8px 10px', fontSize: 11, color: 'var(--tw-text-muted)', lineHeight: 1.6, fontStyle: 'italic' }}>
                   "{rec.descripcion}"
                 </div>
               )}
@@ -1752,7 +1752,7 @@ const TabDisputas: React.FC<{ onToast: (t: string, tipo?: 'ok' | 'error' | 'info
                 <div>
                   <div style={{ fontSize: 9, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.07em', color: 'var(--tw-text-muted)', marginBottom: 6 }}>Evidencias</div>
                   <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
-                    <div style={{ background: '#0d0d0d', borderRadius: 8, padding: '8px 10px', border: '1px solid var(--tw-border)' }}>
+                    <div style={{ background: 'var(--tw-bg)', borderRadius: 8, padding: '8px 10px', border: '1px solid var(--tw-border)' }}>
                       <div style={{ fontSize: 9, fontWeight: 800, textTransform: 'uppercase', color: '#4a90c4', marginBottom: 6 }}>Comprador</div>
                       <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
                         {rec.fotosUrls.slice(0, 3).map((url, i) => (
@@ -1762,7 +1762,7 @@ const TabDisputas: React.FC<{ onToast: (t: string, tipo?: 'ok' | 'error' | 'info
                         ))}
                       </div>
                     </div>
-                    <div style={{ background: '#0d0d0d', borderRadius: 8, padding: '8px 10px', border: '1px solid var(--tw-border)' }}>
+                    <div style={{ background: 'var(--tw-bg)', borderRadius: 8, padding: '8px 10px', border: '1px solid var(--tw-border)' }}>
                       <div style={{ fontSize: 9, fontWeight: 800, textTransform: 'uppercase', color: 'var(--tw-text-muted)', marginBottom: 6 }}>Caficultor</div>
                       {rec.respuestaCaficultor ? (
                         <>
@@ -1841,7 +1841,7 @@ const TabDisputas: React.FC<{ onToast: (t: string, tipo?: 'ok' | 'error' | 'info
                             type="number" min="1" max="99" value={refundPct}
                             onChange={e => setRefundPct(e.target.value)}
                             onClick={e => e.stopPropagation()}
-                            style={{ width: 44, background: '#0d0d0d', border: '1px solid var(--tw-border)', borderRadius: 5, padding: '3px 6px', fontSize: 10, color: 'var(--tw-text)', textAlign: 'center', outline: 'none', fontFamily: 'Montserrat, sans-serif' }}
+                            style={{ width: 44, background: 'var(--tw-bg)', border: '1px solid var(--tw-border)', borderRadius: 5, padding: '3px 6px', fontSize: 10, color: 'var(--tw-text)', textAlign: 'center', outline: 'none', fontFamily: 'Montserrat, sans-serif' }}
                           />
                           <span style={{ fontSize: 9, color: 'var(--tw-text-muted)' }}>%</span>
                         </span>
@@ -1856,21 +1856,21 @@ const TabDisputas: React.FC<{ onToast: (t: string, tipo?: 'ok' | 'error' | 'info
                     value={notaInterna} onChange={e => setNotaInterna(e.target.value)}
                     placeholder="Razonamiento de la decisión (obligatorio)…"
                     rows={2}
-                    style={{ width: '100%', boxSizing: 'border-box', background: '#0d0d0d', border: '1px solid var(--tw-border)', borderRadius: 6, padding: '6px 8px', fontSize: 10, color: 'var(--tw-text)', fontFamily: 'Montserrat, sans-serif', resize: 'none', outline: 'none', marginBottom: 6 }}
+                    style={{ width: '100%', boxSizing: 'border-box', background: 'var(--tw-bg)', border: '1px solid var(--tw-border)', borderRadius: 6, padding: '6px 8px', fontSize: 10, color: 'var(--tw-text)', fontFamily: 'Montserrat, sans-serif', resize: 'none', outline: 'none', marginBottom: 6 }}
                   />
 
                   <div style={{ fontSize: 9, fontWeight: 700, textTransform: 'uppercase', color: 'var(--tw-text-muted)', marginBottom: 3 }}>Nota al comprador</div>
                   <textarea
                     value={notaComprador} onChange={e => setNotaComprador(e.target.value)}
                     placeholder="Mensaje al comprador (opcional)…" rows={1}
-                    style={{ width: '100%', boxSizing: 'border-box', background: '#0d0d0d', border: '1px solid var(--tw-border)', borderRadius: 6, padding: '6px 8px', fontSize: 10, color: 'var(--tw-text)', fontFamily: 'Montserrat, sans-serif', resize: 'none', outline: 'none', marginBottom: 6 }}
+                    style={{ width: '100%', boxSizing: 'border-box', background: 'var(--tw-bg)', border: '1px solid var(--tw-border)', borderRadius: 6, padding: '6px 8px', fontSize: 10, color: 'var(--tw-text)', fontFamily: 'Montserrat, sans-serif', resize: 'none', outline: 'none', marginBottom: 6 }}
                   />
 
                   <div style={{ fontSize: 9, fontWeight: 700, textTransform: 'uppercase', color: 'var(--tw-text-muted)', marginBottom: 3 }}>Nota al caficultor</div>
                   <textarea
                     value={notaCaficultor} onChange={e => setNotaCaficultor(e.target.value)}
                     placeholder="Mensaje al caficultor (opcional)…" rows={1}
-                    style={{ width: '100%', boxSizing: 'border-box', background: '#0d0d0d', border: '1px solid var(--tw-border)', borderRadius: 6, padding: '6px 8px', fontSize: 10, color: 'var(--tw-text)', fontFamily: 'Montserrat, sans-serif', resize: 'none', outline: 'none', marginBottom: 9 }}
+                    style={{ width: '100%', boxSizing: 'border-box', background: 'var(--tw-bg)', border: '1px solid var(--tw-border)', borderRadius: 6, padding: '6px 8px', fontSize: 10, color: 'var(--tw-text)', fontFamily: 'Montserrat, sans-serif', resize: 'none', outline: 'none', marginBottom: 9 }}
                   />
 
                   <button
@@ -1887,7 +1887,7 @@ const TabDisputas: React.FC<{ onToast: (t: string, tipo?: 'ok' | 'error' | 'info
                 <div style={{ background: 'rgba(243,156,18,.06)', border: '1px solid rgba(243,156,18,.25)', borderRadius: 9, padding: '11px 13px' }}>
                   <div style={{ fontSize: 10, fontWeight: 800, color: '#f39c12', marginBottom: 9 }}>⏳ Esperando información del comprador</div>
                   {rec.notaTW && (
-                    <div style={{ fontSize: 10, color: 'var(--tw-text-muted)', fontStyle: 'italic', marginBottom: 8, padding: '6px 8px', background: '#0d0d0d', borderRadius: 6 }}>
+                    <div style={{ fontSize: 10, color: 'var(--tw-text-muted)', fontStyle: 'italic', marginBottom: 8, padding: '6px 8px', background: 'var(--tw-bg)', borderRadius: 6 }}>
                       Solicitud enviada: "{rec.notaTW}"
                     </div>
                   )}
@@ -1895,7 +1895,7 @@ const TabDisputas: React.FC<{ onToast: (t: string, tipo?: 'ok' | 'error' | 'info
                   <textarea
                     value={notaSolicitud} onChange={e => setNotaSolicitud(e.target.value)}
                     placeholder="Escribe la solicitud de información…" rows={2}
-                    style={{ width: '100%', boxSizing: 'border-box', background: '#0d0d0d', border: '1px solid var(--tw-border)', borderRadius: 6, padding: '6px 8px', fontSize: 10, color: 'var(--tw-text)', fontFamily: 'Montserrat, sans-serif', resize: 'none', outline: 'none', marginBottom: 8 }}
+                    style={{ width: '100%', boxSizing: 'border-box', background: 'var(--tw-bg)', border: '1px solid var(--tw-border)', borderRadius: 6, padding: '6px 8px', fontSize: 10, color: 'var(--tw-text)', fontFamily: 'Montserrat, sans-serif', resize: 'none', outline: 'none', marginBottom: 8 }}
                   />
                   <button
                     onClick={handleSolicitarInfo} disabled={enviando}
@@ -2043,7 +2043,7 @@ const Sidebar: React.FC<{
 }> = ({ tab, onChange, vouchersCount, pendingB2B, pendingReviewer, pendingDisputas, pendingKyc, pendingAccesos, pendingContactos, onLogout, collapsed, onToggle }) => (
   <nav style={{
     position: 'fixed', left: 0, top: 0, bottom: 0, width: collapsed ? 56 : 220,
-    background: '#0d0d0d', borderRight: `1px solid ${"var(--tw-border)"}`,
+    background: 'var(--tw-card)', borderRight: `1px solid ${"var(--tw-border)"}`,
     display: 'flex', flexDirection: 'column', zIndex: 100,
     fontFamily: 'Montserrat, sans-serif', transition: 'width 0.2s ease', overflow: 'hidden',
   }}>
@@ -2070,7 +2070,7 @@ const Sidebar: React.FC<{
           justifyContent: collapsed ? 'center' : 'flex-start',
           gap: collapsed ? 0 : 12,
           padding: collapsed ? '11px 0' : '11px 20px',
-          background: tab === item.id ? 'var(--tw-terra)' + '18' : 'none',
+          background: tab === item.id ? 'color-mix(in srgb, var(--tw-terra) 12%, transparent)' : 'none',
           border: 'none', borderLeft: tab === item.id ? `3px solid ${"var(--tw-terra)"}` : '3px solid transparent',
           cursor: 'pointer', transition: 'all 0.15s', textAlign: 'left', position: 'relative',
         }}>
@@ -2262,7 +2262,7 @@ const AdminONE: React.FC<{ isDemo?: boolean }> = ({ isDemo = false }) => {
       </div>
 
       {/* Mobile header */}
-      <div className="adm-mobile-header" style={{ position: 'fixed', top: 0, left: 0, right: 0, zIndex: 210, background: '#0d0d0d', borderBottom: `1px solid ${"var(--tw-border)"}`, padding: '12px 16px', justifyContent: 'space-between', alignItems: 'center' }}>
+      <div className="adm-mobile-header" style={{ position: 'fixed', top: 0, left: 0, right: 0, zIndex: 210, background: 'var(--tw-card)', borderBottom: `1px solid ${"var(--tw-border)"}`, padding: '12px 16px', justifyContent: 'space-between', alignItems: 'center' }}>
         <p style={{ margin: 0, fontSize: 14, fontWeight: 700, color: 'var(--tw-text)', fontFamily: 'Cormorant Garamond, serif' }}>Admin Panel</p>
         <button onClick={() => setSidebarOpen(true)} style={{ background: 'none', border: `1px solid ${"var(--tw-border)"}`, color: 'var(--tw-text-muted)', borderRadius: 6, padding: '6px 10px', cursor: 'pointer', fontSize: 16 }}>☰</button>
       </div>
@@ -2270,7 +2270,7 @@ const AdminONE: React.FC<{ isDemo?: boolean }> = ({ isDemo = false }) => {
       {/* Mobile sidebar overlay */}
       {sidebarOpen && (
         <div style={{ position: 'fixed', inset: 0, zIndex: 200, background: 'rgba(0,0,0,0.8)' }} onClick={() => setSidebarOpen(false)}>
-          <div style={{ position: 'absolute', left: 0, top: 0, bottom: 0, width: 240, background: '#0d0d0d', borderRight: `1px solid ${"var(--tw-border)"}` }} onClick={e => e.stopPropagation()}>
+          <div style={{ position: 'absolute', left: 0, top: 0, bottom: 0, width: 240, background: 'var(--tw-card)', borderRight: `1px solid ${"var(--tw-border)"}` }} onClick={e => e.stopPropagation()}>
             <div style={{ padding: '20px', borderBottom: `1px solid ${"var(--tw-border)"}`, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
               <p style={{ margin: 0, fontSize: 14, fontWeight: 700, color: 'var(--tw-text)', fontFamily: 'Cormorant Garamond, serif' }}>Admin Panel</p>
               <button onClick={() => setSidebarOpen(false)} style={{ background: 'none', border: 'none', color: 'var(--tw-text-muted)', cursor: 'pointer', fontSize: 20, padding: 0 }}>✕</button>
@@ -2278,7 +2278,7 @@ const AdminONE: React.FC<{ isDemo?: boolean }> = ({ isDemo = false }) => {
             {NAV_ITEMS.map(item => (
               <button key={item.id} onClick={() => { setTab(item.id); setSidebarOpen(false) }} style={{
                 width: '100%', display: 'flex', alignItems: 'center', gap: 12, padding: '14px 20px',
-                background: tab === item.id ? 'var(--tw-terra)' + '18' : 'none',
+                background: tab === item.id ? 'color-mix(in srgb, var(--tw-terra) 12%, transparent)' : 'none',
                 border: 'none', borderLeft: tab === item.id ? `3px solid ${"var(--tw-terra)"}` : '3px solid transparent',
                 cursor: 'pointer', textAlign: 'left',
               }}>
@@ -2293,7 +2293,7 @@ const AdminONE: React.FC<{ isDemo?: boolean }> = ({ isDemo = false }) => {
       {/* Main */}
       <div className="adm-main" style={{ flex: 1, marginLeft: sidebarCollapsed ? 56 : 220, minHeight: '100vh' }}>
         {/* Top bar */}
-        <div style={{ background: '#0d0d0d', borderBottom: `1px solid ${"var(--tw-border)"}`, padding: '12px 20px', display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: 10, position: 'sticky', top: 0, zIndex: 50 }}>
+        <div style={{ background: 'var(--tw-card)', borderBottom: `1px solid ${"var(--tw-border)"}`, padding: '12px 20px', display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: 10, position: 'sticky', top: 0, zIndex: 50 }}>
           {isDemo && (
             <span style={{ fontSize: 10, padding: '4px 10px', borderRadius: 12, background: 'var(--tw-warning)' + '22', color: 'var(--tw-warning)', fontWeight: 700 }}>DEMO</span>
           )}
@@ -2580,7 +2580,7 @@ const TabIncidentes: React.FC<{ onToast: (t: string, tipo?: 'ok' | 'error' | 'in
                   >
                     {/* Acción sugerida */}
                     {inc.aiAnalisis?.accionSugerida && (
-                      <div style={{ background: '#0d0d0d', borderRadius: 8, padding: '10px 12px', marginBottom: 12, border: '1px solid var(--tw-border)' }}>
+                      <div style={{ background: 'var(--tw-bg)', borderRadius: 8, padding: '10px 12px', marginBottom: 12, border: '1px solid var(--tw-border)' }}>
                         <p style={{ fontSize: 10, fontWeight: 700, letterSpacing: '0.05em', color: 'var(--tw-text-muted)', margin: '0 0 4px', fontFamily: 'Montserrat, sans-serif', textTransform: 'uppercase' }}>
                           Acción sugerida
                         </p>

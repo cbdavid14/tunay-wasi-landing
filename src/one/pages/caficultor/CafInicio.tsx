@@ -358,9 +358,10 @@ const InicioRevision: React.FC = () => {
       </div>
 
       {chkItem('🪪', 'Validar mi identidad', pasos.identidad ? 'Fotos enviadas · el equipo las revisa' : 'Foto de DNI (anverso + reverso) y selfie con DNI', () => openDrawer(<DrawerIdentidad onDone={closeDrawer} caficultorId={caficultorId} />, '🪪 Validar identidad', 'Paso 2 de 3'), 'Subir fotos →', true, pasos.identidad ? 'En revisión' : undefined)}
-      {/* Finca y envíos se completan en el drawer derecho, sin salir de Inicio. /mi-finca y
+      {/* Finca y envíos se completan en el drawer derecho, sin salir de Inicio. Finca es el mismo formulario
+          de /mi-finca, con todas sus pestañas: guardar no cierra el drawer. /mi-finca y
           /mi-configuracion?tab=envio se abren desde el menú lateral. */}
-      {chkItem('🌾', 'Datos de mi finca', 'Nombre, ubicación, altitud y variedades · Obligatorio para publicar', () => openDrawer(<FormFinca soloFinca onGuardado={closeDrawer} />, '🌾 Datos de mi finca', 'Obligatorio para publicar'), 'Registrar →', true, pasos.finca ? '✓ Listo' : undefined)}
+      {chkItem('🌾', 'Datos de mi finca', 'Nombre, ubicación, altitud y variedades · Obligatorio para publicar', () => openDrawer(<FormFinca />, '🌾 Datos de mi finca', 'Los campos con * son obligatorios para publicar'), 'Registrar →', true, pasos.finca ? '✓ Listo' : undefined)}
       {chkItem('🚚', 'Configurar envíos', 'Agencia(s) de salida, cobertura y tarifas · Obligatorio para despachar', () => openDrawer(<ConfigEnvioForm compacto onGuardado={closeDrawer} />, '🚚 Configurar envíos', 'Origen, agencias y reglas de envío gratis', 440), 'Configurar →', false, pasos.envios ? '✓ Listo' : undefined)}
       <PasoTostado />
       {chkItem('📱', 'Probar la app Android', app ? `Pediste la invitación con ${app}` : 'Opcional · Verás la misma finca y los mismos lotes', () => navigate('/probar-app'), 'Quiero probarla →', false, app ? 'Ver los pasos' : undefined)}

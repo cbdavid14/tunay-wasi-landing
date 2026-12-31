@@ -45,3 +45,21 @@ async function pedirAviso(body: { evento: string } & Record<string, unknown>): P
     console.warn('Aviso no guardado', body.evento, err)
   }
 }
+
+/** Pide la app Android para este correo: queda agregado como probador y Firebase le envía la invitación. */
+export async function invitarApp(correo: string): Promise<{ ok: boolean; enlace?: string | null; error?: string }> {
+  const urlBase = (import.meta.env.VITE_LAMBDA_AVISOS_URL as string | undefined)?.replace(/\/$/, '')
+  const usuario = auth.currentUser
+  if (!urlBase || !usuario) return { ok: false, error: 'no_disponible' }
+  try {
+    const res = await fetch(`${urlBase}/avisos/app`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${await usuario.getIdToken()}` },
+      body: JSON.stringify({ correo }),
+    })
+    return await res.json()
+  } catch (err) {
+    console.warn('Invitación no enviada', err)
+    return { ok: false, error: 'red' }
+  }
+}
