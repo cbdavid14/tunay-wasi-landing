@@ -3,7 +3,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { avisoEmpresa, estadoCaficultor, estadoEmpresa, filaContrato, filaDocumentos, pasosEmpresa } from '../../src/one/estadoCuenta.ts'
+import { avisoEmpresa, borradoresPorEnviar, textoBorradores, estadoCaficultor, estadoEmpresa, filaContrato, filaDocumentos, pasosEmpresa } from '../../src/one/estadoCuenta.ts'
 import { CARGOS_FIRMANTE, CONTRATO_VERSION, problemaFirma } from '../../src/one/contratoComprador.ts'
 
 const finca = { nombreFinca: 'Lomas', region: 'Puno', distrito: 'Sandia', altitudMsnm: 1900, variedades: 'Typica' }
@@ -23,6 +23,14 @@ test('caficultor: aprobado y observado', () => {
   assert.equal(estadoCaficultor(caf({}, { estadoKyc: 'ACTIVO' })), 'APROBADO')
   assert.equal(estadoCaficultor(caf({ activo: true })), 'APROBADO')
   assert.equal(estadoCaficultor(caf({ activo: true }, { estadoKyc: 'RECHAZADO' })), 'RECHAZADO')
+})
+
+test('aprobado: se le avisa de los borradores que ya puede enviar', () => {
+  const lotes = [{ id: 'v', status: 'borrador', tipoCafe: 'verde' }, { id: 't', status: 'borrador', tipoCafe: 'tostado_grano' }, { id: 'a', status: 'borrador', tipo: 'TYPE_C' }, { id: 'p', status: 'activo' }]
+  assert.deepEqual(borradoresPorEnviar(lotes, false).map(l => l.id), ['v'])
+  assert.deepEqual(borradoresPorEnviar(lotes, true).map(l => l.id), ['v', 't', 'a'])
+  assert.match(textoBorradores(1), /^Tienes 1 lote en borrador\. Ábrelo/)
+  assert.match(textoBorradores(2), /^Tienes 2 lotes en borrador\. Ábrelos/)
 })
 
 const RUC = '20601234565'

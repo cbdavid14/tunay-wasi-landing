@@ -32,6 +32,19 @@ export function estadoCaficultor(usuario: unknown): EstadoCuenta {
   return p.identidad && p.finca && p.envios ? 'EN_REVISION' : 'INCOMPLETO'
 }
 
+interface LoteLike { id: string; status?: string; tipoCafe?: string | null; tipo?: string | null }
+
+/** Lotes en borrador que un caficultor aprobado ya puede enviar a revisión: nada los envía por él. El café tostado o
+ *  molido espera además la aprobación de su RUC y Registro Sanitario. */
+export function borradoresPorEnviar<T extends LoteLike>(lotes: T[], tostadoAprobado: boolean): T[] {
+  return lotes.filter(l => l.status === 'borrador' &&
+    (tostadoAprobado || !(/tostado|molido/.test(l.tipoCafe ?? '') || ['TYPE_B', 'TYPE_C'].includes(l.tipo ?? ''))))
+}
+
+export const textoBorradores = (n: number) => n === 1
+  ? 'Tienes 1 lote en borrador. Ábrelo y envíalo a revisión para que salga al catálogo.'
+  : `Tienes ${n} lotes en borrador. Ábrelos y envíalos a revisión para que salgan al catálogo.`
+
 export interface PasosEmpresa { empresa: boolean; docs: boolean; banco: boolean; contrato: boolean }
 
 export function pasosEmpresa(empresa: unknown): PasosEmpresa {
