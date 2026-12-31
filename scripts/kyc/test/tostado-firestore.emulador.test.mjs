@@ -16,6 +16,7 @@ before(async () => {
     projectId: 'demo-tostado-rules',
     firestore: { rules: readFileSync(new URL('../../../firestore.rules', import.meta.url), 'utf8') },
   })
+  await env.clearFirestore()   // los ids fijos de las revisiones no sirven dos veces
 })
 after(async () => { await env?.cleanup() })
 
@@ -24,7 +25,12 @@ const admin = () => como('jefe', { email: 'tunaywasi@gmail.com', email_verified:
 const anonimo = () => env.unauthenticatedContext().firestore()
 const perfil = (uid, caf = {}) => ({ uid, rol: 'seller', nombre: 'María', estadoKyc: 'ACTIVO', caficultor: { activo: true, dni: '45678912', ...caf } })
 async function sembrar(uid, datos) {
-  await env.withSecurityRulesDisabled(c => setDoc(doc(c.firestore(), 'one_usuarios', uid), datos))
+  await env.withSecurityRulesDisabled(async c => {
+    const db = c.firestore()
+    await setDoc(doc(db, 'one_usuarios', uid), datos)
+    // REG-01/02: los documentos del envío ya están a nombre de quien los envía
+    for (const clave of ['DNI_45678912', 'RUC_10456789124']) await setDoc(doc(db, 'one_documentos', clave), { uid })
+  })
 }
 const habilitacion = (uid, extra = {}) => ({
   ruc: '10456789124', razonSocial: 'QUISPE MAMANI MARIA', registroSanitarioDigesa: 'J1234567N',

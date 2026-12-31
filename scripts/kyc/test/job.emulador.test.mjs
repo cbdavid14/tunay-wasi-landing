@@ -15,7 +15,7 @@ test('simulación, aprobación, rechazo, pendientes e historial', { skip: !emula
     caficultor: { region: 'Cajamarca', distrito: 'Jaén', activo: false, dni, tipoRegistroCaficultor: 'SOLO_DNI', cci: yape.padStart(20, '0') },
     ...extra,
   })
-  const reservar = (dni, uid) => db.doc(`one_documentos/DNI_SELLER_${dni}`).set({ uid })
+  const reservar = (dni, uid) => db.doc(`one_documentos/DNI_${dni}`).set({ uid })
   await db.doc('one_usuarios/bueno').set(seller('11111111', '987000001'))
   await db.doc('one_usuarios/malo').set(seller('22222222', '987000002'))   // sin reserva de DNI
   await db.doc('one_usuarios/autoaprobado').set(seller('33333333', '987000003', { estadoKyc: 'ACTIVO' }))

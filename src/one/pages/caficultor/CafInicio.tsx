@@ -4,6 +4,7 @@ import { navigate } from '@/router'
 import { db } from '@/shared/firebase'
 import { subirArchivoPrivado } from '../../archivosPrivados'
 import { doc, updateDoc, serverTimestamp, onSnapshot } from 'firebase/firestore'
+import { esDocumentoDuplicado, guardarConDocumentos } from '../../documentos'
 import { NavIcon } from '@/shared/NavIcon'
 import { KYC_CONSENTIMIENTO_TEXTO, registroConsentimientoKyc } from '../../kycConsentimiento'
 import { HabilitarTostadoDrawer, ctaHabilitarTostado } from './_shared/HabilitarTostadoDrawer'
@@ -123,6 +124,9 @@ const DrawerIdentidad: React.FC<{ onDone: () => void; caficultorId: string }> = 
       // Se guarda la ruta privada, no un enlace: las fotos solo las abren el dueño y el admin.
       const rutas: Record<string, string> = {}
       setError('')
+      // Primero el DNI: si ya es de otra cuenta, se avisa antes de subir las fotos.
+      setSubiendo('Revisando tu DNI...')
+      await guardarConDocumentos(caficultorId, { dni }, { 'caficultor.dni': dni, updatedAt: serverTimestamp() })
       for (const [clave, texto, slot] of [['anverso', 'DNI anverso...', anverso!], ['reverso', 'DNI reverso...', reverso!], ['selfie', 'Selfie...', selfie!]] as const) {
         setSubiendo(texto)
         rutas[clave] = await subirArchivoPrivado(slot.file, 'kyc', caficultorId)
@@ -131,7 +135,6 @@ const DrawerIdentidad: React.FC<{ onDone: () => void; caficultorId: string }> = 
       // que leen el admin y el job de KYC (igual que la app Android).
       await updateDoc(doc(db, 'one_usuarios', caficultorId), {
         estadoKyc: 'PENDING_REVIEW',
-        'caficultor.dni': dni,
         // Por defecto vende café verde con su DNI; una cuenta que ya tenía modalidad (cooperativa o RUC
         // propio de antes del 2026-12-17) la conserva.
         ...(perfilFiscal?.tipoRegistroCaficultor ? {} : { 'caficultor.tipoRegistroCaficultor': 'SOLO_DNI' }),
@@ -145,7 +148,7 @@ const DrawerIdentidad: React.FC<{ onDone: () => void; caficultorId: string }> = 
       onDone()
     } catch (e) {
       console.error(e)
-      setError('No pudimos enviar tus fotos. Revisa tu conexión e intenta de nuevo.')
+      setError(esDocumentoDuplicado(e) ? e.message : 'No pudimos enviar tus fotos. Revisa tu conexión e intenta de nuevo.')
     } finally {
       setEnviando(false)
       setSubiendo('')

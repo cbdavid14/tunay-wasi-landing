@@ -43,7 +43,7 @@ async function reservar(db, prefijo, generar, uid, rol, tipo) {
 async function armarPerfil(db, tipo, uid, indice) {
   const onboarding = flujo => ({ estado: 'completo', flujo, metodo: 'email', completadoAt: new Date().toISOString() })
   if (tipo === 'cliente-DNI') {
-    const dni = await reservar(db, 'DNI_B2C_', dniFicticio, uid, 'buyer_b2c', 'DNI')
+    const dni = await reservar(db, 'DNI_', dniFicticio, uid, 'buyer_b2c', 'DNI')
     return { caso: 'Persona con DNI', esperado: '—', perfil: {
       rol: 'buyer_b2c', telefono: celularFicticio(), consumidor: { dni, dirEntrega: 'Av. Prueba 123, Lima' }, onboarding: onboarding('b2c'),
     } }
@@ -59,7 +59,7 @@ async function armarPerfil(db, tipo, uid, indice) {
     } }
   }
   const c = CASOS_CAFICULTOR[(indice - 1) % CASOS_CAFICULTOR.length]
-  const dni = c.sinReserva ? dniFicticio() : await reservar(db, 'DNI_SELLER_', dniFicticio, uid, 'seller', 'DNI')
+  const dni = c.sinReserva ? dniFicticio() : await reservar(db, 'DNI_', dniFicticio, uid, 'seller', 'DNI')
   const cobro = {
     ...(c.cci === '' ? {} : { cci: digitos(10) + digitos(10) }),   // CCI propio (ficticio)
     ...(c.cooperativa

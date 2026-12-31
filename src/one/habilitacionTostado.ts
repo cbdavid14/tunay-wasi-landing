@@ -2,9 +2,9 @@
 // El caficultor registra una sola vez su RUC propio (10 o 20), la razón social y el Registro
 // Sanitario DIGESA con su certificado. Queda en PENDING_REVIEW hasta que un admin lo aprueba.
 // Para café verde (TYPE_A) basta con el DNI.
-import { doc, serverTimestamp, updateDoc, type Firestore } from 'firebase/firestore'
+import { doc, getDoc, serverTimestamp, updateDoc, type Firestore } from 'firebase/firestore'
 import { enlaceArchivo, subirArchivoPrivado } from './archivosPrivados'
-import { errorFormatoRuc } from './documentos'
+import { errorFormatoRuc, guardarConDocumentos } from './documentos'
 import type { HabilitacionTostado, TostadoValidationStatus } from './types'
 
 export const PREFIJOS_RUC_TOSTADO = ['10', '20'] as const
@@ -116,6 +116,9 @@ export interface DatosHabilitacion {
 export async function enviarHabilitacionTostado(
   db: Firestore, uid: string, datos: DatosHabilitacion, certificado: File,
 ): Promise<HabilitacionTostado> {
+  // Las reglas no aceptan otro envío mientras uno está en revisión o aprobado: no es un RUC repetido.
+  const estado = (await getDoc(doc(db, 'one_usuarios', uid))).data()?.caficultor?.tostadoValidationStatus
+  if (estado === 'PENDING_REVIEW' || estado === 'APPROVED') throw new Error('Tu solicitud ya fue enviada.')
   const blob = await comprimirCertificado(certificado)
   if (blob.size > TAMANO_MAX_CERTIFICADO) throw new Error('El certificado pesa más de 5 MB.')
   const tipo = blob.type || certificado.type
@@ -131,7 +134,7 @@ export async function enviarHabilitacionTostado(
     ...(datos.sunat?.estado ? { sunatEstado: datos.sunat.estado } : {}),
     ...(datos.sunat?.condicion ? { sunatCondicion: datos.sunat.condicion } : {}),
   }
-  await updateDoc(doc(db, 'one_usuarios', uid), {
+  await guardarConDocumentos(uid, { ruc: datos.ruc }, {
     'caficultor.tostadoValidationStatus': 'PENDING_REVIEW' satisfies TostadoValidationStatus,
     'caficultor.habilitacionTostado': { ...habilitacion, enviadoAt: serverTimestamp() },
     updatedAt: serverTimestamp(),

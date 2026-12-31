@@ -330,6 +330,29 @@
                  getAfter(revision).data.uid == uid &&
                  getAfter(revision).data.resultado == (nuevo.estadoAprobacion == 'APPROVED' ? 'APROBADO' : 'RECHAZADO');
         }
+        // REG-01/02: un DNI o RUC nuevo en el perfil exige que esta cuenta lo tenga reservado en one_documentos
+        // (en la misma operación). Lo que no cambia no se vuelve a pedir. Un RUC 10 es también el DNI de su titular.
+        function esMio(clave) { return getAfter(/databases/$(database)/documents/one_documentos/$(clave)).data.uid == uid; }
+        function dniLibre(antes, nuevo) { return nuevo == antes || nuevo == null || nuevo == '' || esMio('DNI_' + nuevo); }
+        function rucLibre(antes, nuevo) {
+          return nuevo == antes || nuevo == null || nuevo == '' ||
+                 (esMio('RUC_' + nuevo) && (nuevo[0:2] != '10' || esMio('DNI_' + nuevo[2:10])));
+        }
+        function documentosReservados() {
+          let n = request.resource.data;
+          let a = resource == null ? {} : resource.data;
+          let caf = n.get('caficultor', {});
+          let cafAntes = a.get('caficultor', {});
+          // Con la identidad o la empresa ya aprobada, el número no se cambia.
+          return (a.get('estadoKyc', null) != 'ACTIVO' || caf.get('dni', null) == cafAntes.get('dni', null)) &&
+                 (a.get('empresa', {}).get('estadoAprobacion', null) != 'APPROVED' ||
+                  n.get('empresa', {}).get('ruc', null) == a.get('empresa', {}).get('ruc', null)) &&
+                 dniLibre(a.get('dni', null), n.get('dni', null)) &&
+                 dniLibre(cafAntes.get('dni', null), caf.get('dni', null)) &&
+                 dniLibre(a.get('consumidor', {}).get('dni', null), n.get('consumidor', {}).get('dni', null)) &&
+                 rucLibre(a.get('empresa', {}).get('ruc', null), n.get('empresa', {}).get('ruc', null)) &&
+                 rucLibre(cafAntes.get('habilitacionTostado', {}).get('ruc', null), caf.get('habilitacionTostado', {}).get('ruc', null));
+        }
         // KYC-P09: allow create verifica campos anidados de empresa con .get(...).keys().hasAny()
         // en lugar de notación de punto que no funciona en keys() de primer nivel.
         allow create: if esDueno() &&
@@ -343,8 +366,8 @@
                          (!request.resource.data.get('empresa', {}).keys().hasAny(['estadoAprobacion']) ||
                           request.resource.data.get('empresa', {}).get('estadoAprobacion', null) == 'PENDING_APPROVAL') &&
                          (request.resource.data.get('rol', '') != 'admin' || esAdminVerificado()) &&
-                         kycDelDueno() && tostadoDelDueno();
-        allow update: if (esDueno() && camposEscrituraSeguros() && kycDelDueno() && tostadoDelDueno()) ||
+                         kycDelDueno() && tostadoDelDueno() && documentosReservados();
+        allow update: if (esDueno() && camposEscrituraSeguros() && kycDelDueno() && tostadoDelDueno() && documentosReservados()) ||
                          decisionKycDelAdmin() || decisionTostadoDelAdmin() || decisionB2bDelAdmin();
         allow delete: if false;
       }
@@ -604,6 +627,13 @@
           return config.get('compras', true) != false && tieneAcceso(config) &&
                  (request.resource.data.get('rolComprador', '') != 'buyer_b2b' || config.get('b2b', true) != false);
         }
+        // TIPO-02: la cuenta de caficultor no compra. REG-01: el DNI del consumidor es el de su cuenta.
+        function consumidorPuede() {
+          let c = request.resource.data.get('comprador', {});
+          return rolDe(request.auth.uid) != 'seller' &&
+                 (c.get('tipoDocumento', '') != 'DNI' ||
+                  getAfter(/databases/$(database)/documents/one_documentos/$('DNI_' + c.get('documento', ''))).data.uid == request.auth.uid);
+        }
         // Checkout: el comprador crea su propio pedido; si su cuenta es B2B, el pedido es B2B (con seguro).
         // El rol se consulta una sola vez (ver nota de las 1000 expresiones).
         function creaDesdeCheckout() {
@@ -612,7 +642,7 @@
                  (rolDe(request.auth.uid) == 'buyer_b2b'
                    ? d.get('rolComprador', '') == 'buyer_b2b' && totalesCoherentes(true, maxDeliveryCents()) &&
                      validacionB2bCoherente(request.auth.uid)
-                   : d.get('rolComprador', '') != 'buyer_b2b' && !('validacionB2b' in d) &&
+                   : d.get('rolComprador', '') != 'buyer_b2b' && !('validacionB2b' in d) && consumidorPuede() &&
                      totalesCoherentes(false, maxDeliveryCents()));
         }
         // Cotización aceptada: lo crea el comprador o el caficultor de la cotización, una sola vez,
@@ -1035,7 +1065,7 @@
       }
 
       // ── one_documentos — índice de unicidad DNI/RUC (REG-01 → REG-03) ───────
-      // Clave = DNI_B2C_<8>, DNI_SELLER_<8> o RUC_<11>. El RUC de cooperativa no se indexa.
+      // Clave = DNI_<8> o RUC_<11>: una sola cuenta por número, venda o compre.
       // create solo si la clave NO existe → unicidad atómica. update solo por el mismo dueño
       // (reintentos idempotentes). Sin lectura pública: no se puede consultar si un DNI existe.
       // SEC-03: usar esAdminVerificado() en lugar de esAdmin() local sin email_verified.
@@ -1044,10 +1074,22 @@
           return request.resource.data.keys().hasOnly(['uid', 'rol', 'tipo', 'createdAt']) &&
                  request.resource.data.uid == request.auth.uid;
         }
+        // El perfil de la cuenta, como queda tras la operación, usa este documento: nadie aparta números
+        // que no son suyos ni suelta el que sigue usando.
+        function enUso() {
+          let p = getAfter(/databases/$(database)/documents/one_usuarios/$(request.auth.uid)).data;
+          let caf = p.get('caficultor', {});
+          let ruc = p.get('empresa', {}).get('ruc', '');
+          let rucHab = caf.get('habilitacionTostado', {}).get('ruc', '');
+          return clave in ['DNI_' + p.get('dni', ''), 'DNI_' + caf.get('dni', ''),
+                           'DNI_' + p.get('consumidor', {}).get('dni', ''), 'RUC_' + ruc, 'RUC_' + rucHab] ||
+                 clave.matches('^DNI_[0-9]{8}$') && (ruc.matches('^10' + clave[4:12] + '[0-9]$') ||
+                                                    rucHab.matches('^10' + clave[4:12] + '[0-9]$'));
+        }
         allow create: if request.auth != null && camposValidos() &&
-                         clave.matches('^(DNI_B2C_[0-9]{8}|DNI_SELLER_[0-9]{8}|RUC_(10|15|17|20)[0-9]{9})$');
+                         clave.matches('^(DNI_[0-9]{8}|RUC_(10|15|17|20)[0-9]{9})$') && enUso();
         allow update: if request.auth != null && resource.data.uid == request.auth.uid && camposValidos();
-        allow delete: if (request.auth != null && resource.data.uid == request.auth.uid) || esAdminVerificado();
+        allow delete: if (request.auth != null && resource.data.uid == request.auth.uid && !enUso()) || esAdminVerificado();
         allow read: if esAdminVerificado();
       }
 

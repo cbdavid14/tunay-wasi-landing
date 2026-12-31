@@ -1,5 +1,6 @@
 // Admin → KYC Sellers: historial por fecha de lo que aprobó o rechazó el job (y los admins),
 // con los criterios de cada revisión y la decisión manual con mensaje de auditoría.
+import { AvisoDocumento } from './DocumentosAdmin'
 import React, { useCallback, useEffect, useState } from 'react'
 import { auth, db } from '@/shared/firebase'
 import { cargarKyc, resolverKyc, requiereMensaje, MENSAJE_MINIMO, NOMBRE_PASO, TEXTO_MOTIVO, type EstadoPaso, type ResultadoKyc, type RevisionKyc } from '../kyc'
@@ -114,6 +115,7 @@ const HabilitacionTostado: React.FC<{
       {h.revisionRuc?.resultado === 'RUC_OK' && <p style={{ ...tenue, color: COLOR.APROBADO }}>✓ El job revisó el RUC: formato, DNI y padrón de SUNAT. Falta revisar el Registro Sanitario DIGESA.</p>}
       {!h.revisionRuc && <p style={tenue}>El job aún no revisa este RUC (corre cada noche).</p>}
       {caficultor.estadoKyc !== 'ACTIVO' && <p style={{ ...tenue, color: '#f59e0b' }}>La identidad (alta) aún no está aprobada.</p>}
+      <AvisoDocumento uid={caficultor.uid} ruc={h.ruc} />
       {rucDni && <p style={{ ...tenue, color: '#ef4444' }}>El RUC 10 no coincide con el DNI registrado ({caficultor.caficultor?.dni}).</p>}
       <button onClick={verCertificado} style={{ marginTop: 8, background: 'none', border: '1px solid var(--tw-border)', borderRadius: 8, padding: '5px 10px', fontSize: 11, color: 'var(--tw-text)', cursor: 'pointer' }}>
         Ver certificado DIGESA
@@ -226,14 +228,15 @@ export const AdminKycCaficultores: React.FC<{ onToast: (t: string, tipo?: 'ok' |
       <Foto url={c.fotoSelfieUrl} titulo="Selfie con DNI" />
     </div>
   )
-  const datos = (c?: UsuarioONE) => c?.caficultor && (
+  const datos = (c?: UsuarioONE) => c?.caficultor && (<>
     <p style={tenue}>
       DNI: {c.caficultor.dni ?? '—'} · Modalidad: {c.caficultor.tipoRegistroCaficultor ?? '—'}
       {c.caficultor.ruc ? ` · RUC: ${c.caficultor.ruc}` : ''}
       {c.caficultor.rucCooperativa ? ` · RUC cooperativa: ${c.caficultor.rucCooperativa}` : ''}
       {` · CCI: ${c.caficultor.cci ?? '—'}`}{c.email ? ` · ${c.email}` : ''}
     </p>
-  )
+    <AvisoDocumento uid={c.uid} dni={c.caficultor.dni} />
+  </>)
 
   return (
     <div>

@@ -446,7 +446,7 @@ export interface UsuarioONE {
     banco?: string
     numeroCuenta?: string
     // Identidad y modalidad tributaria (TRIB-04 · REG-01→REG-04)
-    dni?: string                                   // inmutable — reservado en one_documentos (DNI_SELLER_)
+    dni?: string                                   // inmutable — reservado en one_documentos (DNI_)
     tipoRegistroCaficultor?: TipoRegistroCaficultor
     ruc?: string                                   // solo RUC_PROPIO — reservado (RUC_)
     rucCooperativa?: string                        // solo COOPERATIVA — RUC 20 compartido, NO reservado (REG-03)
