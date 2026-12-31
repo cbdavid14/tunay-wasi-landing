@@ -48,7 +48,7 @@ export const NegocioLayout: React.FC<NegocioLayoutProps> = ({ usuarioId, isDemo 
   return (
     <NegocioContext.Provider value={ctx}>
       <div style={{ background: 'var(--tw-bg)', minHeight: 'calc(100dvh - 52px)' }}>
-        <main style={{ minWidth: 0, padding: 'clamp(16px, 4vw, 24px) clamp(12px, 4vw, 28px) 48px', boxSizing: 'border-box' }}>
+        <main className="po-marco" style={{ minWidth: 0, padding: 'clamp(16px, 4vw, 24px) clamp(12px, 4vw, 28px) 48px', boxSizing: 'border-box' }}>
           {pendingApproval && todoCompleto && (
             <div style={{
               marginBottom: 20, padding: '12px 16px', borderRadius: 10,

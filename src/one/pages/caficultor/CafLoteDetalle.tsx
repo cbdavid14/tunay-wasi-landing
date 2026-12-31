@@ -216,7 +216,7 @@ const DetalleView: React.FC<{ productoId: string }> = ({ productoId }) => {
   const stock = p.kgDisponibles
 
   return (
-    <div style={{ maxWidth: 900, padding: '20px 16px' }}>
+    <div className="po-sin-marco" style={{ maxWidth: 900, padding: '20px 16px' }}>
 
       {/* Breadcrumb */}
       <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 16, fontFamily: 'Montserrat, sans-serif', fontSize: 11 }}>
@@ -228,7 +228,7 @@ const DetalleView: React.FC<{ productoId: string }> = ({ productoId }) => {
       </div>
 
       {/* Layout dos columnas */}
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 300px', gap: 20, alignItems: 'start' }}>
+      <div className="po-cols" style={{ display: 'grid', gridTemplateColumns: '1fr 300px', gap: 20, alignItems: 'start' }}>
 
         {/* Columna principal */}
         <div>
@@ -241,9 +241,9 @@ const DetalleView: React.FC<{ productoId: string }> = ({ productoId }) => {
               filter: (s === 'agotado' || s === 'pausado') ? 'grayscale(.5)' : undefined,
             }}>☕</div>
             <div style={{ flex: 1 }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 6 }}>
+              <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8, marginBottom: 6 }}>
                 <div style={{ fontSize: 18, fontWeight: 800, color: 'var(--tw-text)', fontFamily: 'Cormorant Garamond, serif' }}>{p.nombre}</div>
-                <span style={{ display: 'inline-flex', alignItems: 'center', padding: '3px 9px', borderRadius: 10, fontSize: 9, fontWeight: 700, ...STATUS_PILL[s] }}>
+                <span style={{ display: 'inline-flex', alignItems: 'center', padding: '3px 9px', borderRadius: 10, fontSize: 9, fontWeight: 700, whiteSpace: 'nowrap', ...STATUS_PILL[s] }}>
                   {STATUS_LABEL[s]}
                 </span>
               </div>
@@ -262,7 +262,7 @@ const DetalleView: React.FC<{ productoId: string }> = ({ productoId }) => {
           </div>
 
           {/* KPIs */}
-          <div style={{ display: 'flex', gap: 8, marginBottom: 16 }}>
+          <div className="po-kpis" style={{ display: 'flex', gap: 8, marginBottom: 16 }}>
             <KpiBox val={s === 'agotado' ? '0' : String(stock)} label="Stock kg" />
             <KpiBox val="3" label="Pedidos activos" />
             <KpiBox val={s === 'agotado' ? '0' : '12'} label="Visitas hoy" />

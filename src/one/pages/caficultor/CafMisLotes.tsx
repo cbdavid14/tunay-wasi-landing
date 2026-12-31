@@ -189,7 +189,7 @@ const LotesView: React.FC = () => {
   })
 
   return (
-    <div style={{ maxWidth: 740, padding: '20px 16px' }}>
+    <div className="po-sin-marco" style={{ maxWidth: 740, padding: '20px 16px' }}>
 
       {/* Header */}
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16 }}>

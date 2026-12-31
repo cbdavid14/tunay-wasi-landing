@@ -659,7 +659,7 @@ export const ConfigEnvioForm: React.FC<Props> = ({ compacto = false, onGuardado 
                   <small style={sub}>Llega en {DIAS_ENTREGA.min} a {DIAS_ENTREGA.max} días hábiles aprox.</small>
                   <small style={sub}>{auto.aDomicilio ? 'Recojo en agencia y entrega a domicilio, según el destino.' : 'Solo recojo en agencia.'}</small>
                 </> : <>
-                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, marginBottom: 8 }}>
+                  <div className="po-dos" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, marginBottom: 8 }}>
                     <div>
                       <label style={lbl} htmlFor={`dias-min-${a.id}`}>Días mínimos</label>
                       <input id={`dias-min-${a.id}`} style={inp} inputMode="numeric" value={f.diasMin} onChange={e => setAg(a.id, { diasMin: e.target.value })} />

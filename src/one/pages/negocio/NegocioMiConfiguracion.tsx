@@ -181,7 +181,7 @@ const NegocioMiConfiguracionContent: React.FC = () => {
               </div>
               <div style={{ marginBottom: 10 }}><div style={fLabel}>Nombre de referencia</div><input value={dirFormNombre} onChange={e => setDirFormNombre(e.target.value)} style={inputSt} placeholder="Almacén San Isidro" /></div>
               <div style={{ marginBottom: 10 }}><div style={fLabel}>Dirección *</div><input value={dirFormDir} onChange={e => setDirFormDir(e.target.value)} style={inputSt} placeholder="Av. Los Olivos 234" /></div>
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, marginBottom: 10 }}>
+              <div className="po-dos" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, marginBottom: 10 }}>
                 <div><div style={fLabel}>Distrito *</div><input value={dirFormDistrito} onChange={e => setDirFormDistrito(e.target.value)} style={inputSt} placeholder="San Isidro" /></div>
                 <div><div style={fLabel}>Provincia</div><input value={dirFormProvincia} onChange={e => setDirFormProvincia(e.target.value)} style={inputSt} placeholder="Lima" /></div>
               </div>
@@ -274,7 +274,7 @@ const NegocioMiConfiguracionContent: React.FC = () => {
           <div style={{ marginBottom: 20 }}>
             <div style={sTitle}>Contraseña</div>
             <div style={{ marginBottom: 10 }}><div style={fLabel}>Contraseña actual</div><input style={inputSt} type="password" placeholder="••••••••" /></div>
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, marginBottom: 10 }}>
+            <div className="po-dos" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, marginBottom: 10 }}>
               <div><div style={fLabel}>Nueva contraseña</div><input style={inputSt} type="password" placeholder="Mínimo 8 caracteres" /></div>
               <div><div style={fLabel}>Confirmar</div><input style={inputSt} type="password" placeholder="Repetir nueva" /></div>
             </div>

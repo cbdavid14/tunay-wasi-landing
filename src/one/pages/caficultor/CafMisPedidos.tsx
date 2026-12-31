@@ -722,10 +722,10 @@ const DetallePedido: React.FC<DetalleProps> = ({ pedido, caficultorId, onVolver 
         <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--tw-text)' }}>Pedido {pedido.id}</span>
       </div>
 
-      <div style={{ display: 'flex', gap: 18, alignItems: 'flex-start', flexWrap: 'wrap' }}>
+      <div className="po-cols" style={{ display: 'flex', gap: 18, alignItems: 'flex-start', flexWrap: 'wrap' }}>
         {/* Columna izquierda */}
         <div style={{ flex: 1, minWidth: 0 }}>
-          <div style={{
+          <div className="po-fila" style={{
             display: 'flex', alignItems: 'center', gap: 14, padding: '14px 18px',
             background: 'var(--tw-card)', border: '1px solid var(--tw-border)',
             borderRadius: 14, marginBottom: 16,
@@ -740,7 +740,7 @@ const DetallePedido: React.FC<DetalleProps> = ({ pedido, caficultorId, onVolver 
               </div>
               <Stepper pedido={pedido} />
             </div>
-            <div style={{ textAlign: 'right' }}>
+            <div style={{ textAlign: 'right', marginLeft: 'auto' }}>
               <div style={{ fontSize: 20, fontWeight: 800, color: 'var(--tw-sage)' }}>{fmtMonto(neto)}</div>
               <div style={{ fontSize: 9, color: 'var(--tw-text-muted)', marginTop: 1 }}>neto caficultor ({100 - pct}%)</div>
             </div>

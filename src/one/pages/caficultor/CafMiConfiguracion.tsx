@@ -92,7 +92,7 @@ const TabCobros: React.FC = () => {
   const sinCci = !cci
 
   return (
-    <div style={{ display: 'flex', gap: 24, alignItems: 'flex-start' }}>
+    <div className="po-cols" style={{ display: 'flex', gap: 24, alignItems: 'flex-start' }}>
       <div style={{ flex: 1, maxWidth: 520 }}>
 
         {sinCci && (
@@ -293,7 +293,7 @@ const TabDirecciones: React.FC = () => {
       {editando && (
         <div style={{ background: 'var(--tw-card)', border: '1px solid var(--tw-border)', borderRadius: 12, padding: 16, marginTop: 12 }}>
           <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--tw-text)', marginBottom: 12 }}>{dirs.find(d => d.id === editando.id) ? 'Editar dirección' : 'Nueva dirección'}</div>
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, marginBottom: 8 }}>
+          <div className="po-dos" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, marginBottom: 8 }}>
             <div><div style={{ fontSize: 10, color: 'var(--tw-text-muted)', marginBottom: 3 }}>Nombre del punto</div><input style={inp} value={editando.nombre} onChange={e => setEditando(p => p && ({ ...p, nombre: e.target.value }))} placeholder="Almacén principal" /></div>
             <div>
               <div style={{ fontSize: 10, color: 'var(--tw-text-muted)', marginBottom: 3 }}>Tipo</div>
@@ -305,12 +305,12 @@ const TabDirecciones: React.FC = () => {
             </div>
           </div>
           <div style={{ marginBottom: 8 }}><div style={{ fontSize: 10, color: 'var(--tw-text-muted)', marginBottom: 3 }}>Dirección</div><input style={inp} value={editando.direccion} onChange={e => setEditando(p => p && ({ ...p, direccion: e.target.value }))} placeholder="Av. Los Eucaliptos 456" /></div>
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 8, marginBottom: 8 }}>
+          <div className="po-dos" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 8, marginBottom: 8 }}>
             <div><div style={{ fontSize: 10, color: 'var(--tw-text-muted)', marginBottom: 3 }}>Distrito</div><input style={inp} value={editando.distrito} onChange={e => setEditando(p => p && ({ ...p, distrito: e.target.value }))} placeholder="San Isidro" /></div>
             <div><div style={{ fontSize: 10, color: 'var(--tw-text-muted)', marginBottom: 3 }}>Provincia</div><input style={inp} value={editando.provincia} onChange={e => setEditando(p => p && ({ ...p, provincia: e.target.value }))} placeholder="Lima" /></div>
             <div><div style={{ fontSize: 10, color: 'var(--tw-text-muted)', marginBottom: 3 }}>Departamento</div><input style={inp} value={editando.departamento} onChange={e => setEditando(p => p && ({ ...p, departamento: e.target.value }))} placeholder="Lima" /></div>
           </div>
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, marginBottom: 12 }}>
+          <div className="po-dos" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, marginBottom: 12 }}>
             <div><div style={{ fontSize: 10, color: 'var(--tw-text-muted)', marginBottom: 3 }}>Teléfono</div><input style={inp} value={editando.telefono} onChange={e => setEditando(p => p && ({ ...p, telefono: e.target.value }))} placeholder="999 999 999" /></div>
             <div><div style={{ fontSize: 10, color: 'var(--tw-text-muted)', marginBottom: 3 }}>Referencia</div><input style={inp} value={editando.referencia} onChange={e => setEditando(p => p && ({ ...p, referencia: e.target.value }))} placeholder="Frente al parque" /></div>
           </div>

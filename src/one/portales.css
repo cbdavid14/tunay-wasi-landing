@@ -1,0 +1,27 @@
+/* Portales (caficultor, consumo y negocio) en pantallas angostas. Las pantallas usan estilos en línea,
+   que no admiten @media: estas clases los reemplazan por debajo de cada ancho (por eso el !important).
+   En computadora no cambian nada. */
+
+
+@media (max-width: 860px) {
+  /* Formulario + tarjeta lateral: una debajo de la otra, a todo el ancho */
+  .po-cols { display: flex !important; flex-direction: column !important; align-items: stretch !important; }
+  .po-cols > * { width: 100% !important; max-width: none !important; min-width: 0 !important; flex: none !important; box-sizing: border-box; }
+  .po-cols > .po-lado, .po-cols > * > [style*="sticky"] { position: static !important; }
+  /* El panel lateral cubre la pantalla en vez de empujar el contenido */
+  .po-panel { position: fixed !important; top: var(--header-h, 90px) !important; right: 0; bottom: 0; height: auto !important; z-index: 198; }
+}
+
+@media (max-width: 600px) {
+  .po-marco { padding: 16px 4px 40px !important; }
+  .po-sin-marco { padding: 0 !important; }
+  .po-sello { display: inline-block; }
+  .po-kpis { display: grid !important; grid-template-columns: 1fr 1fr; }
+  .po-dos { grid-template-columns: minmax(0, 1fr) !important; }
+  .po-fila { flex-wrap: wrap; }
+  .po-fila > :nth-child(2) { flex: 1 1 calc(100% - 80px) !important; min-width: 0; }
+  /* Paso con botón: el texto usa el ancho y el botón baja a su propia fila */
+  .po-paso { flex-wrap: wrap; }
+  .po-paso > :nth-child(2) { flex: 1 1 calc(100% - 60px) !important; min-width: 0; }
+  .po-paso > button { flex: 1 1 100%; min-height: 40px; }
+}

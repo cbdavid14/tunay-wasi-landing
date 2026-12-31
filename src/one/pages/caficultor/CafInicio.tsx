@@ -221,6 +221,7 @@ const PasoTostado: React.FC = () => {
         <div style={{ flex: 1, borderTop: '1px dashed var(--tw-border)' }} />
       </div>
       <div
+        className="po-paso"
         onClick={() => setAbierto(true)}
         style={{
           display: 'flex', alignItems: 'center', gap: 14, padding: '14px 16px', borderRadius: 12, marginBottom: 10,
@@ -295,6 +296,7 @@ const InicioRevision: React.FC = () => {
     </div>
   ) : (
     <div
+      className="po-paso"
       onClick={onOpen}
       style={{
         display: 'flex', alignItems: 'center', gap: 14,
@@ -370,7 +372,7 @@ const InicioRevision: React.FC = () => {
       <div style={{ fontSize: 10, fontWeight: 700, color: 'var(--tw-text-muted)', textTransform: 'uppercase', letterSpacing: '.06em', marginBottom: 12, marginTop: 24 }}>
         Mientras esperas
       </div>
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16 }}>
+      <div className="po-dos" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16 }}>
         <div>
           <button
             onClick={() => navigate('/mis-lotes/nuevo')}

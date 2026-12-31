@@ -62,9 +62,10 @@ export const CafLayout: React.FC<CafLayoutProps> = ({ caficultorId, isDemo = fal
 
   const openDrawer = useCallback((content: React.ReactNode, title: string, subtitle = '', ancho = 380) => {
     setDrawerContent(content)
-    // En pantallas angostas el drawer ocupa todo el ancho disponible, sin salirse
-    const disponible = contenedorRef.current?.clientWidth || window.innerWidth
-    setDrawerAncho(Math.min(ancho, disponible))
+    // En pantallas angostas el drawer cubre la pantalla (ver .po-panel); en celular, a todo el ancho
+    const vista = document.documentElement.clientWidth
+    const disponible = vista <= 860 ? vista : contenedorRef.current?.clientWidth || vista
+    setDrawerAncho(vista <= 600 ? vista : Math.min(ancho, disponible))
     setDrawerKey(k => k + 1)
     setDrawerTitle(title)
     setDrawerSub(subtitle)
@@ -101,13 +102,13 @@ export const CafLayout: React.FC<CafLayoutProps> = ({ caficultorId, isDemo = fal
                 </a>
               </div>
             )}
-            <div style={{ maxWidth: 1380, margin: '0 auto', width: '100%', padding: '16px 18px 40px', boxSizing: 'border-box' }}>
+            <div className="po-marco" style={{ maxWidth: 1380, margin: '0 auto', width: '100%', padding: '16px 18px 40px', boxSizing: 'border-box' }}>
               {children}
             </div>
           </div>
 
           {/* Drawer derecho */}
-          <div style={{
+          <div className="po-panel" style={{
             width: drawerOpen ? drawerAncho : 0,
             overflow: 'hidden',
             borderLeft: drawerOpen ? '1px solid var(--tw-border)' : 'none',

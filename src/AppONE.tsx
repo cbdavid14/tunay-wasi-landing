@@ -23,6 +23,7 @@
  */
 import React, { useState, useEffect, useRef, lazy, Suspense } from 'react'
 import { NavIcon } from '@/shared/NavIcon'
+import '@/one/portales.css'
 import { Helmet } from 'react-helmet-async'
 import { onAuthStateChanged } from 'firebase/auth'
 import { auth } from '@/shared/firebase'
