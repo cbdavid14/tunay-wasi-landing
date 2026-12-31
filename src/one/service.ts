@@ -1,5 +1,6 @@
 // TunayWasi ONE — operaciones Firestore
 // Noviembre 2026 — alineado al esquema Android
+import { CONTRATO_VERSION, type FirmanteContrato } from './contratoComprador'
 import { nivelDe, NOMBRE_NIVEL, TIPOS } from './evidencias'
 import { subirArchivoPrivado } from './archivosPrivados'
 import { avisarPedido } from './avisosPedido'
@@ -8,7 +9,7 @@ import { esCciValido, guardarConDocumentos, normalizarCci } from './documentos'
 import { calcularFechaPagoB2C, calcularFechaPagoB2B } from './pagos'
 import type { GuiaLista } from './guia'
 import { agenciaLabel } from './pages/consumo/_shared/pedidoB2C'
-import { kgDeFormato } from './pesos'
+import { kgDeFormato, precioDeFormato } from './pesos'
 import { agenciaDomicilio, cafeDe, calcularEnvio, kgDePresentacion, kgTotal, type CotizacionFlete, type KgCafe, type ModoEnvio } from './envio'
 import { codigoMuestra, configMuestra, errorSolicitud, leerMuestra, pagoEnRevision, puedeCancelar } from './muestras'
 import { seRecogeYPaga, estaAbierta, estaVencida, HORAS_PAGO, HORAS_RESPUESTA, MAX_RONDAS, ponerEnvio } from './negociacion'
@@ -33,7 +34,7 @@ import {
   deleteField,
 } from 'firebase/firestore'
 import { db, auth } from '../shared/firebase'
-import { ONE_COLLECTIONS, ONE_CONFIG, CAMPOS_LOGISTICA_PUBLICA, calcularComision, calcularPrecioFinal, calcularSeguroCarga } from './config'
+import { ONE_COLLECTIONS, ONE_CONFIG, CAMPOS_LOGISTICA_PUBLICA, calcularComision, calcularSeguroCarga } from './config'
 import { estadoTrasEditar } from './pages/caficultor/_shared/edicionLote'
 import type {
   CaficultorONE,
@@ -649,7 +650,7 @@ export async function revisarMontosPedido(pedido: PedidoONE): Promise<string[]> 
     if (!lote) { dif.push(`${nombre}: el lote ya no existe en el catálogo`); return }
     if (lote.caficultorId !== it.caficultorId) dif.push(`${nombre}: el lote es de otro caficultor`)
     if (!esCotizacion) {
-      const esperado = calcularPrecioFinal(lote.precioBaseKgCents, it.presentacion as Parameters<typeof calcularPrecioFinal>[1])
+      const esperado = precioDeFormato(lote, it.presentacion)
       if (esperado !== it.unitCents) dif.push(`${nombre}: ${soles(it.unitCents)} en el pedido, ${soles(esperado)} en el catálogo hoy`)
     }
   })
@@ -1584,9 +1585,13 @@ export async function marcarDocsEnviadosB2B(uid: string): Promise<void> {
   })
 }
 
-export async function firmarContratoB2B(uid: string): Promise<void> {
+/** La empresa acepta el contrato de comprador vigente. Las reglas exigen la hora del servidor y no dejan cambiar la firma. */
+export async function firmarContratoB2B(uid: string, empresa: Pick<EmpresaB2B, 'ruc' | 'razonSocial'>, f: FirmanteContrato): Promise<void> {
   await updateDoc(doc(db, ONE_COLLECTIONS.USUARIOS, uid), {
-    'empresa.contratoFirmadoAt': new Date().toISOString(),
+    'empresa.contrato': {
+      version: CONTRATO_VERSION, nombre: f.nombre.trim().replace(/\s+/g, ' '), dni: f.dni, cargo: f.cargo,
+      ruc: empresa.ruc, razonSocial: empresa.razonSocial, firmadoAt: serverTimestamp(),
+    },
   })
 }
 

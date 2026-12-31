@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react'
+import { estadoCaficultor, type EstadoCuenta } from '../estadoCuenta'
 import { auth, db } from '@/shared/firebase'
 import { ponerFichaAlDia } from '../fichas'
 import { doc, getDoc } from 'firebase/firestore'
@@ -28,6 +29,8 @@ export interface CaficultorContextValue {
   setCaficultor: React.Dispatch<React.SetStateAction<CaficultorONE | null>>
   estadoKyc: 'PENDING_REVIEW' | 'ACTIVO' | 'RECHAZADO' | null
   setEstadoKyc: React.Dispatch<React.SetStateAction<'PENDING_REVIEW' | 'ACTIVO' | 'RECHAZADO' | null>>
+  /** Qué se le dice de su cuenta: faltan datos, en revisión, aprobada u observada. null en demo o si no se pudo leer. */
+  estadoCuenta: EstadoCuenta | null
   perfilFiscal: PerfilFiscalCaficultor | null
   setPerfilFiscal: React.Dispatch<React.SetStateAction<PerfilFiscalCaficultor | null>>
   pedidos: PedidoONE[]
@@ -51,6 +54,7 @@ export function useCaficultor(caficultorId: string, isDemo = false, slim = false
   const [caficultor, setCaficultor] = useState<CaficultorONE | null>(null)
   const [perfilFiscal, setPerfilFiscal] = useState<PerfilFiscalCaficultor | null>(null)
   const [estadoKyc, setEstadoKyc] = useState<'PENDING_REVIEW' | 'ACTIVO' | 'RECHAZADO' | null>(null)
+  const [estadoCuenta, setEstadoCuenta] = useState<EstadoCuenta | null>(null)
   const [pedidos, setPedidos] = useState<PedidoONE[]>([])
   const [productos, setProductos] = useState<ProductoONE[]>([])
   const [calificaciones, setCalificaciones] = useState<CalificacionCaficultor[]>([])
@@ -81,6 +85,7 @@ export function useCaficultor(caficultorId: string, isDemo = false, slim = false
             const kyc = usuario.estadoKyc
               ?? (usuario.caficultor && !usuario.caficultor.activo ? 'PENDING_REVIEW' : null)
             setEstadoKyc(kyc)
+            setEstadoCuenta(estadoCaficultor(usuario))
             setPerfilFiscal({
               dni: usuario.caficultor?.dni,
               tipoRegistroCaficultor: usuario.caficultor?.tipoRegistroCaficultor,
@@ -114,6 +119,7 @@ export function useCaficultor(caficultorId: string, isDemo = false, slim = false
           const kyc = usuario.estadoKyc
             ?? (usuario.caficultor && !usuario.caficultor.activo ? 'PENDING_REVIEW' : null)
           setEstadoKyc(kyc)
+          setEstadoCuenta(estadoCaficultor(usuario))
           setPerfilFiscal({
             dni: usuario.caficultor?.dni,
             tipoRegistroCaficultor: usuario.caficultor?.tipoRegistroCaficultor,
@@ -143,6 +149,7 @@ export function useCaficultor(caficultorId: string, isDemo = false, slim = false
   return {
     caficultor, setCaficultor,
     estadoKyc, setEstadoKyc,
+    estadoCuenta,
     perfilFiscal, setPerfilFiscal,
     pedidos, setPedidos,
     productos, setProductos,

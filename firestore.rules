@@ -353,6 +353,22 @@
                  rucLibre(a.get('empresa', {}).get('ruc', null), n.get('empresa', {}).get('ruc', null)) &&
                  rucLibre(cafAntes.get('habilitacionTostado', {}).get('ruc', null), caf.get('habilitacionTostado', {}).get('ruc', null));
         }
+        // B2B-10: contrato de comprador. El dueño lo firma con la hora del servidor y por su propia empresa.
+        // La firma no se cambia ni se borra; solo se vuelve a firmar si la empresa pasa a otro RUC.
+        function contratoDelDueno() {
+          let antes = resource == null ? {} : resource.data.get('empresa', {});
+          let nuevo = request.resource.data.get('empresa', {});
+          let c = nuevo.get('contrato', {});
+          return nuevo.get('contrato', null) == antes.get('contrato', null) ||
+                 ((antes.get('contrato', null) == null || antes.contrato.ruc != nuevo.get('ruc', null)) &&
+                  c.keys().hasOnly(['version', 'nombre', 'dni', 'cargo', 'ruc', 'razonSocial', 'firmadoAt']) &&
+                  c.version == '1.4' && c.firmadoAt == request.time &&
+                  c.nombre is string && c.nombre.size() >= 5 && c.nombre.size() <= 100 &&
+                  c.dni is string && c.dni.matches('^[0-9]{8}$') &&
+                  c.cargo in ['Representante legal', 'Dueño o dueña', 'Encargado de compras autorizado'] &&
+                  c.ruc is string && c.ruc.size() == 11 && c.ruc == nuevo.get('ruc', null) &&
+                  c.razonSocial == nuevo.get('razonSocial', null));
+        }
         // KYC-P09: allow create verifica campos anidados de empresa con .get(...).keys().hasAny()
         // en lugar de notación de punto que no funciona en keys() de primer nivel.
         allow create: if esDueno() &&
@@ -366,8 +382,8 @@
                          (!request.resource.data.get('empresa', {}).keys().hasAny(['estadoAprobacion']) ||
                           request.resource.data.get('empresa', {}).get('estadoAprobacion', null) == 'PENDING_APPROVAL') &&
                          (request.resource.data.get('rol', '') != 'admin' || esAdminVerificado()) &&
-                         kycDelDueno() && tostadoDelDueno() && documentosReservados();
-        allow update: if (esDueno() && camposEscrituraSeguros() && kycDelDueno() && tostadoDelDueno() && documentosReservados()) ||
+                         kycDelDueno() && tostadoDelDueno() && documentosReservados() && contratoDelDueno();
+        allow update: if (esDueno() && camposEscrituraSeguros() && kycDelDueno() && tostadoDelDueno() && documentosReservados() && contratoDelDueno()) ||
                          decisionKycDelAdmin() || decisionTostadoDelAdmin() || decisionB2bDelAdmin();
         allow delete: if false;
       }

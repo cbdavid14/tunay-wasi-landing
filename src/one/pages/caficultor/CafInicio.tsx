@@ -6,11 +6,11 @@ import { db } from '@/shared/firebase'
 import { subirArchivoPrivado } from '../../archivosPrivados'
 import { doc, updateDoc, serverTimestamp, onSnapshot } from 'firebase/firestore'
 import { esDocumentoDuplicado, guardarConDocumentos } from '../../documentos'
+import { pasosCaficultor, type PasosCaficultor } from '../../estadoCuenta'
 import { NavIcon } from '@/shared/NavIcon'
 import { KYC_CONSENTIMIENTO_TEXTO, registroConsentimientoKyc } from '../../kycConsentimiento'
 import { HabilitarTostadoDrawer, ctaHabilitarTostado } from './_shared/HabilitarTostadoDrawer'
 import { FormFinca } from './_shared/FormFinca'
-import { faltaParaPublicar, leerFinca } from '../../ficha'
 import { ConfigEnvioForm } from './CafConfigEnvio'
 
 // ─── Estilos comunes para formularios del drawer ──────────────────────────────
@@ -269,17 +269,13 @@ const InicioRevision: React.FC = () => {
 
   // Estado real de cada paso, leído del perfil (antes la lista era fija y no cambiaba al completar un paso).
   const [app, setApp] = useState('')
-  const [pasos, setPasos] = useState({ identidad: false, finca: false, envios: false })
+  const [pasos, setPasos] = useState<PasosCaficultor>({ identidad: false, finca: false, envios: false })
+  const enRevision = pasos.identidad && pasos.finca && pasos.envios
   useEffect(() => {
     if (!caficultorId) return
     return onSnapshot(doc(db, 'one_usuarios', caficultorId), snap => {
-      const u = snap.data() as { kycDocs?: { selfie?: string }; caficultor?: { region?: string; altitudMsnm?: number; logistica?: unknown }; appAndroid?: { correo?: string } } | undefined
-      setApp(u?.appAndroid?.correo ?? '')
-      setPasos({
-        identidad: !!u?.kycDocs?.selfie,
-        finca: faltaParaPublicar(leerFinca(u)).length === 0,
-        envios: !!u?.caficultor?.logistica,
-      })
+      setApp(snap.data()?.appAndroid?.correo ?? '')
+      setPasos(pasosCaficultor(snap.data()))
     }, () => { /* sin permiso o sin conexión: se queda la lista sin marcar */ })
   }, [caficultorId])
 
@@ -338,13 +334,13 @@ const InicioRevision: React.FC = () => {
       {/* Banner bienvenida */}
       <div style={{
         display: 'flex', gap: 14, padding: '16px 18px', borderRadius: 14,
-        background: 'rgba(232,184,75,.1)', border: '1px solid rgba(232,184,75,.4)',
+        background: enRevision ? 'rgba(232,184,75,.1)' : 'rgba(201,110,75,.08)', border: `1px solid ${enRevision ? 'rgba(232,184,75,.4)' : 'rgba(201,110,75,.35)'}`,
         marginBottom: 24,
       }}>
-        <div style={{ fontSize: 28, lineHeight: 1, flexShrink: 0 }}>👋</div>
+        <div style={{ fontSize: 28, lineHeight: 1, flexShrink: 0 }}>{enRevision ? '⏳' : '📝'}</div>
         <div>
-          <div style={{ fontSize: 14, fontWeight: 700, color: '#c9a060', marginBottom: 4 }}>¡Hola, {nombre}! Tu cuenta está en revisión.</div>
-          <div style={{ fontSize: 12, color: 'var(--tw-text-muted)' }}>Completa los siguientes pasos para publicar tus lotes en TunayWasi.</div>
+          <div style={{ fontSize: 14, fontWeight: 700, color: enRevision ? '#c9a060' : 'var(--tw-terra)', marginBottom: 4 }}>¡Hola, {nombre}! {enRevision ? 'Tu cuenta está en revisión.' : 'Te faltan datos.'}</div>
+          <div style={{ fontSize: 12, color: 'var(--tw-text-muted)' }}>{enRevision ? 'Ya enviaste todo. Te avisaremos cuando esté aprobada.' : 'Completa los 3 pasos obligatorios. Al terminar, tu cuenta pasa a revisión.'}</div>
         </div>
       </div>
 
@@ -363,7 +359,7 @@ const InicioRevision: React.FC = () => {
         <span style={{ fontSize: 10, fontWeight: 700, color: 'var(--tw-sage)', background: 'rgba(143,175,138,.12)', border: '1px solid rgba(143,175,138,.3)', borderRadius: 6, padding: '2px 8px' }}>✓ Listo</span>
       </div>
 
-      {chkItem('🪪', 'Validar mi identidad', pasos.identidad ? 'Fotos enviadas · el equipo las revisa' : 'Foto de DNI (anverso + reverso) y selfie con DNI', () => openDrawer(<DrawerIdentidad onDone={closeDrawer} caficultorId={caficultorId} />, '🪪 Validar identidad', 'Paso 2 de 3'), 'Subir fotos →', true, pasos.identidad ? 'En revisión' : undefined)}
+      {chkItem('🪪', 'Validar mi identidad', pasos.identidad ? 'Fotos enviadas · Las revisa el equipo' : 'Foto de DNI (anverso + reverso) y selfie con DNI', () => openDrawer(<DrawerIdentidad onDone={closeDrawer} caficultorId={caficultorId} />, '🪪 Validar identidad', 'Paso 2 de 3'), 'Subir fotos →', true, pasos.identidad ? '⏳ En revisión' : undefined)}
       {/* Finca y envíos se completan en el drawer derecho, sin salir de Inicio. Finca es el mismo formulario
           de /mi-finca, con todas sus pestañas: guardar no cierra el drawer. /mi-finca y
           /mi-configuracion?tab=envio se abren desde el menú lateral. */}
@@ -372,9 +368,9 @@ const InicioRevision: React.FC = () => {
       <PasoTostado />
       {chkItem('📱', 'Probar la app Android', app ? `Pediste la invitación con ${app}` : 'Opcional · Verás la misma finca y los mismos lotes', () => navigate('/probar-app'), 'Quiero probarla →', false, app ? 'Ver los pasos' : undefined)}
 
-      {/* Mientras esperas */}
+      {/* Mientras completa los pasos o espera */}
       <div style={{ fontSize: 10, fontWeight: 700, color: 'var(--tw-text-muted)', textTransform: 'uppercase', letterSpacing: '.06em', marginBottom: 12, marginTop: 24 }}>
-        Mientras esperas
+        {enRevision ? 'Mientras esperas' : 'También puedes'}
       </div>
       <div style={{ maxWidth: 420 }}>
         <div>
@@ -385,12 +381,12 @@ const InicioRevision: React.FC = () => {
             + Crear mi primer lote (Borrador)
           </button>
           <div style={{ fontSize: 10, color: 'var(--tw-text-muted)', textAlign: 'center', marginBottom: 12 }}>
-            Puedes preparar tu lote ahora · Se publicará al aprobar
+            Puedes preparar tu lote ahora · Queda guardado como borrador
           </div>
           <div style={{ display: 'flex', alignItems: 'flex-start', gap: 8, padding: '10px 13px', borderRadius: 9, background: 'rgba(201,110,75,.06)', border: '1px solid rgba(201,110,75,.2)' }}>
             <span style={{ flexShrink: 0, color: 'var(--tw-terra)' }}><NavIcon name="lock" size={14} /></span>
             <div style={{ fontSize: 11, color: 'var(--tw-text-muted)', lineHeight: 1.5 }}>
-              Para publicar en el catálogo, primero completa <strong style={{ color: 'var(--tw-text)' }}>Identidad</strong> y obtén aprobación del Admin.
+              {enRevision ? 'Podrás publicar en el catálogo cuando aprobemos tu cuenta.' : 'Para publicar, completa los 3 pasos y espera la aprobación de TunayWasi.'}
             </div>
           </div>
         </div>
@@ -460,11 +456,11 @@ const CargandoSpinner: React.FC = () => (
 interface CafInicioInnerProps {}
 
 const CafInicioInner: React.FC<CafInicioInnerProps> = () => {
-  const { loading, estadoKyc } = useCaficultorContext()
+  const { loading, estadoCuenta } = useCaficultorContext()
 
   if (loading) return <CargandoSpinner />
 
-  if (estadoKyc === 'PENDING_REVIEW') return <InicioRevision />
+  if (estadoCuenta === 'INCOMPLETO' || estadoCuenta === 'EN_REVISION') return <InicioRevision />
 
   return <InicioActivo />
 }

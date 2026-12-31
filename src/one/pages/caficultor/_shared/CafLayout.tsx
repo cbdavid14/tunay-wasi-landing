@@ -51,6 +51,8 @@ interface CafLayoutProps {
 
 export const CafLayout: React.FC<CafLayoutProps> = ({ caficultorId, isDemo = false, activeTab, slim = false, children }) => {
   const ctx = useCaficultor(caficultorId, isDemo, slim)
+  const enRev = ctx.estadoCuenta === 'EN_REVISION'
+  const pendiente = enRev || ctx.estadoCuenta === 'INCOMPLETO'
   const [drawerOpen, setDrawerOpen] = useState(false)
   const [drawerTitle, setDrawerTitle] = useState('')
   const [drawerSub, setDrawerSub] = useState('')
@@ -82,16 +84,16 @@ export const CafLayout: React.FC<CafLayoutProps> = ({ caficultorId, isDemo = fal
         <div ref={contenedorRef} style={{ display: 'flex', background: 'var(--tw-bg)', minHeight: 'calc(100dvh - 52px)', position: 'relative', overflow: 'hidden' }}>
           {/* Contenido principal */}
           <div style={{ flex: 1, minWidth: 0, overflow: 'hidden' }}>
-            {ctx.estadoKyc === 'PENDING_REVIEW' && activeTab !== 'inicio' && activeTab !== 'mi_cuenta' && (
+            {pendiente && activeTab !== 'inicio' && activeTab !== 'mi_cuenta' && (
               <div style={{
                 display: 'flex', alignItems: 'center', gap: 10,
                 padding: '10px 14px', borderRadius: 10,
                 background: 'rgba(232,184,75,.08)', border: '1px solid rgba(232,184,75,.3)',
                 margin: '16px 16px 0', fontSize: 12,
               }}>
-                <span style={{ fontSize: 16, flexShrink: 0 }}>⏳</span>
+                <span style={{ fontSize: 16, flexShrink: 0 }}>{enRev ? '⏳' : '📝'}</span>
                 <span style={{ color: 'var(--tw-text-muted)', flex: 1 }}>
-                  Cuenta en revisión — el botón "Publicar" queda bloqueado hasta aprobación.
+                  {enRev ? 'Tu cuenta está en revisión. Podrás publicar cuando la aprobemos.' : 'Te faltan datos. Completa los 3 pasos para que revisemos tu cuenta y puedas publicar.'}
                 </span>
                 <a
                   href="/inicio"

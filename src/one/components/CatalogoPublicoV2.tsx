@@ -8,8 +8,8 @@ import { fetchProductos, fetchProducto } from '../service'
 import { fetchFichas } from '../fichas'
 import { destacados, type FichaCaficultor } from '../ficha'
 import { TarjetaCaficultor } from './caficultores/TarjetaCaficultor'
-import { calcularPrecioFinal } from '../config'
-import { etiquetaPeso, formatoDePeso, pesosVerde } from '../pesos'
+import { opcionesLote, useOpcionesLote } from '../opcionesLote'
+import { etiquetaPeso, formatoDePeso, pesosVerde, tamanosTostado, solesCorto } from '../pesos'
 import type { ProductoONE, FormatoONE, NivelEvidencia } from '../types'
 import type { CatalogoProps } from './catalogo/catalogoData'
 import { SelloNivel } from './EvidenciasLote'
@@ -491,34 +491,13 @@ type AdvFilters = {
 const esVerde = (p: ProductoONE) => p.tipoCafe === 'verde' || p.tipoCafe === 'verde_grano' || p.tipoCafe === 'cafe_verde'
 const esMolido = (p: ProductoONE) => !esVerde(p) && (p.presentacion === 'tostado_molido' || p.tipoCafe === 'tostado_molido' || p.tipoCafe === 'molido')
 
-const FOTOS = {
-  bolsaDark: 'https://images.unsplash.com/photo-1559056199-641a0ac8b55e?auto=format&fit=crop&w=900&q=80',
-  bolsaKraft: 'https://images.unsplash.com/photo-1587049352851-8d4e89133924?auto=format&fit=crop&w=900&q=80',
-  molido: 'https://images.unsplash.com/photo-1514432324607-a09d9b4aefdd?auto=format&fit=crop&w=900&q=80',
-  granos: 'https://images.unsplash.com/photo-1447933601403-0c6688de566e?auto=format&fit=crop&w=900&q=80',
-  verdeVacuo: 'https://images.unsplash.com/photo-1611854779393-1b2da9d400fe?auto=format&fit=crop&w=900&q=80',
-  verdeFondo: 'https://images.unsplash.com/photo-1524350876685-274059332603?auto=format&fit=crop&w=900&q=80',
-}
-
-function fotoParaProducto(p: ProductoONE): string {
-  if (esVerde(p)) return FOTOS.verdeVacuo
-  const proc = p.proceso?.toLowerCase() ?? ''
-  if (proc === 'natural') return FOTOS.bolsaKraft
-  if (proc === 'honey') return FOTOS.granos
-  return FOTOS.bolsaDark
-}
-
 export type PackOpt = { key: FormatoONE; label: string; priceCents: number }
 
 export function packsParaProducto(p: ProductoONE): PackOpt[] {
   if (esVerde(p)) {
     return pesosVerde(p).map(kg => ({ key: formatoDePeso(kg) as FormatoONE, label: etiquetaPeso(kg), priceCents: Math.round(p.precioBaseKgCents * kg) }))
   }
-  return [
-    { key: '250g', label: '250 g', priceCents: calcularPrecioFinal(p.precioBaseKgCents, '250g') },
-    { key: '500g', label: '500 g', priceCents: calcularPrecioFinal(p.precioBaseKgCents, '500g') },
-    { key: '1kg', label: '1 kg', priceCents: calcularPrecioFinal(p.precioBaseKgCents, '1kg') },
-  ]
+  return tamanosTostado(p, opcionesLote().presentaciones).map(t => ({ key: t.formato as FormatoONE, label: etiquetaPeso(t.kg), priceCents: t.cents }))
 }
 
 // ─── Lot Card ─────────────────────────────────────────────────────────────────
@@ -543,10 +522,10 @@ export function LotCard({
   variant?: 'full' | 'compact'
 }) {
   const packs = packsParaProducto(producto)
-  const packPrecio = (variant === 'compact' && packs.find(p => p.key === '250g')) || selectedPack
+  const packPrecio = (variant === 'compact' && packs[0]) || selectedPack
   const [fotoRota, setFotoRota] = useState(false)
   const propia = producto.fotos?.[0] || producto.foto
-  const foto = (!fotoRota && miniatura(propia, 600)) || fotoParaProducto(producto)
+  const foto = fotoRota ? '' : miniatura(propia, 600)
   // Solo lo que declaró el caficultor: nada de empaque ni malla supuestos
   const empaque = (producto as { empaque?: { valvula?: boolean; vacioVerde?: boolean } }).empaque
   const tipoLabel = esVerde(producto) ? 'Café verde' : esMolido(producto) ? 'Tostado molido' : 'Tostado en grano'
@@ -589,8 +568,10 @@ export function LotCard({
       {/* Imagen */}
       <div style={{ position: 'relative', height: 160, overflow: 'hidden', background: isGreen ? '#162419' : '#231b17', cursor: 'pointer' }}
         onClick={() => onVerDetalle?.(producto)}>
-        <img src={foto} alt={producto.nombre} loading="lazy" onError={() => setFotoRota(true)}
-          style={{ width: '100%', height: '100%', objectFit: 'cover', opacity: 0.85 }} />
+        {foto
+          ? <img src={foto} alt={producto.nombre} loading="lazy" onError={() => setFotoRota(true)}
+              style={{ width: '100%', height: '100%', objectFit: 'cover', opacity: 0.85 }} />
+          : <div aria-hidden="true" style={{ height: '100%', display: 'grid', placeItems: 'center', fontSize: 44 }}>{isGreen ? '🌿' : '☕'}</div>}
         <div style={{ position: 'absolute', inset: 0, background: isGreen ? 'linear-gradient(to top,#0e1f1499,transparent 55%)' : 'linear-gradient(to top,#1a0e0899,transparent 55%)' }} />
         {/* Pack tag chip */}
         <div style={{ position: 'absolute', top: 8, left: 8, background: 'rgba(0,0,0,0.65)', backdropFilter: 'blur(4px)', borderRadius: 6, padding: '4px 8px', display: 'flex', alignItems: 'center', gap: 5 }}>
@@ -687,7 +668,7 @@ export function LotCard({
                       transition: 'all .15s ease',
                     }}>
                     <strong style={{ fontSize: 11 }}>{pk.label}</strong>
-                    <span style={{ fontSize: 10 }}>S/{(pk.priceCents / 100).toFixed(0)}</span>
+                    <span style={{ fontSize: 10 }}>S/{solesCorto(pk.priceCents)}</span>
                   </button>
                 )
               })}
@@ -705,7 +686,7 @@ export function LotCard({
               </span>
             </div>
             <div style={{ fontFamily: 'JetBrains Mono, monospace', fontSize: 9, color: 'var(--ed-ink-muted)', marginTop: 2 }}>
-              Ref. S/ {(producto.precioBaseKgCents / 100).toFixed(2)}/kg
+              {producto.precioBaseKgCents > 0 && `Ref. S/ ${(producto.precioBaseKgCents / 100).toFixed(2)}/kg`}
             </div>
           </div>
 
@@ -816,6 +797,7 @@ export const CatalogoPublicoV2: React.FC<CatalogoProps> = ({
     window.history.replaceState(window.history.state, '', window.location.pathname + (qs ? `?${qs}` : ''))
   }, [negociables, productoDetalle])
 
+  const opciones = useOpcionesLote()
   const [selectedPacks, setSelectedPacks] = useState<Record<string, FormatoONE>>({})
 
   // Filtro por caficultor (?caficultor=<id>), llega desde su perfil público.
@@ -873,7 +855,8 @@ export const CatalogoPublicoV2: React.FC<CatalogoProps> = ({
           !/\bqa\b|test|e2e|prueba|demo/i.test(p.nombre ?? '') &&
           !/\bqa\b|test|e2e|prueba|demo/i.test((p as any).caficultorNombre ?? '')
         )
-        const todosActivos = activos
+        // Sin precio registrado no se vende: nunca se ofrece a S/ 0
+        const todosActivos = activos.filter(p => packsParaProducto(p).some(k => k.priceCents > 0))
         setProductos(todosActivos)
         const cafMap = new Map<string, FichaCaficultor>()
         cafs.forEach(c => {
@@ -1019,8 +1002,9 @@ export const CatalogoPublicoV2: React.FC<CatalogoProps> = ({
   /** Los tamaños de los tostados más los pesos que venden los lotes verdes publicados. */
   const presentaciones = useMemo(() => {
     const verdes = [...new Set(productos.filter(esVerde).flatMap(pesosVerde))].filter(kg => kg > 1).sort((a, b) => a - b)
-    return ['250 g', '500 g', '1 kg', ...verdes.map(etiquetaPeso)]
-  }, [productos])
+    const tostados = [...new Set(productos.filter(p => !esVerde(p)).flatMap(p => tamanosTostado(p, opciones.presentaciones).map(t => t.kg)))].sort((a, b) => a - b)
+    return [...new Set([...tostados, ...verdes].map(etiquetaPeso))]
+  }, [productos, opciones])
 
   const grupoKeys = [
     ...ORDEN_PROCESO.filter(k => grupos[k]?.length),
@@ -1088,7 +1072,7 @@ export const CatalogoPublicoV2: React.FC<CatalogoProps> = ({
                 <div className="ed-eyebrow">Marketplace de origen · Perú</div>
                 <h1 className="ed-hero-title">Café de especialidad <em>directo del productor.</em></h1>
                 <p className="ed-hero-sub">
-                  Compras exactamente lo que el caficultor cosechó. Cada lote muestra su origen, variedad y proceso, sin mezclas genéricas. Incluye grano verde empacado al vacío para tostadores. Tu pago queda protegido hasta confirmar la entrega.
+                  Compras exactamente lo que el caficultor cosechó. Cada lote muestra su origen, variedad y proceso, sin mezclas genéricas. Hay café tostado, molido y grano verde para tostadores. Tu pago queda protegido hasta confirmar la entrega.
                 </p>
               </div>
               <div className="ed-hero-cta-row">
@@ -1110,7 +1094,7 @@ export const CatalogoPublicoV2: React.FC<CatalogoProps> = ({
                 {[
                   ['1. El caficultor es dueño de su lote', 'Define variedad, proceso, disponibilidad y formatos.'],
                   ['2. Pago seguro para ambos', 'Tu plata queda retenida hasta confirmar la entrega; el caficultor cobra al cerrar.'],
-                  ['3. Formatos para casa y negocios', 'Bolsas con válvula para consumo y lotes en verde para tostadores.'],
+                  ['3. Formatos para casa y negocios', 'Café tostado o molido para tu casa y grano verde para tostadores.'],
                 ].map(([title, desc]) => (
                   <div key={title} className="ed-model-point">
                     <strong>{title}</strong>
@@ -1453,8 +1437,8 @@ export const CatalogoPublicoV2: React.FC<CatalogoProps> = ({
                 </h3>
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
                   {[
-                    ['Lote terminado (Tostado / Molido)', 'Presentaciones de 250 g, 500 g o 1 kg en bolsa con válvula desgasificadora. Listo para despachar.'],
-                    ['Grano verde (Tostadores)', 'Desde pocos kilos hasta sacos completos: cada caficultor define los pesos que ofrece. En empaque al vacío o bolsa hermética de alta barrera. Si el lote es Verificado, tu negocio ve los documentos que revisamos.'],
+                    ['Lote terminado (Tostado / Molido)', 'El caficultor elige en qué tamaños lo vende y con qué empaque. Listo para despachar.'],
+                    ['Grano verde (Tostadores)', 'Desde pocos kilos hasta sacos completos: cada caficultor define los pesos que ofrece. Cada lote dice cómo viene empacado. Si el lote es Verificado, tu negocio ve los documentos que revisamos.'],
                   ].map(([t, d]) => (
                     <div key={t} className="ed-model-point">
                       <strong>{t}</strong>

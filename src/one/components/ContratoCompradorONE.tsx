@@ -1,5 +1,6 @@
 // /contrato · Mockup: tunay-wasi-docs/static/mockups/screens/landing-contrato-comprador.html
 import React from 'react'
+import { CONTRATO_VERSION } from '../contratoComprador'
 import { ConIndice, Ir, Marco } from '../publicas/Marco'
 
 const SECCIONES: [string, string, React.ReactNode][] = [
@@ -18,6 +19,6 @@ const SECCIONES: [string, string, React.ReactNode][] = [
   ['ley', '10. Ley y contacto', <><p>Se aplican las leyes del Perú y los juzgados de Lima, sin quitarte el derecho de acudir a INDECOPI.</p><p><b>ALPASO LIVE COMMERCE S.A.C.</b> · RUC 20615431631 · Cal. El Greco 223 Dpto. 302, San Borja, Lima · tunaywasi@gmail.com</p></>],
 ]
 
-const ContratoCompradorONE: React.FC = () => <Marco volver><ConIndice secciones={SECCIONES} cabecera={<><span className="cupo">🤝 Versión 1.4 · Diciembre 2026</span><h2 role="heading" aria-level={1}>Tu compra, <em>protegida en cada paso.</em></h2><p>Lo que puedes esperar de TunayWasi y lo que te toca a ti al comprar café.</p></>} /></Marco>
+const ContratoCompradorONE: React.FC = () => <Marco volver><ConIndice secciones={SECCIONES} cabecera={<><span className="cupo">🤝 Versión {CONTRATO_VERSION} · Diciembre 2026</span><h2 role="heading" aria-level={1}>Tu compra, <em>protegida en cada paso.</em></h2><p>Lo que puedes esperar de TunayWasi y lo que te toca a ti al comprar café.</p></>} /></Marco>
 
 export default ContratoCompradorONE

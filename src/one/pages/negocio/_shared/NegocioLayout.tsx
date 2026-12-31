@@ -1,4 +1,5 @@
 import React, { createContext, useContext, useState } from 'react'
+import { avisoEmpresa } from '../../../estadoCuenta'
 import { navigate } from '@/router'
 import { NavIcon } from '@/shared/NavIcon'
 import { usePortalNegocio, type PortalNegocioContextValue, type ToastMsg } from '../../../hooks/usePortalNegocio'
@@ -39,37 +40,24 @@ interface NegocioLayoutProps {
   children: React.ReactNode
 }
 
-export const NegocioLayout: React.FC<NegocioLayoutProps> = ({ usuarioId, isDemo = false, children }) => {
+export const NegocioLayout: React.FC<NegocioLayoutProps> = ({ usuarioId, isDemo = false, currentPath, children }) => {
   const ctx = usePortalNegocio(usuarioId, isDemo)
-  const pendingApproval = ctx.usuario?.empresa?.estadoAprobacion === 'PENDING_APPROVAL'
-  const emp = ctx.usuario?.empresa
-  const todoCompleto = !!(emp?.ruc && emp?.razonSocial && emp?.docs?.enviadoAt && emp?.cuentaBancaria?.numeroCuenta && emp?.contratoFirmadoAt)
+  const aviso = ctx.usuario ? avisoEmpresa(ctx.usuario.empresa) : null
 
   return (
     <NegocioContext.Provider value={ctx}>
       <div style={{ background: 'var(--tw-bg)', minHeight: 'calc(100dvh - 52px)' }}>
         <main className="po-marco" style={{ minWidth: 0, padding: 'clamp(16px, 4vw, 24px) clamp(12px, 4vw, 28px) 48px', boxSizing: 'border-box' }}>
-          {pendingApproval && todoCompleto && (
+          {aviso && !currentPath.startsWith('/negocio/inicio') && (
             <div style={{
               marginBottom: 20, padding: '12px 16px', borderRadius: 10,
-              background: 'rgba(37,168,85,.06)', border: '1px solid rgba(37,168,85,.25)',
+              background: aviso.revision ? 'rgba(232,184,75,.08)' : 'rgba(201,110,75,.06)',
+              border: `1px solid ${aviso.revision ? 'rgba(232,184,75,.35)' : 'rgba(201,110,75,.25)'}`,
               display: 'flex', alignItems: 'center', gap: 10,
             }}>
-              <span style={{ fontSize: 16 }}>⏳</span>
+              <span style={{ fontSize: 16 }}>{aviso.ico}</span>
               <div style={{ flex: 1, fontSize: 12, color: 'var(--tw-text-muted)', fontFamily: 'Montserrat, sans-serif' }}>
-                <strong style={{ color: '#25a855' }}>Documentación enviada · En revisión</strong> — Tu solicitud está siendo evaluada. Recibirás acceso completo en ≤24h hábiles.
-              </div>
-            </div>
-          )}
-          {pendingApproval && !todoCompleto && (
-            <div style={{
-              marginBottom: 20, padding: '12px 16px', borderRadius: 10,
-              background: 'rgba(201,110,75,.06)', border: '1px solid rgba(201,110,75,.25)',
-              display: 'flex', alignItems: 'center', gap: 10,
-            }}>
-              <span style={{ fontSize: 16 }}>🏢</span>
-              <div style={{ flex: 1, fontSize: 12, color: 'var(--tw-text-muted)', fontFamily: 'Montserrat, sans-serif' }}>
-                <strong style={{ color: 'var(--tw-terra)' }}>Completa tu documentación</strong> — Puedes explorar el catálogo mayorista ahora. Para confirmar tu primer pedido necesitarás RUC y documentación en el checkout.
+                <strong style={{ color: aviso.revision ? '#c9a060' : 'var(--tw-terra)' }}>{aviso.titulo}.</strong> {aviso.texto}
               </div>
             </div>
           )}

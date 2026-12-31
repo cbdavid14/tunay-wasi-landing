@@ -4,8 +4,7 @@
 import React, { useEffect, useState } from 'react'
 import { navigate } from '@/router'
 import type { CotizacionONE, FormatoONE, LogisticaCaficultorONE, ProductoONE } from '../../types'
-import { calcularPrecioFinal } from '../../config'
-import { etiquetaPeso, formatoDePeso, pesosVerde } from '../../pesos'
+import { etiquetaPeso, formatoDePeso, pesosVerde, precioDeFormato } from '../../pesos'
 import { fetchCotizacionesNegocio, fetchLogisticaCaficultor } from '../../service'
 import { costoOpcionTxt, envioTrato, estaAbierta, HORAS_RESPUESTA, soles } from '../../negociacion'
 import { FALTA_CATA } from '../../muestras'
@@ -64,7 +63,7 @@ const CompraVerde: React.FC<{
     return () => { vigente = false }
   }, [producto.id, producto.caficultorId, negocioId, negociable])
 
-  const precio = calcularPrecioFinal(producto.precioBaseKgCents, formato.key)
+  const precio = precioDeFormato(producto, formato.key)
   const kg = formato.kg * qty
   const enVenta = producto.status === 'activo' && disponible > 0
   const envio = (modo: 'agencia' | 'domicilio') => {

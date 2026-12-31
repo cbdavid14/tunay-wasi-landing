@@ -7,7 +7,9 @@ import { navigate } from '@/router'
 import { fetchLotesPublicosDeCaficultor, crearCalificacionCafeteria } from '../service'
 import { demoFetchCaficultor, demoFetchProductosByCaficultor, demoCrearCalificacionCafeteria } from '../demoService'
 import type { ProductoONE } from '../types'
-import { PROCESO_LABELS, calcularPrecioFinal } from '../config'
+import { PROCESO_LABELS } from '../config'
+import { tamanosTostado } from '../pesos'
+import { useOpcionesLote } from '../opcionesLote'
 import { miniatura } from '../imagenes'
 import { esCafeVerde } from '@/shared/tributario'
 import { fetchFicha } from '../fichas'
@@ -29,6 +31,7 @@ interface Props {
 }
 
 const PerfilCaficultor: React.FC<Props> = ({ caficultorId, isDemo = false }) => {
+  const opciones = useOpcionesLote()
   const [caficultor, setCaficultor] = useState<FichaCaficultor | null>(null)
   const [productos, setProductos] = useState<ProductoONE[]>([])
   const [loading, setLoading] = useState(true)
@@ -188,7 +191,7 @@ const PerfilCaficultor: React.FC<Props> = ({ caficultorId, isDemo = false }) => 
                           {[verde ? 'Verde' : null, PROCESO_LABELS[p.proceso] ?? p.proceso].filter(Boolean).join(' · ')}
                         </p>
                         <p style={{ margin: 0, fontSize: 12, fontWeight: 700, color: 'var(--tw-terra)' }}>
-                          {verde ? `${formatCents(p.precioBaseKgCents)} / kg` : `desde ${formatCents(calcularPrecioFinal(p.precioBaseKgCents, '250g'))}`}
+                          {verde ? `${formatCents(p.precioBaseKgCents)} / kg` : `desde ${formatCents(tamanosTostado(p, opciones.presentaciones)[0].cents)}`}
                         </p>
                       </div>
                     </button>

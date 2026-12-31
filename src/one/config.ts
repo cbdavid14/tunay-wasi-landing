@@ -1,4 +1,3 @@
-import { kgDeFormato } from './pesos'
 // TunayWasi ONE — constantes del modelo
 // Modelo: caficultor tuesta, empaca y envía directo al negocio.
 // TW es plataforma de conexión + pagos. No toca el café físicamente.
@@ -28,12 +27,6 @@ export const ONE_CONFIG = {
   PEDIDO_PREFIX: 'ONE',
   PEDIDO_YEAR: new Date().getFullYear(),
 } as const
-
-// Precio al negocio = exactamente lo que fija el caficultor por kg × cantidad
-// El caficultor ya incluyó tueste, empaque y su margen en precioBaseKgCents.
-export function calcularPrecioFinal(precioBaseKgCents: number, formato: string): number {
-  return Math.round(precioBaseKgCents * (kgDeFormato(formato) ?? 1))
-}
 
 // Presentaciones para lotes FIXED (B2C + B2B pequeño volumen)
 export const FORMATOS_FIXED: readonly string[] = ['250g', '500g', '1kg', '5kg', '10kg']

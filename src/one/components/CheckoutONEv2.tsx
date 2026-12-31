@@ -18,8 +18,9 @@ import { DestinoEnvio, nombreDistrito, type DestinoEnvioONE } from './DestinoEnv
 import { demoCreatePedido, demoSubirVoucher, demoUploadVoucher, demoFetchLogisticaCaficultor } from '../demoService'
 import { errorFormatoRuc } from '../documentos'
 import { AvisoRuc, useRucSunat } from '../useRucSunat'
-import { ONE_CONFIG, calcularPrecioFinal, calcularSeguroCarga } from '../config'
-import { etiquetaFormato, formatoDePeso, pesosVerde } from '../pesos'
+import { ONE_CONFIG, calcularSeguroCarga } from '../config'
+import { opcionesLote } from '../opcionesLote'
+import { etiquetaFormato, formatoDePeso, pesosVerde, precioDeFormato, tamanosTostado } from '../pesos'
 import { esCafeVerde } from '../../shared/tributario'
 import { track } from '../analytics'
 import type { ItemCarrito } from '../../AppONE'
@@ -268,7 +269,7 @@ const ResumenCard: React.FC<{
   const totalUds = items.reduce((s, l) => s + l.qty, 0)
 
   // Subtotal (precio lista — el caficultor ya fijó su precio, no hay descuento B2B automático)
-  const subtotalBase = items.reduce((s, l) => s + calcularPrecioFinal(l.producto.precioBaseKgCents, l.formato) * l.qty, 0)
+  const subtotalBase = items.reduce((s, l) => s + precioDeFormato(l.producto, l.formato) * l.qty, 0)
 
   // kg acumulados por caficultor (para sus reglas de envío gratis)
   const kgPorCaficultor = kgPorCaficultorDe(items)
@@ -310,7 +311,7 @@ const ResumenCard: React.FC<{
       {/* Desglose por caficultor */}
       {Object.entries(grupos).map(([cafId, lineas]) => {
         const nombre = lineas[0].producto.caficultorNombre ?? cafId
-        const sub = lineas.reduce((s, l) => s + calcularPrecioFinal(l.producto.precioBaseKgCents, l.formato) * l.qty, 0)
+        const sub = lineas.reduce((s, l) => s + precioDeFormato(l.producto, l.formato) * l.qty, 0)
         const subFinal = sub
         const modalidad = modalidadPorCaficultor[cafId]
         const kgCafe = kgPorCaficultor[cafId] ?? SIN_KG, kgCaf = kgTotal(kgCafe)
@@ -322,7 +323,7 @@ const ResumenCard: React.FC<{
             {!esPaso1 && lineas.map((l, i) => (
               <div key={i} style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, color: 'var(--tw-text-muted)', fontFamily: 'Montserrat, sans-serif', marginBottom: 3 }}>
                 <span>{l.producto.nombre.split(' — ')[0]} · {etiquetaFormato(l.formato)} ×{l.qty}</span>
-                <span style={{ fontWeight: 700, whiteSpace: 'nowrap', marginLeft: 8 }}>{formatCents(calcularPrecioFinal(l.producto.precioBaseKgCents, l.formato) * l.qty)}</span>
+                <span style={{ fontWeight: 700, whiteSpace: 'nowrap', marginLeft: 8 }}>{formatCents(precioDeFormato(l.producto, l.formato) * l.qty)}</span>
               </div>
             ))}
             {/* Envío por productor en Paso 1 */}
@@ -580,9 +581,9 @@ const PasoCarrito: React.FC<{
                     {caf.items.map((item) => {
                       const globalIdx = lineasVisibles.indexOf(item)
                       const checked = checkedIds.has(globalIdx)
-                      const precio = calcularPrecioFinal(item.producto.precioBaseKgCents, item.formato)
+                      const precio = precioDeFormato(item.producto, item.formato)
                       const fmts = esCafeVerde(item.producto.tipoCafe) ? pesosVerde(item.producto).map(formatoDePeso) as FormatoONE[]
-                        : item.producto.formatosDisponibles ?? ['250g', '500g', '1kg', '5kg']
+                        : tamanosTostado(item.producto, opcionesLote().presentaciones).map(t => t.formato) as FormatoONE[]
                       return (
                         <div key={globalIdx} style={{ display: 'flex', alignItems: 'flex-start', gap: 6, padding: '10px 0', borderBottom: '1px solid var(--tw-border)' }}>
                           {/* Checkbox */}
@@ -990,7 +991,7 @@ const PasoPago: React.FC<{
       // Pequeño delay para que React monte el div#culqi-container antes de inicializar
       const t = setTimeout(() => {
         void initCulqiEmbebido({
-          cart: { items: items.map(i => ({ id: i.producto.id, sku: i.producto.id, productoId: i.producto.id, name: i.producto.nombre, weight: i.formato as any, grind: 'entero' as any, unitCents: calcularPrecioFinal(i.producto.precioBaseKgCents, i.formato), qty: i.qty, maxQty: i.qty, caficultor: i.producto.caficultorNombre, finca: '', producerPct: 0, badge: '' })) },
+          cart: { items: items.map(i => ({ id: i.producto.id, sku: i.producto.id, productoId: i.producto.id, name: i.producto.nombre, weight: i.formato as any, grind: 'entero' as any, unitCents: precioDeFormato(i.producto, i.formato), qty: i.qty, maxQty: i.qty, caficultor: i.producto.caficultorNombre, finca: '', producerPct: 0, badge: '' })) },
           shipping: { departamento: '', provincia: '', distrito: '', direccion: '', referencia: '', nombre: '', email: '', telefono: '', zone: 'lima' as const, acepta: true, olvaMode: 'domicilio' as const, dni: '', ciudad: '' },
           totals: { subtotalCents: 0, shippingCents: 0, shippingLabel: '', shippingFlat: 0, isFreeShipping: false, remainingForFreeCents: 0, freeThresholdCents: 0, discountCents: 0, taxIncludedCents: 0, totalCents, totalQuantity: items.length, producerShareCents: 0 },
         })
@@ -1675,7 +1676,7 @@ const CheckoutONEv2: React.FC<Props> = ({
   }, [items, isDemo])
 
   const features = useFeatures()
-  const productosCents = lineas.reduce((s, l) => s + calcularPrecioFinal(l.producto.precioBaseKgCents, l.formato) * l.qty, 0)
+  const productosCents = lineas.reduce((s, l) => s + precioDeFormato(l.producto, l.formato) * l.qty, 0)
   // Seguro de carga solo B2B desde el umbral (SEG-03); createPedido lo vuelve a calcular con la misma función.
   const seguroCargaCents = calcularSeguroCarga(productosCents, esB2b)
   // Precio real del envío: se consulta desde el paso Envío, por caficultor, con el destino y los productos del carrito.
@@ -1745,7 +1746,7 @@ const CheckoutONEv2: React.FC<Props> = ({
       negocioNombre: identidad ? `${identidad.nombre} ${identidad.apellidos}`.trim() : usuarioNombre,
       negocioEmail: usuarioEmail,
       negocioTelefono: identidad?.telefono || usuarioTelefono, nombreLocal: estado.nombreLocal, distritoLocal: estado.distritoLocal,
-      items: lineas.map(l => ({ productoId: l.producto.id, productoNombre: l.producto.nombre, caficultorId: l.producto.caficultorId, caficultorNombre: l.producto.caficultorNombre, presentacion: l.formato, qty: l.qty, unitCents: calcularPrecioFinal(l.producto.precioBaseKgCents, l.formato) })),
+      items: lineas.map(l => ({ productoId: l.producto.id, productoNombre: l.producto.nombre, caficultorId: l.producto.caficultorId, caficultorNombre: l.producto.caficultorNombre, presentacion: l.formato, qty: l.qty, unitCents: precioDeFormato(l.producto, l.formato) })),
       metodoPago: pagoMetodo, direccionEntrega: Object.values(modalidades).some(m => m.modo === 'domicilio') ? estado.activeAddr : `Recojo en agencia · ${destino?.texto ?? ''}`, agencia,
       // Pedido de un solo caficultor: guardarlo arriba para notificarlo y crear su cobro al verificar
       ...(new Set(lineas.map(l => l.producto.caficultorId).filter(Boolean)).size === 1 && { caficultorId: lineas[0].producto.caficultorId }),

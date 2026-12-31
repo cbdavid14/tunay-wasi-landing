@@ -2,6 +2,7 @@
  * PortalCaficultor.tsx — Dashboard del caficultor
  * Dark mode Netflix-style con sidebar navigation, CRUD de productos, toast
  */
+import { estadoCaficultor, type EstadoCuenta } from '../estadoCuenta'
 import { ImagenArchivo } from './EnlaceArchivo'
 import React, { useEffect, useState, useRef, type ReactNode } from 'react'
 import { NavIcon } from '@/shared/NavIcon'
@@ -298,6 +299,7 @@ const PortalCaficultor: React.FC<Props> = ({ usuarioId: _usuarioId, caficultorId
   // TRIB-04 / REG: identidad y modalidad tributaria (de one_usuarios.caficultor)
   const [perfilFiscal, setPerfilFiscal] = useState<Pick<NonNullable<UsuarioONE['caficultor']>, 'dni' | 'tipoRegistroCaficultor' | 'ruc' | 'rucCooperativa' | 'tostadoValidationStatus' | 'habilitacionTostado'> | null>(null)
   const [estadoKyc, setEstadoKyc] = useState<'PENDING_REVIEW' | 'ACTIVO' | 'RECHAZADO' | null>(null)
+  const [estadoCuenta, setEstadoCuenta] = useState<EstadoCuenta | null>(null)
   const [pedidos, setPedidos] = useState<PedidoONE[]>([])
   const [productos, setProductos] = useState<ProductoONE[]>([])
   const [calificaciones, setCalificaciones] = useState<CalificacionCaficultor[]>([])
@@ -417,6 +419,7 @@ const PortalCaficultor: React.FC<Props> = ({ usuarioId: _usuarioId, caficultorId
         setCalificaciones(cals as Awaited<ReturnType<typeof fetchCalificacionesByCaficultor>>)
         if (!isDemo && usuario) {
           setEstadoKyc(usuario.estadoKyc ?? null)
+          setEstadoCuenta(estadoCaficultor(usuario))
           setPerfilFiscal({
             dni: usuario.caficultor?.dni,
             tipoRegistroCaficultor: usuario.caficultor?.tipoRegistroCaficultor,
@@ -1190,6 +1193,9 @@ const PortalCaficultor: React.FC<Props> = ({ usuarioId: _usuarioId, caficultorId
     )
   }
 
+  const enRev = estadoCuenta === 'EN_REVISION'
+  const pendiente = enRev || estadoCuenta === 'INCOMPLETO'
+
   function renderInicioRevision() {
     const nombre = caficultor?.nombre ?? 'Hola'
     const paso: React.CSSProperties = {
@@ -1228,10 +1234,10 @@ const PortalCaficultor: React.FC<Props> = ({ usuarioId: _usuarioId, caficultorId
           <div style={{ fontSize: 28, lineHeight: 1, flexShrink: 0 }}>👋</div>
           <div>
             <div style={{ fontSize: 14, fontWeight: 700, color: '#c9a060', marginBottom: 4 }}>
-              ¡Hola, {nombre}! Tu cuenta está en revisión.
+              ¡Hola, {nombre}! {enRev ? 'Tu cuenta está en revisión.' : 'Te faltan datos.'}
             </div>
             <div style={{ fontSize: 12, color: 'var(--tw-text-muted)' }}>
-              Completa los siguientes pasos para publicar tus lotes en TunayWasi.
+              {enRev ? 'Ya enviaste todo. Te avisaremos cuando esté aprobada.' : 'Completa los 3 pasos obligatorios. Al terminar, tu cuenta pasa a revisión.'}
             </div>
           </div>
         </div>
@@ -3083,16 +3089,16 @@ const PortalCaficultor: React.FC<Props> = ({ usuarioId: _usuarioId, caficultorId
       <div style={{ flex: 1, minHeight: '100dvh', minWidth: 0, overflowX: 'hidden' }}>
         <div style={{ maxWidth: 1380, margin: '0 auto', width: '100%', padding: '16px 18px 40px', boxSizing: 'border-box' }}>
           {/* Banner de revisión para tabs distintas de inicio */}
-          {estadoKyc === 'PENDING_REVIEW' && tab !== 'inicio' && (
+          {pendiente && tab !== 'inicio' && (
             <div style={{
               display: 'flex', alignItems: 'center', gap: 10,
               padding: '10px 14px', borderRadius: 10,
               background: 'rgba(232,184,75,.08)', border: '1px solid rgba(232,184,75,.3)',
               marginBottom: 16, fontSize: 12,
             }}>
-              <span style={{ fontSize: 16, flexShrink: 0 }}>⏳</span>
+              <span style={{ fontSize: 16, flexShrink: 0 }}>{enRev ? '⏳' : '📝'}</span>
               <span style={{ color: 'var(--tw-text-muted)', flex: 1 }}>
-                Cuenta en revisión — el botón "Publicar" queda bloqueado hasta aprobación.
+                {enRev ? 'Tu cuenta está en revisión. Podrás publicar cuando la aprobemos.' : 'Te faltan datos. Completa los 3 pasos para que revisemos tu cuenta y puedas publicar.'}
               </span>
               <button
                 onClick={() => onTabChange?.('inicio')}

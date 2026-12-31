@@ -392,6 +392,17 @@ export interface DatosEmpresaExtra {
   razonSocialManual?: boolean
 }
 
+/** Firma del contrato de comprador: quién aceptó, por qué empresa y qué versión. La hora la pone el servidor. */
+export interface ContratoFirmadoB2B {
+  version: string
+  nombre: string
+  dni: string
+  cargo: string
+  ruc: string
+  razonSocial: string
+  firmadoAt: { toDate?: () => Date } | null
+}
+
 export interface EmpresaB2B {
   ruc: string                        // 11 dígitos, validado SUNAT · único en el sistema (REG-02) · fuente única del RUC B2B (no usar negocio.ruc)
   razonSocial: string                // Auto-completado SUNAT
@@ -409,7 +420,7 @@ export interface EmpresaB2B {
   solicitudAt: string                // Fecha de envío de la solicitud
   cuentaBancaria?: CuentaBancariaB2B
   docs?: DocsB2B
-  contratoFirmadoAt?: string         // ISO — firma digital del comprador
+  contrato?: ContratoFirmadoB2B      // aceptación del contrato de comprador; una vez firmado no se cambia
 }
 
 export interface UsuarioONE {

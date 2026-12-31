@@ -2,12 +2,13 @@ import React, { useState, useEffect } from 'react'
 import { AvisoRuc, useRucSunat } from '../../useRucSunat'
 import { NegocioLayout, useNegocioContext } from './_shared/NegocioLayout'
 import NegocioInicioAprobado from './NegocioInicioAprobado'
+import { avisoEmpresa, pasosEmpresa } from '../../estadoCuenta'
+import { PanelContrato, fechaFirma } from './_shared/PanelContrato'
 import {
   guardarEmpresaB2B,
   guardarBancoB2B,
   subirDocB2B,
   marcarDocsEnviadosB2B,
-  firmarContratoB2B,
 } from '../../service'
 import type { DocsB2B, CuentaBancariaB2B } from '../../types'
 
@@ -54,10 +55,10 @@ const PasoChecklist: React.FC<PasoProps> = ({ done, ico, label, desc, accion, on
     </div>
     <button
       onClick={onClick}
-      disabled={done || !onClick}
+      disabled={!onClick}
       style={{
         padding: '6px 14px', borderRadius: 20, fontSize: 10, fontWeight: 700,
-        whiteSpace: 'nowrap', cursor: done || !onClick ? 'default' : 'pointer',
+        whiteSpace: 'nowrap', cursor: !onClick ? 'default' : 'pointer',
         border: `1px solid ${done ? 'rgba(37,211,102,.4)' : 'var(--tw-terra)'}`,
         background: done ? 'rgba(37,211,102,.08)' : 'var(--tw-terra)',
         color: done ? '#25a855' : '#fff',
@@ -135,13 +136,11 @@ const NegocioInicioPending: React.FC = () => {
   const uid = usuarioId
   const razonSocial = usuario?.empresa?.razonSocial ?? ''
   const ruc = usuario?.empresa?.ruc ?? ''
-  const tieneEmpresaRegistrada = !!(ruc && razonSocial)
-  const tieneBanco = !!(usuario?.empresa?.cuentaBancaria?.numeroCuenta)
-  const tieneDocs = !!(usuario?.empresa?.docs?.enviadoAt)
-  const tieneContrato = !!(usuario?.empresa?.contratoFirmadoAt)
+  const { empresa: tieneEmpresaRegistrada, docs: tieneDocs, banco: tieneBanco, contrato: tieneContrato } = pasosEmpresa(usuario?.empresa)
 
   type DrawerId = 'empresa' | 'docs' | 'banco' | 'contrato' | null
   const [drawer, setDrawer] = useState<DrawerId>(null)
+  const siguiente: DrawerId = !tieneEmpresaRegistrada ? 'empresa' : !tieneDocs ? 'docs' : !tieneBanco ? 'banco' : 'contrato'
   const [guardando, setGuardando] = useState(false)
   const [errorMsg, setErrorMsg] = useState('')
 
@@ -171,9 +170,6 @@ const NegocioInicioPending: React.FC = () => {
   const [docProgreso, setDocProgreso] = useState<Record<string, 'idle' | 'subiendo' | 'ok'>>({
     fichaSunatUrl: 'idle', poderNotarialUrl: 'idle', contratoEscaneadoUrl: 'idle',
   })
-
-  // Contrato
-  const [contratoAceptado, setContratoAceptado] = useState(false)
 
   async function handleGuardarEmpresa() {
     if (!uid || !empresaLista) return
@@ -210,7 +206,7 @@ const NegocioInicioPending: React.FC = () => {
     setGuardando(true); setErrorMsg('')
     try {
       // Subir archivos pendientes
-      const campos: (keyof DocsB2B)[] = ['fichaSunatUrl', 'poderNotarialUrl', 'contratoEscaneadoUrl']
+      const campos: (keyof DocsB2B)[] = ['fichaSunatUrl', 'poderNotarialUrl']
       for (const campo of campos) {
         const archivo = docSlots[campo]
         if (archivo) {
@@ -224,18 +220,6 @@ const NegocioInicioPending: React.FC = () => {
       setDrawer(null)
     } catch (e) {
       setErrorMsg(e instanceof Error ? e.message : 'Error al subir documentos')
-    } finally { setGuardando(false) }
-  }
-
-  async function handleFirmarContrato() {
-    if (!uid || !contratoAceptado) return
-    setGuardando(true); setErrorMsg('')
-    try {
-      await firmarContratoB2B(uid)
-      await recargar()
-      setDrawer(null)
-    } catch (e) {
-      setErrorMsg(e instanceof Error ? e.message : 'Error al firmar')
     } finally { setGuardando(false) }
   }
 
@@ -292,7 +276,6 @@ const NegocioInicioPending: React.FC = () => {
         {([
           { campo: 'fichaSunatUrl' as keyof DocsB2B, label: 'Ficha SUNAT (RUC activo)', sub: 'PDF o imagen · Vigencia máx. 30 días' },
           { campo: 'poderNotarialUrl' as keyof DocsB2B, label: 'Poder notarial o DNI del representante legal', sub: 'Si la empresa tiene varios socios' },
-          { campo: 'contratoEscaneadoUrl' as keyof DocsB2B, label: 'Contrato firmado (lo enviamos por email)', sub: 'Firma digital o escaneada con sello' },
         ]).map(({ campo, label, sub }) => {
           const archivo = docSlots[campo] as File | null
           const progreso = docProgreso[campo] ?? 'idle'
@@ -324,7 +307,7 @@ const NegocioInicioPending: React.FC = () => {
         >
           {guardando ? 'Enviando…' : 'Enviar documentación →'}
         </button>
-        <a href="https://wa.me/51999999999" target="_blank" rel="noopener noreferrer"
+        <a href="https://wa.me/51905933391" target="_blank" rel="noopener noreferrer"
           style={{ display: 'block', width: '100%', boxSizing: 'border-box' as const, padding: '13px 0', borderRadius: 11, border: '1px solid rgba(37,211,102,.4)', background: 'rgba(37,211,102,.07)', color: '#25a855', fontSize: 13, fontWeight: 700, cursor: 'pointer', fontFamily: 'Montserrat, sans-serif', textAlign: 'center' as const, textDecoration: 'none' }}
         >
           💬 Consultar con un asesor B2B
@@ -358,67 +341,34 @@ const NegocioInicioPending: React.FC = () => {
       </DrawerDerecha>
 
       {/* ── Drawer: Contrato ── */}
-      <DrawerDerecha open={drawer === 'contrato'} onClose={() => setDrawer(null)} titulo="🤝 Contrato B2B">
-        <p style={{ fontSize: 12, color: 'var(--tw-text-muted)', lineHeight: 1.6, marginBottom: 16, fontFamily: 'Montserrat, sans-serif' }}>
-          El contrato regula las condiciones de compra mayorista, pagos, devoluciones y uso de la plataforma TunayWasi B2B.
-        </p>
-        <div style={{ border: '1px solid var(--tw-border)', borderRadius: 11, overflow: 'hidden', marginBottom: 16 }}>
-          <div style={{ background: 'var(--tw-card)', padding: '10px 14px', borderBottom: '1px solid var(--tw-border)' }}>
-            <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--tw-text)', marginBottom: 2, fontFamily: 'Montserrat, sans-serif' }}>Contrato de Acceso Portal B2B</div>
-            <div style={{ fontSize: 9, color: 'var(--tw-text-muted)', fontFamily: 'Montserrat, sans-serif' }}>ALPASO LIVE COMMERCE S.A.C. · Versión 2.1 · Dic 2026</div>
-          </div>
-          <div style={{ padding: '12px 14px', maxHeight: 180, overflowY: 'auto' }}>
-            <div style={{ fontSize: 10, color: 'var(--tw-text-muted)', lineHeight: 1.75, fontFamily: 'Montserrat, sans-serif' }}>
-              <b style={{ color: 'var(--tw-text)' }}>1. Objeto.</b> El presente contrato regula el acceso al portal mayorista de TunayWasi para la adquisición de café de especialidad directo del productor.<br /><br />
-              <b style={{ color: 'var(--tw-text)' }}>2. Condiciones de pago.</b> Los pedidos aprobados se pagan mediante transferencia bancaria o Yape Empresas en un plazo máximo de 48h desde la aceptación.<br /><br />
-              <b style={{ color: 'var(--tw-text)' }}>3. Devoluciones.</b> Se aceptan reclamos por calidad dentro de los 7 días de recibida la mercadería, con muestra del lote.<br /><br />
-              <b style={{ color: 'var(--tw-text)' }}>4. Confidencialidad.</b> Los precios mayoristas y condiciones negociadas son información confidencial entre las partes.<br /><br />
-              <b style={{ color: 'var(--tw-text)' }}>5. Vigencia.</b> El contrato tiene vigencia de 12 meses renovables automáticamente salvo denuncia con 30 días de anticipación.
-            </div>
-          </div>
-        </div>
-        <label style={{ display: 'flex', alignItems: 'flex-start', gap: 10, marginBottom: 20, cursor: 'pointer', padding: '12px 14px', borderRadius: 9, background: 'var(--tw-card)', border: '1px solid var(--tw-border)' }}>
-          <input type="checkbox" checked={contratoAceptado} onChange={e => setContratoAceptado(e.target.checked)}
-            style={{ marginTop: 2, flexShrink: 0, width: 15, height: 15, accentColor: 'var(--tw-terra)' } as React.CSSProperties} />
-          <span style={{ fontSize: 11, color: 'var(--tw-text)', lineHeight: 1.5, fontFamily: 'Montserrat, sans-serif' }}>
-            He leído y acepto los términos y condiciones del Contrato de Acceso Portal B2B de TunayWasi.
-          </span>
-        </label>
-        {errorMsg && <div style={{ fontSize: 11, color: '#e05555', marginBottom: 10, fontFamily: 'Montserrat, sans-serif' }}>{errorMsg}</div>}
-        <button
-          onClick={handleFirmarContrato}
-          disabled={guardando || !contratoAceptado}
-          style={{ width: '100%', padding: '13px 0', borderRadius: 11, border: 'none', background: !contratoAceptado || guardando ? 'var(--tw-border)' : 'var(--tw-terra)', color: '#fff', fontSize: 14, fontWeight: 700, cursor: !contratoAceptado || guardando ? 'default' : 'pointer', fontFamily: 'Montserrat, sans-serif', marginBottom: 8 }}
-        >
-          {guardando ? 'Firmando…' : '✍️ Firmar digitalmente'}
-        </button>
-        <button
-          onClick={() => setDrawer(null)}
-          style={{ width: '100%', padding: '13px 0', borderRadius: 11, border: '1px solid rgba(37,211,102,.4)', background: 'rgba(37,211,102,.07)', color: '#25a855', fontSize: 13, fontWeight: 700, cursor: 'pointer', fontFamily: 'Montserrat, sans-serif' }}
-        >
-          📧 Enviar a mi email
-        </button>
+      <DrawerDerecha open={drawer === 'contrato'} onClose={() => setDrawer(null)} titulo="🤝 Contrato de comprador">
+        <PanelContrato
+          uid={uid}
+          empresa={usuario?.empresa}
+          onRegistrarEmpresa={() => setDrawer('empresa')}
+          onFirmado={async () => { await recargar(); toast('Contrato firmado', 'ok') }}
+        />
       </DrawerDerecha>
 
       {/* Banner principal — igual que .banner-b2b del mockup */}
       {/* todoCompleto: documentación enviada, esperando aprobación del equipo */}
       {(() => {
-        const todoCompleto = tieneEmpresaRegistrada && tieneDocs && tieneBanco && tieneContrato
+        const aviso = avisoEmpresa(usuario?.empresa)
+        if (!aviso) return null
+        const todoCompleto = aviso.revision
         return (
           <div style={{
             background: todoCompleto
-              ? 'linear-gradient(135deg,rgba(37,168,85,.08),rgba(37,168,85,.04))'
-              : 'linear-gradient(135deg,rgba(232,184,75,.1),rgba(201,110,75,.06))',
-            border: `1px solid ${todoCompleto ? 'rgba(37,168,85,.3)' : 'rgba(232,184,75,.35)'}`,
+              ? 'rgba(232,184,75,.1)'
+              : 'rgba(201,110,75,.08)',
+            border: `1px solid ${todoCompleto ? 'rgba(232,184,75,.4)' : 'rgba(201,110,75,.35)'}`,
             borderRadius: 16, padding: '18px 20px', marginBottom: 24,
             display: 'flex', gap: 14, alignItems: 'center',
           }}>
-            <span style={{ fontSize: 28, flexShrink: 0 }}>{todoCompleto ? '⏳' : '🏢'}</span>
+            <span style={{ fontSize: 28, flexShrink: 0 }}>{aviso.ico}</span>
             <div style={{ flex: 1 }}>
-              <div style={{ fontSize: 14, fontWeight: 700, color: todoCompleto ? '#25a855' : '#c9a060', marginBottom: 4, fontFamily: 'Montserrat, sans-serif' }}>
-                {todoCompleto
-                  ? 'Documentación enviada · En revisión'
-                  : 'Completa tu información para comprar al por mayor'}
+              <div style={{ fontSize: 14, fontWeight: 700, color: todoCompleto ? '#c9a060' : 'var(--tw-terra)', marginBottom: 4, fontFamily: 'Montserrat, sans-serif' }}>
+                {aviso.titulo}
               </div>
               {razonSocial && ruc && (
                 <div style={{ fontSize: 11, color: 'var(--tw-text-muted)', marginBottom: 4, fontFamily: 'Montserrat, sans-serif' }}>
@@ -426,20 +376,18 @@ const NegocioInicioPending: React.FC = () => {
                 </div>
               )}
               <div style={{ fontSize: 12, color: 'var(--tw-text-muted)', marginBottom: todoCompleto ? 0 : 12, fontFamily: 'Montserrat, sans-serif' }}>
-                {todoCompleto
-                  ? 'Tu solicitud está siendo evaluada. Recibirás acceso completo en ≤24h hábiles.'
-                  : 'Puedes explorar el catálogo mayorista ahora. Para confirmar tu primer pedido necesitarás RUC y documentación en el checkout.'}
+                {aviso.texto}
               </div>
               {!todoCompleto && (
                 <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
                   <button
-                    onClick={() => setDrawer('docs')}
+                    onClick={() => setDrawer(siguiente)}
                     style={{ padding: '11px 20px', borderRadius: 11, background: 'var(--tw-terra)', border: 'none', color: '#fff', fontSize: 12, fontWeight: 700, cursor: 'pointer', fontFamily: 'Montserrat, sans-serif', display: 'flex', alignItems: 'center', gap: 8 }}
                   >
-                    📄 Subir documentación →
+                    Continuar con el paso que falta →
                   </button>
                   <a
-                    href="https://wa.me/51999999999?text=Hola,%20quiero%20información%20sobre%20el%20portal%20B2B%20de%20TunayWasi"
+                    href="https://wa.me/51905933391?text=Hola,%20quiero%20información%20sobre%20el%20portal%20B2B%20de%20TunayWasi"
                     target="_blank" rel="noopener noreferrer"
                     style={{ padding: '9px 16px', borderRadius: 9, background: 'transparent', border: '1px solid var(--tw-border)', color: 'var(--tw-text)', fontSize: 11, fontWeight: 600, cursor: 'pointer', fontFamily: 'Montserrat, sans-serif', textDecoration: 'none', display: 'inline-block' }}
                   >
@@ -468,7 +416,7 @@ const NegocioInicioPending: React.FC = () => {
         done={tieneEmpresaRegistrada}
         ico={tieneEmpresaRegistrada ? '✓' : '🏢'}
         label="Empresa registrada"
-        desc="RUC y datos básicos verificados"
+        desc="RUC y razón social"
         accion={tieneEmpresaRegistrada ? '✓ Listo' : 'Completar →'}
         onClick={tieneEmpresaRegistrada ? undefined : () => setDrawer('empresa')}
       />
@@ -491,10 +439,10 @@ const NegocioInicioPending: React.FC = () => {
       <PasoChecklist
         done={tieneContrato}
         ico={tieneContrato ? '✓' : '🤝'}
-        label="Contrato firmado"
-        desc="Términos y condiciones del portal B2B"
-        accion={tieneContrato ? '✓ Listo' : 'Firmar →'}
-        onClick={tieneContrato ? undefined : () => setDrawer('contrato')}
+        label="Contrato de comprador"
+        desc={tieneContrato ? `Firmado por ${usuario?.empresa?.contrato?.nombre} · ${fechaFirma(usuario?.empresa)}` : 'Lo lees y lo firmas aquí mismo'}
+        accion={tieneContrato ? 'Ver →' : 'Firmar →'}
+        onClick={() => setDrawer('contrato')}
       />
 
     </div>

@@ -267,7 +267,7 @@ const DetalleView: React.FC<{ productoId: string }> = ({ productoId }) => {
                 </span>
               </div>
               <div style={{ fontSize: 11, color: 'var(--tw-text-muted)', marginBottom: 10 }}>
-                {p.variedad} · {nombreProceso(p.proceso)} · {p.altitudMsnm} msnm
+                {[p.variedad, p.proceso && nombreProceso(p.proceso), p.altitudMsnm ? `${p.altitudMsnm} msnm` : ''].filter(Boolean).join(' · ')}
               </div>
               <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
                 <TipoCafe producto={p} />
@@ -292,10 +292,10 @@ const DetalleView: React.FC<{ productoId: string }> = ({ productoId }) => {
             <div style={{ padding: '12px 14px', borderBottom: '1px solid var(--tw-border)', fontSize: 12, fontWeight: 800, color: 'var(--tw-text)', fontFamily: 'Montserrat, sans-serif' }}>
               Datos del lote
             </div>
-            <InfoRow label="Variedad" value={p.variedad} />
-            <InfoRow label="Proceso" value={nombreProceso(p.proceso)} />
-            <InfoRow label="Altitud" value={`${p.altitudMsnm} msnm`} />
-            <InfoRow label="Cosecha" value={p.cosecha ?? '—'} />
+            <InfoRow label="Variedad" value={p.variedad || '—'} />
+            <InfoRow label="Proceso" value={p.proceso ? nombreProceso(p.proceso) : '—'} />
+            <InfoRow label="Altitud" value={p.altitudMsnm ? `${p.altitudMsnm} msnm` : '—'} />
+            <InfoRow label="Cosecha" value={p.cosecha || '—'} />
             <InfoRow label="Kilos disponibles" value={`${p.kgDisponibles} kg`} />
             <InfoRow label="Precio por kilo" value={p.precioBaseKgCents ? Money.formatPEN(p.precioBaseKgCents) + '/kg' : '—'} />
           </div>

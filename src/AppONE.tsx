@@ -32,7 +32,8 @@ import { fetchUsuario } from '@/one/service'
 import { RUTA_MUESTRAS_NEGOCIO, RUTA_OFERTAS_NEGOCIO, rutaOfertarLote } from '@/one/pages/negocio/_shared/rutas'
 import { cerrarSesion } from '@/one/authService'
 import type { UsuarioONE, ProductoONE, FormatoONE } from '@/one/types'
-import { calcularPrecioFinal } from '@/one/config'
+import { formatoInicial, precioDeFormato } from '@/one/pesos'
+import { opcionesLote } from '@/one/opcionesLote'
 import { track, setAnalyticsUser, initAnalytics, setupErrorTracking } from '@/one/analytics'
 import { regaloDeRuta } from '@/one/publicas/regalos'
 import { esRutaOnboarding, EVENTO_PERFIL_ACTUALIZADO, iniciarOnboarding, puertaDeRuta, sellerIncompleto, esRutaInformativa } from '@/one/onboarding'
@@ -935,7 +936,7 @@ const AppONE: React.FC = () => {
     }
   }, [carritoItems])
 
-  function agregarAlCarrito(producto: ProductoONE, formato: FormatoONE = '1kg', qty = 1) {
+  function agregarAlCarrito(producto: ProductoONE, formato: FormatoONE = formatoInicial(producto, opcionesLote().presentaciones) as FormatoONE, qty = 1) {
     if (esCaficultor) {
       // TIPO-02: seller no puede comprar con su cuenta de caficultor
       setCarritoBlockToast(true)
@@ -960,7 +961,7 @@ const AppONE: React.FC = () => {
   const hayCarrito = carritoItems.length > 0
   const carritoConMayorista = carritoItems.some(i => (i.producto as unknown as { mayorista?: boolean }).mayorista === true)
   const totalCarritoCents = carritoItems.reduce((s, i) => {
-    const precio = calcularPrecioFinal(i.producto.precioBaseKgCents, i.formato)
+    const precio = precioDeFormato(i.producto, i.formato)
     return s + precio * i.qty
   }, 0)
   const carritoProductoIds = new Set(carritoItems.map(i => i.producto.id))
@@ -1290,7 +1291,7 @@ const AppONE: React.FC = () => {
 
     return withHeader(
       <CatalogoPublicoV2
-        onSeleccionar={(producto, fmt) => agregarAlCarrito(producto, fmt ?? '1kg')}
+        onSeleccionar={(producto, fmt, qty) => agregarAlCarrito(producto, fmt, qty)}
         isDemo={isDemo}
         embeddedMode={true}
         modoSeleccion={{
@@ -1305,7 +1306,7 @@ const AppONE: React.FC = () => {
                 setCarritoItems(ci => ci.filter(i => i.producto.id !== p.id))
               } else if (next.size < 3) {
                 next.add(p.id)
-                agregarAlCarrito(p, '1kg')
+                agregarAlCarrito(p)
               }
               return next
             })

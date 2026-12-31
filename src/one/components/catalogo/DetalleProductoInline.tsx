@@ -4,14 +4,15 @@ import type { Muestra, ProductoONE, FormatoONE } from '../../types'
 import { getMuestrasByNegocio } from '../../service'
 import { faltaCata } from '../../muestras'
 import CajaMuestra from './CajaMuestra'
-import { PROCESO_BADGE, FORMATOS_DETALLE } from './catalogoData'
+import { PROCESO_BADGE } from './catalogoData'
 import { navigate } from '@/router'
 import { esVerde, kgMinimo } from '../../pages/negocio/_shared/resumenNegocio'
 import CompraVerde, { CajaNegociable, EtiquetaNegociable } from './CompraVerde'
 import { useEnEspera, useFeatures } from '../../features'
 import { irALogin } from '../../retorno'
 import { AvisarCompra } from './AvisarCompra'
-import { pesosVerde } from '../../pesos'
+import { etiquetaPeso, pesosVerde, tamanosTostado, solesCorto } from '../../pesos'
+import { useOpcionesLote } from '../../opcionesLote'
 import { fetchFicha } from '../../fichas'
 import type { FichaCaficultor } from '../../ficha'
 import { miniatura } from '../../imagenes'
@@ -114,11 +115,11 @@ export const DetalleProductoInline: React.FC<Props> = ({
   const crossSelling = productos
     .filter((p: ProductoONE) => p.caficultorId === producto.caficultorId && p.id !== producto.id)
     .slice(0, 6)
-  const precioKg = producto.precioBaseKgCents / 100
-  const fmtActual = FORMATOS_DETALLE.find(f => f.key === formato) ?? FORMATOS_DETALLE[2]
-  const precioUnitario = precioKg * fmtActual.kgFactor
+  const tamanos = tamanosTostado(producto, useOpcionesLote().presentaciones)
+  const fmtActual = tamanos.find(f => f.formato === formato) ?? tamanos[0]
+  const precioUnitario = fmtActual.cents / 100
   const precioTotal = precioUnitario * cantidad
-  const kgLabel = `${(fmtActual.kgFactor * cantidad).toLocaleString('es', { maximumFractionDigits: 2 })} kg`
+  const kgLabel = `${(fmtActual.kg * cantidad).toLocaleString('es', { maximumFractionDigits: 2 })} kg`
 
   /* miniaturas: si hay fotos reales las usamos, si no generamos 4 slots con emoji */
   const fotos: string[] = producto.fotos && producto.fotos.length > 0 ? producto.fotos : []
@@ -364,7 +365,7 @@ export const DetalleProductoInline: React.FC<Props> = ({
                 <div style={{ background: 'var(--tw-card)', border: '1px solid var(--tw-border)', borderRadius: 12, padding: '16px' }}>
                   <div style={{ fontSize: 10, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.07em', color: 'var(--tw-text-muted)', marginBottom: 8 }}>Precio</div>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 8, flexWrap: 'wrap' }}>
-                    <span style={{ fontFamily: 'Cormorant Garamond, serif', fontSize: 26, fontWeight: 800, color: 'var(--tw-terra)' }}>S/ {precioKg.toFixed(2)}</span>
+                    <span style={{ fontFamily: 'Cormorant Garamond, serif', fontSize: 26, fontWeight: 800, color: 'var(--tw-terra)' }}>S/ {(producto.precioBaseKgCents / 100).toFixed(2)}</span>
                     <span style={{ fontSize: 11, color: 'var(--tw-text-muted)' }}>{esNegociable ? '/kg' : '/kg · precio retail'}</span>
                     {esNegociable && <EtiquetaNegociable />}
                   </div>
@@ -416,7 +417,7 @@ export const DetalleProductoInline: React.FC<Props> = ({
                 {/* Precio principal */}
                 <div style={{ marginBottom: 10 }}>
                   <span style={{ fontFamily: 'Cormorant Garamond, serif', fontSize: 28, fontWeight: 800, color: 'var(--tw-terra)' }}>S/ {precioUnitario.toFixed(2)}</span>
-                  <span style={{ fontSize: 11, color: 'var(--tw-text-muted)', marginLeft: 4 }}>/ {fmtActual.label}</span>
+                  <span style={{ fontSize: 11, color: 'var(--tw-text-muted)', marginLeft: 4 }}>/ {etiquetaPeso(fmtActual.kg)}</span>
                   {esNegociable && <EtiquetaNegociable />}
                 </div>
 
@@ -424,14 +425,14 @@ export const DetalleProductoInline: React.FC<Props> = ({
                 <>
                     <div style={{ fontSize: 10, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.07em', color: 'var(--tw-text-muted)', marginBottom: 6 }}>Selecciona el formato</div>
                     <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 12 }}>
-                      {FORMATOS_DETALLE.map(f => (
-                        <button key={f.key} type="button" onClick={() => onSetFormato(f.key)} style={{
+                      {tamanos.map(f => (
+                        <button key={f.formato} type="button" onClick={() => onSetFormato(f.formato)} style={{
                           padding: '5px 10px', borderRadius: 7, cursor: 'pointer',
-                          border: `1px solid ${formato === f.key ? 'var(--tw-terra)' : 'var(--tw-border)'}`,
-                          background: formato === f.key ? 'var(--tw-terra)' : 'var(--tw-card)',
-                          color: formato === f.key ? '#fff' : 'var(--tw-text-muted)',
+                          border: `1px solid ${fmtActual === f ? 'var(--tw-terra)' : 'var(--tw-border)'}`,
+                          background: fmtActual === f ? 'var(--tw-terra)' : 'var(--tw-card)',
+                          color: fmtActual === f ? '#fff' : 'var(--tw-text-muted)',
                           fontSize: 10, fontWeight: 600, fontFamily: 'Montserrat, sans-serif',
-                        }}>{f.label} · S/{(precioKg * f.kgFactor).toFixed(0)}</button>
+                        }}>{etiquetaPeso(f.kg)} · S/{solesCorto(f.cents)}</button>
                       ))}
                     </div>
                     <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 14 }}>
@@ -457,7 +458,7 @@ export const DetalleProductoInline: React.FC<Props> = ({
                       </button>
                     ) : (
                       <button
-                        onClick={() => { onAgregar(producto, formato as FormatoONE); setAgregado(true); void kgLabel }}
+                        onClick={() => { onAgregar(producto, fmtActual.formato as FormatoONE, cantidad); setAgregado(true); void kgLabel }}
                         disabled={producto.status !== 'activo'}
                         style={{ flex: 1, padding: '12px 16px', borderRadius: 10, border: 'none', background: producto.status !== 'activo' ? 'var(--tw-border)' : 'var(--tw-terra)', color: '#fff', fontSize: 13, fontWeight: 700, cursor: producto.status !== 'activo' ? 'not-allowed' : 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontFamily: 'Montserrat, sans-serif', opacity: producto.status !== 'activo' ? 0.6 : 1 }}
                       >
@@ -556,16 +557,9 @@ export const DetalleProductoInline: React.FC<Props> = ({
                     <div style={{ padding: '10px 12px 12px' }}>
                       <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--tw-text)', lineHeight: 1.3, marginBottom: 6, overflow: 'hidden', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical' } as React.CSSProperties}>{p.nombre}</div>
                       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                        <span style={{ fontSize: 14, fontWeight: 800, color: 'var(--tw-terra)' }}>S/ {(p.precioBaseKgCents / 100).toFixed(0)}<span style={{ fontSize: 9, fontWeight: 500, color: 'var(--tw-text-muted)' }}>/kg</span></span>
+                        <span style={{ fontSize: 14, fontWeight: 800, color: 'var(--tw-terra)' }}>S/ {solesCorto(p.precioBaseKgCents)}<span style={{ fontSize: 9, fontWeight: 500, color: 'var(--tw-text-muted)' }}>/kg</span></span>
                         {/* TIPO-01/TIPO-VIS-04: TYPE_A — solo buyer_b2b APPROVED puede agregar al carrito */}
-                        {enEspera ? <span style={{ fontSize: 12, color: 'var(--tw-terra)', fontWeight: 700 }}>Ver →</span> : (esVerde(p) || (p as any).productType === 'TYPE_A')
-                          ? (
-                            esB2bAprobado
-                              ? <button type="button" onClick={e => { e.stopPropagation(); onAgregar(p, '1kg') }} style={{ padding: '5px 10px', borderRadius: 7, border: '1.5px solid var(--tw-terra)', background: 'transparent', color: 'var(--tw-terra)', fontSize: 11, fontWeight: 700, cursor: 'pointer', fontFamily: 'Montserrat, sans-serif' }}>+ Carrito</button>
-                              : <span style={{ fontSize: 9, color: 'var(--tw-sage)', fontWeight: 600, padding: '5px 6px' }}>B2B →</span>
-                          )
-                          : <button type="button" onClick={e => { e.stopPropagation(); onAgregar(p, '1kg') }} style={{ padding: '5px 10px', borderRadius: 7, border: '1.5px solid var(--tw-terra)', background: 'transparent', color: 'var(--tw-terra)', fontSize: 11, fontWeight: 700, cursor: 'pointer', fontFamily: 'Montserrat, sans-serif' }}>+ Carrito</button>
-                        }
+                        <span style={{ fontSize: 12, color: 'var(--tw-terra)', fontWeight: 700 }}>Ver →</span>
                       </div>
                     </div>
                   </div>
