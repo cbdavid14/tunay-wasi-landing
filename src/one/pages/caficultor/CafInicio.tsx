@@ -1,6 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react'
 import { CafLayout, useCaficultorContext, useDrawer } from './_shared/CafLayout'
-import PrecioPergaminoWidget from '../../components/PrecioPergaminoWidget'
 import { navigate } from '@/router'
 import { db } from '@/shared/firebase'
 import { subirArchivoPrivado } from '../../archivosPrivados'
@@ -221,6 +220,7 @@ const PasoTostado: React.FC = () => {
         <div style={{ flex: 1, borderTop: '1px dashed var(--tw-border)' }} />
       </div>
       <div
+        className="po-paso"
         onClick={() => setAbierto(true)}
         style={{
           display: 'flex', alignItems: 'center', gap: 14, padding: '14px 16px', borderRadius: 12, marginBottom: 10,
@@ -295,6 +295,7 @@ const InicioRevision: React.FC = () => {
     </div>
   ) : (
     <div
+      className="po-paso"
       onClick={onOpen}
       style={{
         display: 'flex', alignItems: 'center', gap: 14,
@@ -370,7 +371,7 @@ const InicioRevision: React.FC = () => {
       <div style={{ fontSize: 10, fontWeight: 700, color: 'var(--tw-text-muted)', textTransform: 'uppercase', letterSpacing: '.06em', marginBottom: 12, marginTop: 24 }}>
         Mientras esperas
       </div>
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16 }}>
+      <div style={{ maxWidth: 420 }}>
         <div>
           <button
             onClick={() => navigate('/mis-lotes/nuevo')}
@@ -388,7 +389,6 @@ const InicioRevision: React.FC = () => {
             </div>
           </div>
         </div>
-        <PrecioPergaminoWidget />
       </div>
     </div>
   )
@@ -398,6 +398,8 @@ const InicioRevision: React.FC = () => {
 const InicioActivo: React.FC = () => {
   const { caficultor, productos, pedidos, perfilFiscal } = useCaficultorContext()
   const pedidosActivos = pedidos.filter(p => p.logisticaStatus === 'preparando' || p.logisticaStatus === 'en_agencia')
+  const lotesPublicados = productos.filter(p => p.status === 'activo').length
+  const ventasPagadas = pedidos.filter(p => p.pagoStatus === 'verificado').length
   const nombre = caficultor?.nombre?.split(' ')[0] ?? 'Caficultor'
 
   return (
@@ -416,7 +418,7 @@ const InicioActivo: React.FC = () => {
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 12, marginBottom: 24 }}>
         <a href="/mis-lotes" style={{ textDecoration: 'none', display: 'block', padding: '14px 16px', background: 'var(--tw-card)', border: '1px solid var(--tw-border)', borderRadius: 12, cursor: 'pointer' }}>
           <div style={{ marginBottom: 6, color: 'var(--tw-terra)' }}><NavIcon name="coffee" size={20} /></div>
-          <div style={{ fontSize: 22, fontWeight: 800, color: 'var(--tw-text)', fontFamily: 'Cormorant Garamond, serif' }}>{productos.length}</div>
+          <div style={{ fontSize: 22, fontWeight: 800, color: 'var(--tw-text)', fontFamily: 'Cormorant Garamond, serif' }}>{lotesPublicados}</div>
           <div style={{ fontSize: 11, color: 'var(--tw-text-muted)' }}>Lotes publicados</div>
         </a>
         <a href="/mis-pedidos" style={{ textDecoration: 'none', display: 'block', padding: '14px 16px', background: 'var(--tw-card)', border: '1px solid var(--tw-border)', borderRadius: 12, cursor: 'pointer' }}>
@@ -426,19 +428,14 @@ const InicioActivo: React.FC = () => {
         </a>
         <a href="/mis-pedidos" style={{ textDecoration: 'none', display: 'block', padding: '14px 16px', background: 'var(--tw-card)', border: '1px solid var(--tw-border)', borderRadius: 12, cursor: 'pointer' }}>
           <div style={{ fontSize: 20, marginBottom: 6 }}>💰</div>
-          <div style={{ fontSize: 22, fontWeight: 800, color: 'var(--tw-text)', fontFamily: 'Cormorant Garamond, serif' }}>{pedidos.length}</div>
-          <div style={{ fontSize: 11, color: 'var(--tw-text-muted)' }}>Total ventas</div>
+          <div style={{ fontSize: 22, fontWeight: 800, color: 'var(--tw-text)', fontFamily: 'Cormorant Garamond, serif' }}>{ventasPagadas}</div>
+          <div style={{ fontSize: 11, color: 'var(--tw-text-muted)' }}>Ventas pagadas</div>
         </a>
       </div>
 
       {perfilFiscal?.tostadoValidationStatus !== 'APPROVED' && (
         <div style={{ marginBottom: 24 }}><PasoTostado /></div>
       )}
-
-      {/* Widget precio */}
-      <div style={{ maxWidth: 300 }}>
-        <PrecioPergaminoWidget />
-      </div>
     </div>
   )
 }

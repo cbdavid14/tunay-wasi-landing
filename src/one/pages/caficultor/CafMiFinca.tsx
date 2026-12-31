@@ -13,7 +13,7 @@ const FincaView: React.FC = () => {
   const verPerfil = () => navigate(`/caficultor/${encodeURIComponent(caficultorId)}`)
 
   return (
-    <div style={{ display: 'flex', gap: 28, alignItems: 'flex-start', flexWrap: 'wrap' }}>
+    <div className="po-cols" style={{ display: 'flex', gap: 28, alignItems: 'flex-start', flexWrap: 'wrap' }}>
       <div style={{ flex: '1 1 320px', maxWidth: 560, minWidth: 0 }}>
         <h2 style={{ margin: '0 0 14px', fontSize: 16, fontWeight: 700, color: 'var(--tw-text)', fontFamily: 'Montserrat, sans-serif' }}>Mi Finca</h2>
         <FormFinca onCambio={(d, certs) => {

@@ -66,7 +66,7 @@ const ConsumoPerfilB2CContent: React.FC = () => {
   return (
     <div style={{ maxWidth: 820 }}>
       {/* ── Hero ── */}
-      <div style={{ display: 'flex', alignItems: 'flex-start', gap: 16, marginBottom: 20, background: 'var(--tw-card)', border: '1px solid var(--tw-border)', borderRadius: 14, padding: '18px 20px' }}>
+      <div className="po-fila" style={{ display: 'flex', alignItems: 'flex-start', gap: 16, marginBottom: 20, background: 'var(--tw-card)', border: '1px solid var(--tw-border)', borderRadius: 14, padding: '18px 20px' }}>
         <div style={{ width: 56, height: 56, borderRadius: '50%', background: 'var(--tw-terra)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 22, fontWeight: 800, color: '#fff', flexShrink: 0 }}>
           {inicial}
         </div>
@@ -81,7 +81,7 @@ const ConsumoPerfilB2CContent: React.FC = () => {
       </div>
 
       {/* ── 2 columnas ── */}
-      <div style={{ display: 'flex', gap: 24, alignItems: 'flex-start', flexWrap: 'wrap' }}>
+      <div className="po-cols" style={{ display: 'flex', gap: 24, alignItems: 'flex-start', flexWrap: 'wrap' }}>
 
         {/* Izquierda: formulario */}
         <div style={{ flex: 1, minWidth: 260 }}>

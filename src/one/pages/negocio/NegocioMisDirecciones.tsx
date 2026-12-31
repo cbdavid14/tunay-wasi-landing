@@ -148,7 +148,7 @@ const NegocioMisDireccionesContent: React.FC = () => {
           <div style={{ fontFamily: 'Cormorant Garamond, serif', fontSize: 15, fontWeight: 700, color: 'var(--tw-text)', marginBottom: 16 }}>
             {editando ? 'Editar dirección' : 'Nueva dirección'}
           </div>
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px 14px' }}>
+          <div className="po-dos" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px 14px' }}>
             <div style={{ gridColumn: '1/-1' }}>
               <div style={{ fontSize: 10, fontWeight: 700, color: 'var(--tw-text-muted)', marginBottom: 3 }}>Nombre del lugar *</div>
               <input value={nombre} onChange={e => setNombre(e.target.value)} placeholder="Ej: Oficina principal" style={inputSt} />

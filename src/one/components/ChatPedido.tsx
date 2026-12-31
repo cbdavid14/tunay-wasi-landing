@@ -39,7 +39,7 @@ const ChatPedido: React.FC<Props> = ({
   const [imagenPreview, setImagenPreview] = useState<string | null>(null)   // data URL local
   const [imagenFile, setImagenFile] = useState<File | null>(null)
   const [subiendoImg, setSubiendoImg] = useState(false)
-  const bottomRef = useRef<HTMLDivElement>(null)
+  const listaRef = useRef<HTMLDivElement>(null)
   const fileRef = useRef<HTMLInputElement>(null)
 
   useEffect(() => {
@@ -60,7 +60,9 @@ const ChatPedido: React.FC<Props> = ({
   }, [pedidoId, caficultorId, isDemo])
 
   useEffect(() => {
-    bottomRef.current?.scrollIntoView({ behavior: 'smooth' })
+    // Solo baja la lista de mensajes: scrollIntoView movía la página entera hasta el chat al abrir el pedido
+    const lista = listaRef.current
+    if (lista && mensajes.length) lista.scrollTo({ top: lista.scrollHeight, behavior: 'smooth' })
   }, [mensajes])
 
   function onPickImage(e: React.ChangeEvent<HTMLInputElement>) {
@@ -140,7 +142,7 @@ const ChatPedido: React.FC<Props> = ({
       </div>
 
       {/* Mensajes */}
-      <div style={{ flex: 1, overflowY: 'auto', padding: '12px 14px', display: 'flex', flexDirection: 'column', gap: 2, scrollbarWidth: 'thin' }}>
+      <div ref={listaRef} style={{ flex: 1, overflowY: 'auto', padding: '12px 14px', display: 'flex', flexDirection: 'column', gap: 2, scrollbarWidth: 'thin' }}>
         {codigoTracking && (
           <div style={{ alignSelf: 'center', padding: '6px 14px', borderRadius: 20, background: '#1a2a1a', border: '1px solid var(--tw-sage)44', margin: '4px 0 8px' }}>
             <p style={{ margin: 0, fontSize: 11, color: 'var(--tw-sage)', fontFamily: 'Montserrat, sans-serif', textAlign: 'center' }}>
@@ -183,7 +185,7 @@ const ChatPedido: React.FC<Props> = ({
                   {!mismoAutorPrev && !esMio && (
                     <p style={{ margin: '0 0 2px 10px', fontSize: 10, color: 'var(--tw-text-faint)', fontFamily: 'Montserrat, sans-serif' }}>{m.autorNombre}</p>
                   )}
-                  <div style={{ maxWidth: '78%', borderRadius: esMio ? '14px 14px 4px 14px' : '14px 14px 14px 4px', background: esMio ? 'var(--tw-terra)' : '#1e1e1e', border: esMio ? 'none' : '1px solid var(--tw-border)', overflow: 'hidden' }}>
+                  <div style={{ maxWidth: '78%', borderRadius: esMio ? '14px 14px 4px 14px' : '14px 14px 14px 4px', background: esMio ? 'var(--tw-terra)' : 'var(--tw-card)', border: esMio ? 'none' : '1px solid var(--tw-border)', overflow: 'hidden' }}>
                     {/* Imagen si existe */}
                     {m.imageUrl && (
                       <a href={m.imageUrl} target="_blank" rel="noopener noreferrer">
@@ -204,7 +206,6 @@ const ChatPedido: React.FC<Props> = ({
           </React.Fragment>
         ))}
 
-        <div ref={bottomRef} />
       </div>
 
       {/* Preview imagen antes de enviar */}
@@ -235,13 +236,13 @@ const ChatPedido: React.FC<Props> = ({
           onKeyDown={onKey}
           placeholder="Escribe un mensaje... (Enter para enviar)"
           rows={1}
-          style={{ flex: 1, padding: '9px 12px', borderRadius: 10, border: '1px solid var(--tw-border)', background: '#0a0a0a', color: 'var(--tw-text)', fontSize: 13, fontFamily: 'Montserrat, sans-serif', outline: 'none', resize: 'none', lineHeight: 1.5, maxHeight: 80, overflowY: 'auto' }}
+          style={{ flex: 1, minWidth: 0, padding: '9px 12px', borderRadius: 10, border: '1px solid var(--tw-border)', background: 'var(--tw-card)', color: 'var(--tw-text)', fontSize: 13, fontFamily: 'Montserrat, sans-serif', outline: 'none', resize: 'none', lineHeight: 1.5, maxHeight: 80, overflowY: 'auto' }}
           maxLength={500}
         />
         <button
           onClick={enviar}
           disabled={!puedeEnviar}
-          style={{ padding: '9px 16px', borderRadius: 10, border: 'none', background: puedeEnviar ? 'var(--tw-terra)' : '#1e1e1e', color: puedeEnviar ? 'var(--tw-text-inverse)' : 'var(--tw-text-faint)', fontSize: 13, fontWeight: 700, fontFamily: 'Montserrat, sans-serif', cursor: puedeEnviar ? 'pointer' : 'not-allowed', flexShrink: 0, transition: 'background 0.15s' }}
+          style={{ padding: '9px 16px', borderRadius: 10, border: 'none', background: puedeEnviar ? 'var(--tw-terra)' : 'var(--tw-border)', color: puedeEnviar ? 'var(--tw-text-inverse)' : 'var(--tw-text-faint)', fontSize: 13, fontWeight: 700, fontFamily: 'Montserrat, sans-serif', cursor: puedeEnviar ? 'pointer' : 'not-allowed', flexShrink: 0, transition: 'background 0.15s' }}
         >
           {subiendoImg ? '⏳' : enviando ? '...' : '→'}
         </button>

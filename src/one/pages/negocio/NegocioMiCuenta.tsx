@@ -64,7 +64,7 @@ const NegocioMiCuentaContent: React.FC<{ currentPath: string }> = ({ currentPath
   const sello = selloEmpresa({ ...(usuario as any)?.empresa, ruc: empRuc })
   const selloInfo = SELLO_EMPRESA[sello]
   const rucInfo = textoRucEmpresa(sello, empRuc)
-  const selloBadge = <span style={{ fontSize: 9, fontWeight: 700, padding: '3px 10px', borderRadius: 10, background: selloInfo.fondo, color: selloInfo.color, border: `1px solid ${selloInfo.borde}` }}>{selloInfo.ico} {selloInfo.etiqueta}</span>
+  const selloBadge = <span className="po-sello" style={{ fontSize: 9, fontWeight: 700, padding: '3px 10px', borderRadius: 10, background: selloInfo.fondo, color: selloInfo.color, border: `1px solid ${selloInfo.borde}` }}>{selloInfo.ico} {selloInfo.etiqueta}</span>
   async function guardarDatosEmpresa() {
     setEmpGuardando(true)
     try {
@@ -105,12 +105,12 @@ const NegocioMiCuentaContent: React.FC<{ currentPath: string }> = ({ currentPath
             <div style={{ marginTop: 6 }}>{selloBadge}</div>
           </div>
         </div>
-        <div style={{ display: 'flex', gap: 24, alignItems: 'flex-start', flexWrap: 'wrap' }}>
+        <div className="po-cols" style={{ display: 'flex', gap: 24, alignItems: 'flex-start', flexWrap: 'wrap' }}>
           <div style={{ flex: 1, minWidth: 280, maxWidth: 480 }}>
             <div style={{ background: 'var(--tw-card)', border: '1px solid var(--tw-border)', borderRadius: 14, padding: 20, marginBottom: 16 }}>
               <div style={sTitle}>Datos personales</div>
               <div style={{ marginBottom: 10 }}><div style={fLabel}>Nombre completo</div><input style={inputSt} value={`${empNombre} ${empApellido}`.trim()} onChange={e => { const p = e.target.value.split(' '); setEmpNombre(p[0] ?? ''); setEmpApellido(p.slice(1).join(' ')) }} /></div>
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, marginBottom: 10 }}>
+              <div className="po-dos" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, marginBottom: 10 }}>
                 <div><div style={fLabel}>WhatsApp</div><input style={inputSt} type="tel" value={empTelefono} onChange={e => setEmpTelefono(e.target.value)} placeholder="+51 9xx xxx xxx" /></div>
                 <div><div style={fLabel}>Cargo</div><input style={inputSt} value={empCargo} onChange={e => setEmpCargo(e.target.value)} placeholder="Gerente de Compras" /></div>
               </div>
@@ -163,15 +163,15 @@ const NegocioMiCuentaContent: React.FC<{ currentPath: string }> = ({ currentPath
           {selloInfo.detalle && <div style={{ fontSize: 10, color: 'var(--tw-text-muted)', marginTop: 4 }}>{selloInfo.detalle}</div>}
         </div>
       </div>
-      <div style={{ display: 'flex', gap: 24, alignItems: 'flex-start', flexWrap: 'wrap' }}>
+      <div className="po-cols" style={{ display: 'flex', gap: 24, alignItems: 'flex-start', flexWrap: 'wrap' }}>
         <div style={{ flex: 1, minWidth: 280, maxWidth: 520 }}>
           <div style={{ background: 'var(--tw-card)', border: '1px solid var(--tw-border)', borderRadius: 14, padding: 20, marginBottom: 16 }}>
             <div style={sTitle}>Datos de la empresa</div>
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, marginBottom: 10 }}>
+            <div className="po-dos" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, marginBottom: 10 }}>
               <div><div style={fLabel}>Razón social</div><input style={{ ...inputSt, opacity: 0.7, cursor: 'not-allowed' }} value={empRazonSocial || '—'} readOnly /></div>
               <div><div style={fLabel}>RUC</div><input style={{ ...inputSt, opacity: 0.7, cursor: 'not-allowed' }} value={empRuc || '—'} readOnly /></div>
             </div>
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, marginBottom: 10 }}>
+            <div className="po-dos" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, marginBottom: 10 }}>
               <div><div style={fLabel}>Rubro</div><input style={inputSt} value={empRubro} onChange={e => setEmpRubro(e.target.value)} placeholder="Tostadora / Importadora" /></div>
               <div><div style={fLabel}>Ciudad</div><input style={inputSt} value={empCiudad} onChange={e => setEmpCiudad(e.target.value)} placeholder="Lima" /></div>
             </div>
@@ -180,7 +180,7 @@ const NegocioMiCuentaContent: React.FC<{ currentPath: string }> = ({ currentPath
           </div>
           <div style={{ background: 'var(--tw-card)', border: '1px solid var(--tw-border)', borderRadius: 14, padding: 20, marginBottom: 16 }}>
             <div style={sTitle}>Perfil de compra</div>
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+            <div className="po-dos" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
               <div>
                 <div style={fLabel}>Volumen mensual</div>
                 <select style={{ ...inputSt, cursor: 'pointer' }} value={empVolumen} onChange={e => setEmpVolumen(e.target.value)}>

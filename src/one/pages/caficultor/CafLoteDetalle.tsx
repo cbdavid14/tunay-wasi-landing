@@ -189,7 +189,7 @@ const EstadoPanel: React.FC<{ producto: ProductoONE }> = ({ producto: p }) => {
 // ─── Vista principal ──────────────────────────────────────────────────────────
 
 const DetalleView: React.FC<{ productoId: string }> = ({ productoId }) => {
-  const { productos, loading } = useCaficultorContext()
+  const { productos, pedidos, loading } = useCaficultorContext()
 
   if (loading) {
     return (
@@ -214,9 +214,15 @@ const DetalleView: React.FC<{ productoId: string }> = ({ productoId }) => {
 
   const s = p.status
   const stock = p.kgDisponibles
+  const lineasDelLote = (x: typeof pedidos[number]) => x.items.filter(i => i.productoId === p.id)
+  const pedidosDelLote = pedidos.filter(x => lineasDelLote(x).length > 0)
+  const pedidosActivos = pedidosDelLote.filter(x => x.logisticaStatus === 'preparando' || x.logisticaStatus === 'en_agencia').length
+  const ventasCents = pedidosDelLote
+    .filter(x => x.pagoStatus === 'verificado')
+    .reduce((t, x) => t + lineasDelLote(x).reduce((n, i) => n + i.subtotalCents, 0), 0)
 
   return (
-    <div style={{ maxWidth: 900, padding: '20px 16px' }}>
+    <div className="po-sin-marco" style={{ maxWidth: 900, padding: '20px 16px' }}>
 
       {/* Breadcrumb */}
       <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 16, fontFamily: 'Montserrat, sans-serif', fontSize: 11 }}>
@@ -228,7 +234,7 @@ const DetalleView: React.FC<{ productoId: string }> = ({ productoId }) => {
       </div>
 
       {/* Layout dos columnas */}
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 300px', gap: 20, alignItems: 'start' }}>
+      <div className="po-cols" style={{ display: 'grid', gridTemplateColumns: '1fr 300px', gap: 20, alignItems: 'start' }}>
 
         {/* Columna principal */}
         <div>
@@ -241,9 +247,9 @@ const DetalleView: React.FC<{ productoId: string }> = ({ productoId }) => {
               filter: (s === 'agotado' || s === 'pausado') ? 'grayscale(.5)' : undefined,
             }}>☕</div>
             <div style={{ flex: 1 }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 6 }}>
+              <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8, marginBottom: 6 }}>
                 <div style={{ fontSize: 18, fontWeight: 800, color: 'var(--tw-text)', fontFamily: 'Cormorant Garamond, serif' }}>{p.nombre}</div>
-                <span style={{ display: 'inline-flex', alignItems: 'center', padding: '3px 9px', borderRadius: 10, fontSize: 9, fontWeight: 700, ...STATUS_PILL[s] }}>
+                <span style={{ display: 'inline-flex', alignItems: 'center', padding: '3px 9px', borderRadius: 10, fontSize: 9, fontWeight: 700, whiteSpace: 'nowrap', ...STATUS_PILL[s] }}>
                   {STATUS_LABEL[s]}
                 </span>
               </div>
@@ -262,59 +268,11 @@ const DetalleView: React.FC<{ productoId: string }> = ({ productoId }) => {
           </div>
 
           {/* KPIs */}
-          <div style={{ display: 'flex', gap: 8, marginBottom: 16 }}>
+          <div className="po-kpis" style={{ display: 'flex', gap: 8, marginBottom: 16 }}>
             <KpiBox val={s === 'agotado' ? '0' : String(stock)} label="Stock kg" />
-            <KpiBox val="3" label="Pedidos activos" />
-            <KpiBox val={s === 'agotado' ? '0' : '12'} label="Visitas hoy" />
-            <KpiBox val={Money.formatPEN(43200)} label="Ventas totales" />
+            <KpiBox val={String(pedidosActivos)} label="Pedidos activos" />
+            <KpiBox val={Money.formatPEN(ventasCents)} label="Ventas pagadas" />
           </div>
-
-          {/* Evidencias */}
-          <div style={{ background: 'var(--tw-card)', border: '1px solid var(--tw-border)', borderRadius: 12, overflow: 'hidden', marginBottom: 16 }}>
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '12px 14px', borderBottom: '1px solid var(--tw-border)' }}>
-              <div style={{ fontSize: 12, fontWeight: 800, color: 'var(--tw-text)', fontFamily: 'Montserrat, sans-serif' }}>Evidencias del lote</div>
-              <span style={{ padding: '2px 8px', borderRadius: 5, fontSize: 9, fontWeight: 800, background: 'rgba(100,149,237,.1)', color: '#6495ED', border: '1px solid rgba(100,149,237,.25)' }}>Nivel N1</span>
-            </div>
-
-            {/* Fila DNI */}
-            <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '10px 14px', borderBottom: '1px solid var(--tw-border)' }}>
-              <div style={{ width: 34, height: 34, borderRadius: 8, background: 'var(--tw-bg)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 16, flexShrink: 0 }}>🪪</div>
-              <div style={{ flex: 1 }}>
-                <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--tw-text)' }}>DNI · Foto del caficultor</div>
-                <div style={{ fontSize: 9, color: 'var(--tw-text-muted)', marginTop: 2 }}>Verificación automática</div>
-              </div>
-              <div style={{ display: 'flex', gap: 5 }}>
-                <span style={{ padding: '2px 7px', borderRadius: 4, fontSize: 8, fontWeight: 800, background: 'rgba(100,149,237,.1)', color: '#6495ED', border: '1px solid rgba(100,149,237,.25)' }}>N1</span>
-                <span style={{ padding: '2px 7px', borderRadius: 4, fontSize: 8, fontWeight: 800, background: 'rgba(143,175,138,.1)', color: '#8faf8a', border: '1px solid rgba(143,175,138,.25)' }}>✓ Verificado</span>
-              </div>
-            </div>
-
-            {/* Fila Padrón */}
-            <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '10px 14px' }}>
-              <div style={{ width: 34, height: 34, borderRadius: 8, background: 'var(--tw-bg)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 16, flexShrink: 0 }}>📋</div>
-              <div style={{ flex: 1 }}>
-                <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--tw-text)' }}>Padrón Rural MIDAGRI</div>
-                <div style={{ fontSize: 9, color: 'var(--tw-text-muted)', marginTop: 2 }}>En revisión por equipo TunayWasi</div>
-              </div>
-              <div style={{ display: 'flex', gap: 5 }}>
-                <span style={{ padding: '2px 7px', borderRadius: 4, fontSize: 8, fontWeight: 800, background: 'rgba(74,144,196,.12)', color: '#5090c0', border: '1px solid rgba(74,144,196,.25)' }}>N2</span>
-                <span style={{ padding: '2px 7px', borderRadius: 4, fontSize: 8, fontWeight: 800, background: 'rgba(243,156,18,.1)', color: '#ca8a04', border: '1px solid rgba(243,156,18,.25)' }}>⏳ Revisando</span>
-              </div>
-            </div>
-          </div>
-
-          {/* Botón agregar evidencia */}
-          {(s === 'activo' || s === 'pausado' || s === 'borrador' || s === 'rechazado') && (
-            <button style={{
-              display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 7,
-              width: '100%', padding: '11px', borderRadius: 11,
-              border: '2px dashed var(--tw-terra)', background: 'transparent',
-              color: 'var(--tw-terra)', fontSize: 12, fontWeight: 700,
-              cursor: 'pointer', fontFamily: 'Montserrat, sans-serif', marginBottom: 16,
-            }}>
-              ＋ Agregar evidencia N2 / N3
-            </button>
-          )}
 
           {/* Datos del lote */}
           <div style={{ background: 'var(--tw-card)', border: '1px solid var(--tw-border)', borderRadius: 12, overflow: 'hidden' }}>

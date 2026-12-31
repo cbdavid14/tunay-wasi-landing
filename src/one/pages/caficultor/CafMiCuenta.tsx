@@ -243,7 +243,7 @@ const CuentaView: React.FC = () => {
   }
 
   return (
-    <div style={{ display: 'flex', gap: 24, alignItems: 'flex-start' }}>
+    <div className="po-cols" style={{ display: 'flex', gap: 24, alignItems: 'flex-start' }}>
 
       <HabilitarTostadoDrawer open={hojaTostado} onClose={() => setHojaTostado(false)} />
 
@@ -274,7 +274,7 @@ const CuentaView: React.FC = () => {
         <div style={{ marginBottom: 20 }}>
           <div style={sectionTitle}>Datos personales</div>
 
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, marginBottom: 10 }}>
+          <div className="po-dos" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, marginBottom: 10 }}>
             <div>
               <label style={lbl}>Nombre completo</label>
               <input style={inpStyle} value={fNombre} onChange={e => setFNombre(e.target.value)} placeholder="Tu nombre" />
@@ -305,7 +305,7 @@ const CuentaView: React.FC = () => {
         <div style={{ marginBottom: 20 }}>
           <div style={sectionTitle}>Datos de productor</div>
 
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, marginBottom: 10 }}>
+          <div className="po-dos" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, marginBottom: 10 }}>
             <div>
               <label style={lbl}>Región</label>
               <select

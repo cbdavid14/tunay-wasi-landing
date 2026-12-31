@@ -23,6 +23,7 @@
  */
 import React, { useState, useEffect, useRef, lazy, Suspense } from 'react'
 import { NavIcon } from '@/shared/NavIcon'
+import '@/one/portales.css'
 import { Helmet } from 'react-helmet-async'
 import { onAuthStateChanged } from 'firebase/auth'
 import { auth } from '@/shared/firebase'
@@ -1108,7 +1109,7 @@ const AppONE: React.FC = () => {
           <div className="tw-page">
             {content}
           </div>
-          {ruta !== '/carrito' && ruta !== '/checkout' && !ruta.startsWith('/admin') && <Footer />}
+          {ruta !== '/carrito' && ruta !== '/checkout' && !ruta.startsWith('/admin') && <Footer corto={/^\/(inicio$|mis?-|consumo\/|negocio\/)/.test(ruta)} />}
         </div>
       </SesionPublica.Provider>
     )

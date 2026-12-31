@@ -69,7 +69,8 @@ const ESCROW_SVG = (
 // En dark/white: fondo oscuro (sección inversa)
 // Usamos la misma lógica del mockup con footer-bg via clase tw-footer
 
-export default function Footer() {
+/** `corto`: dentro de los portales solo queda ayuda, legal y la línea final. */
+export default function Footer({ corto = false }: { corto?: boolean }) {
   const rol = useContext(SesionPublica)?.rol
   const lista = useEnLista()
   const { b2b } = useFeatures()
@@ -92,6 +93,7 @@ export default function Footer() {
   return (
     <footer className="tw-footer">
 
+      {!corto && <>
       {/* ── Banda garantías ───────────────────────────────────────────── */}
       <div className="tw-footer-guarantees">
         <div className="tw-footer-inner">
@@ -129,10 +131,23 @@ export default function Footer() {
           </div>
         </div>
       </div>
+      </>}
 
       {/* ── Columnas ──────────────────────────────────────────────────── */}
       <div className="tw-footer-cols-band">
         <div className="tw-footer-inner">
+          {corto ? (
+          <nav className="tw-footer-corto" aria-label="Ayuda y legal">
+            <a href="https://wa.me/51905933391" target="_blank" rel="noopener noreferrer" className="tw-footer-link">{WA_SVG} +51 905 933 391</a>
+            {[
+              { label: 'Soporte y FAQ', href: '/soporte' },
+              { label: 'Documentación', href: '/docs' },
+              { label: '📋 Libro de Reclamaciones', href: '/reclamaciones' },
+            ].map(({ label, href }) => (
+              <a key={href} href={href} className="tw-footer-link" onClick={(ev) => { ev.preventDefault(); navigate(href); window.scrollTo({ top: 0 }) }}>{label}</a>
+            ))}
+          </nav>
+          ) : (
           <div className="tw-footer-cols-grid">
 
             {/* Col 1: Brand */}
@@ -243,18 +258,19 @@ export default function Footer() {
             </div>
 
           </div>
+          )}
 
           {/* Bottom bar */}
           <div className="tw-footer-bottom">
             <div className="tw-footer-bottom-left">
               <span>© 2026 ALPASO LIVE COMMERCE S.A.C. · RUC 20615431631</span>
               <span className="tw-footer-bottom-sep">|</span>
-              <span>tunay-wasi.com</span>
+              <span>tunaywasi.com</span>
               <span className="tw-footer-bottom-sep">|</span>
               <a href="/terminos" className="tw-footer-bottom-link">Términos</a>
               <a href="/privacidad" className="tw-footer-bottom-link">Privacidad</a>
             </div>
-            <div className="tw-footer-bottom-right">
+            {!corto && <div className="tw-footer-bottom-right">
               {[
                 { svg: SSL_SVG,    label: 'SSL'              },
                 { icon: '🇵🇪',     label: 'Hecho en Perú'    },
@@ -266,12 +282,14 @@ export default function Footer() {
                   <span>{label}</span>
                 </div>
               ))}
-            </div>
+            </div>}
           </div>
         </div>
       </div>
 
       <style>{`
+        .tw-footer-corto { display: flex; flex-wrap: wrap; gap: 10px 22px; align-items: center; margin-bottom: 14px; }
+        .tw-footer-corto a { display: inline-flex; align-items: center; gap: 6px; }
         /* ── Footer design-token bridge — referencias a tokens globales ── */
         :root {
           --tw-footer-bg:          var(--tw-bg);

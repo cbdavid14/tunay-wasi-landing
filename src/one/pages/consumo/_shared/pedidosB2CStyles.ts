@@ -19,8 +19,8 @@ export const PEDIDOS_B2C_CSS = `
 .twp-prod-name{font-size:12px;font-weight:600;color:var(--tw-text)}
 .twp-prod-sub{font-size:10px;color:var(--tw-text-muted)}
 .twp-prod-price{font-size:12px;font-weight:700;color:var(--tw-text);margin-left:auto;white-space:nowrap}
-.twp-footer{display:flex;justify-content:space-between;align-items:center;gap:10px;border-top:1px solid var(--tw-border);padding-top:10px;margin-top:4px}
-.twp-total{font-size:17px;font-weight:800;color:var(--tw-terra)}
+.twp-footer{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;border-top:1px solid var(--tw-border);padding-top:10px;margin-top:4px}
+.twp-total{white-space:nowrap;font-size:17px;font-weight:800;color:var(--tw-terra)}
 .twp-mini{font-size:9px;color:var(--tw-text-muted)}
 .twp-cafi{display:inline-flex;align-items:center;gap:4px;font-size:10px;font-weight:700;padding:2px 8px;border-radius:12px;background:rgba(143,175,138,.12);color:var(--tw-sage)}
 .twp-letra{display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;border-radius:50%;background:rgba(100,140,220,.18);color:#5c8dd6;font-size:9px;font-weight:800;flex-shrink:0}
@@ -29,9 +29,9 @@ export const PEDIDOS_B2C_CSS = `
 .twp-grupo-wrap{border:1px solid rgba(100,140,220,.2);border-radius:0 0 12px 12px;overflow:hidden;margin-bottom:12px}
 .twp-grupo-wrap .twp-card{border-radius:0;border:none;border-bottom:1px solid var(--tw-border);margin-bottom:0}
 .twp-grupo-cta{padding:10px 14px;background:rgba(201,110,75,.05);border-top:1px solid rgba(201,110,75,.15);display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
-.twp-btn{padding:7px 14px;border-radius:8px;border:none;background:var(--tw-terra);color:#fff;font-size:11px;font-weight:700;cursor:pointer;font-family:inherit}
+.twp-btn{white-space:nowrap;padding:7px 14px;border-radius:8px;border:none;background:var(--tw-terra);color:#fff;font-size:11px;font-weight:700;cursor:pointer;font-family:inherit}
 .twp-btn:disabled{opacity:.55;cursor:default}
-.twp-ghost{padding:7px 14px;border-radius:8px;border:1px solid var(--tw-border);background:transparent;color:var(--tw-text-muted);font-size:11px;font-weight:600;cursor:pointer;font-family:inherit}
+.twp-ghost{white-space:nowrap;padding:7px 14px;border-radius:8px;border:1px solid var(--tw-border);background:transparent;color:var(--tw-text-muted);font-size:11px;font-weight:600;cursor:pointer;font-family:inherit}
 .twp-ghost:hover{border-color:var(--tw-terra);color:var(--tw-terra)}
 .twp-ghost:disabled{opacity:.5;cursor:default;border-color:var(--tw-border);color:var(--tw-text-muted)}
 .twp-empty{text-align:center;padding:40px 20px;color:var(--tw-text-muted);font-size:12px}
@@ -85,9 +85,10 @@ export const PEDIDOS_B2C_CSS = `
 .twp-foto{width:56px;height:56px;border-radius:8px;object-fit:cover;border:1px solid var(--tw-border)}
 
 @media (max-width: 860px){
-  .twp-grid{flex-direction:column}
+  .twp-grid{flex-direction:column;align-items:stretch}
   .twp-side{width:100%}
   .twp-stepper .twp-step-lbl{font-size:8px;white-space:normal}
   .twp-statusbar{flex-wrap:wrap}
+  .twp-full{white-space:normal}
 }
 `

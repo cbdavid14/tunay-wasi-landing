@@ -1,7 +1,6 @@
 import React, { useState, useEffect } from 'react'
 import { NegocioLayout, useNegocioContext } from './_shared/NegocioLayout'
 import NegocioInicioAprobado from './NegocioInicioAprobado'
-import PrecioPergaminoWidget from '../../components/PrecioPergaminoWidget'
 import {
   guardarEmpresaB2B,
   guardarBancoB2B,
@@ -500,24 +499,6 @@ const NegocioInicioPending: React.FC = () => {
         onClick={tieneContrato ? undefined : () => setDrawer('contrato')}
       />
 
-      {/* Banner precio pergamino */}
-      <div style={{
-        marginTop: 20, padding: '12px 16px', borderRadius: 10,
-        background: 'rgba(112,144,192,.07)', border: '1px solid rgba(112,144,192,.2)',
-        display: 'flex', alignItems: 'center', gap: 10,
-      }}>
-        <span style={{ fontSize: 18 }}>📈</span>
-        <div style={{ flex: 1 }}>
-          <span style={{ fontSize: 12, fontWeight: 700, color: '#7090c0', fontFamily: 'Montserrat, sans-serif' }}>
-            Precio referencial pergamino Puno: S/. 850/qq
-          </span>
-          <span style={{ fontSize: 11, color: 'var(--tw-text-muted)', fontFamily: 'Montserrat, sans-serif' }}> · Bolsa NY: $1.84/lb</span>
-        </div>
-      </div>
-
-      <div style={{ marginTop: 16 }}>
-        <PrecioPergaminoWidget />
-      </div>
     </div>
   )
 }

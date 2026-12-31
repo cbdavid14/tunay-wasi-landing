@@ -43,7 +43,7 @@ export const ConsumoLayout: React.FC<ConsumoLayoutProps> = ({ usuarioId, isDemo 
   return (
     <ConsumoContext.Provider value={ctx}>
       <div style={{ background: 'var(--tw-bg)', minHeight: 'calc(100vh - 52px)' }}>
-        <main style={{ minWidth: 0, padding: '24px 28px 48px', boxSizing: 'border-box' }}>
+        <main className="po-marco" style={{ minWidth: 0, padding: '24px 28px 48px', boxSizing: 'border-box' }}>
           {ctx.loading ? (
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', minHeight: 200 }}>
               <div style={{ width: 28, height: 28, border: '3px solid var(--tw-terra)', borderTopColor: 'transparent', borderRadius: '50%', animation: 'spin 0.8s linear infinite' }} />

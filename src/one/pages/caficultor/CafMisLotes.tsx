@@ -75,6 +75,7 @@ const LoteCard: React.FC<{ producto: ProductoONE }> = ({ producto: p }) => {
 
   return (
     <div
+      className="po-lote"
       onClick={handleCardClick}
       style={{
         display: 'flex', alignItems: 'center', gap: 12,
@@ -189,7 +190,7 @@ const LotesView: React.FC = () => {
   })
 
   return (
-    <div style={{ maxWidth: 740, padding: '20px 16px' }}>
+    <div className="po-sin-marco" style={{ maxWidth: 740, padding: '20px 16px' }}>
 
       {/* Header */}
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16 }}>

@@ -364,7 +364,7 @@ const AgregarLoteForm: React.FC = () => {
       </div>
 
       {/* Columnas desktop */}
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 320px', gap: 20, alignItems: 'start' }}>
+      <div className="po-cols" style={{ display: 'grid', gridTemplateColumns: '1fr 320px', gap: 20, alignItems: 'start' }}>
         {/* ── COLUMNA IZQUIERDA ── */}
         <div>
           {/* Fotos */}
@@ -538,7 +538,7 @@ const AgregarLoteForm: React.FC = () => {
               </div>
               <div style={fs}>
                 <div style={fl}>Especificaciones del grano verde</div>
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, marginBottom: 10 }}>
+                <div className="po-dos" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, marginBottom: 10 }}>
                   <div>
                     <div style={fl}>Humedad (%)</div>
                     <input style={fi} type="number" step="0.1" placeholder="11.5" value={humedad} onChange={e => setHumedad(e.target.value)} />
@@ -1020,12 +1020,6 @@ const AgregarLoteForm: React.FC = () => {
         </div>
       </div>
 
-      {/* Layout responsive mobile — una columna */}
-      <style>{`
-        @media (max-width: 680px) {
-          .caf-agregar-cols { grid-template-columns: 1fr !important }
-        }
-      `}</style>
     </div>
   )
 }
