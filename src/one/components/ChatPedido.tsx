@@ -129,7 +129,7 @@ const ChatPedido: React.FC<Props> = ({
   const puedeEnviar = (texto.trim().length > 0 || !!imagenFile) && !enviando
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', background: 'var(--tw-bg)', borderRadius: 12, border: '1px solid var(--tw-border)', overflow: 'hidden', height: 380 }}>
+    <div style={{ display: 'flex', flexDirection: 'column', background: 'var(--tw-bg)', borderRadius: 12, border: '1px solid var(--tw-border)', overflow: 'hidden', height: 'clamp(380px, 62vh, 460px)' }}>
       {/* Header */}
       <div style={{ padding: '10px 14px', background: 'var(--tw-card)', borderBottom: '1px solid var(--tw-border)', display: 'flex', alignItems: 'center', gap: 8 }}>
         <span style={{ fontSize: 14 }}>💬</span>
@@ -220,12 +220,13 @@ const ChatPedido: React.FC<Props> = ({
       )}
 
       {/* Input */}
-      <div style={{ padding: '10px 12px', background: 'var(--tw-card)', borderTop: '1px solid var(--tw-border)', display: 'flex', gap: 8, alignItems: 'flex-end' }}>
+      <div className="po-escribir" style={{ padding: '10px 12px', background: 'var(--tw-card)', borderTop: '1px solid var(--tw-border)', display: 'flex', gap: 8, alignItems: 'flex-end' }}>
         <input ref={fileRef} type="file" accept="image/*" style={{ display: 'none' }} onChange={onPickImage} />
         <button
           onClick={() => fileRef.current?.click()}
           disabled={enviando}
           title="Adjuntar imagen"
+          aria-label="Adjuntar imagen"
           style={{ padding: '9px 10px', borderRadius: 10, border: '1px solid var(--tw-border)', background: 'transparent', color: 'var(--tw-text-muted)', fontSize: 16, cursor: enviando ? 'not-allowed' : 'pointer', flexShrink: 0, lineHeight: 1 }}
         >
           📎
@@ -234,7 +235,8 @@ const ChatPedido: React.FC<Props> = ({
           value={texto}
           onChange={e => setTexto(e.target.value)}
           onKeyDown={onKey}
-          placeholder="Escribe un mensaje... (Enter para enviar)"
+          placeholder="Escribe un mensaje…"
+          aria-label="Escribe un mensaje"
           rows={1}
           style={{ flex: 1, minWidth: 0, padding: '9px 12px', borderRadius: 10, border: '1px solid var(--tw-border)', background: 'var(--tw-card)', color: 'var(--tw-text)', fontSize: 13, fontFamily: 'Montserrat, sans-serif', outline: 'none', resize: 'none', lineHeight: 1.5, maxHeight: 80, overflowY: 'auto' }}
           maxLength={500}
@@ -244,7 +246,7 @@ const ChatPedido: React.FC<Props> = ({
           disabled={!puedeEnviar}
           style={{ padding: '9px 16px', borderRadius: 10, border: 'none', background: puedeEnviar ? 'var(--tw-terra)' : 'var(--tw-border)', color: puedeEnviar ? 'var(--tw-text-inverse)' : 'var(--tw-text-faint)', fontSize: 13, fontWeight: 700, fontFamily: 'Montserrat, sans-serif', cursor: puedeEnviar ? 'pointer' : 'not-allowed', flexShrink: 0, transition: 'background 0.15s' }}
         >
-          {subiendoImg ? '⏳' : enviando ? '...' : '→'}
+          {subiendoImg ? '⏳' : enviando ? '...' : <><span className="po-enviar-txt">Enviar </span>→</>}
         </button>
       </div>
     </div>
