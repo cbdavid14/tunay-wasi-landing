@@ -33,6 +33,7 @@ import {
 } from 'firebase/firestore'
 import { db, auth } from '../shared/firebase'
 import { ONE_COLLECTIONS, ONE_CONFIG, CAMPOS_LOGISTICA_PUBLICA, calcularComision, calcularPrecioFinal, calcularSeguroCarga } from './config'
+import { estadoTrasEditar } from './pages/caficultor/_shared/edicionLote'
 import type {
   CaficultorONE,
   ProductoONE,
@@ -999,6 +1000,51 @@ export async function reponerStockLote(
     kgDisponibles, status, updatedAt: serverTimestamp(),
   })
   return status
+}
+
+/**
+ * Guarda los cambios que el caficultor hizo en su lote. Lee el lote otra vez al guardar: mientras editaba
+ * pudieron reservar kg, pedir una muestra o cambiarle el estado.
+ */
+export async function editarLote(
+  original: ProductoONE,
+  cambios: Record<string, unknown>,
+  destino: 'venta' | 'revision' | 'borrador',
+  isDemo = false,
+): Promise<Partial<ProductoONE>> {
+  const ref = doc(db, ONE_COLLECTIONS.PRODUCTOS, original.id)
+  const noEditable = (m: string) => Object.assign(new Error(m), { name: 'LoteNoEditable' })
+  const calcular = (hoy: ProductoONE): Partial<ProductoONE> => {
+    const status = normalizarStatusLote(hoy.status)
+    if (status !== normalizarStatusLote(original.status) && ['en_revision', 'rechazado'].includes(status))
+      throw noEditable('El estado de tu lote cambió. Vuelve a abrirlo antes de editar.')
+    const kg = Number('kgDisponibles' in cambios ? cambios.kgDisponibles : hoy.kgDisponibles ?? 0)
+    const reservados = hoy.kgReservados ?? 0
+    if ('kgDisponibles' in cambios) {
+      if (hoy.kgDisponibles !== original.kgDisponibles) throw noEditable('El stock cambió mientras editabas. Vuelve a abrir el lote.')
+      if (kg < reservados) throw noEditable(`Tienes ${reservados} kg reservados en pedidos. El stock no puede ser menor.`)
+    }
+    const datos: Record<string, unknown> = { ...cambios }
+    if (cambios.muestras) {
+      const antes = ((original as { muestras?: Record<string, unknown> }).muestras ?? {})
+      const ahora = ((hoy as { muestras?: Record<string, unknown> }).muestras ?? {})
+      const nuevas = { ...(cambios.muestras as Record<string, unknown>) }
+      // Si no tocó la cantidad, vale la de hoy: pudieron pedirle una muestra
+      if (nuevas.stock === antes.stock) delete nuevas.stock
+      datos.muestras = { ...ahora, ...nuevas }
+    }
+    const nuevo = destino === 'borrador' ? 'borrador' : estadoTrasEditar(status, destino === 'revision', kg - reservados)
+    if (nuevo !== status) datos.status = nuevo
+    return datos as Partial<ProductoONE>
+  }
+  if (isDemo) return calcular(original)
+  return runTransaction(db, async tx => {
+    const snap = await tx.get(ref)
+    if (!snap.exists()) throw noEditable('Este lote ya no existe.')
+    const datos = calcular(snap.data() as ProductoONE)
+    tx.update(ref, { ...datos, updatedAt: serverTimestamp() })
+    return datos
+  })
 }
 
 /** Lotes que esperan la revisión del admin (web: en_revision, Android: pending_review). */

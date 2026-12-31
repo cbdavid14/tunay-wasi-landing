@@ -12,7 +12,15 @@
   .po-panel { position: fixed !important; top: var(--header-h, 90px) !important; right: 0; bottom: 0; height: auto !important; z-index: 198; }
 }
 
+.po-enviar-txt { display: none; }
+
 @media (max-width: 600px) {
+  /* Chat: el mensaje usa todo el ancho y los botones van debajo, cómodos para el dedo */
+  .po-escribir { flex-wrap: wrap; }
+  .po-escribir > textarea { order: -1; flex: 1 1 100% !important; min-height: 68px; max-height: 120px !important; box-sizing: border-box; font-size: 16px !important; }
+  .po-escribir > button { min-height: 44px; min-width: 48px; }
+  .po-escribir > button:last-child { flex: 1 !important; font-size: 14px !important; }
+  .po-enviar-txt { display: inline; }
   .po-marco { padding: 16px 4px 40px !important; }
   .po-sin-marco { padding: 0 !important; }
   .po-sello { display: inline-block; }

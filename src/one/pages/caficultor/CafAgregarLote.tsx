@@ -4,10 +4,12 @@ import { navigate } from '@/router'
 import { db } from '@/shared/firebase'
 import { MAX_PESO_KG, MAX_PESOS, PESOS_INICIALES, PESOS_SUGERIDOS, pesoValido } from '../../pesos'
 import { collection, addDoc, serverTimestamp } from 'firebase/firestore'
-import { esCafeProcesado, type ProcesoONE, type StatusProductoONE, type TipoCafeONE } from '../../types'
+import { esCafeProcesado, type ProductoONE, type ProcesoONE, type StatusProductoONE, type TipoCafeONE } from '../../types'
 import { subirFotoPublica } from '../../imagenes'
 import { HabilitarTostadoDrawer } from './_shared/HabilitarTostadoDrawer'
 import { useFeatures } from '../../features'
+import { editarLote } from '../../service'
+import { cambiosDelLote, camposPorRevisar } from './_shared/edicionLote'
 
 // ─── Constantes ───────────────────────────────────────────────────────────────
 
@@ -92,12 +94,26 @@ function Toggle({ on, onToggle }: { on: boolean; onToggle: () => void }) {
 
 // ─── Formulario interior ──────────────────────────────────────────────────────
 
-const AgregarLoteForm: React.FC = () => {
-  const { caficultor, caficultorId, estadoKyc, perfilFiscal, loading: _loading, toast } = useCaficultorContext()
+/** Datos que el formulario guarda y que el tipo base no declara. */
+type LoteGuardado = ProductoONE & {
+  densidad?: number; humedad?: number | string; criba?: string; pedidoMin?: number; modalidadVenta?: string
+  formatosEmpacado?: { peso: string; precioUnd: number }[]
+  empaque?: { tipo?: string; vacioVerde?: boolean; valvula?: boolean; cierre?: boolean; vencimiento?: string | null; personalizacion?: string; fechaImpresa?: boolean }
+  muestras?: { on?: boolean; costo?: string; precio?: number; peso?: string; stock?: number }
+}
+const tipoDelFormulario = (t?: string): TipoCafeONE =>
+  !t || t.includes('verde') ? 'cafe_verde' : t.includes('molido') ? 'tostado_molido' : 'tostado_grano'
+const texto = (v: unknown) => (v === undefined || v === null ? '' : String(v))
+
+/** Crea un lote o, si recibe `lote`, lo edita. */
+const AgregarLoteForm: React.FC<{ lote?: ProductoONE }> = ({ lote }) => {
+  const l = lote as LoteGuardado | undefined
+  const emp = l?.empaque
+  const { caficultor, caficultorId, estadoKyc, perfilFiscal, loading: _loading, toast, isDemo, setProductos } = useCaficultorContext()
   const enRevision = estadoKyc !== 'ACTIVO'
 
   // Campos principales
-  const [tipoCafe, setTipoCafe] = useState<TipoCafeONE>('cafe_verde')
+  const [tipoCafe, setTipoCafe] = useState<TipoCafeONE>(l ? tipoDelFormulario(l.tipoCafe ?? l.presentacion) : 'cafe_verde')
 
   // TRIB-01: tostado (TYPE_B) y molido (TYPE_C) exigen RUC propio + Registro Sanitario DIGESA aprobados.
   // Sin aprobación el lote se guarda como borrador; solo se bloquea publicarlo.
@@ -105,20 +121,20 @@ const AgregarLoteForm: React.FC = () => {
   const statusTostado = perfilFiscal?.tostadoValidationStatus ?? null
   const bloqueoTostado = esCafeProcesado(tipoCafe) && statusTostado !== 'APPROVED'
   const soloBorrador = enRevision || bloqueoTostado
-  const [nombre, setNombre] = useState('')
-  const [variedad, setVariedad] = useState('Bourbon')
-  const [proceso, setProceso] = useState<ProcesoONE>('lavado')
-  const [cosecha, setCosecha] = useState('2025')
-  const [notas, setNotas] = useState<string[]>([])
-  const [descripcion, setDescripcion] = useState('')
+  const [nombre, setNombre] = useState(l?.nombre ?? '')
+  const [variedad, setVariedad] = useState<string>(l?.variedad ?? 'Bourbon')
+  const [proceso, setProceso] = useState<ProcesoONE>(l?.proceso ?? 'lavado')
+  const [cosecha, setCosecha] = useState(l ? texto(l.cosecha) : '2025')
+  const [notas, setNotas] = useState<string[]>(l?.notasSabor ?? [])
+  const [descripcion, setDescripcion] = useState(l?.descripcion ?? '')
   // Fotos reales
-  const [fotos, setFotos] = useState<{ file: File; preview: string }[]>([])
+  const [fotos, setFotos] = useState<{ file?: File; url?: string; preview: string }[]>(() => (l?.fotos ?? []).map(u => ({ url: u, preview: u })))
   const fileInputRef = useRef<HTMLInputElement>(null)
 
   // Precio y stock
-  const [precioKg, setPrecioKg] = useState('')
-  const [stock, setStock] = useState('')
-  const [precioModoElegido, setPrecioModo] = useState<'fijo' | 'negociable'>('fijo')
+  const [precioKg, setPrecioKg] = useState(l?.precioBaseKgCents ? String(l.precioBaseKgCents / 100) : '')
+  const [stock, setStock] = useState(texto(l?.kgDisponibles))
+  const [precioModoElegido, setPrecioModo] = useState<'fijo' | 'negociable'>(l?.pricingMode === 'NEGOTIABLE' ? 'negociable' : 'fijo')
   // Interruptores: sin cotizaciones no hay precio negociable; sin muestras no se ofrecen muestras.
   const features = useFeatures()
   const precioModo = features.cotizaciones ? precioModoElegido : 'fijo'
@@ -128,49 +144,54 @@ const AgregarLoteForm: React.FC = () => {
   // PENDING_REVIEW (en_revision) → KYC activo + ≥ 2 fotos
 
   // Presentaciones (solo tostado_grano a granel)
-  const [presentaciones, setPresentaciones] = useState<string[]>([...PRESENTACIONES_DEFAULT])
+  const [presentaciones, setPresentaciones] = useState<string[]>([...((l?.formatosDisponibles as string[] | undefined) ?? PRESENTACIONES_DEFAULT)])
   const [presInput, setPresInput] = useState('')
 
   // Café verde
-  const [humedad, setHumedad] = useState('')
-  const [densidad, setDensidad] = useState('')
-  const [criba, setCriba] = useState('')
-  const [pedidoMin, setPedidoMin] = useState('')
+  const [humedad, setHumedad] = useState(texto(l?.humedad).replace('%', ''))
+  const [densidad, setDensidad] = useState(texto(l?.densidad))
+  const [criba, setCriba] = useState(texto(l?.criba))
+  const [pedidoMin, setPedidoMin] = useState(texto(l?.pedidoMin))
 
   // Modalidad de venta (solo tostados — verde siempre es granel)
-  const [modalidadVenta, setModalidadVenta] = useState<'granel' | 'empacado'>('granel')
+  const [modalidadVenta, setModalidadVenta] = useState<'granel' | 'empacado'>(l?.modalidadVenta === 'empacado' ? 'empacado' : 'granel')
 
   // Presentaciones empacado: precio por unidad
   const PRES_EMPACADO_ALL = ['100g', '250g', '500g', '1kg', '2kg'] as const
   type PresEmpacada = typeof PRES_EMPACADO_ALL[number]
   const [presEmpacadoOn, setPresEmpacadoOn] = useState<Record<PresEmpacada, boolean>>(
-    { '100g': false, '250g': true, '500g': true, '1kg': true, '2kg': false }
+    () => l?.formatosEmpacado
+      ? Object.fromEntries(PRES_EMPACADO_ALL.map(p => [p, l.formatosEmpacado!.some(f => f.peso === p)])) as Record<PresEmpacada, boolean>
+      : { '100g': false, '250g': true, '500g': true, '1kg': true, '2kg': false }
   )
   const [presEmpacadoPrecio, setPresEmpacadoPrecio] = useState<Record<PresEmpacada, string>>(
-    { '100g': '12', '250g': '28', '500g': '52', '1kg': '98', '2kg': '190' }
+    () => ({
+      '100g': '12', '250g': '28', '500g': '52', '1kg': '98', '2kg': '190',
+      ...Object.fromEntries((l?.formatosEmpacado ?? []).map(f => [f.peso, String(f.precioUnd)])),
+    })
   )
 
   // Empaque y almacenamiento — verde
-  const [empaqueSaco, setEmpaqueSaco] = useState<'grain-pro' | 'yute' | 'polipropileno' | 'otro'>('grain-pro')
+  const [empaqueSaco, setEmpaqueSaco] = useState<'grain-pro' | 'yute' | 'polipropileno' | 'otro'>((emp?.tipo as 'yute' | undefined) ?? 'grain-pro')
   /** Pesos en que se vende el verde: los define cada caficultor. */
-  const [pesosVenta, setPesosVenta] = useState<number[]>(PESOS_INICIALES)
+  const [pesosVenta, setPesosVenta] = useState<number[]>(l?.pesosVentaKg?.length ? l.pesosVentaKg : PESOS_INICIALES)
   const [otroPeso, setOtroPeso] = useState('')
-  const [empaqueVacioVerde, setEmpaqueVacioVerde] = useState(false)
+  const [empaqueVacioVerde, setEmpaqueVacioVerde] = useState(emp?.vacioVerde ?? false)
 
   // Empaque y almacenamiento — tostado
-  const [empaqueBolsa, setEmpaqueBolsa] = useState<'kraft' | 'aluminio' | 'tela' | 'granel-sin-empaque'>('aluminio')
-  const [empaqueValvula, setEmpaqueValvula] = useState(true)
-  const [empaqueCierre, setEmpaqueCierre] = useState(true)
-  const [empaqueVencimiento, setEmpaqueVencimiento] = useState<'1mes' | '3meses' | '6meses' | '12meses'>('6meses')
-  const [empaquePersonalizacion, setEmpaquePersonalizacion] = useState<'logo' | 'etiqueta' | 'sin-etiqueta'>('logo')
-  const [empaqueFechaImpresa, setEmpaqueFechaImpresa] = useState(true)
+  const [empaqueBolsa, setEmpaqueBolsa] = useState<'kraft' | 'aluminio' | 'tela' | 'granel-sin-empaque'>((emp?.tipo as 'kraft' | undefined) ?? 'aluminio')
+  const [empaqueValvula, setEmpaqueValvula] = useState(emp?.valvula ?? true)
+  const [empaqueCierre, setEmpaqueCierre] = useState(emp?.cierre ?? true)
+  const [empaqueVencimiento, setEmpaqueVencimiento] = useState<'1mes' | '3meses' | '6meses' | '12meses'>((emp?.vencimiento as '1mes' | undefined) ?? '6meses')
+  const [empaquePersonalizacion, setEmpaquePersonalizacion] = useState<'logo' | 'etiqueta' | 'sin-etiqueta'>((emp?.personalizacion as 'logo' | undefined) ?? 'logo')
+  const [empaqueFechaImpresa, setEmpaqueFechaImpresa] = useState(emp?.fechaImpresa ?? true)
 
   // Muestras B2B
-  const [muestrasOn, setMuestrasOn] = useState(false)
-  const [costoMuestra, setCostoMuestra] = useState<'gratis' | 'pagada'>('gratis')
-  const [pesoMuestra, setPesoMuestra] = useState('200g')
-  const [precioCuMuestra, setPrecioCuMuestra] = useState('15')
-  const [stockMuestras, setStockMuestras] = useState('5')
+  const [muestrasOn, setMuestrasOn] = useState(l?.muestras?.on ?? false)
+  const [costoMuestra, setCostoMuestra] = useState<'gratis' | 'pagada'>(l?.muestras?.costo === 'pagada' ? 'pagada' : 'gratis')
+  const [pesoMuestra, setPesoMuestra] = useState(l?.muestras?.peso ?? '200g')
+  const [precioCuMuestra, setPrecioCuMuestra] = useState(l?.muestras?.precio ? String(l.muestras.precio) : '15')
+  const [stockMuestras, setStockMuestras] = useState(l?.muestras?.stock !== undefined ? String(l.muestras.stock) : '5')
 
   const [guardando, setGuardando] = useState(false)
   const [subiendo, setSubiendo] = useState(0) // índice foto actual subiendo (1-based, 0 = no subiendo)
@@ -193,7 +214,7 @@ const AgregarLoteForm: React.FC = () => {
 
   function removeFoto(idx: number) {
     setFotos(prev => {
-      URL.revokeObjectURL(prev[idx].preview)
+      if (prev[idx].file) URL.revokeObjectURL(prev[idx].preview)
       return prev.filter((_, i) => i !== idx)
     })
   }
@@ -227,114 +248,146 @@ const AgregarLoteForm: React.FC = () => {
     setPresentaciones(prev => prev.filter(x => x !== p))
   }
 
+  /** Lo que el formulario guarda. No incluye el estado: lo decide el flujo (KYC, fotos y TRIB-01). */
+  function datosDelFormulario(urlsFotos: string[]): Record<string, unknown> {
+    const precioBaseKgCents = Math.round(precioKgNum * 100)
+    const docData: Record<string, unknown> = {
+      caficultorId,
+      caficultorNombre: caficultor?.nombre ?? '',
+      caficultorRegion: caficultor?.region ?? '',
+      nombre: nombre.trim(),
+      variedad,
+      proceso,
+      tipoCafe,
+      cosecha,
+      notasSabor: notas,
+      descripcion: descripcion.trim(),
+      precioBaseKgCents,
+      kgDisponibles: stockNum,
+      pricingMode: precioModo === 'negociable' ? 'NEGOTIABLE' : 'FIXED',
+      fotos: urlsFotos,
+      foto: urlsFotos[0] ?? '',
+      presentacion: esTostadoMolido ? 'tostado_molido' : 'tostado_grano',
+      nivelTueste: 'medio',
+      altitudMsnm: caficultor ? (caficultor as CaficultorONEWithAltitud).altitudMsnm ?? 0 : 0,
+      costos: { precioVerdeKgCents: 0, costoTuesteKgCents: 0, costoBolsaUndCents: 0, margenPct: 0 },
+      notaReferencial: '',
+    }
+
+    if (!esTostadoMolido && !esVerde && !esEmpacado) {
+      docData.formatosDisponibles = presentaciones
+    }
+
+    if (esEmpacado) {
+      docData.modalidadVenta = 'empacado'
+      docData.formatosEmpacado = PRES_EMPACADO_ALL
+        .filter(p => presEmpacadoOn[p])
+        .map(p => ({ peso: p, precioUnd: parseFloat(presEmpacadoPrecio[p]) || 0 }))
+    } else {
+      docData.modalidadVenta = 'granel'
+    }
+
+    // Empaque y almacenamiento
+    if (esVerde) {
+      docData.empaque = {
+        tipo: empaqueSaco,
+        pesoSaco: `${Math.max(...pesosVenta)}kg`,
+        vacioVerde: empaqueVacioVerde,
+      }
+    } else {
+      docData.empaque = {
+        tipo: empaqueBolsa,
+        valvula: empaqueBolsa !== 'granel-sin-empaque' ? empaqueValvula : false,
+        cierre: empaqueBolsa !== 'granel-sin-empaque' ? empaqueCierre : false,
+        vencimiento: empaqueBolsa !== 'granel-sin-empaque' ? empaqueVencimiento : null,
+        ...(esEmpacado ? { personalizacion: empaquePersonalizacion, fechaImpresa: empaqueFechaImpresa } : {}),
+      }
+    }
+
+    if (esVerde) {
+      docData.pesosVentaKg = pesosVenta
+      docData.humedad = parseFloat(humedad) || null
+      docData.densidad = parseFloat(densidad) || null
+      docData.criba = criba
+      docData.pedidoMin = parseFloat(pedidoMin) || null
+    }
+
+    if (features.muestras && !muestrasOn && lote) docData.muestras = { on: false }
+    if (muestrasOn && features.muestras) {
+      docData.muestras = {
+        on: true,
+        costo: costoMuestra,
+        precio: costoMuestra === 'pagada' ? parseFloat(precioCuMuestra) || 0 : 0,
+        peso: pesoMuestra,
+        stock: parseInt(stockMuestras) || 0,
+      }
+    }
+    return docData
+  }
+
+  // Edición: se compara con lo que daba el formulario al abrirse
+  const alAbrir = useRef<Record<string, unknown> | null>(null)
+  const datosAhora = lote ? datosDelFormulario(fotos.map(f => f.url ?? f.preview)) : null
+  if (datosAhora && !alAbrir.current) alAbrir.current = datosAhora
+  const cambios = lote && datosAhora ? cambiosDelLote(alAbrir.current!, datosAhora, lote as unknown as Record<string, unknown>) : {}
+  const hayCambios = Object.keys(cambios).length > 0
+  const porRevisar = lote ? camposPorRevisar(cambios, alAbrir.current!).length > 0 : false
+  /** Ya pasó revisión: está o estuvo a la venta. */
+  const publicado = !!lote && ['activo', 'agotado', 'pausado'].includes(lote.status)
+  const volver = lote ? `/mis-lotes/${lote.id}` : '/mis-lotes'
+
   async function guardar(publicar: boolean) {
+    const saldraALaVenta = publicado || (publicar && !soloBorrador)
     if (!nombre.trim()) { toast('Escribe un nombre para el lote', 'error'); return }
     if (esVerde && pesosVenta.length === 0) { toast('Elige al menos un peso de venta', 'error'); return }
-    if (fotos.length < 2 && publicar && !soloBorrador) { toast('Sube al menos 2 fotos', 'error'); return }
+    if (saldraALaVenta && !esEmpacado && precioKgNum <= 0) { toast('Escribe el precio por kg', 'error'); return }
+    if (saldraALaVenta && (stockNum < 0 || (!publicado && stockNum <= 0))) { toast('Escribe los kg disponibles', 'error'); return }
+    if (fotos.length < 2 && saldraALaVenta && (!publicado || 'fotos' in cambios)) { toast('Sube al menos 2 fotos', 'error'); return }
 
     setGuardando(true)
     try {
-      // Subir fotos a Cloudinary
+      // Subir a Cloudinary solo las fotos nuevas
       const urlsFotos: string[] = []
       for (let i = 0; i < fotos.length; i++) {
+        const { file, url, preview } = fotos[i]
+        if (!file) { urlsFotos.push(url ?? preview); continue }
+        if (lote && isDemo) { urlsFotos.push(preview); continue }
         setSubiendo(i + 1)
-        urlsFotos.push(await subirFotoPublica(fotos[i].file, `one_productos/${caficultorId}`))
+        urlsFotos.push(await subirFotoPublica(file, `one_productos/${caficultorId}`))
       }
       setSubiendo(0)
 
-      const precioBaseKgCents = Math.round(precioKgNum * 100)
-      // El estado lo determina el flujo (KYC + fotos + TRIB-01), no el caficultor
+      const datos = datosDelFormulario(urlsFotos)
+
+      if (lote) {
+        const nuevos = cambiosDelLote(alAbrir.current!, datos, lote as unknown as Record<string, unknown>)
+        const destino = publicado ? (porRevisar ? 'revision' : 'venta') : (publicar && !soloBorrador ? 'revision' : 'borrador')
+        const guardado = await editarLote(lote, nuevos, destino, isDemo)
+        setProductos(prev => prev.map(p => (p.id === lote.id ? { ...p, ...guardado } : p)))
+        toast(destino === 'revision' ? 'Enviado a revisión ✓' : destino === 'borrador' ? 'Borrador guardado ✓' : 'Cambios guardados ✓', 'ok')
+        navigate(volver)
+        return
+      }
+
       const statusFinal: StatusProductoONE = soloBorrador ? 'borrador' : (publicar ? 'en_revision' : 'borrador')
-
-      const docData: Record<string, unknown> = {
-        caficultorId,
-        caficultorNombre: caficultor?.nombre ?? '',
-        caficultorRegion: caficultor?.region ?? '',
-        nombre: nombre.trim(),
-        variedad,
-        proceso,
-        tipoCafe,
-        cosecha,
-        notasSabor: notas,
-        descripcion: descripcion.trim(),
-        precioBaseKgCents,
-        kgDisponibles: stockNum,
-        kgReservados: 0,
-        status: statusFinal,
-        pricingMode: precioModo === 'negociable' ? 'NEGOTIABLE' : 'FIXED',
-        fotos: urlsFotos,
-        foto: urlsFotos[0] ?? '',
-        presentacion: esTostadoMolido ? 'tostado_molido' : 'tostado_grano',
-        nivelTueste: 'medio',
-        altitudMsnm: caficultor ? (caficultor as CaficultorONEWithAltitud).altitudMsnm ?? 0 : 0,
-        costos: { precioVerdeKgCents: 0, costoTuesteKgCents: 0, costoBolsaUndCents: 0, margenPct: 0 },
-        notaReferencial: '',
-        createdAt: serverTimestamp(),
-        updatedAt: serverTimestamp(),
-      }
-
-      if (!esTostadoMolido && !esVerde && !esEmpacado) {
-        docData.formatosDisponibles = presentaciones
-      }
-
-      if (esEmpacado) {
-        docData.modalidadVenta = 'empacado'
-        docData.formatosEmpacado = PRES_EMPACADO_ALL
-          .filter(p => presEmpacadoOn[p])
-          .map(p => ({ peso: p, precioUnd: parseFloat(presEmpacadoPrecio[p]) || 0 }))
-      } else {
-        docData.modalidadVenta = 'granel'
-      }
-
-      // Empaque y almacenamiento
-      if (esVerde) {
-        docData.empaque = {
-          tipo: empaqueSaco,
-          pesoSaco: `${Math.max(...pesosVenta)}kg`,
-          vacioVerde: empaqueVacioVerde,
-        }
-      } else {
-        docData.empaque = {
-          tipo: empaqueBolsa,
-          valvula: empaqueBolsa !== 'granel-sin-empaque' ? empaqueValvula : false,
-          cierre: empaqueBolsa !== 'granel-sin-empaque' ? empaqueCierre : false,
-          vencimiento: empaqueBolsa !== 'granel-sin-empaque' ? empaqueVencimiento : null,
-          ...(esEmpacado ? { personalizacion: empaquePersonalizacion, fechaImpresa: empaqueFechaImpresa } : {}),
-        }
-      }
-
-      if (esVerde) {
-        docData.pesosVentaKg = pesosVenta
-        docData.humedad = parseFloat(humedad) || null
-        docData.densidad = parseFloat(densidad) || null
-        docData.criba = criba
-        docData.pedidoMin = parseFloat(pedidoMin) || null
-      }
-
-      if (muestrasOn && features.muestras) {
-        docData.muestras = {
-          on: true,
-          costo: costoMuestra,
-          precio: costoMuestra === 'pagada' ? parseFloat(precioCuMuestra) || 0 : 0,
-          peso: pesoMuestra,
-          stock: parseInt(stockMuestras) || 0,
-        }
-      }
-
-      await addDoc(collection(db, 'one_productos'), docData)
+      await addDoc(collection(db, 'one_productos'), {
+        ...datos, kgReservados: 0, status: statusFinal, createdAt: serverTimestamp(), updatedAt: serverTimestamp(),
+      })
       toast(statusFinal === 'borrador' ? 'Borrador guardado ✓' : 'Enviado a revisión ✓', 'ok')
       navigate('/mis-lotes')
     } catch (e) {
       console.error(e)
-      toast('Error al guardar. Inténtalo de nuevo.', 'error')
+      toast(e instanceof Error && e.name === 'LoteNoEditable' ? e.message : 'Error al guardar. Inténtalo de nuevo.', 'error')
     } finally {
       setGuardando(false)
+      setSubiendo(0)
     }
   }
 
   // ─── Render ────────────────────────────────────────────────────────────────
 
-  const notasChips = esVerde ? NOTAS_VERDE : NOTAS_TOSTADO
+  const notasBase = esVerde ? NOTAS_VERDE : NOTAS_TOSTADO
+  const notasChips = [...notasBase, ...(l?.notasSabor ?? []).filter(n => !notasBase.includes(n))]
 
   return (
     <div style={{ maxWidth: 980 }}>
@@ -342,21 +395,23 @@ const AgregarLoteForm: React.FC = () => {
       <div style={{ display: 'flex', alignItems: 'flex-start', gap: 12, marginBottom: 24 }}>
         <button
           type="button"
-          onClick={() => navigate('/mis-lotes')}
+          onClick={() => navigate(volver)}
           style={{
             background: 'none', border: 'none', cursor: 'pointer',
             color: 'var(--tw-text-muted)', fontSize: 13, fontWeight: 600,
             fontFamily: 'Montserrat, sans-serif', padding: 0, whiteSpace: 'nowrap',
           }}
         >
-          ← Mis Lotes
+          {lote ? '← Volver al lote' : '← Mis Lotes'}
         </button>
         <div>
           <div style={{ fontSize: 18, fontWeight: 800, color: 'var(--tw-text)', fontFamily: 'Montserrat, sans-serif' }}>
-            Nuevo lote de café
+            {lote ? 'Editar lote' : 'Nuevo lote de café'}
           </div>
           <div style={{ fontSize: 11, color: 'var(--tw-text-muted)', marginTop: 2 }}>
-            {enRevision
+            {publicado
+              ? 'Precio, stock, pesos y muestras se guardan al instante. Lo demás pasa por revisión.'
+              : enRevision
               ? 'Completa todos los campos para guardar como borrador'
               : 'Completa todos los campos y sube al menos 2 fotos para publicar'}
           </div>
@@ -433,6 +488,7 @@ const AgregarLoteForm: React.FC = () => {
             <div style={fl}>Tipo de café</div>
             <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
               {(['cafe_verde', 'tostado_grano', 'tostado_molido'] as TipoCafeONE[])
+                .filter(t => !lote || t === tipoCafe)
                 .map(t => (
                 <Chip
                   key={t}
@@ -505,7 +561,7 @@ const AgregarLoteForm: React.FC = () => {
             />
             <div style={fl}>Variedad</div>
             <select style={fi} value={variedad} onChange={e => setVariedad(e.target.value)}>
-              {VARIEDADES.map(v => <option key={v}>{v}</option>)}
+              {[...VARIEDADES, ...(l?.variedad && !VARIEDADES.includes(l.variedad) ? [l.variedad] : [])].map(v => <option key={v}>{v}</option>)}
             </select>
           </div>
 
@@ -865,10 +921,14 @@ const AgregarLoteForm: React.FC = () => {
                 : { background: 'rgba(143,175,138,.12)', borderColor: 'var(--tw-sage)', color: 'var(--tw-sage)' }),
               marginBottom: 8,
             }}>
-              {soloBorrador ? '📋 Borrador' : '🔍 En revisión tras publicar'}
+              {publicado ? (porRevisar ? '🔍 Pasará a revisión' : lote.status === 'pausado' ? '⏸ Sigue pausado' : '✓ Sigue a la venta') : soloBorrador ? '📋 Borrador' : '🔍 En revisión tras publicar'}
             </div>
             <div style={{ fontSize: 10, color: 'var(--tw-text-muted)', lineHeight: 1.5 }}>
-              {enRevision
+              {publicado
+                ? (porRevisar
+                  ? 'Este cambio retirará temporalmente tu lote del catálogo para revisión (1–2 días hábiles).'
+                  : 'Estos cambios no necesitan revisión.')
+                : enRevision
                 ? 'Tu cuenta está en revisión. El lote se guardará como borrador hasta que se apruebe tu identidad.'
                 : bloqueoTostado
                 ? 'El lote se guardará como borrador hasta que aprobemos tu RUC y Registro Sanitario DIGESA.'
@@ -950,7 +1010,23 @@ const AgregarLoteForm: React.FC = () => {
           )}
 
           {/* Botón publicar / guardar */}
-          {soloBorrador ? (
+          {publicado ? (
+            <button
+              type="button"
+              onClick={() => guardar(true)}
+              disabled={guardando || !hayCambios}
+              style={{
+                width: '100%', padding: '12px', borderRadius: 9, border: 'none',
+                background: hayCambios ? 'var(--tw-terra)' : 'var(--tw-border)',
+                color: hayCambios ? '#fff' : 'var(--tw-text-muted)',
+                fontSize: 13, fontWeight: 800, cursor: guardando || !hayCambios ? 'not-allowed' : 'pointer',
+                fontFamily: 'Montserrat, sans-serif', opacity: guardando ? .7 : 1,
+              }}
+            >
+              {guardando ? (subiendo > 0 ? `Subiendo foto ${subiendo}/${fotosCount}...` : 'Guardando...')
+                : !hayCambios ? 'Sin cambios por guardar' : porRevisar ? '📋 Guardar y enviar a revisión' : '💾 Guardar cambios'}
+            </button>
+          ) : soloBorrador ? (
             <div>
               <div style={{
                 display: 'flex', alignItems: 'flex-start', gap: 8, padding: '10px 13px',
@@ -1031,12 +1107,34 @@ interface CaficultorONEWithAltitud { altitudMsnm?: number }
 
 interface Props {
   caficultorId: string
+  /** Lote a editar; sin él se crea uno nuevo. */
+  productoId?: string
   isDemo?: boolean
 }
 
-const CafAgregarLote: React.FC<Props> = ({ caficultorId, isDemo = false }) => (
-  <CafLayout caficultorId={caficultorId} isDemo={isDemo} activeTab="productos" slim>
-    <AgregarLoteForm />
+/** Espera al lote y abre el formulario con sus datos. En revisión no se edita. */
+const EditarLote: React.FC<{ productoId: string }> = ({ productoId }) => {
+  const { productos, loading } = useCaficultorContext()
+  const [lote, setLote] = useState<ProductoONE | null>(null)
+  const actual = productos.find(p => p.id === productoId)
+  // Se queda con el lote del momento en que se abrió: así guardar no reinicia el formulario
+  if (!lote && !loading && actual) setLote(actual)
+  if (lote && lote.status !== 'en_revision') return <AgregarLoteForm lote={lote} />
+  return (
+    <div style={{ padding: '48px 20px', textAlign: 'center', fontSize: 14, color: 'var(--tw-text)' }}>
+      {loading ? 'Cargando...' : lote ? 'Tu lote está en revisión. Podrás editarlo cuando terminemos.' : 'Lote no encontrado'}
+      {!loading && (
+        <div style={{ marginTop: 14 }}>
+          <button type="button" onClick={() => navigate('/mis-lotes')} style={{ padding: '9px 16px', borderRadius: 9, border: 'none', background: 'var(--tw-terra)', color: '#fff', fontSize: 12, fontWeight: 700, cursor: 'pointer', fontFamily: 'Montserrat, sans-serif' }}>← Volver a Mis Lotes</button>
+        </div>
+      )}
+    </div>
+  )
+}
+
+const CafAgregarLote: React.FC<Props> = ({ caficultorId, productoId, isDemo = false }) => (
+  <CafLayout caficultorId={caficultorId} isDemo={isDemo} activeTab="productos" slim={!productoId}>
+    {productoId ? <EditarLote key={productoId} productoId={productoId} /> : <AgregarLoteForm />}
   </CafLayout>
 )
 
