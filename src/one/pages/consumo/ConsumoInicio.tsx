@@ -171,7 +171,7 @@ const ConsumoInicioContent: React.FC = () => {
       ) : (
         <>
           <CatalogSection titulo="Destacados del catálogo" productos={destacados} onVerTodos={() => navigate('/')} />
-          <CatalogSection titulo="Nuevos lotes esta semana"  productos={nuevos} />
+          <CatalogSection titulo="Más lotes recientes"  productos={nuevos} />
         </>
       )}
     </div>

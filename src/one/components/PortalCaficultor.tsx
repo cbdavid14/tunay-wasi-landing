@@ -41,7 +41,6 @@ import NotificacionesCaficultor from './NotificacionesCaficultor'
 import { EnlaceArchivo } from './EnlaceArchivo'
 import { subirArchivoPrivado } from '../archivosPrivados'
 import { subirFotoPublica } from '../imagenes'
-import PrecioPergaminoWidget from './PrecioPergaminoWidget'
 
 
 // ─── Componente reutilizable: botón upload foto ───────────────────────────────
@@ -1316,7 +1315,6 @@ const PortalCaficultor: React.FC<Props> = ({ usuarioId: _usuarioId, caficultorId
               </div>
             </div>
           </div>
-          <PrecioPergaminoWidget />
         </div>
       </div>
     )

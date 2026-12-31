@@ -24,6 +24,7 @@
   .po-cab { flex-wrap: wrap; row-gap: 4px !important; }
   .po-cab > span { white-space: nowrap; }
   .po-kpis { display: grid !important; grid-template-columns: 1fr 1fr; }
+  .po-kpis > :last-child:nth-child(odd) { grid-column: 1 / -1; }
   .po-dos { grid-template-columns: minmax(0, 1fr) !important; }
   .po-fila { flex-wrap: wrap; }
   .po-fila > :nth-child(2) { flex: 1 1 calc(100% - 80px) !important; min-width: 0; }

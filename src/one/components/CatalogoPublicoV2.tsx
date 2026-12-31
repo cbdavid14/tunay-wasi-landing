@@ -538,6 +538,7 @@ export function LotCard({
   variant?: 'full' | 'compact'
 }) {
   const packs = packsParaProducto(producto)
+  const packPrecio = (variant === 'compact' && packs.find(p => p.key === '250g')) || selectedPack
   const foto = fotoParaProducto(producto)
   const isGreen = esVerde(producto)
   const NORM_PROC: Record<string, string> = { 'lavado': 'Lavado', 'natural': 'Natural', 'honey': 'Honey', 'anaerobico': 'Anaeróbico', 'anaeróbico': 'Anaeróbico' }
@@ -692,11 +693,9 @@ export function LotCard({
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: 'auto', paddingTop: 8, borderTop: '1px solid var(--ed-border)' }}>
           <div>
             <div style={{ fontFamily: 'Cormorant Garamond, serif', fontSize: 20, fontWeight: 700, color: 'var(--ed-ink)', lineHeight: 1 }}>
-              S/ {variant === 'compact'
-                ? (packs.find(p => p.key === '250g')?.priceCents ?? selectedPack.priceCents / 100 * 100 / 100).toFixed(0)
-                : (selectedPack.priceCents / 100).toFixed(2)}
+              S/ {(packPrecio.priceCents / 100).toFixed(2)}
               <span style={{ fontFamily: 'Montserrat, sans-serif', fontSize: 10, fontWeight: 400, color: 'var(--ed-ink-muted)', marginLeft: 4 }}>
-                {variant === 'compact' ? '/ 250g' : `/ ${selectedPack.label}`}
+                {`/ ${packPrecio.label}`}
               </span>
             </div>
             <div style={{ fontFamily: 'JetBrains Mono, monospace', fontSize: 9, color: 'var(--ed-ink-muted)', marginTop: 2 }}>

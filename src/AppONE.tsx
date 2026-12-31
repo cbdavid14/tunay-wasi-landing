@@ -1109,7 +1109,7 @@ const AppONE: React.FC = () => {
           <div className="tw-page">
             {content}
           </div>
-          {ruta !== '/carrito' && ruta !== '/checkout' && !ruta.startsWith('/admin') && <Footer />}
+          {ruta !== '/carrito' && ruta !== '/checkout' && !ruta.startsWith('/admin') && <Footer corto={/^\/(inicio$|mis?-|consumo\/|negocio\/)/.test(ruta)} />}
         </div>
       </SesionPublica.Provider>
     )
