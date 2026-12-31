@@ -1454,16 +1454,24 @@ export async function registrarEmpresaB2B(uid: string, empresa: EmpresaB2B): Pro
   })
 }
 
-export async function guardarEmpresaB2B(uid: string, ruc: string, razonSocial: string): Promise<void> {
-  const ahora = new Date().toISOString()
-  await setDoc(doc(db, ONE_COLLECTIONS.USUARIOS, uid), {
-    'empresa.ruc': ruc,
-    'empresa.razonSocial': razonSocial,
-    'empresa.estadoAprobacion': 'PENDING_APPROVAL',
-    'empresa.solicitudAt': ahora,
-    'empresa.dirFiscal': '',
-    'empresa.dirEnvio': '',
-  }, { merge: true })
+/**
+ * Empresa registrada desde Inicio. Con updateDoc: setDoc no interpreta 'empresa.ruc' como ruta y guardaba
+ * un campo suelto con ese nombre. `estadoAprobacion` solo se pone si aún no existe (lo exigen las reglas).
+ */
+export async function guardarEmpresaB2B(
+  uid: string,
+  datos: { ruc: string; razonSocial: string; dirFiscal?: string; razonSocialManual?: boolean },
+): Promise<void> {
+  const ref = doc(db, ONE_COLLECTIONS.USUARIOS, uid)
+  const actual = (await getDoc(ref)).data()?.empresa as Partial<EmpresaB2B> | undefined
+  await updateDoc(ref, {
+    'empresa.ruc': datos.ruc,
+    'empresa.razonSocial': datos.razonSocial,
+    ...(datos.razonSocialManual === undefined ? {} : { 'empresa.razonSocialManual': datos.razonSocialManual }),
+    ...(datos.dirFiscal ? { 'empresa.dirFiscal': datos.dirFiscal } : {}),
+    'empresa.solicitudAt': new Date().toISOString(),
+    ...(actual?.estadoAprobacion ? {} : { 'empresa.estadoAprobacion': 'PENDING_APPROVAL' }),
+  })
 }
 
 /**
@@ -1473,7 +1481,7 @@ export async function guardarEmpresaB2B(uid: string, ruc: string, razonSocial: s
  */
 export async function guardarEmpresaParaValidacion(
   uid: string,
-  datos: { ruc: string; razonSocial: string; fichaRucUrl: string; dirFiscal?: string; encargado?: EncargadoCompraB2B },
+  datos: { ruc: string; razonSocial: string; fichaRucUrl: string; dirFiscal?: string; encargado?: EncargadoCompraB2B; razonSocialManual?: boolean },
 ): Promise<void> {
   const ref = doc(db, ONE_COLLECTIONS.USUARIOS, uid)
   const actual = (await getDoc(ref)).data()?.empresa as Partial<EmpresaB2B> | undefined
@@ -1483,6 +1491,7 @@ export async function guardarEmpresaParaValidacion(
     'empresa.fichaRucUrl': datos.fichaRucUrl,
     ...(datos.dirFiscal ? { 'empresa.dirFiscal': datos.dirFiscal } : {}),
     ...(datos.encargado ? { 'empresa.encargado': datos.encargado } : {}),
+    ...(datos.razonSocialManual === undefined ? {} : { 'empresa.razonSocialManual': datos.razonSocialManual }),
     'empresa.solicitudAt': new Date().toISOString(),
     ...(actual?.estadoAprobacion ? {} : { 'empresa.estadoAprobacion': 'PENDING_APPROVAL' }),
   })

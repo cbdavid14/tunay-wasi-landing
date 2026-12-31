@@ -45,7 +45,7 @@ export async function consultarRuc(ruc: string): Promise<ResultadoRuc> {
   const base = (import.meta.env.VITE_LAMBDA_SUNAT_URL as string | undefined)?.replace(/\/+$/, '')
   if (!base) return { tipo: 'sin_servicio' }
   try {
-    const r = await fetch(`${base}/sunat/ruc?numero=${encodeURIComponent(ruc)}`)
+    const r = await fetch(`${base}/sunat/ruc?numero=${encodeURIComponent(ruc)}`, { signal: AbortSignal.timeout(12_000) })
     if (r.status === 404) return { tipo: 'no_existe' }
     if (!r.ok) return { tipo: 'sin_servicio' }
     const d = await r.json() as { razonSocial?: string; estado?: string; condicion?: string; direccion?: string; activo?: boolean; habido?: boolean }

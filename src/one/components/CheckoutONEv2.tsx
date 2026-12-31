@@ -17,6 +17,7 @@ import { QuienRecoge, quienRecogeInicial } from './QuienRecoge'
 import { DestinoEnvio, nombreDistrito, type DestinoEnvioONE } from './DestinoEnvio'
 import { demoCreatePedido, demoSubirVoucher, demoUploadVoucher, demoFetchLogisticaCaficultor } from '../demoService'
 import { errorFormatoRuc } from '../documentos'
+import { AvisoRuc, useRucSunat } from '../useRucSunat'
 import { ONE_CONFIG, calcularPrecioFinal, calcularSeguroCarga } from '../config'
 import { etiquetaFormato, formatoDePeso, pesosVerde } from '../pesos'
 import { esCafeVerde } from '../../shared/tributario'
@@ -957,14 +958,20 @@ const PasoPago: React.FC<{
   const [subiendoFicha, setSubiendoFicha] = useState(false)
   // REG-04: una empresa B2B tiene RUC 10 o 20; se revisa el dígito verificador antes de enviar
   const prefijosRuc = esB2b ? ['10', '20'] as const : undefined
-  const errorRuc = rucLocal.trim().length === 11 ? errorFormatoRuc(rucLocal.trim(), prefijosRuc) : null
+  const rucSunat = useRucSunat(rucLocal, {
+    prefijos: prefijosRuc, guardado: razonSocialEmpresa ? rucEmpresa : null, isDemo,
+    onDatos: d => { setRazonLocal(d.razonSocial); setDirFiscalLocal(prev => d.direccion || (d.razonSocial ? prev : '')) },
+  })
+  const errorRuc = rucSunat.estado === 'error'
+  const razonDeSunat = rucSunat.estado === 'ok'
   const encargadoCompleto = encargadoDni.length === 8 && encargadoNombre.trim().length >= 3
-  const empresaCompleta = rucLocal.trim().length >= 11 && !errorRuc && razonLocal.trim().length >= 3 &&
+  const empresaCompleta = rucLocal.trim().length === 11 && !rucSunat.bloquea && razonLocal.trim().length >= 3 &&
     dirFiscalLocal.trim().length >= 5 && encargadoCompleto
   // Ya envió sus datos con el primer pedido: solo lectura. Rechazada o con algo por corregir, puede editarlos.
   const empresaEnviada = selloEmpresa(empresa) === 'EN_VALIDACION' && empresaCompleta && !empresaTocada
   const extraEmpresa = (): DatosEmpresaExtra => ({
     dirFiscal: dirFiscalLocal.trim(),
+    ...(razonDeSunat || rucSunat.estado === 'manual' ? { razonSocialManual: !razonDeSunat } : {}),
     encargado: {
       dni: encargadoDni, nombre: encargadoNombre.trim(),
       ...(encargadoCargo ? { cargo: encargadoCargo } : {}),
@@ -1046,7 +1053,7 @@ const PasoPago: React.FC<{
   useEffect(() => {
     if (empresaCompleta) onEmpresaCompletada?.(rucLocal.trim(), razonLocal.trim(), extraEmpresa())
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [empresaCompleta, rucLocal, razonLocal, dirFiscalLocal, encargadoDni, encargadoNombre, encargadoCargo, encargadoWhatsapp])
+  }, [empresaCompleta, rucSunat.estado, rucLocal, razonLocal, dirFiscalLocal, encargadoDni, encargadoNombre, encargadoCargo, encargadoWhatsapp])
   // Boleta (B2C): el nombre y el documento del checkout viajan con el pedido; sin ellos no se finaliza.
   const identidadValida = identNombre.trim().length >= 2 && documentoValido(identTipoDoc, identDoc)
   useEffect(() => {
@@ -1058,7 +1065,7 @@ const PasoPago: React.FC<{
   }, [identidadValida, identNombre, identApellidos, identTel, identTipoDoc, identDoc, identMkt, identPerfil, onIdentidadChange])
 
   const correoFacturaOk = !correoFactura.trim() || /\S@\S+\.\S/.test(correoFactura)
-  const facturaOk = tipoEfectivo === 'factura' && rucLocal.trim().length === 11 && !errorRuc && razonLocal.trim().length >= 3 && correoFacturaOk
+  const facturaOk = tipoEfectivo === 'factura' && rucLocal.trim().length === 11 && !rucSunat.bloquea && razonLocal.trim().length >= 3 && correoFacturaOk
   useEffect(() => {
     if (!esB2b) onFacturaChange?.(facturaOk ? { ruc: rucLocal.trim(), razonSocial: razonLocal.trim(), correo: correoFactura.trim() || correoEmpresa } : null)
   }, [esB2b, facturaOk, rucLocal, razonLocal, correoFactura, correoEmpresa, onFacturaChange])
@@ -1206,10 +1213,10 @@ const PasoPago: React.FC<{
               {facturaAbierta && (
                 <div style={{ padding: '0 14px 12px', display: 'flex', flexDirection: 'column', gap: 2 }}>
                   <div style={lStyle}>RUC (11 dígitos)</div>
-                  <input style={iStyle} type="text" placeholder="20xxxxxxxxx" value={rucLocal} onChange={e => setRucLocal(e.target.value)} />
-                  {errorRuc && <div role="alert" style={{ fontSize: 9, color: '#c85046', fontFamily: 'Montserrat, sans-serif' }}>{errorRuc}</div>}
+                  <input style={iStyle} type="text" placeholder="20xxxxxxxxx" inputMode="numeric" maxLength={11} value={rucLocal} onChange={e => setRucLocal(e.target.value.replace(/\D/g, ''))} />
+                  <AvisoRuc estado={rucSunat.estado} mensaje={rucSunat.mensaje} />
                   <div style={lStyle}>Razón Social</div>
-                  <input style={iStyle} type="text" placeholder="Se completa con el RUC" value={razonLocal} onChange={e => setRazonLocal(e.target.value)} />
+                  <input style={iStyle} type="text" placeholder="Se completa con el RUC" value={razonLocal} readOnly={razonDeSunat} onChange={e => setRazonLocal(e.target.value)} />
                   <div style={lStyle}>Correo para factura (PDF / XML)</div>
                   <input style={iStyle} type="email" placeholder="correo@empresa.com" value={correoFactura} onChange={e => setCorreoFactura(e.target.value)} />
                 </div>
@@ -1259,10 +1266,10 @@ const PasoPago: React.FC<{
           maxLength={11}
           style={{ width: '100%', boxSizing: 'border-box', padding: '9px 10px', border: `1px solid ${errorRuc ? 'rgba(200,80,70,.6)' : rucLocal.length === 11 ? 'rgba(143,175,138,.5)' : 'var(--tw-border)'}`, borderRadius: 8, background: 'var(--tw-bg)', color: 'var(--tw-text)', fontSize: 12, fontWeight: 700, fontFamily: 'Montserrat, sans-serif', marginBottom: 10 }}
         />
-        {errorRuc && <div role="alert" style={{ fontSize: 9, color: '#c85046', marginTop: -6, marginBottom: 10, fontFamily: 'Montserrat, sans-serif' }}>{errorRuc}</div>}
+        <AvisoRuc estado={rucSunat.estado} mensaje={rucSunat.mensaje} />
         <div style={{ fontSize: 9, color: 'var(--tw-text-muted)', marginBottom: 5, fontFamily: 'Montserrat, sans-serif' }}>Razón Social</div>
         <input
-          value={razonLocal}
+          value={razonLocal} readOnly={razonDeSunat}
           onChange={e => { setRazonLocal(e.target.value); setEmpresaGuardada(false) }}
           placeholder="Ej. Café Del Norte S.A.C."
           style={{ width: '100%', boxSizing: 'border-box', padding: '9px 10px', border: '1px solid var(--tw-border)', borderRadius: 8, background: 'var(--tw-bg)', color: 'var(--tw-text)', fontSize: 12, fontWeight: 600, fontFamily: 'Montserrat, sans-serif', marginBottom: 10 }}
@@ -1521,12 +1528,12 @@ const PasoPago: React.FC<{
                   onChange={e => { setRucLocal(e.target.value.replace(/\D/g, '')); setEmpresaGuardada(false) }}
                   style={{ width: '100%', boxSizing: 'border-box', padding: '9px 10px', border: `1px solid ${errorRuc ? 'rgba(200,80,70,.6)' : rucLocal.length === 11 ? 'rgba(143,175,138,.5)' : 'var(--tw-border)'}`, borderRadius: 8, background: 'var(--tw-bg)', color: 'var(--tw-text)', fontSize: 12, fontWeight: 700, fontFamily: 'Montserrat, sans-serif', marginBottom: 10 }}
                 />
-                {errorRuc && <div role="alert" style={{ fontSize: 9, color: '#c85046', marginTop: -6, marginBottom: 10, fontFamily: 'Montserrat, sans-serif' }}>{errorRuc}</div>}
+                <AvisoRuc estado={rucSunat.estado} mensaje={rucSunat.mensaje} />
                 <div style={{ fontSize: 10, color: 'var(--tw-text-muted)', marginBottom: 6, fontFamily: 'Montserrat, sans-serif' }}>Razón Social</div>
                 <input
                   type="text"
                   placeholder="Se completa con el RUC"
-                  value={razonLocal}
+                  value={razonLocal} readOnly={razonDeSunat}
                   onChange={e => { setRazonLocal(e.target.value); setEmpresaGuardada(false) }}
                   style={{ width: '100%', boxSizing: 'border-box', padding: '9px 10px', border: '1px solid var(--tw-border)', borderRadius: 8, background: 'var(--tw-bg)', color: 'var(--tw-text)', fontSize: 12, fontWeight: 500, fontFamily: 'Montserrat, sans-serif', marginBottom: 10 }}
                 />
