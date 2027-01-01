@@ -6,6 +6,10 @@ custom:
   # El número y la configuración de Meta son solo de producción
   simulado:
     qa: '1'
+  # Adónde lleva el aviso «quiere hablar con una persona»
+  admin:
+    qa: https://alpaso-mvp.web.app/admin
+    prod: https://tunaywasi.com/padmin
 
 provider:
   name: aws
@@ -36,8 +40,16 @@ provider:
     FIRESTORE_DATABASE: ${env:FIRESTORE_DATABASE, '(default)'}
     # '1' solo en QA: el mensaje de WhatsApp se simula en la pantalla y no se envía nada
     WA_SIMULADO: ${self:custom.simulado.${sls:stage}, ''}
+    ADMIN_URL: ${self:custom.admin.${sls:stage}, self:custom.admin.qa}
     GOOGLE_SERVICE_ACCOUNT: ${env:GOOGLE_SERVICE_ACCOUNT}
     FIREBASE_PROJECT_ID: ${env:FIREBASE_PROJECT_ID}
+  iam:
+    role:
+      statements:
+        # Correo al admin cuando alguien pide hablar con una persona (chats.js)
+        - Effect: Allow
+          Action: ses:SendEmail
+          Resource: arn:aws:ses:${aws:region}:${aws:accountId}:identity/*
 
 functions:
   waCallback:
@@ -94,3 +106,22 @@ functions:
       - httpApi:
           path: /wa/check-phone
           method: get
+  # Conversaciones (chats.js): las dos primeras, solo el admin; la última, solo Wasi con firma
+  responder:
+    handler: handler.responder
+    events:
+      - httpApi:
+          path: /wa/responder
+          method: post
+  avisarAprobado:
+    handler: handler.avisarAprobado
+    events:
+      - httpApi:
+          path: /wa/avisar-aprobado
+          method: post
+  avisarAdmin:
+    handler: handler.avisarAdmin
+    events:
+      - httpApi:
+          path: /wa/avisar-admin
+          method: post

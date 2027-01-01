@@ -125,6 +125,35 @@
         allow update: if false;
       }
 
+      // Conversaciones de WhatsApp. Las escribe Wasi y la Lambda whatsapp-otp; el admin solo decide quién atiende
+      // ('tu' o 'wasi') y deja la nota. Las demás colecciones one_wa_* siguen cerradas para todos.
+      match /one_wa_chats/{id} {
+        allow read: if esAdminVerificado();
+        allow update: if esAdminVerificado() &&
+                         request.resource.data.diff(resource.data).affectedKeys().hasOnly(['estado', 'estadoAt']) &&
+                         request.resource.data.estado in ['tu', 'wasi'] &&
+                         request.resource.data.estadoAt == request.time;
+        allow create, delete: if false;
+        match /wa_mensajes/{m} {
+          allow read: if esAdminVerificado();
+          allow create: if esAdminVerificado() &&
+                           request.resource.data.keys().hasOnly(['q', 'texto', 'at']) &&
+                           request.resource.data.q == 'n' &&
+                           request.resource.data.texto in ['Atiendes tú: Wasi no responde en este chat', 'Wasi vuelve a atender'] &&
+                           request.resource.data.at == request.time;
+          allow update, delete: if false;
+        }
+      }
+      // Cómo avisar al admin: por correo y en qué dispositivos
+      match /one_wa_config/avisos {
+        allow read: if esAdminVerificado();
+        allow create, update: if esAdminVerificado() &&
+                         request.resource.data.keys().hasOnly(['correo', 'tokens']) &&
+                         request.resource.data.get('correo', true) is bool &&
+                         request.resource.data.get('tokens', []) is list && request.resource.data.get('tokens', []).size() <= 10;
+        allow delete: if false;
+      }
+
       // Historial de cambios del admin: no se edita ni se borra.
       match /one_cambios_config/{id} {
         allow read: if esAdminVerificado();

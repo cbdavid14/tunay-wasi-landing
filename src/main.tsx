@@ -30,6 +30,7 @@ async function bootstrap() {
     // /padmin: acceso de prueba a la plataforma para cuentas con permiso "tester".
     // El resto del público sigue viendo la ventana "Próximamente".
     const padmin = await import('./padmin/PadminGate');
+    if (padmin.sesionPadminActiva()) padmin.salirDePadmin();
     if (target === 'one' && (window.location.pathname.startsWith('/padmin') || padmin.sesionPadminActiva())) {
       const PadminGate = padmin.default;
       const { default: AppONE } = await import('./AppONE');
@@ -49,6 +50,8 @@ async function bootstrap() {
 
     return mostrarProximamente();
   }
+  // Ya abierta al público, los enlaces a /padmin siguen sirviendo
+  if (target === 'one' && window.location.pathname.startsWith('/padmin')) (await import('./padmin/PadminGate')).salirDePadmin();
 
   if (target === 'caficultores') {
     const { default: AppCaficultores } = await import('./AppCaficultores');

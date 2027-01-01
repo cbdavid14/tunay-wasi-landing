@@ -12,7 +12,7 @@ const firebaseConfig = {
   appId: import.meta.env.VITE_FIREBASE_APP_ID,
 };
 
-const app = initializeApp(firebaseConfig);
+export const app = initializeApp(firebaseConfig);
 const dbName = import.meta.env.VITE_FIRESTORE_DATABASE
 export const db = dbName ? getFirestore(app, dbName) : getFirestore(app);
 export const auth = getAuth(app);

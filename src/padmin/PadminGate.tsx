@@ -53,6 +53,12 @@ export function sesionPadminActiva(): boolean {
   }
 }
 
+/** El aviso de WhatsApp abre /padmin?tab=whatsapp&chat=…: después de comprobar el permiso lleva a ese chat. */
+export function salirDePadmin() {
+  const { pathname, search } = window.location;
+  if (pathname.startsWith('/padmin')) window.history.replaceState(null, '', search.includes('tab=') ? `/admin${search}` : '/');
+}
+
 export default function PadminGate({ children }: { children: ReactNode }) {
   // Si esta pestaña ya pasó la verificación, se deja entrar aunque luego cambie
   // de cuenta dentro de la plataforma (para probar como caficultor, cliente, etc.).
@@ -71,9 +77,7 @@ export default function PadminGate({ children }: { children: ReactNode }) {
       try {
         if (await tienePermisoTester(user)) {
           marcarSesion(true);
-          if (window.location.pathname.startsWith('/padmin')) {
-            window.history.replaceState(null, '', '/');
-          }
+          salirDePadmin();
           setEstado({ tipo: 'permitido' });
         } else {
           setEstado({ tipo: 'sin-permiso', email: user.email ?? '' });
