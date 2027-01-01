@@ -58,6 +58,9 @@ import { AdminKycCaficultores } from './AdminKycCaficultores'
 import AdminLotesRevision from './AdminLotesRevision'
 import { AdminAccesos, AdminFunciones } from './AdminAccesos'
 import { AdminContactos, escucharContactos } from './AdminContactos'
+import { AdminConversaciones } from './AdminConversaciones'
+import { escucharChats } from '../conversaciones'
+import type { ChatWa } from '../conversacionesBase'
 import { AvisoDocumento } from './DocumentosAdmin'
 import { porCotizar } from '../contactos'
 import type { ContactoWeb } from '../contactos'
@@ -67,11 +70,12 @@ import type { AccesoONE } from '../accesosService'
 import ChatPedido from './ChatPedido'
 import TabEmbudoOnboarding from './TabEmbudoOnboarding'
 
-type Tab = 'dashboard' | 'pagos' | 'soporte' | 'cuentas_b2b' | 'reviewer' | 'disputas' | 'kyc_caficultores' | 'lotes_revision' | 'embudo' | 'incidentes' | 'funciones' | 'medios_pago' | 'accesos' | 'contactos' | 'perfil'
+type Tab = 'dashboard' | 'pagos' | 'soporte' | 'cuentas_b2b' | 'reviewer' | 'disputas' | 'kyc_caficultores' | 'lotes_revision' | 'embudo' | 'incidentes' | 'funciones' | 'medios_pago' | 'accesos' | 'contactos' | 'whatsapp' | 'perfil'
 
 const NAV_ITEMS: { id: Tab; label: string; emoji: string }[] = [
   { id: 'dashboard',        label: 'Dashboard',   emoji: '📊' },
   { id: 'pagos',            label: 'Pagos',       emoji: '💳' },
+  { id: 'whatsapp',         label: 'WhatsApp',    emoji: '📲' },
   { id: 'soporte',          label: 'Soporte',     emoji: '💬' },
   { id: 'cuentas_b2b',      label: 'Cuentas B2B', emoji: '🏢' },
   { id: 'kyc_caficultores', label: 'KYC Sellers', emoji: '🪪' },
@@ -2073,9 +2077,10 @@ const Sidebar: React.FC<{
   pendingKyc: number
   pendingAccesos: number
   pendingContactos: number
+  pendingWhatsapp: number
   onLogout: () => void
   collapsed: boolean; onToggle: () => void
-}> = ({ tab, onChange, vouchersCount, pendingB2B, pendingReviewer, pendingDisputas, pendingKyc, pendingAccesos, pendingContactos, onLogout, collapsed, onToggle }) => (
+}> = ({ tab, onChange, vouchersCount, pendingB2B, pendingReviewer, pendingDisputas, pendingKyc, pendingAccesos, pendingContactos, pendingWhatsapp, onLogout, collapsed, onToggle }) => (
   <nav style={{
     position: 'fixed', left: 0, top: 0, bottom: 0, width: collapsed ? 56 : 220,
     background: 'var(--tw-card)', borderRight: `1px solid ${"var(--tw-border)"}`,
@@ -2151,6 +2156,15 @@ const Sidebar: React.FC<{
               top: collapsed ? 6 : undefined, right: collapsed ? 6 : undefined,
             }}>{pendingContactos}</span>
           )}
+          {item.id === 'whatsapp' && pendingWhatsapp > 0 && (
+            <span style={{
+              display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
+              minWidth: 18, height: 18, borderRadius: 9,
+              background: 'var(--tw-terra)', color: 'var(--tw-text-inverse)', fontSize: 12, fontWeight: 700, padding: '0 4px',
+              position: collapsed ? 'absolute' : 'relative',
+              top: collapsed ? 6 : undefined, right: collapsed ? 6 : undefined,
+            }}>{pendingWhatsapp}</span>
+          )}
           {item.id === 'reviewer' && pendingReviewer > 0 && (
             <span style={{
               display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
@@ -2196,7 +2210,9 @@ const Sidebar: React.FC<{
 // ─── Componente principal ─────────────────────────────────────────────────────
 
 const AdminONE: React.FC<{ isDemo?: boolean }> = ({ isDemo = false }) => {
-  const [tab, setTab] = useState<Tab>('dashboard')
+  const [tab, setTab] = useState<Tab>(() => new URLSearchParams(window.location.search).get('tab') === 'whatsapp' ? 'whatsapp' : 'dashboard')
+  const [chats, setChats] = useState<ChatWa[] | null>(null)
+  const [errorChats, setErrorChats] = useState(false)
   const [pedidos, setPedidos] = useState<PedidoONE[]>([])
   const [pendingB2B, setPendingB2B] = useState(0)
   const [pendingReviewer, setPendingReviewer] = useState(0)
@@ -2255,6 +2271,10 @@ const AdminONE: React.FC<{ isDemo?: boolean }> = ({ isDemo = false }) => {
     if (isDemo) { setContactos([]); return }
     return escucharContactos(setContactos, e => { console.error('[AdminONE] contactos', e); setErrorContactos(true) })
   }, [isDemo])
+  useEffect(() => {
+    if (isDemo) { setChats([]); return }
+    return escucharChats(setChats, e => { console.error('[AdminONE] whatsapp', e); setErrorChats(true) })
+  }, [isDemo])
 
   const vouchersCount = pedidos.filter((p) => p.pagoStatus === 'voucher_subido').length
 
@@ -2291,6 +2311,7 @@ const AdminONE: React.FC<{ isDemo?: boolean }> = ({ isDemo = false }) => {
           pendingKyc={pendingKyc}
           pendingAccesos={accesos?.filter(a => a.estado === 'PENDIENTE').length ?? 0}
           pendingContactos={porCotizar(contactos ?? [])}
+          pendingWhatsapp={chats?.filter(c => c.estado === 'pide').length ?? 0}
           onLogout={() => logout().then(() => { navigate('/') })}
           collapsed={sidebarCollapsed} onToggle={() => setSidebarCollapsed(prev => !prev)}
         />
@@ -2359,6 +2380,7 @@ const AdminONE: React.FC<{ isDemo?: boolean }> = ({ isDemo = false }) => {
               {tab === 'medios_pago'      && <AdminMediosPago     onToast={toast} />}
               {tab === 'accesos'          && <AdminAccesos        accesos={accesos} error={errorAccesos} onToast={toast} />}
               {tab === 'contactos'        && <AdminContactos      contactos={contactos} error={errorContactos} onToast={toast} />}
+              {tab === 'whatsapp'         && <AdminConversaciones chats={chats} error={errorChats} onToast={toast} />}
               {tab === 'perfil'           && <TabPerfil           onLogout={() => logout().then(() => { navigate('/') })} />}
             </>
           )}

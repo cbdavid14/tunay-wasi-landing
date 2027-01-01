@@ -7,6 +7,7 @@ import { estadoFuncion, FEATURES_CON_PILOTO } from '../featuresBase'
 import type { EstadoAcceso, EstadoFuncion, FeatureONE, IngresoWhatsapp, ModoAcceso } from '../featuresBase'
 import { aprobarAcceso, cambiarFuncion, cambiarIngresoWhatsapp, cambiarModoAcceso, contactoDe, escucharCambios, escucharInvitaciones, invitar, marcarPiloto, quitarInvitacion, NOMBRE_ESTADO, quitarAcceso } from '../accesosService'
 import type { AccesoONE, CambioONE } from '../accesosService'
+import { avisarPorWasi, puedeAvisarWasi } from '../conversaciones'
 import { celularPeru, esInvitado } from '../invitaciones'
 import { BuscarDocumento } from './DocumentosAdmin'
 import type { Contacto, Invitacion } from '../invitaciones'
@@ -255,6 +256,23 @@ export const AdminAccesos: React.FC<Props & { error: boolean }> = ({ accesos, er
       contactoDe(uid).then(c => setContactos(x => ({ ...x, [uid]: c }))).catch(e => { pedidos.current.delete(uid); console.error('[AdminAccesos] contacto', e) })
     }
   }, [accesos])
+  // ¿Wasi puede escribirle? Solo si le escribió en las últimas 24 horas; si no, queda el WhatsApp del admin
+  const [porWasi, setPorWasi] = useState<'viendo' | 'si' | 'no' | 'enviando' | 'enviado'>('viendo')
+  const uidAprobada = aprobada?.uid
+  useEffect(() => {
+    if (!uidAprobada) return
+    let vivo = true
+    setPorWasi('viendo')
+    void puedeAvisarWasi(uidAprobada).then(r => { if (vivo) setPorWasi(r.ok && r.puede ? 'si' : 'no') })
+    return () => { vivo = false }
+  }, [uidAprobada])
+  async function avisarWasi(uid: string) {
+    setPorWasi('enviando')
+    const r = await avisarPorWasi(uid)
+    if (r.ok && r.enviado) { setPorWasi('enviado'); return }
+    setPorWasi('no')
+    onToast('Wasi no pudo enviarle el mensaje. Avísale desde tu WhatsApp.', 'error')
+  }
   const celAprobada = aprobada && celularPeru(contactos[aprobada.uid]?.telefono)
   const cuantos = (e: EstadoAcceso) => accesos?.filter(a => a.estado === e).length ?? 0
   const caficultores = accesos?.filter(a => a.rol === 'seller' && a.estado === 'APROBADO').length ?? 0
@@ -312,8 +330,13 @@ export const AdminAccesos: React.FC<Props & { error: boolean }> = ({ accesos, er
       {accesos !== null && <p className="sub" style={{ margin: '0 2px 10px' }}>🌱 Caficultores: {ocupados} de {CUPOS_CAFICULTORES} cupos ocupados ({caficultores} aprobados y {reservados} reservados).</p>}
       {aprobada && <div className="aa-caja" style={{ marginBottom: 10 }}><div className="aa-fila">
         <span aria-hidden="true" style={{ fontSize: 20 }}>✅</span>
-        <div className="aa-txt" role="status"><b>Aprobaste a {aprobada.nombre || 'esta persona'}</b>{celAprobada ? 'Avísale por WhatsApp. El mensaje ya está escrito, solo envíalo.' : 'No dejó su celular.'}</div>
-        <div className="aa-acc">{celAprobada && <EnlaceWa a={aprobada} cel={celAprobada}>Avisar por WhatsApp</EnlaceWa>}<button type="button" className="aa-btn" onClick={() => setAprobada(null)}>Cerrar</button></div>
+        <div className="aa-txt" role="status"><b>Aprobaste a {aprobada.nombre || 'esta persona'}</b>{
+          porWasi === 'viendo' ? 'Revisando si Wasi puede escribirle…'
+            : porWasi === 'enviado' ? 'Wasi le envió el aviso por WhatsApp.'
+            : porWasi === 'si' || porWasi === 'enviando' ? 'Le escribió a Wasi en las últimas 24 horas: puedes avisarle desde el número de Wasi.'
+            : celAprobada ? 'Wasi no puede escribirle ahora. Avísale desde tu WhatsApp: el mensaje ya está escrito.' : 'Wasi no puede escribirle y no dejó su celular.'}</div>
+        <div className="aa-acc">{(porWasi === 'si' || porWasi === 'enviando') && <button type="button" className="aa-btn ok" disabled={porWasi === 'enviando'} onClick={() => void avisarWasi(aprobada.uid)}>{porWasi === 'enviando' ? 'Enviando…' : 'Avisar por Wasi'}</button>}
+          {porWasi === 'no' && celAprobada && <EnlaceWa a={aprobada} cel={celAprobada}>Escribir desde mi WhatsApp</EnlaceWa>}<button type="button" className="aa-btn" onClick={() => setAprobada(null)}>Cerrar</button></div>
       </div></div>}
       <input className="aa-busca" type="search" placeholder="Buscar por nombre" aria-label="Buscar por nombre" value={busca} onChange={e => setBusca(e.target.value)} />
       <div className="aa-caja">

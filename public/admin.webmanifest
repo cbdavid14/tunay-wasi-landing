@@ -1,0 +1,10 @@
+{
+  "name": "TunayWasi Admin",
+  "short_name": "TW Admin",
+  "start_url": "/padmin?tab=whatsapp",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#f2e0cc",
+  "theme_color": "#f2e0cc",
+  "icons": [{ "src": "/brand/icono-180.png", "sizes": "180x180", "type": "image/png" }]
+}

@@ -523,3 +523,61 @@ exports.checkPhone = async (event) => {
     }
   }
 }
+
+// ─── Conversaciones (chats.js) ───────────────────────────────────────────────
+
+const Chats = require('./chats')
+const JSON_CORS = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'Authorization,Content-Type', 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }
+const json = (statusCode, cuerpo) => ({ statusCode, headers: JSON_CORS, body: JSON.stringify(cuerpo) })
+const enviarWa = (de, texto) => Chats.enviarTexto(de, texto, { simulado: esSimulado() })
+
+/** Igual que esAdminVerificado() en firestore.rules. */
+const esAdmin = t => t?.email_verified === true && t.email === 'tunaywasi@gmail.com'
+
+async function soloAdmin(event, hacer) {
+  const db = getDb()
+  const idToken = (event.headers?.authorization ?? event.headers?.Authorization ?? '').replace(/^Bearer\s+/i, '')
+  const token = idToken && await admin.auth(firebaseApp).verifyIdToken(idToken).catch(() => null)
+  if (!token) return json(401, { ok: false, error: 'sin_sesion' })
+  if (!esAdmin(token)) return json(403, { ok: false, error: 'no_autorizado' })
+  let body
+  try { body = JSON.parse(event.body || '{}') } catch { return json(400, { ok: false, error: 'pedido_invalido' }) }
+  try { return json(200, await hacer(db, body ?? {})) } catch (e) {
+    console.error('[chats]', e?.message ?? e)
+    return json(500, { ok: false, error: 'interno' })
+  }
+}
+
+// POST /wa/responder · Body: { chatId, texto } · solo el admin
+exports.responder = event => soloAdmin(event, (db, b) => Chats.responder(db, enviarWa, b))
+
+// POST /wa/avisar-aprobado · Body: { uid, consultar? } · solo el admin
+exports.avisarAprobado = event => soloAdmin(event, (db, b) => Chats.avisarAprobado(db, enviarWa, b))
+
+// POST /wa/avisar-admin · lo llama Wasi, firmado con WHATSAPP_APP_SECRET. Body: { aviso: { tipo, chatId, nombre }, at }
+exports.avisarAdmin = async (event) => {
+  const crudo = event.isBase64Encoded ? Buffer.from(event.body || '', 'base64').toString('utf8') : (event.body || '')
+  if (!process.env.WHATSAPP_APP_SECRET || !verificarFirma(crudo, event.headers?.['x-hub-signature-256'])) return json(403, { ok: false, error: 'firma' })
+  let b
+  try { b = JSON.parse(crudo) } catch { return json(400, { ok: false, error: 'pedido_invalido' }) }
+  if (!b?.aviso || !(Math.abs(Date.now() - b.at) < 5 * 60 * 1000)) return json(400, { ok: false, error: 'pedido_invalido' })
+  const db = getDb()
+  const push = async (tokens, datos) => {
+    const r = await admin.messaging(firebaseApp).sendEachForMulticast({ tokens, data: datos, webpush: { headers: { Urgency: 'high', TTL: '86400' } } })
+    return tokens.filter((_, i) => ['messaging/registration-token-not-registered', 'messaging/invalid-registration-token'].includes(r.responses[i].error?.code))
+  }
+  const correo = async ({ titulo, cuerpo, url }) => {
+    if (esSimulado()) return
+    const { SESv2Client, SendEmailCommand } = require('@aws-sdk/client-sesv2')   // viene con Node 22 en Lambda
+    const para = 'tunaywasi@gmail.com'
+    const C = d => ({ Data: d, Charset: 'UTF-8' })
+    await new SESv2Client({}).send(new SendEmailCommand({
+      FromEmailAddress: `Wasi <${para}>`, Destination: { ToAddresses: [para] },
+      Content: { Simple: { Subject: C(titulo), Body: { Text: C(`${titulo}.\n\n${cuerpo.replace('Toca para', 'Entra para')}\n${url}\n`) } } },
+    }))
+  }
+  try { return json(200, await Chats.avisarAdmin(db, { push, correo }, b.aviso, process.env.ADMIN_URL)) } catch (e) {
+    console.error('[chats] aviso', e?.message ?? e)
+    return json(500, { ok: false, error: 'interno' })
+  }
+}
